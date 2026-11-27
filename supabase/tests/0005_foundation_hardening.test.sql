@@ -60,7 +60,7 @@ insert into provider.healthcare_service (id, organization_id, category) values
 insert into provider.practitioner (id, person_id, display_name, verification_status, status) values
   ('00000000-0000-4000-8000-700000000001', '00000000-0000-4000-8000-200000000004', 'Dr D', 'verified', 'active'),
   ('00000000-0000-4000-8000-700000000002', '00000000-0000-4000-8000-200000000005', 'Dr E', 'verified', 'active'),
-  ('00000000-0000-4000-8000-700000000003', '00000000-0000-4000-8000-200000000010', 'Applicant F', 'submitted', 'inactive');
+  ('00000000-0000-4000-8000-700000000003', '00000000-0000-4000-8000-200000000010', 'Applicant F', 'submitted', 'applied');
 
 insert into provider.credential (id, practitioner_id, kind, issuer) values
   ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body');
