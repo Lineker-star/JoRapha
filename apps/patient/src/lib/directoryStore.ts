@@ -1,16 +1,13 @@
-import { applySnapshot, parseStoredDirectory, type StoredDirectory } from '@jorapha/domain';
 import { type DB, open } from '@op-engineering/op-sqlite';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
-import { supabase } from './supabase';
+import { createDirectoryCache, isUnreadableError, provesDamage } from './directoryCache';
+import { publicClient } from './publicClient';
 
 /**
- * Offline copy of the facility directory (Step 2.4): public reference data only, in its own SQLCipher database.
- * - If encryption is not active, nothing is stored.
- * - One row, replaced by one statement: a crash leaves either the old or the new list, never a mix.
- * - An incomplete or invalid answer is refused (applySnapshot), so the old list stays with its old date.
- * The copy can always be downloaded again, so a lost key or a damaged file only means starting over.
+ * Native side of the offline directory copy (Step 2.4): public reference data only, in its own SQLCipher database.
+ * If encryption is not active, nothing is stored. When to save, retry or start over: directoryCache.ts.
  */
 const KEY = 'jorapha.directory.key';
 const FILE = 'jorapha-directory.sqlite';
@@ -18,86 +15,85 @@ const options: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 
+/**
+ * 256 random bits, only on this phone. A missing key gets a new one: the old file then cannot be read, and is
+ * replaced only when a new list is ready. A key store error throws, so a temporary problem never changes the key.
+ */
 async function databaseKey(): Promise<string> {
   const existing = await SecureStore.getItemAsync(KEY, options);
-  if (existing) return existing;
+  if (existing && /^[0-9a-f]{64}$/.test(existing)) return existing;
   const bytes = await Crypto.getRandomBytesAsync(32);
   const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   await SecureStore.setItemAsync(KEY, key, options);
   return key;
 }
 
-async function connect(encryptionKey: string): Promise<DB> {
-  const db = open({ name: FILE, encryptionKey });
-  try {
-    // SQLCipher answers this PRAGMA; plain SQLite returns nothing. Never store unencrypted (OFF-007).
-    const cipher = await db.execute('PRAGMA cipher_version');
-    if (!cipher.rows[0]?.cipher_version) throw new Error('SQLCipher is not active');
-    await db.execute(
-      'CREATE TABLE IF NOT EXISTS directory (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)',
-    );
-    return db;
-  } catch (error) {
-    db.close();
-    throw error;
-  }
+async function firstValue(db: DB, sql: string): Promise<unknown> {
+  const { rows } = await db.execute(sql);
+  return rows[0] ? Object.values(rows[0])[0] : undefined;
 }
 
-let database: Promise<DB> | null = null;
+/** SQLCipher is in this build AND active on this connection. Never store unencrypted (OFF-007). */
+async function requireEncryption(db: DB): Promise<void> {
+  const version = await firstValue(db, 'PRAGMA cipher_version');
+  const status = await firstValue(db, 'PRAGMA cipher_status');
+  if (!version || String(status) !== '1') throw new Error('SQLCipher is not active');
+}
 
-/** One shared connection; a failed opening is tried again next time. */
-function openDatabase(): Promise<DB> {
-  database ??= databaseKey()
-    .then(connect)
-    .catch((error: unknown) => {
-      database = null;
+const cache = createDirectoryCache({
+  async open() {
+    const db = open({ name: FILE, encryptionKey: await databaseKey() });
+    try {
+      await requireEncryption(db);
+      await db.execute(
+        'CREATE TABLE IF NOT EXISTS directory (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)',
+      );
+      await requireEncryption(db); // a key error can appear only after the first real read
+    } catch (error) {
+      db.close();
       throw error;
-    });
-  return database;
-}
+    }
+    return {
+      async read() {
+        const { rows } = await db.execute('SELECT json FROM directory WHERE id = 1');
+        const json = rows[0]?.json;
+        return typeof json === 'string' ? json : null;
+      },
+      // One statement: a crash leaves either the old or the new list, never a mix.
+      async write(json) {
+        await db.execute('INSERT OR REPLACE INTO directory (id, json) VALUES (1, ?)', [json]);
+      },
+      close: () => db.close(),
+    };
+  },
 
-/** The saved list, or null when there is none or it cannot be read. Needs no network. */
-export async function readDirectory(): Promise<StoredDirectory | null> {
-  try {
-    const db = await openDatabase();
-    const { rows } = await db.execute('SELECT json FROM directory WHERE id = 1');
-    const json = rows[0]?.json;
-    return typeof json === 'string' ? parseStoredDirectory(json) : null;
-  } catch {
-    return null;
-  }
-}
+  async isFileUnreadable() {
+    const db = open({ name: FILE, encryptionKey: await databaseKey() });
+    try {
+      await requireEncryption(db);
+      await db.execute('SELECT count(*) FROM sqlite_master');
+      const { rows } = await db.execute('PRAGMA cipher_integrity_check');
+      return provesDamage(rows);
+    } catch (error) {
+      return isUnreadableError(error);
+    } finally {
+      db.close();
+    }
+  },
 
-async function save(directory: StoredDirectory): Promise<boolean> {
-  try {
-    const db = await openDatabase();
-    await db.execute('INSERT OR REPLACE INTO directory (id, json) VALUES (1, ?)', [
-      JSON.stringify(directory),
-    ]);
-    return true;
-  } catch {
-    return false;
-  }
-}
+  // Opening does not read the pages, so this also works for a file that this key cannot read.
+  async deleteFile() {
+    open({ name: FILE, encryptionKey: await databaseKey() }).delete();
+  },
 
-export interface RefreshResult {
-  directory: StoredDirectory;
-  /** False when the list could not be saved: it is shown, but will not be there offline. */
-  saved: boolean;
-}
-
-/** Asks the server for a newer list. Null when offline, on an error or on an invalid answer: keep what you have. */
-export async function refreshDirectory(
-  current: StoredDirectory | null,
-): Promise<RefreshResult | null> {
-  try {
-    const { data, error } = await supabase
+  async fetchSnapshot(knownVersion) {
+    const { data, error } = await publicClient
       .schema('api')
-      .rpc('directory_snapshot', { known_version: current?.version ?? null });
-    if (error) return null;
-    const directory = applySnapshot(current, data);
-    return directory ? { directory, saved: await save(directory) } : null;
-  } catch {
-    return null;
-  }
-}
+      .rpc('directory_snapshot', { known_version: knownVersion });
+    if (error) throw new Error('directory request failed');
+    return data as unknown;
+  },
+});
+
+export const readDirectory = cache.read;
+export const refreshDirectory = cache.refresh;

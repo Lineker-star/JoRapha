@@ -585,7 +585,8 @@
       "maternity": "Maternity",
       "vaccination": "Vaccination",
       "laboratory": "Laboratory",
-      "pharmacy": "Pharmacy"
+      "pharmacy": "Pharmacy",
+      "other": "Other services"
     },
     "types": {
       "hospital": "Hospital",
@@ -613,7 +614,7 @@
       "accept": "Use my location",
       "refuse": "No, thanks"
     },
-    "locationFailed": "Your location is not available. Choose a town instead.",
+    "locationFailed": "Your location is not available or not accurate enough. Choose a town instead.",
     "searchFailed": "The search did not work. Check your connection and try again.",
     "callFirst": "Call before you travel: opening hours and services can change.",
     "hours": "Opening hours",
@@ -623,26 +624,43 @@
     "noPhone": "Phone number not given",
     "noServices": "Services not given",
     "web": {
-      "distance": "About {km} km away in a straight line",
-      "empty": "No listed facility matches within {km} km. There may be others that are not listed.",
-      "hoursUpdated": "Hours last updated on {date}",
-      "lastVerified": "Details last checked on {date}"
+      "distance": "About {km} km in a straight line from {from}",
+      "empty": "No listed facility matches within {km} km of {from}. There may be others that are not listed.",
+      "hoursUpdated": "Hours last updated on {date}. Source: {source}.",
+      "lastVerified": "Details last checked on {date}. Source: {source}.",
+      "fromTown": "the centre of {town}",
+      "near": "Less than 2 km in a straight line from {from}",
+      "more": "Only the nearest {count} places are shown. There are more."
     },
     "mobile": {
       "back": "Back",
-      "distance": "About {{km}} km away in a straight line",
-      "empty": "No listed facility matches within {{km}} km. There may be others that are not listed.",
+      "distance": "About {{km}} km in a straight line from {{from}}",
+      "empty": "No listed facility matches within {{km}} km of {{from}}. There may be others that are not listed.",
       "hoursLine": "{{day}}: {{hours}}",
-      "hoursUpdated": "Hours last updated on {{date}}",
-      "lastVerified": "Details last checked on {{date}}",
-      "lastUpdated": "Last updated: {{date}}",
-      "version": "Version {{version}}, list from {{date}}",
-      "stale": "This list may be out of date. Call before you travel.",
+      "hoursUpdated": "Hours last updated on {{date}}. Source: {{source}}.",
+      "lastVerified": "Details last checked on {{date}}. Source: {{source}}.",
+      "lastUpdated": "Last updated from JoRapha: {{date}}",
+      "version": "Version {{version}}, downloaded on {{date}}",
+      "stale": "This list may be out of date. Some places may have closed or may no longer be verified. Call before you travel.",
       "refresh": "Update the list",
       "refreshing": "Checking for a newer list…",
-      "savedCopy": "Could not update. This is the list from the date above.",
+      "savedCopy": "Could not update. This is the saved list, last updated on {{date}}.",
       "noCopy": "No list is available on this phone. Connect to the internet, then update the list.",
-      "notSaved": "This list could not be saved. It will not be available offline."
-    }
+      "notSaved": "This list could not be saved. It will not be available offline.",
+      "fromTown": "the centre of {{town}}",
+      "near": "Less than 2 km in a straight line from {{from}}",
+      "more": "Only the nearest {{count}} places are shown. There are more.",
+      "unsavedCopy": "Could not update. This is the last list received, updated on {{date}}.",
+      "noFacilities": "No facilities are available in the list right now. Update the list later."
+    },
+    "sources": {
+      "facility_declaration": "declared by the facility",
+      "phone_call": "phone call",
+      "site_visit": "site visit"
+    },
+    "fromHere": "your approximate location",
+    "locating": "Finding your location…",
+    "filterNotice": "Places with no service information are not shown here. Choose \"All services\" to see them.",
+    "hoursUnavailable": "Opening hours unavailable"
   }
 }

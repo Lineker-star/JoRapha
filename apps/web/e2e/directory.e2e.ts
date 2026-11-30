@@ -65,3 +65,29 @@ test('a position is used only after consent, rounded, and never in the URL', asy
   expect(sent.some((text) => text.includes('14.3666'))).toBe(false);
   expect(page.url()).not.toContain('14.');
 });
+
+test('a position that arrives after the person chose a town is never sent', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      value: {
+        getCurrentPosition: (done: (p: unknown) => void) => {
+          (window as unknown as { answer: () => void }).answer = () =>
+            done({ coords: { latitude: 4.433333, longitude: 14.366666, accuracy: 500 } });
+        },
+      },
+    });
+  });
+  const sent: string[] = [];
+  page.on('request', (request) => sent.push(request.postData() ?? ''));
+
+  await page.goto('/fr/directory');
+  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.consent.accept }).click();
+  await page.getByLabel(d.town).selectOption('bertoua');
+  await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  await page.getByRole('button', { name: d.search, exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Test Hospital Bertoua (synthetic)' }),
+  ).toBeVisible();
+  expect(sent.some((text) => text.includes('14.37'))).toBe(false);
+});

@@ -1,24 +1,62 @@
 import {
-  coarse,
   DAYS,
   isStale,
   type ListedFacility,
+  MAX_RESULTS,
   nearestFacilities,
   type Position,
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
   type ServiceType,
   type StoredDirectory,
+  type TownId,
   TOWNS,
+  usablePosition,
+  wholeKm,
 } from '@jorapha/domain';
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Linking, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  FlatList,
+  Linking,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import { readDirectory, refreshDirectory } from '../lib/directoryStore';
+
+/** Where distances start: a town centre, or the person's approximate position. */
+type Place = Position & { id: TownId | 'here' };
+
+const LOCATION_TIMEOUT_MS = 20_000;
+
+/** Resolves once the app is in the foreground (the permission prompt puts it in the background). */
+function whenActive(): Promise<void> {
+  if (AppState.currentState === 'active') return Promise.resolve();
+  return new Promise((resolve) => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      subscription.remove();
+      resolve();
+    });
+  });
+}
+
+/** One position, or null after a timeout (indoors and offline it may never come). */
+function currentPosition(): Promise<Location.LocationObject | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS);
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low })
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
 
 function Choice({
   label,
@@ -45,14 +83,17 @@ function Choice({
 
 function FacilityRow({
   facility,
+  from,
   day,
 }: {
   facility: ListedFacility;
+  from: string;
   day: (value: string) => string;
 }) {
   const { t } = useTranslation();
   const [showHours, setShowHours] = useState(false);
-  const { hours, hours_updated_at: hoursUpdatedAt, phone } = facility;
+  const { hours, hours_updated_at: hoursUpdatedAt, hours_source: hoursSource, phone } = facility;
+  const km = wholeKm(facility.distance_km);
   const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
   return (
     <View className="mb-4 gap-2 rounded-2xl border border-ink-200 p-4">
@@ -63,7 +104,9 @@ function FacilityRow({
         {t(`directory.types.${facility.facility_type}`)}
       </Text>
       <Text className="text-base text-ink-600">
-        {t('directory.mobile.distance', { km: facility.distance_km })}
+        {km === null
+          ? t('directory.mobile.near', { from })
+          : t('directory.mobile.distance', { km, from })}
       </Text>
       <Text className="text-base text-ink-600">
         {[facility.address, facility.town, facility.region].filter(Boolean).join(', ')}
@@ -81,7 +124,9 @@ function FacilityRow({
       ) : (
         <Text className="text-base text-ink-600">{t('directory.noPhone')}</Text>
       )}
-      {hours && hoursUpdatedAt ? (
+      {hours === 'unavailable' ? (
+        <Text className="text-base text-ink-600">{t('directory.hoursUnavailable')}</Text>
+      ) : hours && hoursUpdatedAt && hoursSource ? (
         <>
           <SecondaryButton
             label={t('directory.hours')}
@@ -101,7 +146,10 @@ function FacilityRow({
                 </Text>
               ))}
               <Text className="text-sm text-ink-600">
-                {t('directory.mobile.hoursUpdated', { date: day(hoursUpdatedAt) })}
+                {t('directory.mobile.hoursUpdated', {
+                  date: day(hoursUpdatedAt),
+                  source: t(`directory.sources.${hoursSource}`),
+                })}
               </Text>
             </View>
           ) : null}
@@ -110,7 +158,10 @@ function FacilityRow({
         <Text className="text-base text-ink-600">{t('directory.noHours')}</Text>
       )}
       <Text className="text-sm text-ink-600">
-        {t('directory.mobile.lastVerified', { date: day(facility.last_verified_at) })}
+        {t('directory.mobile.lastVerified', {
+          date: day(facility.last_verified_at),
+          source: t(`directory.sources.${facility.last_verified_source}`),
+        })}
       </Text>
     </View>
   );
@@ -124,18 +175,25 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const [directory, setDirectory] = useState<StoredDirectory | null>(null);
   const [state, setState] = useState<'loading' | 'refreshing' | 'ready'>('loading');
-  const [problem, setProblem] = useState<'refreshFailed' | 'notSaved' | null>(null);
+  // Two separate facts: a failed update must not hide that the list is not saved.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [notSaved, setNotSaved] = useState(false);
   const [service, setService] = useState<ServiceType | null>(null);
-  const [place, setPlace] = useState<(Position & { id: string }) | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [locating, setLocating] = useState(false);
+  // Only the latest location request counts. Choosing a town, a new request, a real lock, sign-out or leaving the
+  // screen makes earlier ones ignored, before a position is requested if possible.
+  const locationRequest = useRef(0);
   const [asking, setAsking] = useState(false);
   const [locationFailed, setLocationFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  const refresh = useCallback(async (current: StoredDirectory | null) => {
+  const refresh = useCallback(async () => {
     setState('refreshing');
-    const result = await refreshDirectory(current);
-    if (result) setDirectory(result.directory);
-    setProblem(result ? (result.saved ? null : 'notSaved') : 'refreshFailed');
+    const result = await refreshDirectory();
+    setDirectory(result.directory);
+    setRefreshFailed(!result.updated);
+    setNotSaved(!result.saved);
     setNow(Date.now());
     setState('ready');
   }, []);
@@ -146,27 +204,59 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
     void readDirectory().then((saved) => {
       if (!active) return;
       setDirectory(saved);
-      void refresh(saved);
+      void refresh();
+    });
+    // The age of the list is checked again each time the app comes back.
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') setNow(Date.now());
     });
     return () => {
       active = false;
+      subscription.remove();
     };
   }, [refresh]);
 
+  useEffect(
+    () => () => {
+      locationRequest.current++;
+    },
+    [],
+  );
+
+  function chooseTown(town: Place) {
+    locationRequest.current++;
+    setLocating(false);
+    setLocationFailed(false);
+    setPlace(town);
+  }
+
   async function locate() {
+    const request = ++locationRequest.current;
+    const isCurrent = () => request === locationRequest.current;
     setAsking(false);
     setLocationFailed(false);
+    setPlace(null); // old results must not stay under a failed or pending request
+    setLocating(true);
+    let here: Position | null = null;
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) return setLocationFailed(true);
-      const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
-      setPlace({
-        id: 'here',
-        ...coarse({ lat: fix.coords.latitude, lng: fix.coords.longitude }),
-      });
+      await whenActive();
+      if (!isCurrent()) return;
+      const fix = permission.granted ? await currentPosition() : null;
+      if (fix) {
+        here = usablePosition({
+          lat: fix.coords.latitude,
+          lng: fix.coords.longitude,
+          accuracy: fix.coords.accuracy,
+        });
+      }
     } catch {
-      setLocationFailed(true);
+      here = null;
     }
+    if (!isCurrent()) return;
+    setLocating(false);
+    setLocationFailed(here === null);
+    setPlace(here && { id: 'here', ...here });
   }
 
   const results = useMemo(
@@ -174,9 +264,25 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
     [directory, place, service],
   );
   const day = useCallback(
-    (value: string) => new Date(value).toLocaleDateString(i18n.language),
+    (value: string) =>
+      new Date(value).toLocaleDateString(i18n.language, {
+        dateStyle: 'medium',
+        timeZone: 'Africa/Douala',
+      }),
     [i18n.language],
   );
+
+  const moment = (value: string) =>
+    new Date(value).toLocaleString(i18n.language, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Africa/Douala',
+    });
+  const from =
+    !place || place.id === 'here'
+      ? t('directory.fromHere')
+      : t('directory.mobile.fromTown', { town: t(`directory.towns.${place.id}`) });
+  const hasPlaces = directory !== null && directory.facilities.length > 0;
 
   const header = (
     <View className="gap-4 pb-4">
@@ -189,7 +295,7 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
         <View className="gap-1">
           <Text className="text-base font-semibold text-ink-900">
             {t('directory.mobile.lastUpdated', {
-              date: new Date(directory.confirmedAt).toLocaleString(i18n.language),
+              date: moment(directory.confirmedAt),
             })}
           </Text>
           <Text className="text-sm text-ink-600">
@@ -206,22 +312,26 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
       {state === 'refreshing' ? (
         <Message tone="info">{t('directory.mobile.refreshing')}</Message>
       ) : null}
-      {state === 'ready' && problem === 'refreshFailed' ? (
+      {state === 'ready' && refreshFailed ? (
         <Message tone="info">
-          {directory ? t('directory.mobile.savedCopy') : t('directory.mobile.noCopy')}
+          {!directory
+            ? t('directory.mobile.noCopy')
+            : t(notSaved ? 'directory.mobile.unsavedCopy' : 'directory.mobile.savedCopy', {
+                date: moment(directory.confirmedAt),
+              })}
         </Message>
       ) : null}
-      {state === 'ready' && problem === 'notSaved' ? (
+      {directory && notSaved ? (
         <Message tone="error">{t('directory.mobile.notSaved')}</Message>
       ) : null}
       {state === 'ready' ? (
-        <SecondaryButton
-          label={t('directory.mobile.refresh')}
-          onPress={() => void refresh(directory)}
-        />
+        <SecondaryButton label={t('directory.mobile.refresh')} onPress={() => void refresh()} />
       ) : null}
 
-      {directory ? (
+      {directory && !hasPlaces ? (
+        <Message tone="info">{t('directory.mobile.noFacilities')}</Message>
+      ) : null}
+      {hasPlaces ? (
         <>
           <Text className="text-base font-semibold text-ink-900">{t('directory.service')}</Text>
           <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
@@ -246,10 +356,7 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
                 key={town.id}
                 label={t(`directory.towns.${town.id}`)}
                 selected={place?.id === town.id}
-                onPress={() => {
-                  setLocationFailed(false);
-                  setPlace(town);
-                }}
+                onPress={() => chooseTown(town)}
               />
             ))}
             <Choice
@@ -271,8 +378,10 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
               />
             </View>
           ) : null}
+          {locating ? <Message tone="info">{t('directory.locating')}</Message> : null}
           {locationFailed ? <Message tone="error">{t('directory.locationFailed')}</Message> : null}
           {place ? <Message tone="info">{t('directory.callFirst')}</Message> : null}
+          {place && service ? <Message tone="info">{t('directory.filterNotice')}</Message> : null}
         </>
       ) : null}
     </View>
@@ -288,14 +397,21 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
   return (
     <SafeAreaView className="flex-1 bg-white">
       <FlatList
-        data={results}
+        data={results.slice(0, MAX_RESULTS)}
         keyExtractor={(f) => f.id}
-        renderItem={({ item }) => <FacilityRow facility={item} day={day} />}
+        renderItem={({ item }) => <FacilityRow facility={item} from={from} day={day} />}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          directory && place ? (
+          hasPlaces && place ? (
             <Text className="text-base text-ink-900">
-              {t('directory.mobile.empty', { km: SEARCH_RADIUS_KM })}
+              {t('directory.mobile.empty', { km: SEARCH_RADIUS_KM, from })}
+            </Text>
+          ) : undefined
+        }
+        ListFooterComponent={
+          results.length > MAX_RESULTS ? (
+            <Text className="text-base text-ink-900">
+              {t('directory.mobile.more', { count: MAX_RESULTS })}
             </Text>
           ) : undefined
         }

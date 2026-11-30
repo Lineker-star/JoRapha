@@ -38,8 +38,10 @@ export default function HomeScreen() {
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
-      if (event === 'SIGNED_OUT') setUserId(null);
-      else if (session) setUserId(session.user.id);
+      if (event === 'SIGNED_OUT') {
+        setUserId(null);
+        setShowDirectory(false);
+      } else if (session) setUserId(session.user.id);
       // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
       if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
     });
@@ -101,13 +103,10 @@ export default function HomeScreen() {
   }
   if (!userId) return <SignInScreen linkError={linkError === '1'} />;
   if (locked) return <LockScreen onUnlocked={unlock} onTooManyAttempts={signOut} />;
-  // Not in the foreground (app switcher, incoming call…): show nothing until the lock decision is made.
-  if (covered) return <View className="flex-1 bg-white" />;
-
-  if (showDirectory) return <DirectoryScreen onBack={() => setShowDirectory(false)} />;
-
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
-  return (
+  const content = showDirectory ? (
+    <DirectoryScreen onBack={() => setShowDirectory(false)} />
+  ) : (
     <SafeAreaView className="flex-1 bg-white">
       <ScrollView contentContainerClassName="pb-10">
         <Image
@@ -136,5 +135,22 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+
+  // Not in the foreground (app switcher, permission prompt, call…) with the lock on: an opaque cover hides the
+  // screen from sight, touch and screen readers until the lock decision is made. The screen stays mounted under it,
+  // so a permission prompt does not lose a search; a real lock or sign-out (above) unmounts it.
+  return (
+    <View className="flex-1 bg-white">
+      <View
+        className="flex-1"
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={covered ? 'none' : 'auto'}
+      >
+        {content}
+      </View>
+      {covered ? <View className="absolute inset-0 bg-white" /> : null}
+    </View>
   );
 }

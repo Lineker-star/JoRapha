@@ -11,6 +11,8 @@ import {
   STALE_AFTER_DAYS,
   type StoredDirectory,
   TOWNS,
+  usablePosition,
+  wholeKm,
 } from './directory';
 
 const V1 = 'a'.repeat(32);
@@ -27,8 +29,10 @@ function facility(n: number, overrides: Partial<Facility> = {}): Facility {
     region: 'Est',
     hours: { mon: '08:00-16:00', sun: null },
     hours_updated_at: '2026-11-01T08:00:00+00:00',
+    hours_source: 'phone_call',
     phone: '+237000000001',
     last_verified_at: '2026-11-01T08:00:00+00:00',
+    last_verified_source: 'site_visit',
     lat: 4.58,
     lng: 13.68,
     ...overrides,
@@ -72,6 +76,18 @@ describe('applying a snapshot', () => {
     ['a duplicated facility', answer([facility(1), facility(1)])],
     ['an invalid facility', answer([{ ...facility(1), lat: 200 }])],
     ['a facility without its check date', answer([{ ...facility(1), last_verified_at: null }])],
+    [
+      'a facility without a source for its check',
+      answer([{ ...facility(1), last_verified_source: null }]),
+    ],
+    [
+      'an older list that arrives late',
+      answer([facility(2)], { version: V2, generated_at: '2026-11-01T10:00:00+00:00' }),
+    ],
+    [
+      'an older "unchanged" that arrives late',
+      answer([], { unchanged: true, generated_at: '2026-11-01T10:00:00+00:00' }),
+    ],
     ['a newer format', answer([facility(1)], { schema: 2 })],
     ['"unchanged" for another version', answer([], { unchanged: true, version: V2 })],
     ['an error page', '<html>'],
@@ -84,9 +100,20 @@ describe('applying a snapshot', () => {
     expect(applySnapshot(null, answer([], { unchanged: true, facilities: null }))).toBeNull();
   });
 
-  it('shows hours in an unknown format as missing', () => {
+  it('accepts a valid empty list, so withdrawn facilities disappear', () => {
+    expect(applySnapshot(stored, answer([], { version: V2 }))?.facilities).toEqual([]);
+  });
+
+  it('compares real times, not text, across time zones', () => {
+    // 11:30+02:00 is 09:30 UTC: earlier than the stored 10:00 UTC, although the text sorts later.
+    const late = answer([], { version: V2, generated_at: '2026-11-20T11:30:00+02:00' });
+    expect(applySnapshot(stored, late)).toBeNull();
+  });
+
+  it('shows hours in an unknown format as unavailable, also after being stored', () => {
     const next = applySnapshot(null, answer([{ ...facility(1), hours: 'always open' }]));
-    expect(next?.facilities[0]?.hours).toBeNull();
+    expect(next?.facilities[0]?.hours).toBe('unavailable');
+    expect(parseStoredDirectory(JSON.stringify(next))?.facilities[0]?.hours).toBe('unavailable');
   });
 });
 
@@ -102,7 +129,8 @@ describe('stored copy', () => {
     const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
     expect(isStale(daysAgo(1), now)).toBe(false);
     expect(isStale(daysAgo(STALE_AFTER_DAYS), now)).toBe(true);
-    expect(isStale(daysAgo(-2), now)).toBe(true);
+    expect(isStale(daysAgo(-0.9), now)).toBe(false);
+    expect(isStale(daysAgo(-1), now)).toBe(true);
     expect(isStale('not a date', now)).toBe(true);
   });
 });
@@ -110,6 +138,28 @@ describe('stored copy', () => {
 describe('offline search', () => {
   it('rounds the position to about 1 km', () => {
     expect(coarse({ lat: 4.577312, lng: 13.684567 })).toEqual({ lat: 4.58, lng: 13.68 });
+  });
+
+  it('refuses positions that are too inaccurate or of unknown accuracy', () => {
+    const at = (accuracy: number | null) =>
+      usablePosition({ lat: 4.577312, lng: 13.684567, accuracy });
+    expect(at(3_000)).toEqual({ lat: 4.58, lng: 13.68 });
+    expect(at(100_000)).toBeNull();
+    expect(at(null)).toBeNull();
+    expect(at(-1)).toBeNull();
+  });
+
+  it('never shows more precision than it has', () => {
+    expect(wholeKm(0)).toBeNull();
+    expect(wholeKm(1.9)).toBeNull();
+    expect(wholeKm(7.4)).toBe(7);
+  });
+
+  it('returns one more than it shows, to say that there are others', () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      facility(1, { id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` }),
+    );
+    expect(nearestFacilities(many, TOWNS[0], null)).toHaveLength(51);
   });
 
   it('measures distances', () => {

@@ -585,7 +585,8 @@
       "maternity": "Maternité",
       "vaccination": "Vaccination",
       "laboratory": "Laboratoire",
-      "pharmacy": "Pharmacie"
+      "pharmacy": "Pharmacie",
+      "other": "Autres services"
     },
     "types": {
       "hospital": "Hôpital",
@@ -613,7 +614,7 @@
       "accept": "Utiliser ma position",
       "refuse": "Non merci"
     },
-    "locationFailed": "Votre position n’est pas disponible. Choisissez une ville.",
+    "locationFailed": "Votre position n’est pas disponible ou n’est pas assez précise. Choisissez une ville.",
     "searchFailed": "La recherche n’a pas abouti. Vérifiez votre connexion et réessayez.",
     "callFirst": "Appelez avant de vous déplacer : les horaires et les services peuvent changer.",
     "hours": "Horaires",
@@ -623,26 +624,43 @@
     "noPhone": "Téléphone non renseigné",
     "noServices": "Services non renseignés",
     "web": {
-      "distance": "À environ {km} km à vol d’oiseau",
-      "empty": "Aucune structure de la liste ne correspond dans un rayon de {km} km. Il peut en exister d’autres.",
-      "hoursUpdated": "Horaires mis à jour le {date}",
-      "lastVerified": "Fiche vérifiée le {date}"
+      "distance": "Environ {km} km à vol d’oiseau (départ : {from})",
+      "empty": "Aucune structure de la liste ne correspond dans un rayon de {km} km (départ : {from}). D’autres structures peuvent exister sans figurer dans la liste.",
+      "hoursUpdated": "Horaires mis à jour le {date}. Source : {source}.",
+      "lastVerified": "Dernière vérification de la fiche le {date}. Source : {source}.",
+      "fromTown": "centre de {town}",
+      "near": "Moins de 2 km à vol d’oiseau (départ : {from})",
+      "more": "Seules les {count} structures les plus proches sont affichées. Il y en a d’autres."
     },
     "mobile": {
       "back": "Retour",
-      "distance": "À environ {{km}} km à vol d’oiseau",
-      "empty": "Aucune structure de la liste ne correspond dans un rayon de {{km}} km. Il peut en exister d’autres.",
+      "distance": "Environ {{km}} km à vol d’oiseau (départ : {{from}})",
+      "empty": "Aucune structure de la liste ne correspond dans un rayon de {{km}} km (départ : {{from}}). D’autres structures peuvent exister sans figurer dans la liste.",
       "hoursLine": "{{day}} : {{hours}}",
-      "hoursUpdated": "Horaires mis à jour le {{date}}",
-      "lastVerified": "Fiche vérifiée le {{date}}",
-      "lastUpdated": "Dernière mise à jour : {{date}}",
-      "version": "Version {{version}}, liste du {{date}}",
-      "stale": "Cette liste est peut-être périmée. Appelez avant de vous déplacer.",
+      "hoursUpdated": "Horaires mis à jour le {{date}}. Source : {{source}}.",
+      "lastVerified": "Dernière vérification de la fiche le {{date}}. Source : {{source}}.",
+      "lastUpdated": "Dernière mise à jour auprès de JoRapha : {{date}}",
+      "version": "Version {{version}}, téléchargée le {{date}}",
+      "stale": "Cette liste est peut-être périmée. Certaines structures ont peut-être fermé ou ne sont peut-être plus vérifiées. Appelez avant de vous déplacer.",
       "refresh": "Mettre à jour la liste",
       "refreshing": "Recherche d’une liste plus récente…",
-      "savedCopy": "Mise à jour impossible. Voici la liste affichée à la date ci-dessus.",
+      "savedCopy": "Mise à jour impossible. Voici la liste enregistrée, mise à jour pour la dernière fois le {{date}}.",
       "noCopy": "Aucune liste n’est disponible sur ce téléphone. Connectez-vous à Internet, puis mettez la liste à jour.",
-      "notSaved": "Cette liste n’a pas pu être enregistrée. Elle ne sera pas disponible hors connexion."
-    }
+      "notSaved": "Cette liste n’a pas pu être enregistrée. Elle ne sera pas disponible hors connexion.",
+      "fromTown": "centre de {{town}}",
+      "near": "Moins de 2 km à vol d’oiseau (départ : {{from}})",
+      "more": "Seules les {{count}} structures les plus proches sont affichées. Il y en a d’autres.",
+      "unsavedCopy": "Mise à jour impossible. Voici la dernière liste reçue, mise à jour le {{date}}.",
+      "noFacilities": "Aucune structure n’est disponible dans la liste pour le moment. Mettez la liste à jour plus tard."
+    },
+    "sources": {
+      "facility_declaration": "déclaration de la structure",
+      "phone_call": "appel téléphonique",
+      "site_visit": "visite sur place"
+    },
+    "fromHere": "votre position approximative",
+    "locating": "Recherche de votre position…",
+    "filterNotice": "Les structures dont les services ne sont pas renseignés n’apparaissent pas ici. Choisissez « Tous les services » pour les voir.",
+    "hoursUnavailable": "Horaires indisponibles"
   }
 }

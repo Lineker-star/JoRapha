@@ -112,29 +112,7 @@ values
   ('00000000-0000-4000-8000-00000000d006', 'clinic', 'Test Clinic Abong-Mbang (synthetic)', 'verified', '00000000-0000-4000-8000-000000000051', now(), 'active', '+237000000006')
 on conflict (id) do nothing;
 
-insert into provider.location (id, organization_id, name, address_text, district, region, position, position_source,
-  opening_hours, opening_hours_updated_at, last_verified_at, last_verified_by)
-values
-  ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000d001', 'Test Hospital Bertoua (synthetic)', 'Synthetic address', 'Bertoua', 'Est',
-   extensions.st_setsrid(extensions.st_makepoint(13.6846, 4.5773), 4326)::extensions.geography, 'town centre (synthetic)',
-   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '2 days', now() - interval '5 days', '00000000-0000-4000-8000-000000000051'),
-  ('00000000-0000-4000-8000-00000000e002', '00000000-0000-4000-8000-00000000d002', 'Test Health Centre Bertoua (synthetic)', 'Synthetic address', 'Bertoua', 'Est',
-   extensions.st_setsrid(extensions.st_makepoint(13.6702, 4.5905), 4326)::extensions.geography, 'town centre (synthetic)',
-   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '3 days', now() - interval '10 days', '00000000-0000-4000-8000-000000000051'),
-  ('00000000-0000-4000-8000-00000000e003', '00000000-0000-4000-8000-00000000d003', 'Test Pharmacy Bertoua (synthetic)', 'Synthetic address', 'Bertoua', 'Est',
-   extensions.st_setsrid(extensions.st_makepoint(13.6915, 4.5721), 4326)::extensions.geography, 'town centre (synthetic)',
-   null, null, now() - interval '15 days', '00000000-0000-4000-8000-000000000051'),
-  ('00000000-0000-4000-8000-00000000e004', '00000000-0000-4000-8000-00000000d004', 'Test Health Centre Batouri (synthetic)', 'Synthetic address', 'Batouri', 'Est',
-   extensions.st_setsrid(extensions.st_makepoint(14.3667, 4.4333), 4326)::extensions.geography, 'town centre (synthetic)',
-   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '5 days', now() - interval '20 days', '00000000-0000-4000-8000-000000000051'),
-  ('00000000-0000-4000-8000-00000000e005', '00000000-0000-4000-8000-00000000d005', 'Test Laboratory Batouri (synthetic)', 'Synthetic address', 'Batouri', 'Est',
-   extensions.st_setsrid(extensions.st_makepoint(14.3592, 4.4391), 4326)::extensions.geography, 'town centre (synthetic)',
-   null, null, now() - interval '25 days', '00000000-0000-4000-8000-000000000051'),
-  ('00000000-0000-4000-8000-00000000e006', '00000000-0000-4000-8000-00000000d006', 'Test Clinic Abong-Mbang (synthetic)', 'Synthetic address', 'Abong-Mbang', 'Est',
-   extensions.st_setsrid(extensions.st_makepoint(13.1667, 3.9833), 4326)::extensions.geography, 'town centre (synthetic)',
-   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '7 days', now() - interval '30 days', '00000000-0000-4000-8000-000000000051')
-on conflict (id) do nothing;
-
+-- Services before places: a new service clears the check of the places that offer it.
 insert into provider.healthcare_service (id, organization_id, category)
 values
   ('00000000-0000-4000-8000-00000000f010', '00000000-0000-4000-8000-00000000d001', 'general_consultation'),
@@ -149,4 +127,28 @@ values
   ('00000000-0000-4000-8000-00000000f050', '00000000-0000-4000-8000-00000000d005', 'laboratory'),
   ('00000000-0000-4000-8000-00000000f060', '00000000-0000-4000-8000-00000000d006', 'general_consultation'),
   ('00000000-0000-4000-8000-00000000f061', '00000000-0000-4000-8000-00000000d006', 'vaccination')
+on conflict (id) do nothing;
+
+insert into provider.location (id, organization_id, name, address_text, district, region, position, position_source,
+  opening_hours, opening_hours_updated_at, opening_hours_source, last_verified_at, last_verified_by,
+  last_verified_source)
+values
+  ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000d001', 'Test Hospital Bertoua (synthetic)', 'Synthetic address', 'Bertoua', 'Est',
+   extensions.st_setsrid(extensions.st_makepoint(13.6846, 4.5773), 4326)::extensions.geography, 'town centre (synthetic)',
+   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '2 days', 'facility_declaration', now() - interval '5 days', '00000000-0000-4000-8000-000000000051', 'phone_call'),
+  ('00000000-0000-4000-8000-00000000e002', '00000000-0000-4000-8000-00000000d002', 'Test Health Centre Bertoua (synthetic)', 'Synthetic address', 'Bertoua', 'Est',
+   extensions.st_setsrid(extensions.st_makepoint(13.6702, 4.5905), 4326)::extensions.geography, 'town centre (synthetic)',
+   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '3 days', 'facility_declaration', now() - interval '10 days', '00000000-0000-4000-8000-000000000051', 'phone_call'),
+  ('00000000-0000-4000-8000-00000000e003', '00000000-0000-4000-8000-00000000d003', 'Test Pharmacy Bertoua (synthetic)', 'Synthetic address', 'Bertoua', 'Est',
+   extensions.st_setsrid(extensions.st_makepoint(13.6915, 4.5721), 4326)::extensions.geography, 'town centre (synthetic)',
+   null, null, null, now() - interval '15 days', '00000000-0000-4000-8000-000000000051', 'phone_call'),
+  ('00000000-0000-4000-8000-00000000e004', '00000000-0000-4000-8000-00000000d004', 'Test Health Centre Batouri (synthetic)', 'Synthetic address', 'Batouri', 'Est',
+   extensions.st_setsrid(extensions.st_makepoint(14.3667, 4.4333), 4326)::extensions.geography, 'town centre (synthetic)',
+   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '5 days', 'facility_declaration', now() - interval '20 days', '00000000-0000-4000-8000-000000000051', 'phone_call'),
+  ('00000000-0000-4000-8000-00000000e005', '00000000-0000-4000-8000-00000000d005', 'Test Laboratory Batouri (synthetic)', 'Synthetic address', 'Batouri', 'Est',
+   extensions.st_setsrid(extensions.st_makepoint(14.3592, 4.4391), 4326)::extensions.geography, 'town centre (synthetic)',
+   null, null, null, now() - interval '25 days', '00000000-0000-4000-8000-000000000051', 'phone_call'),
+  ('00000000-0000-4000-8000-00000000e006', '00000000-0000-4000-8000-00000000d006', 'Test Clinic Abong-Mbang (synthetic)', 'Synthetic address', 'Abong-Mbang', 'Est',
+   extensions.st_setsrid(extensions.st_makepoint(13.1667, 3.9833), 4326)::extensions.geography, 'town centre (synthetic)',
+   '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '7 days', 'facility_declaration', now() - interval '30 days', '00000000-0000-4000-8000-000000000051', 'phone_call')
 on conflict (id) do nothing;

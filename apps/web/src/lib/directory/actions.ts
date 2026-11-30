@@ -7,9 +7,10 @@ import {
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
 } from '@jorapha/domain';
+import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { supabaseEnv } from '@/lib/supabase/env';
 
 const searchSchema = z.object({
   lat: z.number().min(-90).max(90),
@@ -21,7 +22,8 @@ export type DirectoryResult = { facilities: ListedFacility[] } | { failed: true 
 
 /**
  * Public search (no account needed). The position arrives in a POST body, already rounded by the browser; it is
- * rounded again here and in the database, and is never stored, logged or put in a URL.
+ * rounded again here and in the database, and is never stored, logged or put in a URL. The request carries no
+ * session, so a search (for example for maternity care) is never linked to a signed-in person.
  */
 export async function searchFacilities(input: {
   lat: number;
@@ -32,7 +34,10 @@ export async function searchFacilities(input: {
   if (!parsed.success) return { failed: true };
   const here = coarse(parsed.data);
   try {
-    const supabase = await createSupabaseServerClient();
+    const { url, publishableKey } = supabaseEnv();
+    const supabase = createClient(url, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
     const { data, error } = await supabase.schema('api').rpc('nearby_facilities', {
       lat: here.lat,
       lng: here.lng,

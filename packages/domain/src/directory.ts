@@ -21,6 +21,7 @@ export const SERVICE_TYPES = [
   'vaccination',
   'laboratory',
   'pharmacy',
+  'other',
 ] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
@@ -32,7 +33,12 @@ export const TOWNS = [
 ] as const;
 export type TownId = (typeof TOWNS)[number]['id'];
 
+/** Who or what the details or hours come from (RULE-08). */
+export const SOURCES = ['facility_declaration', 'phone_call', 'site_visit'] as const;
+
 export const SEARCH_RADIUS_KM = 50;
+/** Searches return one more than this, so the screen can say that there are others. */
+export const MAX_RESULTS = 50;
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Day = (typeof DAYS)[number];
@@ -49,14 +55,16 @@ const facilityFields = {
   address: z.string().nullable(),
   town: z.string().nullable(),
   region: z.string().nullable(),
-  // Hours in an unknown format are shown as "not given", never guessed.
-  hours: hoursSchema.nullable().catch(null),
+  // Hours in an unknown format are shown as "unavailable", never guessed and never as "not given".
+  hours: z.union([hoursSchema, z.null(), z.literal('unavailable')]).catch('unavailable'),
   hours_updated_at: timestamp.nullable(),
+  hours_source: z.enum(SOURCES).nullable(),
   phone: z
     .string()
     .regex(/^\+[1-9]\d{6,14}$/)
     .nullable(),
   last_verified_at: timestamp,
+  last_verified_source: z.enum(SOURCES),
 };
 
 const facilitySchema = z.object({
@@ -118,19 +126,28 @@ export function parseStoredDirectory(json: string): StoredDirectory | null {
 
 /**
  * Applies a server answer to the stored copy. Returns the copy to keep, or null when the answer is incomplete,
- * invalid or about another version: the caller then keeps what it has, with its old date.
+ * invalid, about another version or OLDER than the copy (a late answer): the caller then keeps what it has, with its
+ * old date. A valid empty list is accepted, so withdrawn facilities do not stay listed (owner decision pending).
  */
 export function applySnapshot(
   current: StoredDirectory | null,
   answer: unknown,
 ): StoredDirectory | null {
+  const isOlder = (date: string) =>
+    current !== null && Date.parse(date) < Date.parse(current.confirmedAt);
   const full = snapshotSchema.safeParse(answer);
   if (full.success) {
+    if (isOlder(full.data.generated_at)) return null;
     const { version, generated_at, facilities } = full.data;
     return { version, generatedAt: generated_at, confirmedAt: generated_at, facilities };
   }
   const same = unchangedSchema.safeParse(answer);
-  if (same.success && current && same.data.version === current.version) {
+  if (
+    same.success &&
+    current &&
+    same.data.version === current.version &&
+    !isOlder(same.data.generated_at)
+  ) {
     return { ...current, confirmedAt: same.data.generated_at };
   }
   return null;
@@ -138,7 +155,10 @@ export function applySnapshot(
 
 export const STALE_AFTER_DAYS = 14;
 
-/** Old copy, or a date in the future (wrong phone clock): either way, tell people to call first. */
+/**
+ * Old copy, or dated more than a day ahead of the phone's clock. A clock that is only slow cannot be detected
+ * offline, so the date itself is always shown too. The limit is provisional (owner decision pending).
+ */
 export function isStale(confirmedAt: string, nowMs: number): boolean {
   const age = nowMs - Date.parse(confirmedAt);
   return !(age > -86_400_000 && age < STALE_AFTER_DAYS * 86_400_000);
@@ -152,6 +172,21 @@ export interface Position {
 /** About 1 km: enough to sort facilities, and not a home address. */
 export function coarse({ lat, lng }: Position): Position {
   return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
+}
+
+/** Worse than this (or unknown), a position would give a wrong list or a false "none found". */
+export const MAX_ACCURACY_METRES = 10_000;
+
+/** The rounded position, or null when it is too inaccurate to use. */
+export function usablePosition(fix: Position & { accuracy: number | null }): Position | null {
+  return fix.accuracy !== null && fix.accuracy >= 0 && fix.accuracy <= MAX_ACCURACY_METRES
+    ? coarse(fix)
+    : null;
+}
+
+/** Whole kilometres, or null for "less than 2 km": the starting point itself is only known to about 1 km. */
+export function wholeKm(km: number): number | null {
+  return km < 2 ? null : Math.round(km);
 }
 
 export function distanceKm(a: Position, b: Position): number {
@@ -175,6 +210,6 @@ export function nearestFacilities(
     .map(({ lat, lng, ...facility }) => ({ ...facility, km: distanceKm(here, { lat, lng }) }))
     .filter((f) => f.km <= radiusKm)
     .sort((a, b) => a.km - b.km || a.name.localeCompare(b.name))
-    .slice(0, 50)
+    .slice(0, MAX_RESULTS + 1)
     .map(({ km, ...facility }) => ({ ...facility, distance_km: Math.round(km * 10) / 10 }));
 }

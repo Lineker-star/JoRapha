@@ -1,14 +1,16 @@
 'use client';
 
 import {
-  coarse,
   DAYS,
   type ListedFacility,
+  MAX_RESULTS,
   type Position,
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
   type TownId,
   TOWNS,
+  usablePosition,
+  wholeKm,
 } from '@jorapha/domain';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -18,29 +20,44 @@ import { buttonClass } from '@/components/credentialing/buttonClass';
 import { SelectField } from '@/components/credentialing/parts';
 import { type DirectoryResult, searchFacilities } from '@/lib/directory/actions';
 
-/** Asks the browser for an approximate position; null when refused or unavailable. */
+/** Where distances start: a town centre, or the person's approximate position. */
+type Origin = TownId | 'here';
+
+/** Asks the browser for an approximate position; null when refused, unavailable or too inaccurate. */
 function approximatePosition(): Promise<Position | null> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) return resolve(null);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve(coarse({ lat: coords.latitude, lng: coords.longitude })),
+      ({ coords }) =>
+        resolve(
+          usablePosition({
+            lat: coords.latitude,
+            lng: coords.longitude,
+            accuracy: coords.accuracy,
+          }),
+        ),
       () => resolve(null),
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 },
     );
   });
 }
 
-function FacilityCard({ facility }: { facility: ListedFacility }) {
+function FacilityCard({ facility, origin }: { facility: ListedFacility; origin: Origin }) {
   const t = useTranslations('directory');
   const format = useFormatter();
   const day = (value: string) => format.dateTime(new Date(value), { dateStyle: 'medium' });
   const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
   const { hours } = facility;
+  const km = wholeKm(facility.distance_km);
+  const from =
+    origin === 'here' ? t('fromHere') : t('web.fromTown', { town: t(`towns.${origin}`) });
   return (
     <li className="space-y-2 rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="text-lg font-semibold">{facility.name}</h2>
-        <p className="text-ink-600">{t('web.distance', { km: facility.distance_km })}</p>
+        <p className="text-ink-600">
+          {km === null ? t('web.near', { from }) : t('web.distance', { km, from })}
+        </p>
       </div>
       <p>{t(`types.${facility.facility_type}`)}</p>
       <p className="text-ink-600">
@@ -59,7 +76,9 @@ function FacilityCard({ facility }: { facility: ListedFacility }) {
       ) : (
         <p className="text-ink-600">{t('noPhone')}</p>
       )}
-      {hours && facility.hours_updated_at ? (
+      {hours === 'unavailable' ? (
+        <p className="text-ink-600">{t('hoursUnavailable')}</p>
+      ) : hours && facility.hours_updated_at && facility.hours_source ? (
         <details>
           <summary className="min-h-12 cursor-pointer py-3 font-medium">{t('hours')}</summary>
           <dl className="grid grid-cols-2 gap-1 text-sm">
@@ -71,14 +90,20 @@ function FacilityCard({ facility }: { facility: ListedFacility }) {
             ))}
           </dl>
           <p className="mt-2 text-sm text-ink-600">
-            {t('web.hoursUpdated', { date: day(facility.hours_updated_at) })}
+            {t('web.hoursUpdated', {
+              date: day(facility.hours_updated_at),
+              source: t(`sources.${facility.hours_source}`),
+            })}
           </p>
         </details>
       ) : (
         <p className="text-ink-600">{t('noHours')}</p>
       )}
       <p className="text-sm text-ink-600">
-        {t('web.lastVerified', { date: day(facility.last_verified_at) })}
+        {t('web.lastVerified', {
+          date: day(facility.last_verified_at),
+          source: t(`sources.${facility.last_verified_source}`),
+        })}
       </p>
     </li>
   );
@@ -96,15 +121,18 @@ export function DirectorySearch() {
   const [busy, setBusy] = useState(false);
   const [locationFailed, setLocationFailed] = useState(false);
   const [result, setResult] = useState<DirectoryResult | null>(null);
+  const [origin, setOrigin] = useState<Origin>('here');
   // Only the latest search may show its answer.
   const attempt = useRef(0);
 
-  async function search(where: () => Promise<Position | null> | Position) {
+  async function search(start: Origin, where: () => Promise<Position | null> | Position) {
     const current = ++attempt.current;
     setBusy(true);
     setResult(null);
     setLocationFailed(false);
     const position = await where();
+    // The person may have chosen something else while the browser looked for a position: then it is never sent.
+    if (current !== attempt.current) return;
     let answer: DirectoryResult | null = null;
     if (position) {
       try {
@@ -116,6 +144,7 @@ export function DirectorySearch() {
     if (current !== attempt.current) return;
     setBusy(false);
     setLocationFailed(!position);
+    setOrigin(start);
     setResult(answer);
   }
 
@@ -133,7 +162,7 @@ export function DirectorySearch() {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (chosen) void search(() => chosen);
+          if (chosen) void search(chosen.id, () => chosen);
         }}
       >
         <SelectField
@@ -193,7 +222,7 @@ export function DirectorySearch() {
               type="button"
               onClick={() => {
                 setAsking(false);
-                void search(approximatePosition);
+                void search('here', approximatePosition);
               }}
               className={buttonClass()}
             >
@@ -219,14 +248,40 @@ export function DirectorySearch() {
         <>
           <FormMessage tone="info">{t('callFirst')}</FormMessage>
           {result.facilities.length === 0 ? (
-            <p>{t('web.empty', { km: SEARCH_RADIUS_KM })}</p>
+            <p>
+              {t('web.empty', {
+                km: SEARCH_RADIUS_KM,
+                from:
+                  origin === 'here'
+                    ? t('fromHere')
+                    : t('web.fromTown', { town: t(`towns.${origin}`) }),
+              })}
+            </p>
           ) : (
             <ul className="space-y-4">
-              {result.facilities.map((f) => (
-                <FacilityCard key={f.id} facility={f} />
+              {result.facilities.slice(0, MAX_RESULTS).map((f) => (
+                <FacilityCard key={f.id} facility={f} origin={origin} />
               ))}
             </ul>
           )}
+          {result.facilities.length > MAX_RESULTS ? (
+            <p>{t('web.more', { count: MAX_RESULTS })}</p>
+          ) : null}
+          {service ? (
+            <div className="space-y-3">
+              <p>{t('filterNotice')}</p>
+              <button
+                type="button"
+                className={buttonClass('secondary')}
+                onClick={() => {
+                  setService('');
+                  reset();
+                }}
+              >
+                {t('allServices')}
+              </button>
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>
