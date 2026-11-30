@@ -68,8 +68,9 @@ insert into provider.practitioner (id, person_id, display_name, verification_sta
   ('00000000-0000-4000-8000-700000000002', '00000000-0000-4000-8000-200000000005', 'Dr E', 'verified', 'active'),
   ('00000000-0000-4000-8000-700000000003', '00000000-0000-4000-8000-200000000010', 'Applicant F', 'submitted', 'applied');
 
-insert into provider.credential (id, practitioner_id, kind, issuer) values
-  ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body');
+insert into provider.credential (id, practitioner_id, kind, issuer, verification_status, expires_on) values
+  ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body', 'verified', current_date + 365),
+  ('00000000-0000-4000-8000-900000000002', '00000000-0000-4000-8000-700000000002', 'registration', 'TAP issuing body', 'verified', current_date + 365);
 
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
   ('00000000-0000-4000-8000-800000000001', '00000000-0000-4000-8000-700000000001', '00000000-0000-4000-8000-400000000001', 'doctor'),

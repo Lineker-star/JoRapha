@@ -1,0 +1,215 @@
+import { z } from 'zod';
+
+/**
+ * Pure rules of provider credentialing (Step 2.3): input validation and labels. The database decides who may do
+ * what (migration 0018); these only give early, translated feedback.
+ */
+export const DOCUMENTS_BUCKET = 'credential-documents';
+/** Reviewers see documents through links that stop working after 5 minutes. */
+export const DOCUMENT_URL_SECONDS = 300;
+/** Same limits as the Storage bucket. */
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+export const DOCUMENT_EXTENSIONS = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+} as const;
+export type DocumentType = keyof typeof DOCUMENT_EXTENSIONS;
+
+export const MAX_QUALIFICATIONS = 5;
+
+export const SPECIALTIES = [
+  'general_practice',
+  'paediatrics',
+  'obstetrics_gynaecology',
+  'internal_medicine',
+  'surgery',
+  'nursing',
+  'midwifery',
+  'other',
+] as const;
+
+export const STAFF_ROLES = ['doctor', 'nurse', 'midwife', 'consultant'] as const;
+
+export const PRACTITIONER_STATUSES = [
+  'applied',
+  'under_review',
+  'more_info_requested',
+  'verified',
+  'active',
+  'suspended',
+  'expired',
+  'rejected',
+] as const;
+export type PractitionerStatus = (typeof PRACTITIONER_STATUSES)[number];
+
+/** Statuses waiting for a reviewer, in the order the queue shows them. */
+export const QUEUE_STATUSES = [
+  'applied',
+  'under_review',
+  'more_info_requested',
+  'verified',
+] as const satisfies readonly PractitionerStatus[];
+
+export const uploadRequestSchema = z.object({
+  type: z.enum(Object.keys(DOCUMENT_EXTENSIONS) as [DocumentType, ...DocumentType[]]),
+  size: z.number().int().positive().max(MAX_DOCUMENT_BYTES),
+});
+
+/** Server-chosen object name in the applicant's own folder: the original file name is never stored. */
+export function evidencePath(userId: string, type: DocumentType, id: string): string {
+  return `${userId}/${id}.${DOCUMENT_EXTENSIONS[type]}`;
+}
+
+/** The only accepted object name (same rule as private.own_evidence_path): no encoded dots, query or nesting. */
+export const evidencePathSchema = z
+  .string()
+  .regex(/^[0-9a-f-]{36}\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(pdf|jpg|png)$/);
+
+/** Version of the application the reviewer has on screen (api.get_applicant_identity). */
+export const fileVersionSchema = z.string().regex(/^[0-9a-f]{32}$/);
+
+const text = (min: number, max: number) => z.string().trim().min(min).max(max);
+const optionalDate = z
+  .union([z.literal(''), z.iso.date()])
+  .optional()
+  .transform((v) => v || null);
+
+const credentialSchema = z
+  .object({
+    issuer: text(2, 200),
+    number: text(1, 100),
+    issuedOn: optionalDate,
+    expiresOn: optionalDate,
+    evidencePath: evidencePathSchema,
+  })
+  .refine((c) => !c.issuedOn || !c.expiresOn || c.expiresOn > c.issuedOn);
+
+export const applicationSchema = z.object({
+  familyName: text(1, 100),
+  givenNames: text(1, 150),
+  displayName: text(2, 200),
+  phone: z.string(),
+  specialty: z.enum(SPECIALTIES),
+  organizationId: z.guid(),
+  registration: credentialSchema,
+  qualifications: z.array(credentialSchema).min(1).max(MAX_QUALIFICATIONS),
+});
+export type Application = z.infer<typeof applicationSchema>;
+
+function credentialOf(form: FormData, prefix: string) {
+  const get = (name: string) => form.get(`${prefix}.${name}`) ?? '';
+  return {
+    issuer: get('issuer'),
+    number: get('number'),
+    issuedOn: get('issuedOn'),
+    expiresOn: get('expiresOn'),
+    evidencePath: get('evidencePath'),
+  };
+}
+
+/** Reads the wizard's form; null when something required is missing or malformed. */
+export function parseApplication(form: FormData): Application | null {
+  const qualifications = [];
+  for (let i = 0; i < MAX_QUALIFICATIONS; i++) {
+    if (form.has(`qualification${i}.issuer`)) {
+      qualifications.push(credentialOf(form, `qualification${i}`));
+    }
+  }
+  const parsed = applicationSchema.safeParse({
+    familyName: form.get('familyName'),
+    givenNames: form.get('givenNames'),
+    displayName: form.get('displayName'),
+    phone: form.get('phone') ?? '',
+    specialty: form.get('specialty'),
+    organizationId: form.get('organizationId'),
+    registration: credentialOf(form, 'registration'),
+    qualifications,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+/** Payload of api.submit_practitioner_application (p_credentials). */
+export function credentialsPayload(app: Application) {
+  const row = (kind: 'registration' | 'qualification', c: Application['registration']) => ({
+    kind,
+    issuer: c.issuer,
+    number: c.number,
+    issued_on: c.issuedOn,
+    expires_on: c.expiresOn,
+    evidence_path: c.evidencePath,
+  });
+  return [
+    row('registration', app.registration),
+    ...app.qualifications.map((q) => row('qualification', q)),
+  ];
+}
+
+/** A decision must carry what the database will require (source and expiry, or a reason). */
+export const decisionSchema = z.discriminatedUnion('decision', [
+  z.object({
+    decision: z.literal('approve'),
+    source: text(3, 300),
+    expiresOn: z.iso.date(),
+    notes: z.string().trim().max(1000),
+  }),
+  z.object({
+    decision: z.enum(['reject', 'request_info']),
+    // practitioner.status_reason keeps 500 characters: longer text would be cut off for the applicant.
+    notes: text(3, 500),
+  }),
+]);
+
+/** Escapes LIKE wildcards so a search matches the typed text literally. */
+export function likePattern(query: string): string {
+  return `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+export type CredentialingError =
+  | 'applicationExists'
+  | 'facilityNotFound'
+  | 'documentChanged'
+  | 'documentMissing'
+  | 'identityMismatch'
+  | 'invalidApplication'
+  | 'invalidDecision'
+  | 'invalidDocument'
+  | 'invalidPhone'
+  | 'mfaRequired'
+  | 'notAllowed'
+  | 'practitionerNotActive'
+  | 'reasonRequired'
+  | 'roleExists'
+  | 'staleFile'
+  | 'stateChanged'
+  | 'uploadFailed'
+  | 'tryAgain';
+
+/** Database error -> message key. Never shows the raw error. */
+export function errorKey(error: { code?: string; message?: string }): CredentialingError {
+  switch (error.message) {
+    case 'MFA_REQUIRED':
+      return 'mfaRequired';
+    case 'APPLICATION_EXISTS':
+      return 'applicationExists';
+    case 'INVALID_APPLICATION':
+      return 'invalidApplication';
+    case 'PRACTITIONER_NOT_ACTIVE':
+      return 'practitionerNotActive';
+    case 'STALE_FILE':
+      return 'staleFile';
+    case 'DOCUMENT_CHANGED':
+      return 'documentChanged';
+    case 'DOCUMENT_MISSING':
+      return 'documentMissing';
+    case 'IDENTITY_MISMATCH':
+      return 'identityMismatch';
+    case 'ROLE_EXISTS':
+      return 'roleExists';
+    case 'facility not found':
+      return 'facilityNotFound';
+  }
+  if (error.code === '42501') return 'notAllowed';
+  if (error.code === '22023') return 'stateChanged';
+  return 'tryAgain';
+}

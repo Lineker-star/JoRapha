@@ -90,7 +90,7 @@ jobs:
           exit "$rc"
 
       - name: Lint database
-        run: supabase db lint --schema public,api,private,identity,patient,provider,scheduling,clinical,referral,lab,pharmacy,community,billing,content,audit,sync --level warning --fail-on error # extensions (PostGIS internals) excluded: third-party false positives
+        run: supabase db lint --schema public,api,private,identity,patient,provider,scheduling,clinical,referral,lab,pharmacy,community,billing,content,audit,sync,notification --level warning --fail-on error # extensions (PostGIS internals) excluded: third-party false positives
 
   e2e-web:
     name: End-to-end (web)
@@ -123,7 +123,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Start local Supabase (migrations + seed.sql, synthetic accounts)
-        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime,realtime,storage-api,postgres-meta
+        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime,realtime,postgres-meta
 
       - name: Point the web app at the local stack (local default keys, not secrets)
         run: |

@@ -1,0 +1,269 @@
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { z } from 'zod';
+
+import { OpenDocument } from '@/components/credentialing/parts';
+import { ReviewActions } from '@/components/credentialing/ReviewForms';
+import { Link, redirect } from '@/i18n/navigation';
+import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { requireArea } from '@/lib/auth/session';
+import { type PractitionerStatus, QUEUE_STATUSES, SPECIALTIES } from '@/lib/credentialing/rules';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+type Props = LocaleParams & { searchParams: Promise<{ id?: string | string[] }> };
+
+interface PractitionerRow {
+  id: string;
+  display_name: string;
+  status: PractitionerStatus;
+  specialty_code: string | null;
+  created_at: string;
+}
+
+interface ApplicantRow {
+  family_name: string;
+  given_names: string;
+  phone: string | null;
+  message: string | null;
+  facility_name: string | null;
+  facility_kind: 'hospital' | 'health_centre' | 'clinic' | null;
+  facility_listed: boolean;
+  file_version: string;
+}
+
+interface CredentialRow {
+  id: string;
+  kind: 'registration' | 'licence' | 'qualification' | 'specialty';
+  issuer: string;
+  number: string | null;
+  issued_on: string | null;
+  expires_on: string | null;
+  evidence_object_path: string | null;
+  verification_status: 'submitted' | 'under_review' | 'verified' | 'rejected' | 'expired';
+}
+
+interface ReviewRow {
+  id: string;
+  decision: 'start_review' | 'approve' | 'reject' | 'request_info' | 'activate' | 'suspend';
+  official_source_checked: string | null;
+  credential_expires_on: string | null;
+  notes: string | null;
+  reviewer_id: string;
+  decided_at: string;
+}
+
+async function Queue() {
+  const t = await getTranslations('credentialing');
+  const format = await getFormatter();
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .schema('provider')
+    .from('practitioner')
+    .select('id, display_name, status, specialty_code, created_at')
+    .in('status', [...QUEUE_STATUSES])
+    .order('created_at')
+    .limit(500);
+  if (error) throw new Error('could not read the verification queue');
+  const rows = data as PractitionerRow[];
+  if (rows.length === 0) return <p className="text-ink-600">{t('queue.empty')}</p>;
+
+  return QUEUE_STATUSES.map((status) => {
+    const inStatus = rows.filter((r) => r.status === status);
+    if (inStatus.length === 0) return null;
+    return (
+      <div key={status} className="space-y-3">
+        <h2 className="text-lg font-semibold">{t(`status.${status}`)}</h2>
+        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+          {inStatus.map((r) => (
+            <li key={r.id}>
+              {/* No prefetch: opening an application is an audited read. */}
+              <Link
+                href={`/admin/verification?id=${r.id}`}
+                prefetch={false}
+                className="flex min-h-12 flex-wrap justify-between gap-2 p-4 hover:bg-surface-muted"
+              >
+                <span className="font-medium">{r.display_name}</span>
+                <span className="text-sm text-ink-600">
+                  {t('queue.appliedOn', {
+                    date: format.dateTime(new Date(r.created_at), { dateStyle: 'medium' }),
+                  })}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  });
+}
+
+async function Review({ practitionerId }: { practitionerId: string }) {
+  const t = await getTranslations('credentialing');
+  const format = await getFormatter();
+  const supabase = await createSupabaseServerClient();
+  const provider = supabase.schema('provider');
+  // The version is read FIRST. If anything changes while the rest loads, the page is newer than its version and
+  // the database refuses the decision: it can never be the other way round.
+  const identity = await supabase
+    .schema('api')
+    .rpc('get_applicant_identity', { p_practitioner_id: practitionerId });
+  const [practitioner, credentials, reviews] = await Promise.all([
+    provider
+      .from('practitioner')
+      .select('id, display_name, status, specialty_code, created_at')
+      .eq('id', practitionerId)
+      .maybeSingle(),
+    provider
+      .from('credential')
+      .select(
+        'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status',
+      )
+      .eq('practitioner_id', practitionerId)
+      .order('kind', { ascending: false }),
+    provider
+      .from('verification_review')
+      .select(
+        'id, decision, official_source_checked, credential_expires_on, notes, reviewer_id, decided_at',
+      )
+      .eq('practitioner_id', practitionerId)
+      .order('decided_at', { ascending: false }),
+  ]);
+  // A decision must never be taken on a partly loaded file.
+  if (practitioner.error || identity.error || credentials.error || reviews.error) {
+    throw new Error('could not read the application');
+  }
+  const row = practitioner.data as PractitionerRow | null;
+  const person = (identity.data as ApplicantRow[])[0];
+  if (!row || !person) return <p>{t('queue.notFound')}</p>;
+  const specialty = SPECIALTIES.find((x) => x === row.specialty_code);
+  const day = (value: string | null) =>
+    value
+      ? format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' })
+      : t('review.notGiven');
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-1">
+        <h2 className="text-xl font-semibold">
+          {person.family_name} {person.given_names}
+        </h2>
+        <p className="text-ink-600">{t('review.publicName', { name: row.display_name })}</p>
+        <p className="text-ink-600">
+          {t('review.phone', { phone: person.phone ?? t('review.notGiven') })}
+        </p>
+        <p className="text-ink-600">
+          {t('review.specialty', {
+            specialty: specialty ? t(`specialties.${specialty}`) : t('review.notGiven'),
+          })}
+        </p>
+        <p className="font-medium">
+          {t('review.facility', {
+            name: person.facility_name ?? t('review.notGiven'),
+            kind: person.facility_kind
+              ? t(`facilityKinds.${person.facility_kind}`)
+              : t('review.notGiven'),
+          })}
+        </p>
+        <p className="text-ink-600">
+          {person.facility_listed ? t('review.facilityUnconfirmed') : t('review.facilityUnlisted')}
+        </p>
+        <p className="font-medium">{t(`status.${row.status}`)}</p>
+        {person.message ? <p>{t('review.lastMessage', { message: person.message })}</p> : null}
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="text-lg font-semibold">{t('review.credentials')}</h3>
+        <ul className="space-y-3">
+          {(credentials.data as CredentialRow[]).map((c) => (
+            <li key={c.id} className="space-y-3 rounded-2xl border border-slate-200 p-4">
+              <p className="font-medium">{t(`kinds.${c.kind}`)}</p>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+                <dt className="text-ink-600">{t('review.issuer')}</dt>
+                <dd>{c.issuer}</dd>
+                <dt className="text-ink-600">{t('review.number')}</dt>
+                <dd>{c.number ?? t('review.notGiven')}</dd>
+                <dt className="text-ink-600">{t('fields.issuedOn')}</dt>
+                <dd>{day(c.issued_on)}</dd>
+                <dt className="text-ink-600">{t('fields.expiresOn')}</dt>
+                <dd>{day(c.expires_on)}</dd>
+                <dt className="text-ink-600">{t('review.state')}</dt>
+                <dd>{t(`credentialStatus.${c.verification_status}`)}</dd>
+              </dl>
+              {c.evidence_object_path ? (
+                <OpenDocument key={c.evidence_object_path} credentialId={c.id} />
+              ) : (
+                <p className="text-sm text-ink-600">{t('document.none')}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-ink-600">{t('document.linkHint')}</p>
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="text-lg font-semibold">{t('review.title')}</h3>
+        <ReviewActions
+          key={person.file_version}
+          practitionerId={row.id}
+          status={row.status}
+          fileVersion={person.file_version}
+        />
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="text-lg font-semibold">{t('review.history')}</h3>
+        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+          {(reviews.data as ReviewRow[]).map((r) => (
+            <li key={r.id} className="space-y-1 p-4 text-sm">
+              <p className="font-medium">
+                {t(`decisions.${r.decision}`)}
+                {' · '}
+                {format.dateTime(new Date(r.decided_at), {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
+              </p>
+              <p className="text-ink-600">{t('review.reviewer', { id: r.reviewer_id })}</p>
+              {r.official_source_checked ? (
+                <p>{t('review.sourceValue', { source: r.official_source_checked })}</p>
+              ) : null}
+              {r.credential_expires_on ? (
+                <p>{t('review.expiryValue', { date: day(r.credential_expires_on) })}</p>
+              ) : null}
+              {r.notes ? <p>{r.notes}</p> : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Verification queue (platform reviewers with MFA). The page has its own gate: Next.js renders a layout and its
+ * page in parallel, so the admin layout alone does not stop this page from running. The database checks too.
+ */
+export default async function VerificationPage({ params, searchParams }: Props) {
+  const locale = await resolveLocaleParam(params);
+  const { roles } = await requireArea('admin', locale);
+  // Platform support may open the admin area but never sees applicants (erd.md §4).
+  if (!roles.includes('platform_admin')) redirect({ href: '/no-access', locale });
+  const t = await getTranslations('credentialing');
+  const { id } = await searchParams;
+  const practitionerId = z.guid().safeParse(id);
+
+  return (
+    <section className="mx-auto max-w-3xl space-y-8 px-4 py-10">
+      <h1 className="text-2xl font-semibold tracking-tight">{t('queue.title')}</h1>
+      {practitionerId.success ? (
+        <>
+          <Link href="/admin/verification" className="font-medium text-brand-700 hover:underline">
+            {t('queue.back')}
+          </Link>
+          <Review practitionerId={practitionerId.data} />
+        </>
+      ) : (
+        <Queue />
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,136 @@
+import { getTranslations } from 'next-intl/server';
+
+import { Field } from '@/components/auth/FormParts';
+import { buttonClass } from '@/components/credentialing/buttonClass';
+import { AddStaffForm, EndStaffForm } from '@/components/credentialing/ReviewForms';
+import { redirect } from '@/i18n/navigation';
+import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { requireArea } from '@/lib/auth/session';
+import { likePattern, STAFF_ROLES } from '@/lib/credentialing/rules';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+type Props = LocaleParams & { searchParams: Promise<{ q?: string | string[] }> };
+
+interface RoleRow {
+  id: string;
+  organization_id: string;
+  role_code: string;
+  status: 'active' | 'suspended';
+  // Null when the practitioner is no longer visible to this facility (for example after an expiry).
+  practitioner: { display_name: string } | null;
+}
+
+/**
+ * Staff list of my facilities (facility admins only). They can add an ACTIVE practitioner or end a role; there is
+ * no way to verify credentials from here (BRS 7.1).
+ */
+export default async function StaffPage({ params, searchParams }: Props) {
+  const locale = await resolveLocaleParam(params);
+  const { userId, roles } = await requireArea('facility', locale);
+  if (!roles.includes('facility_admin')) redirect({ href: '/no-access', locale });
+  const t = await getTranslations('credentialing');
+  const { q } = await searchParams;
+  const query = typeof q === 'string' ? q.trim().slice(0, 100) : '';
+
+  const supabase = await createSupabaseServerClient();
+  const provider = supabase.schema('provider');
+  const memberships = await supabase
+    .schema('identity')
+    .from('membership')
+    .select('organization_id')
+    .eq('user_account_id', userId ?? '')
+    .eq('role', 'facility_admin')
+    .eq('status', 'active');
+  if (memberships.error) throw new Error('could not read the facilities');
+  const ids = (memberships.data as { organization_id: string }[]).map((m) => m.organization_id);
+
+  const [organizations, staff, found] = await Promise.all([
+    provider.from('organization').select('id, name').in('id', ids).order('name'),
+    provider
+      .from('practitioner_role')
+      .select('id, organization_id, role_code, status, practitioner:practitioner_id(display_name)')
+      .in('organization_id', ids)
+      .in('status', ['active', 'suspended'])
+      .order('created_at'),
+    query.length >= 2
+      ? provider
+          .from('practitioner')
+          .select('id, display_name')
+          .eq('status', 'active')
+          .ilike('display_name', likePattern(query))
+          .order('display_name')
+          .limit(10)
+      : null,
+  ]);
+  if (organizations.error || staff.error || found?.error) {
+    throw new Error('could not read the staff list');
+  }
+  const rows = staff.data as unknown as RoleRow[];
+  const results = (found?.data ?? []) as { id: string; display_name: string }[];
+  const roleLabel = (code: string) => {
+    const known = STAFF_ROLES.find((r) => r === code);
+    return known ? t(`roles.${known}`) : code;
+  };
+
+  return (
+    <section className="mx-auto max-w-3xl space-y-8 px-4 py-10">
+      <div className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('staff.title')}</h1>
+        <p className="text-ink-600">{t('staff.intro')}</p>
+      </div>
+
+      <form method="get" className="space-y-3">
+        <Field
+          label={t('staff.search')}
+          hint={t('staff.searchHint')}
+          name="q"
+          type="search"
+          minLength={2}
+          maxLength={100}
+          defaultValue={query}
+          required
+        />
+        <button type="submit" className={buttonClass('secondary')}>
+          {t('staff.searchSubmit')}
+        </button>
+      </form>
+      {query.length >= 2 && results.length === 0 ? (
+        <p className="text-ink-600">{t('staff.noResult')}</p>
+      ) : null}
+
+      {(organizations.data as { id: string; name: string }[]).map((org) => {
+        const members = rows.filter((r) => r.organization_id === org.id);
+        return (
+          <div key={org.id} className="space-y-4">
+            <h2 className="text-lg font-semibold">{org.name}</h2>
+            {results.map((p) => (
+              <div key={p.id} className="space-y-3 rounded-2xl bg-surface-muted p-4">
+                <p className="font-medium">{p.display_name}</p>
+                <AddStaffForm practitionerId={p.id} organizationId={org.id} />
+              </div>
+            ))}
+            {members.length === 0 ? (
+              <p className="text-ink-600">{t('staff.empty')}</p>
+            ) : (
+              <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+                {members.map((m) => (
+                  <li key={m.id} className="space-y-3 p-4">
+                    <p className="font-medium">
+                      {m.practitioner?.display_name ?? t('staff.hiddenName')}
+                    </p>
+                    <p className="text-sm text-ink-600">
+                      {roleLabel(m.role_code)}
+                      {' · '}
+                      {t(`staff.status.${m.status}`)}
+                    </p>
+                    <EndStaffForm roleId={m.id} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

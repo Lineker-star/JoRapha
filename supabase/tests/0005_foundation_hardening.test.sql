@@ -62,8 +62,9 @@ insert into provider.practitioner (id, person_id, display_name, verification_sta
   ('00000000-0000-4000-8000-700000000002', '00000000-0000-4000-8000-200000000005', 'Dr E', 'verified', 'active'),
   ('00000000-0000-4000-8000-700000000003', '00000000-0000-4000-8000-200000000010', 'Applicant F', 'submitted', 'applied');
 
-insert into provider.credential (id, practitioner_id, kind, issuer) values
-  ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body');
+insert into provider.credential (id, practitioner_id, kind, issuer, verification_status, expires_on) values
+  ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body', 'verified', current_date + 365),
+  ('00000000-0000-4000-8000-900000000002', '00000000-0000-4000-8000-700000000002', 'registration', 'TAP issuing body', 'verified', current_date + 365);
 
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
   ('00000000-0000-4000-8000-800000000001', '00000000-0000-4000-8000-700000000001', '00000000-0000-4000-8000-400000000001', 'doctor'),
@@ -249,7 +250,7 @@ select is((select count(*)::int from patient.patient where id = '00000000-0000-4
   'a clinician with an expired licence loses access');
 reset role;
 
-update provider.credential set expires_on = null where id = '00000000-0000-4000-8000-900000000001';
+update provider.credential set expires_on = current_date + 365 where id = '00000000-0000-4000-8000-900000000001';
 update provider.organization set status = 'suspended' where id = '00000000-0000-4000-8000-400000000001';
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-100000000004","role":"authenticated","aal":"aal2"}', true);
@@ -304,8 +305,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-1000000
 set local role authenticated;
 select ok((select count(*)::int from identity.membership where organization_id = '00000000-0000-4000-8000-400000000001'
   and user_account_id <> '00000000-0000-4000-8000-100000000008') > 0, 'facility admin with MFA reads staff memberships');
-select is((select count(*)::int from provider.credential where id = '00000000-0000-4000-8000-900000000001'), 1,
-  'facility admin reads credentials of a current staff member');
+select is((select count(*)::int from provider.credential where id = '00000000-0000-4000-8000-900000000001'), 0,
+  'facility admin does not read credentials, even of a current staff member');
 select throws_ok($$select api.end_membership((select id from identity.membership where user_account_id = '00000000-0000-4000-8000-100000000008'
   and organization_id = '00000000-0000-4000-8000-400000000001'), 'leaving')$$, '42501', null, 'nobody ends their own membership');
 reset role;

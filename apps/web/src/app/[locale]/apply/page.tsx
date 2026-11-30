@@ -1,0 +1,122 @@
+import { getTranslations } from 'next-intl/server';
+
+import { FormMessage } from '@/components/auth/FormParts';
+import { ApplicationWizard, InfoResponseForm } from '@/components/credentialing/ApplicationWizard';
+import { Notices } from '@/components/credentialing/Notices';
+import { Link, redirect } from '@/i18n/navigation';
+import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { getAuthState } from '@/lib/auth/session';
+import type { PractitionerStatus } from '@/lib/credentialing/rules';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+interface CredentialRow {
+  id: string;
+  kind: 'registration' | 'licence' | 'qualification' | 'specialty';
+  issuer: string;
+  number: string | null;
+  verification_status: string;
+}
+
+/**
+ * Clinician application (Step 2.3). Outside /clinician: applicants get the clinician role only on activation.
+ * It needs a sign-in and MFA, like every staff screen; the database enforces the same.
+ */
+export default async function ApplyPage({ params }: LocaleParams) {
+  const locale = await resolveLocaleParam(params);
+  const t = await getTranslations('credentialing');
+  const { signedIn, userId, aal } = await getAuthState();
+  const next = encodeURIComponent(`/${locale}/apply`);
+
+  if (!signedIn || !userId) {
+    return (
+      <section className="mx-auto max-w-2xl space-y-4 px-4 py-10">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('apply.title')}</h1>
+        <p>{t('apply.intro')}</p>
+        <ol className="list-decimal space-y-2 pl-5">
+          <li>{t('apply.stepAccount')}</li>
+          <li>{t('apply.stepMfa')}</li>
+          <li>{t('apply.stepDocuments')}</li>
+        </ol>
+        <Link
+          href={`/sign-in?next=${next}`}
+          className="inline-flex min-h-12 items-center rounded-lg bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700"
+        >
+          {t('apply.signIn')}
+        </Link>
+      </section>
+    );
+  }
+  if (aal !== 'aal2') redirect({ href: `/mfa?next=${next}`, locale });
+
+  const supabase = await createSupabaseServerClient();
+  const provider = supabase.schema('provider');
+  const mine = await supabase.schema('api').rpc('my_application');
+  // Never show an empty form because a read failed: the person may already have applied.
+  if (mine.error) throw new Error('could not read the application');
+  const application = (
+    mine.data as {
+      id: string;
+      status: PractitionerStatus;
+      status_reason: string | null;
+      can_practise: boolean;
+    }[]
+  )[0];
+
+  if (!application) {
+    const facilities = await provider
+      .from('organization')
+      .select('id, name')
+      .eq('status', 'active')
+      .eq('verification_status', 'verified')
+      .in('kind', ['hospital', 'health_centre', 'clinic'])
+      .order('name');
+    if (facilities.error) throw new Error('could not read the facilities');
+    return (
+      <section className="mx-auto max-w-2xl space-y-6 px-4 py-10">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('apply.title')}</h1>
+        <ApplicationWizard facilities={facilities.data as { id: string; name: string }[]} />
+      </section>
+    );
+  }
+
+  const credentials = await provider
+    .from('credential')
+    .select('id, kind, issuer, number, verification_status')
+    .eq('practitioner_id', application.id)
+    .order('kind', { ascending: false });
+  if (credentials.error) throw new Error('could not read the credentials');
+  const rows = credentials.data as CredentialRow[];
+  const label = (c: CredentialRow) =>
+    [t(`kinds.${c.kind}`), c.issuer, c.number].filter(Boolean).join(' · ');
+  const reviewable = rows.filter((c) => c.verification_status === 'under_review');
+  // Between an expiry and the daily job the stored status is still "active": show what is true now.
+  const status =
+    application.status === 'active' && !application.can_practise ? 'expired' : application.status;
+  const showReason = ['more_info_requested', 'rejected', 'suspended'].includes(application.status);
+
+  return (
+    <>
+      <Notices />
+      <section className="mx-auto max-w-2xl space-y-6 px-4 py-10">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('apply.mine')}</h1>
+        <div className="space-y-2 rounded-2xl border border-slate-200 p-5">
+          <p className="font-semibold">{t(`status.${status}`)}</p>
+          <p className="text-ink-600">{t(`statusHint.${status}`)}</p>
+        </div>
+        {showReason && application.status_reason ? (
+          <FormMessage tone="info">
+            {t('apply.reason', { reason: application.status_reason })}
+          </FormMessage>
+        ) : null}
+        <ul className="list-disc space-y-1 pl-5">
+          {rows.map((c) => (
+            <li key={c.id}>{label(c)}</li>
+          ))}
+        </ul>
+        {application.status === 'more_info_requested' && reviewable.length > 0 ? (
+          <InfoResponseForm credentials={reviewable.map((c) => ({ id: c.id, label: label(c) }))} />
+        ) : null}
+      </section>
+    </>
+  );
+}

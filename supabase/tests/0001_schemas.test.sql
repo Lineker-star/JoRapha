@@ -37,7 +37,7 @@ select has_schema('sync');
 select is(
   (select count(*)::int
      from unnest(array['identity','patient','provider','scheduling','clinical','referral','lab',
-                       'pharmacy','community','billing','content','audit','sync']) as s
+                       'pharmacy','community','billing','content','audit','sync','notification']) as s
     where has_schema_privilege('anon', s, 'USAGE')),
   0,
   'anon has USAGE on no domain schema'
@@ -46,7 +46,7 @@ select is(
 select is(
   (select array_agg(s order by s)
      from unnest(array['identity','patient','provider','scheduling','clinical','referral','lab',
-                       'pharmacy','community','billing','content','audit','sync']) as s
+                       'pharmacy','community','billing','content','audit','sync','notification']) as s
     where has_schema_privilege('authenticated', s, 'USAGE')),
   array['audit','clinical','community','identity','patient','provider','sync'],
   'authenticated has USAGE only on the domain schemas implemented with RLS (Step 1.2)'
@@ -54,7 +54,7 @@ select is(
 select is(
   (select count(*)::int
      from unnest(array['identity','patient','provider','scheduling','clinical','referral','lab',
-                       'pharmacy','community','billing','content','audit','sync']) as s
+                       'pharmacy','community','billing','content','audit','sync','notification']) as s
     where has_schema_privilege('anon', s, 'CREATE') or has_schema_privilege('authenticated', s, 'CREATE')),
   0,
   'neither anon nor authenticated can create objects in a domain schema'
@@ -65,7 +65,7 @@ select is(
   (select count(*)::int from pg_class as c join pg_namespace as n on n.oid = c.relnamespace
     where c.relkind in ('r', 'p')
       and n.nspname in ('identity','patient','provider','scheduling','clinical','referral','lab',
-                        'pharmacy','community','billing','content','audit','sync')
+                        'pharmacy','community','billing','content','audit','sync','notification')
       and not (c.relrowsecurity and c.relforcerowsecurity)),
   0,
   'every domain table has row level security enabled and forced'

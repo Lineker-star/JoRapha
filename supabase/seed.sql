@@ -24,7 +24,9 @@ begin
       ('00000000-0000-4000-8000-000000000021'::uuid, 'test.clinician.001@jorapha.test', 'Test Clinician 001',     'clinician'),
       ('00000000-0000-4000-8000-000000000031'::uuid, 'test.chw.001@jorapha.test',       'Test CHW 001',           'chw'),
       ('00000000-0000-4000-8000-000000000041'::uuid, 'test.facility.001@jorapha.test',  'Test Facility Admin 001', 'facility_admin'),
-      ('00000000-0000-4000-8000-000000000051'::uuid, 'test.admin.001@jorapha.test',     'Test Platform Admin 001', 'platform_admin')
+      ('00000000-0000-4000-8000-000000000051'::uuid, 'test.admin.001@jorapha.test',     'Test Platform Admin 001', 'platform_admin'),
+      ('00000000-0000-4000-8000-000000000061'::uuid, 'test.applicant.001@jorapha.test', 'Test Applicant 001',      'applicant'),
+      ('00000000-0000-4000-8000-000000000062'::uuid, 'test.applicant.002@jorapha.test', 'Test Applicant 002',      'applicant')
     ) as t(id, email, full_name, synthetic_role)
   loop
     insert into auth.users (
