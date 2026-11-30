@@ -103,6 +103,8 @@ jobs:
       SUPABASE_AUTH_SMS_TWILIO_MESSAGE_SERVICE_SID: MGplaceholder
       SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN: placeholder
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      # Synthetic files on this LOCAL stack only; the Edge Function ignores it on any https (hosted) project.
+      ALLOW_UNSCANNED_DOCUMENTS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,7 +125,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Start local Supabase (migrations + seed.sql, synthetic accounts)
-        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime,realtime,postgres-meta
+        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,postgres-meta
 
       - name: Point the web app at the local stack (local default keys, not secrets)
         run: |

@@ -4,7 +4,11 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { Field, FormMessage } from '@/components/auth/FormParts';
-import { respondToInfoRequest, submitApplication } from '@/lib/credentialing/actions';
+import {
+  respondToInfoRequest,
+  submitApplication,
+  submitRenewal,
+} from '@/lib/credentialing/actions';
 import { MAX_QUALIFICATIONS, SPECIALTIES } from '@/lib/credentialing/rules';
 
 import { buttonClass } from './buttonClass';
@@ -183,6 +187,7 @@ export function ApplicationWizard({
             </option>
           ))}
         </SelectField>
+        <p className="text-ink-600">{t('wizard.facilityHint')}</p>
         <p className="text-ink-600">{t('wizard.submitHint')}</p>
       </fieldset>
 
@@ -211,6 +216,38 @@ export function ApplicationWizard({
           </button>
         )}
       </div>
+    </ActionForm>
+  );
+}
+
+/** Early renewal: a new certificate, reviewed while the current registration stays valid. */
+export function RenewalForm() {
+  const t = useTranslations('credentialing');
+  const [busy, setBusy] = useState(false);
+  return (
+    <ActionForm action={submitRenewal} submitLabel={t('renewal.submit')} disabled={busy}>
+      <h2 className="text-lg font-semibold">{t('renewal.title')}</h2>
+      <p className="text-ink-600">{t('renewal.hint')}</p>
+      <Field
+        label={t('fields.council')}
+        name="renewal.issuer"
+        minLength={2}
+        maxLength={200}
+        required
+      />
+      <Field
+        label={t('fields.registrationNumber')}
+        name="renewal.number"
+        maxLength={100}
+        required
+      />
+      <Field label={t('fields.issuedOn')} name="renewal.issuedOn" type="date" />
+      <Field label={t('fields.expiresOn')} name="renewal.expiresOn" type="date" />
+      <DocumentField
+        name="renewal"
+        label={t('fields.registrationDocument')}
+        onBusyChange={setBusy}
+      />
     </ActionForm>
   );
 }

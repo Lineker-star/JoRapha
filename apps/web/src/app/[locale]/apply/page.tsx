@@ -1,12 +1,17 @@
 import { getTranslations } from 'next-intl/server';
 
 import { FormMessage } from '@/components/auth/FormParts';
-import { ApplicationWizard, InfoResponseForm } from '@/components/credentialing/ApplicationWizard';
+import {
+  ApplicationWizard,
+  InfoResponseForm,
+  RenewalForm,
+} from '@/components/credentialing/ApplicationWizard';
 import { Notices } from '@/components/credentialing/Notices';
+import { AffiliationForm } from '@/components/credentialing/ReviewForms';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
-import type { PractitionerStatus } from '@/lib/credentialing/rules';
+import { type PractitionerStatus, STAFF_ROLES } from '@/lib/credentialing/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 interface CredentialRow {
@@ -14,7 +19,15 @@ interface CredentialRow {
   kind: 'registration' | 'licence' | 'qualification' | 'specialty';
   issuer: string;
   number: string | null;
-  verification_status: string;
+  verification_status:
+    'submitted' | 'under_review' | 'verified' | 'rejected' | 'expired' | 'superseded';
+  supersedes_id: string | null;
+}
+
+interface InvitationRow {
+  id: string;
+  organization_name: string;
+  role_code: string;
 }
 
 /**
@@ -81,11 +94,19 @@ export default async function ApplyPage({ params }: LocaleParams) {
 
   const credentials = await provider
     .from('credential')
-    .select('id, kind, issuer, number, verification_status')
+    .select('id, kind, issuer, number, verification_status, supersedes_id')
     .eq('practitioner_id', application.id)
     .order('kind', { ascending: false });
   if (credentials.error) throw new Error('could not read the credentials');
+  const invited = await supabase.schema('api').rpc('my_invitations');
+  if (invited.error) throw new Error('could not read the invitations');
+  const invitations = invited.data as InvitationRow[];
   const rows = credentials.data as CredentialRow[];
+  const renewing = rows.some((c) => c.supersedes_id && c.verification_status === 'under_review');
+  const roleLabel = (code: string) => {
+    const known = STAFF_ROLES.find((role) => role === code);
+    return known ? t(`roles.${known}`) : code;
+  };
   const label = (c: CredentialRow) =>
     [t(`kinds.${c.kind}`), c.issuer, c.number].filter(Boolean).join(' · ');
   const reviewable = rows.filter((c) => c.verification_status === 'under_review');
@@ -110,11 +131,33 @@ export default async function ApplyPage({ params }: LocaleParams) {
         ) : null}
         <ul className="list-disc space-y-1 pl-5">
           {rows.map((c) => (
-            <li key={c.id}>{label(c)}</li>
+            <li key={c.id}>
+              {label(c)}
+              {' · '}
+              {t(`credentialStatus.${c.verification_status}`)}
+            </li>
           ))}
         </ul>
         {application.status === 'more_info_requested' && reviewable.length > 0 ? (
           <InfoResponseForm credentials={reviewable.map((c) => ({ id: c.id, label: label(c) }))} />
+        ) : null}
+        {invitations.map((i) => (
+          <div key={i.id} className="space-y-3 rounded-2xl border border-slate-200 p-4">
+            <p className="font-medium">
+              {t('affiliation.invitation', {
+                facility: i.organization_name,
+                role: roleLabel(i.role_code),
+              })}
+            </p>
+            <AffiliationForm affiliationId={i.id} />
+          </div>
+        ))}
+        {status === 'active' ? (
+          renewing ? (
+            <FormMessage tone="info">{t('renewal.pending')}</FormMessage>
+          ) : (
+            <RenewalForm />
+          )
         ) : null}
       </section>
     </>

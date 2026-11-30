@@ -4,8 +4,12 @@ import { z } from 'zod';
  * Pure rules of provider credentialing (Step 2.3): input validation and labels. The database decides who may do
  * what (migration 0018); these only give early, translated feedback.
  */
+/** Uploads wait here until the Edge Function has checked and sealed them. */
 export const DOCUMENTS_BUCKET = 'credential-documents';
-/** Reviewers see documents through links that stop working after 5 minutes. */
+/** Edge Function that seals uploads and opens documents, and the only bucket its links may point to. */
+export const DOCUMENTS_FUNCTION = 'credential-documents';
+export const SEALED_PATH_PREFIX = '/storage/v1/object/sign/credential-evidence/';
+/** Reviewers see documents through links that stop working after 5 minutes (set by the Edge Function). */
 export const DOCUMENT_URL_SECONDS = 300;
 /** Same limits as the Storage bucket. */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
@@ -165,11 +169,28 @@ export function likePattern(query: string): string {
   return `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
+/** Renewal form: the same fields as a registration in the application. */
+export function parseRenewal(form: FormData): Application['registration'] | null {
+  const parsed = credentialSchema.safeParse(credentialOf(form, 'renewal'));
+  return parsed.success ? parsed.data : null;
+}
+
+/** Ids of the documents the reviewer confirmed (one checkbox each). */
+export function confirmedIds(form: FormData): string[] {
+  return form.getAll('confirmed').filter((v): v is string => z.guid().safeParse(v).success);
+}
+
 export type CredentialingError =
   | 'applicationExists'
   | 'facilityNotFound'
   | 'documentChanged'
   | 'documentMissing'
+  | 'documentNotOpened'
+  | 'documentsNotConfirmed'
+  | 'facilityNotConfirmed'
+  | 'newDocumentRequired'
+  | 'renewalExists'
+  | 'scannerNotConfigured'
   | 'identityMismatch'
   | 'invalidApplication'
   | 'invalidDecision'
@@ -200,6 +221,22 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'staleFile';
     case 'DOCUMENT_CHANGED':
       return 'documentChanged';
+    case 'DOCUMENTS_NOT_CONFIRMED':
+      return 'documentsNotConfirmed';
+    case 'DOCUMENT_NOT_OPENED':
+      return 'documentNotOpened';
+    case 'FACILITY_NOT_CONFIRMED':
+      return 'facilityNotConfirmed';
+    case 'NEW_DOCUMENT_REQUIRED':
+      return 'newDocumentRequired';
+    case 'RENEWAL_EXISTS':
+      return 'renewalExists';
+    case 'SCANNER_NOT_CONFIGURED':
+      return 'scannerNotConfigured';
+    case 'INVALID_DOCUMENT':
+      return 'invalidDocument';
+    case 'FORBIDDEN':
+      return 'notAllowed';
     case 'DOCUMENT_MISSING':
       return 'documentMissing';
     case 'IDENTITY_MISMATCH':

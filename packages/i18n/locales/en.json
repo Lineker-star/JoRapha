@@ -228,7 +228,8 @@
       "next": "Continue",
       "back": "Back",
       "submit": "Submit my application",
-      "submitHint": "Check your answers: you cannot change them after submitting. The verification team may ask you for another document."
+      "submitHint": "Check your answers: you cannot change them after submitting. The verification team may ask you for another document.",
+      "facilityHint": "This facility will see your legal name and specialty, and must confirm that you work there."
     },
     "fields": {
       "familyName": "Family name",
@@ -276,7 +277,8 @@
       "under_review": "Under review",
       "verified": "Verified",
       "rejected": "Rejected",
-      "expired": "Expired"
+      "expired": "Expired",
+      "superseded": "Replaced by a renewal"
     },
     "status": {
       "applied": "Application received",
@@ -300,13 +302,13 @@
     },
     "document": {
       "hint": "PDF, JPEG or PNG, up to 10 MB.",
-      "uploading": "Uploading the document…",
-      "uploaded": "Document uploaded.",
+      "uploading": "Uploading and checking the document…",
+      "uploaded": "Document uploaded and checked.",
       "required": "Wait until every document is confirmed as uploaded before continuing.",
       "none": "No document attached.",
       "getLink": "Get the document link",
       "open": "Download the document (link valid for 5 minutes)",
-      "linkHint": "Each link created here expires after 5 minutes, and creating it is recorded. Do not share the links.",
+      "linkHint": "Each link expires after 5 minutes, and each time you get one is recorded. Do not share the links.",
       "linkExpired": "This link has expired. Get a new one."
     },
     "respond": {
@@ -359,18 +361,23 @@
       "expiryValue": "Expires on: {date}",
       "specialty": "Specialty: {specialty}",
       "facility": "Requested facility: {name} ({kind})",
-      "facilityUnconfirmed": "Chosen by the applicant. The facility has not confirmed it.",
       "facilityUnlisted": "This facility is no longer active and verified: activation will be refused.",
-      "lastMessage": "Latest message on this file: {message}"
+      "lastMessage": "Latest message on this file: {message}",
+      "confirmTitle": "For each document, confirm that you opened it and checked it against the official source",
+      "confirmation": {
+        "pending": "The facility has not answered yet: activation is not possible.",
+        "accepted": "The facility has confirmed.",
+        "declined": "The facility declined to confirm: activation is not possible."
+      }
     },
     "staff": {
       "title": "Facility staff",
-      "intro": "Add or remove clinicians who are already verified and active. Only the JoRapha team verifies credentials.",
+      "intro": "Confirm applicants who work here and invite active clinicians. An invitation gives no access until it is accepted. Only the JoRapha team verifies credentials.",
       "search": "Find an active clinician",
       "searchHint": "At least 2 letters of the name",
       "searchSubmit": "Search",
       "noResult": "No active clinician found.",
-      "add": "Add to staff",
+      "add": "Send an invitation",
       "end": "End this role",
       "reason": "Reason for removal",
       "empty": "No staff members yet.",
@@ -387,7 +394,9 @@
         "credential_expiring": "A professional registration or credential expires on {date}.",
         "credential_expired": "A professional registration has expired: no care is allowed as of {date}.",
         "verification_decision": "Your application was updated on {date}.",
-        "practitioner_activated": "Your clinician account was activated on {date}."
+        "practitioner_activated": "Your clinician account was activated on {date}.",
+        "affiliation_requested": "A request or invitation from {date} is waiting for your answer.",
+        "affiliation_decided": "A request or invitation was answered on {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page."
     },
@@ -409,12 +418,35 @@
       "documentChanged": "A document was replaced after it was submitted. Do not approve it. Request a new document or reject the application.",
       "documentMissing": "A document is missing. It must be uploaded before you continue.",
       "identityMismatch": "This name is different from the one on your account. Use the name on your account, or contact support to correct it.",
-      "roleExists": "This clinician already has this role at the facility."
+      "roleExists": "This clinician already has this role, or a pending invitation for it, at this facility.",
+      "documentsNotConfirmed": "Confirm every document before approving.",
+      "documentNotOpened": "Open the current version of every document before approving.",
+      "facilityNotConfirmed": "The facility has not confirmed this clinician. Nothing was saved.",
+      "newDocumentRequired": "Upload a new certificate: this document has been used before.",
+      "renewalExists": "A renewal is already being reviewed.",
+      "scannerNotConfigured": "Document uploads are not available yet because malware scanning is not set up."
     },
     "facilityKinds": {
       "hospital": "hospital",
       "health_centre": "health centre",
       "clinic": "clinic"
+    },
+    "affiliation": {
+      "request": "{name} ({specialty}) says they work here.",
+      "requestHint": "Confirm only if you know this person and they work here. Your answer is final. It does not verify their credentials.",
+      "invitation": "{facility} invites you to join its staff. Role: {role}.",
+      "answer": "Your answer",
+      "accept": "Yes, confirm",
+      "decline": "No, decline",
+      "reason": "Reason for declining",
+      "submit": "Send the answer"
+    },
+    "renewal": {
+      "title": "Renew my registration",
+      "hint": "Send your new certificate before the current one expires. The current one stays valid until its expiry date. After that, you cannot renew online. Your roles do not change.",
+      "submit": "Submit the renewal",
+      "pending": "Your renewal is being reviewed. Your current registration stays valid until its expiry date.",
+      "queue": "Renewals to review"
     }
   }
 }

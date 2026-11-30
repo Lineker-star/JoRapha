@@ -6,19 +6,23 @@ import { z } from 'zod';
 
 import { getAuthState } from '@/lib/auth/session';
 import { normalizeCameroonPhone } from '@/lib/phone';
+import { supabaseEnv } from '@/lib/supabase/env';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 import {
+  confirmedIds,
   credentialsPayload,
   type CredentialingError,
   decisionSchema,
-  DOCUMENT_URL_SECONDS,
   DOCUMENTS_BUCKET,
+  DOCUMENTS_FUNCTION,
   errorKey,
   evidencePath,
   evidencePathSchema,
   fileVersionSchema,
   parseApplication,
+  parseRenewal,
+  SEALED_PATH_PREFIX,
   STAFF_ROLES,
   uploadRequestSchema,
 } from './rules';
@@ -38,6 +42,28 @@ const id = z.guid();
 function localeOf(form: FormData): Locale {
   const value = form.get('locale');
   return typeof value === 'string' && isLocale(value) ? value : defaultLocale;
+}
+
+/** Calls the Edge Function with the caller's own session and turns its refusal codes into message keys. */
+async function callDocuments(
+  body: { action: 'seal'; path: string } | { action: 'open'; credentialId: string },
+): Promise<{ data: unknown } | { error: CredentialingError }> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.functions.invoke(DOCUMENTS_FUNCTION, { body });
+  if (!error) return { data };
+  const response: unknown = (error as { context?: unknown }).context;
+  if (!(response instanceof Response)) return { error: 'tryAgain' };
+  const answer: unknown = await response.json().catch(() => null);
+  const code = z.object({ error: z.string() }).safeParse(answer);
+  return { error: code.success ? errorKey({ message: code.data.error }) : 'tryAgain' };
+}
+
+/** After an upload: the document counts only once it is checked and copied to the locked bucket. */
+export async function sealDocument(path: string): Promise<ActionState> {
+  const parsed = evidencePathSchema.safeParse(path);
+  if (!parsed.success) return { error: 'invalidDocument' };
+  const result = await callDocuments({ action: 'seal', path: parsed.data });
+  return 'error' in result ? { error: result.error } : { done: true };
 }
 
 export type UploadTicket = { path: string; url: string } | { error: CredentialingError };
@@ -144,9 +170,55 @@ export async function decideReview(_prev: ActionState, form: FormData): Promise<
     p_official_source: d.decision === 'approve' ? d.source : null,
     p_expires_on: d.decision === 'approve' ? d.expiresOn : null,
     p_notes: d.notes || null,
+    p_confirmed: confirmedIds(form),
   });
   if (error) return { error: errorKey(error) };
   refreshQueue(form);
+  return { done: true };
+}
+
+/** Renewal of a registration: the same evidence rules as an application; roles never change. */
+export async function decideRenewal(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const credentialId = id.safeParse(form.get('credentialId'));
+  const decision = decisionSchema.safeParse({
+    decision: form.get('decision'),
+    source: form.get('source') ?? '',
+    expiresOn: form.get('expiresOn') ?? '',
+    notes: form.get('notes') ?? '',
+  });
+  const fileVersion = fileVersionSchema.safeParse(form.get('fileVersion'));
+  if (!fileVersion.success) return { error: 'staleFile' };
+  if (!credentialId.success || !decision.success) return { error: 'invalidDecision' };
+  const d = decision.data;
+  if (d.decision === 'request_info') return { error: 'invalidDecision' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('decide_credential_renewal', {
+    p_credential_id: credentialId.data,
+    p_decision: d.decision,
+    p_file_version: fileVersion.data,
+    p_official_source: d.decision === 'approve' ? d.source : null,
+    p_expires_on: d.decision === 'approve' ? d.expiresOn : null,
+    p_notes: d.notes || null,
+    p_confirmed: confirmedIds(form),
+  });
+  if (error) return { error: errorKey(error) };
+  refreshQueue(form);
+  return { done: true };
+}
+
+export async function submitRenewal(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const renewal = parseRenewal(form);
+  if (!renewal) return { error: 'invalidApplication' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('submit_credential_renewal', {
+    p_issuer: renewal.issuer,
+    p_number: renewal.number,
+    p_evidence_path: renewal.evidencePath,
+    p_issued_on: renewal.issuedOn,
+    p_expires_on: renewal.expiresOn,
+  });
+  if (error) return { error: errorKey(error) };
+  revalidatePath(`/${localeOf(form)}/apply`);
   return { done: true };
 }
 
@@ -178,24 +250,21 @@ export interface DocumentState {
   url?: string;
 }
 
-/** Reviewer: audits the access, then returns a link to the document that works for 5 minutes. */
+/** Reviewer: the Edge Function audits the access and returns a link to the sealed copy (5 minutes). */
 export async function openDocument(_prev: DocumentState, form: FormData): Promise<DocumentState> {
   const credentialId = id.safeParse(form.get('credentialId'));
   if (!credentialId.success) return { error: 'tryAgain' };
-  const supabase = await createSupabaseServerClient();
-  const { data: path, error } = await supabase
-    .schema('api')
-    .rpc('open_credential_document', { p_credential_id: credentialId.data });
-  if (error) return { error: errorKey(error) };
-  // Checked again before it goes into a URL that carries the reviewer's token.
-  if (!evidencePathSchema.safeParse(path).success) return { error: 'documentMissing' };
-  const signed = await supabase.storage
-    .from(DOCUMENTS_BUCKET)
-    .createSignedUrl(path as string, DOCUMENT_URL_SECONDS, { download: true });
-  return signed.data ? { url: signed.data.signedUrl } : { error: 'tryAgain' };
+  const result = await callDocuments({ action: 'open', credentialId: credentialId.data });
+  if ('error' in result) return { error: result.error };
+  const answer = z
+    .object({ signedPath: z.string().startsWith(SEALED_PATH_PREFIX) })
+    .safeParse(result.data);
+  if (!answer.success) return { error: 'tryAgain' };
+  return { url: new URL(answer.data.signedPath, supabaseEnv().url).toString() };
 }
 
-export async function addStaffRole(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** Invites an active practitioner: nothing is granted until they accept. */
+export async function inviteStaff(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z
     .object({ practitionerId: id, organizationId: id, role: z.enum(STAFF_ROLES) })
     .safeParse({
@@ -205,13 +274,42 @@ export async function addStaffRole(_prev: ActionState, form: FormData): Promise<
     });
   if (!parsed.success) return { error: 'tryAgain' };
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.schema('api').rpc('add_staff_role', {
+  const { error } = await supabase.schema('api').rpc('invite_staff', {
     p_practitioner_id: parsed.data.practitionerId,
     p_organization_id: parsed.data.organizationId,
     p_role_code: parsed.data.role,
   });
   if (error) return { error: errorKey(error) };
   revalidatePath(`/${localeOf(form)}/facility/staff`);
+  return { done: true };
+}
+
+/** Answers a request addressed to me: a facility confirms an applicant, a practitioner accepts an invitation. */
+export async function respondAffiliation(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z
+    .object({
+      affiliationId: id,
+      answer: z.enum(['accept', 'decline']),
+      reason: z.string().trim().max(500),
+    })
+    .safeParse({
+      affiliationId: form.get('affiliationId'),
+      answer: form.get('answer'),
+      reason: form.get('reason') ?? '',
+    });
+  if (!parsed.success) return { error: 'tryAgain' };
+  const { affiliationId, answer, reason } = parsed.data;
+  if (answer === 'decline' && reason.length < 3) return { error: 'reasonRequired' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('respond_affiliation', {
+    p_affiliation_id: affiliationId,
+    p_accept: answer === 'accept',
+    p_reason: reason || null,
+  });
+  if (error) return { error: errorKey(error) };
+  const locale = localeOf(form);
+  revalidatePath(`/${locale}/facility/staff`);
+  revalidatePath(`/${locale}/apply`);
   return { done: true };
 }
 

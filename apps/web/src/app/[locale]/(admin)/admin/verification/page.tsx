@@ -2,7 +2,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 
 import { OpenDocument } from '@/components/credentialing/parts';
-import { ReviewActions } from '@/components/credentialing/ReviewForms';
+import { RenewalActions, ReviewActions } from '@/components/credentialing/ReviewForms';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
@@ -38,7 +38,9 @@ interface CredentialRow {
   issued_on: string | null;
   expires_on: string | null;
   evidence_object_path: string | null;
-  verification_status: 'submitted' | 'under_review' | 'verified' | 'rejected' | 'expired';
+  verification_status:
+    'submitted' | 'under_review' | 'verified' | 'rejected' | 'expired' | 'superseded';
+  supersedes_id: string | null;
 }
 
 interface ReviewRow {
@@ -64,9 +66,43 @@ async function Queue() {
     .limit(500);
   if (error) throw new Error('could not read the verification queue');
   const rows = data as PractitionerRow[];
+  const pending = await supabase
+    .schema('provider')
+    .from('credential')
+    .select('id, practitioner_id, practitioner:practitioner_id(display_name)')
+    .not('supersedes_id', 'is', null)
+    .eq('verification_status', 'under_review')
+    .order('created_at')
+    .limit(500);
+  if (pending.error) throw new Error('could not read the renewals');
+  const renewals = pending.data as unknown as {
+    id: string;
+    practitioner_id: string;
+    practitioner: { display_name: string } | null;
+  }[];
+  const renewalList =
+    renewals.length === 0 ? null : (
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold">{t('renewal.queue')}</h2>
+        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+          {renewals.map((r) => (
+            <li key={r.id}>
+              <Link
+                href={`/admin/verification?id=${r.practitioner_id}`}
+                prefetch={false}
+                className="flex min-h-12 items-center p-4 font-medium hover:bg-surface-muted"
+              >
+                {r.practitioner?.display_name ?? t('review.notGiven')}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  if (rows.length === 0 && renewalList) return renewalList;
   if (rows.length === 0) return <p className="text-ink-600">{t('queue.empty')}</p>;
 
-  return QUEUE_STATUSES.map((status) => {
+  const lists = QUEUE_STATUSES.map((status) => {
     const inStatus = rows.filter((r) => r.status === status);
     if (inStatus.length === 0) return null;
     return (
@@ -94,6 +130,12 @@ async function Queue() {
       </div>
     );
   });
+  return (
+    <>
+      {renewalList}
+      {lists}
+    </>
+  );
 }
 
 async function Review({ practitionerId }: { practitionerId: string }) {
@@ -106,7 +148,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
   const identity = await supabase
     .schema('api')
     .rpc('get_applicant_identity', { p_practitioner_id: practitionerId });
-  const [practitioner, credentials, reviews] = await Promise.all([
+  const [practitioner, credentials, reviews, affiliation] = await Promise.all([
     provider
       .from('practitioner')
       .select('id, display_name, status, specialty_code, created_at')
@@ -115,7 +157,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
     provider
       .from('credential')
       .select(
-        'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status',
+        'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status, supersedes_id',
       )
       .eq('practitioner_id', practitionerId)
       .order('kind', { ascending: false }),
@@ -126,14 +168,35 @@ async function Review({ practitionerId }: { practitionerId: string }) {
       )
       .eq('practitioner_id', practitionerId)
       .order('decided_at', { ascending: false }),
+    provider
+      .from('affiliation')
+      .select('status')
+      .eq('practitioner_id', practitionerId)
+      .eq('initiated_by', 'practitioner')
+      .maybeSingle(),
   ]);
   // A decision must never be taken on a partly loaded file.
-  if (practitioner.error || identity.error || credentials.error || reviews.error) {
+  if (
+    practitioner.error ||
+    identity.error ||
+    credentials.error ||
+    reviews.error ||
+    affiliation.error
+  ) {
     throw new Error('could not read the application');
   }
   const row = practitioner.data as PractitionerRow | null;
   const person = (identity.data as ApplicantRow[])[0];
   if (!row || !person) return <p>{t('queue.notFound')}</p>;
+  const confirmation =
+    (affiliation.data as { status: 'pending' | 'accepted' | 'declined' } | null)?.status ??
+    'pending';
+  const credentialLabel = (c: CredentialRow) =>
+    [t(`kinds.${c.kind}`), c.issuer, c.number].filter(Boolean).join(' · ');
+  const underReview = (credentials.data as CredentialRow[]).filter(
+    (c) => c.verification_status === 'under_review',
+  );
+  const renewal = underReview.find((c) => c.supersedes_id);
   const specialty = SPECIALTIES.find((x) => x === row.specialty_code);
   const day = (value: string | null) =>
     value
@@ -164,7 +227,9 @@ async function Review({ practitionerId }: { practitionerId: string }) {
           })}
         </p>
         <p className="text-ink-600">
-          {person.facility_listed ? t('review.facilityUnconfirmed') : t('review.facilityUnlisted')}
+          {person.facility_listed
+            ? t(`review.confirmation.${confirmation}`)
+            : t('review.facilityUnlisted')}
         </p>
         <p className="font-medium">{t(`status.${row.status}`)}</p>
         {person.message ? <p>{t('review.lastMessage', { message: person.message })}</p> : null}
@@ -201,12 +266,22 @@ async function Review({ practitionerId }: { practitionerId: string }) {
 
       <div className="space-y-3">
         <h3 className="text-lg font-semibold">{t('review.title')}</h3>
-        <ReviewActions
-          key={person.file_version}
-          practitionerId={row.id}
-          status={row.status}
-          fileVersion={person.file_version}
-        />
+        {renewal && row.status === 'active' ? (
+          <RenewalActions
+            key={`renewal-${person.file_version}`}
+            credentialId={renewal.id}
+            fileVersion={person.file_version}
+            label={credentialLabel(renewal)}
+          />
+        ) : (
+          <ReviewActions
+            key={person.file_version}
+            documents={underReview.map((c) => ({ id: c.id, label: credentialLabel(c) }))}
+            practitionerId={row.id}
+            status={row.status}
+            fileVersion={person.file_version}
+          />
+        )}
       </div>
 
       <div className="space-y-3">

@@ -2,11 +2,15 @@ import { getTranslations } from 'next-intl/server';
 
 import { Field } from '@/components/auth/FormParts';
 import { buttonClass } from '@/components/credentialing/buttonClass';
-import { AddStaffForm, EndStaffForm } from '@/components/credentialing/ReviewForms';
+import {
+  AddStaffForm,
+  AffiliationForm,
+  EndStaffForm,
+} from '@/components/credentialing/ReviewForms';
 import { redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
-import { likePattern, STAFF_ROLES } from '@/lib/credentialing/rules';
+import { likePattern, SPECIALTIES, STAFF_ROLES } from '@/lib/credentialing/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 type Props = LocaleParams & { searchParams: Promise<{ q?: string | string[] }> };
@@ -20,8 +24,17 @@ interface RoleRow {
   practitioner: { display_name: string } | null;
 }
 
+interface RequestRow {
+  id: string;
+  organization_id: string;
+  family_name: string;
+  given_names: string;
+  specialty_code: string | null;
+}
+
 /**
- * Staff list of my facilities (facility admins only). They can add an ACTIVE practitioner or end a role; there is
+ * Staff list of my facilities (facility admins only). They confirm applicants who say they work there, invite
+ * ACTIVE practitioners (who must accept) and end roles; there is
  * no way to verify credentials from here (BRS 7.1).
  */
 export default async function StaffPage({ params, searchParams }: Props) {
@@ -65,8 +78,15 @@ export default async function StaffPage({ params, searchParams }: Props) {
   if (organizations.error || staff.error || found?.error) {
     throw new Error('could not read the staff list');
   }
+  const waiting = await supabase.schema('api').rpc('facility_confirmation_requests');
+  if (waiting.error) throw new Error('could not read the confirmation requests');
+  const requests = waiting.data as RequestRow[];
   const rows = staff.data as unknown as RoleRow[];
   const results = (found?.data ?? []) as { id: string; display_name: string }[];
+  const specialtyLabel = (code: string | null) => {
+    const known = SPECIALTIES.find((x) => x === code);
+    return known ? t(`specialties.${known}`) : t('review.notGiven');
+  };
   const roleLabel = (code: string) => {
     const known = STAFF_ROLES.find((r) => r === code);
     return known ? t(`roles.${known}`) : code;
@@ -103,6 +123,20 @@ export default async function StaffPage({ params, searchParams }: Props) {
         return (
           <div key={org.id} className="space-y-4">
             <h2 className="text-lg font-semibold">{org.name}</h2>
+            {requests
+              .filter((x) => x.organization_id === org.id)
+              .map((x) => (
+                <div key={x.id} className="space-y-3 rounded-2xl border border-amber-300 p-4">
+                  <p className="font-medium">
+                    {t('affiliation.request', {
+                      name: `${x.family_name} ${x.given_names}`,
+                      specialty: specialtyLabel(x.specialty_code),
+                    })}
+                  </p>
+                  <p className="text-sm text-ink-600">{t('affiliation.requestHint')}</p>
+                  <AffiliationForm affiliationId={x.id} />
+                </div>
+              ))}
             {results.map((p) => (
               <div key={p.id} className="space-y-3 rounded-2xl bg-surface-muted p-4">
                 <p className="font-medium">{p.display_name}</p>

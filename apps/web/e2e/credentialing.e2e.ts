@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
-import { DOCUMENT_URL_SECONDS, DOCUMENTS_BUCKET } from '../src/lib/credentialing/rules';
+import {
+  DOCUMENTS_BUCKET,
+  DOCUMENTS_FUNCTION,
+  SEALED_PATH_PREFIX,
+} from '../src/lib/credentialing/rules';
 
 // Step 2.3 acceptance tests. LOCAL stack only: synthetic accounts and their public password from supabase/seed.sql.
 const fr = JSON.parse(
@@ -20,6 +24,7 @@ const LOCAL_PASSWORD = 'JoRapha-Local-Only-2026!';
 const APPLICANT = 'test.applicant.001@jorapha.test';
 const APPLICANT_2 = 'test.applicant.002@jorapha.test';
 const REVIEWER = 'test.admin.001@jorapha.test';
+const FACILITY_ADMIN = 'test.facility.001@jorapha.test';
 const FACILITY = 'Test Health Centre 001 (synthetic)';
 const PDF = {
   name: 'synthetic.pdf',
@@ -119,20 +124,30 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await reviewer.getByRole('link', { name: /Dr Test Applicant 001/ }).click();
   await expect(reviewer.getByRole('heading', { name: 'Applicant Test 001' })).toBeVisible();
 
-  // The document opens through a link that lasts exactly 5 minutes.
-  await reviewer.getByRole('button', { name: c.document!.getLink! }).first().click();
-  const href = await reviewer
-    .getByRole('link', { name: c.document!.open! })
-    .first()
-    .getAttribute('href');
-  expect(lifetime(href ?? '')).toBe(300);
-  expect((await reviewer.request.get(href ?? '')).status()).toBe(200);
-
   await reviewer.getByRole('button', { name: c.review!.start! }).click();
+  await expect(reviewer.getByLabel(c.review!.decision!)).toBeVisible();
+
+  // Every document opens through a link to the sealed copy that lasts exactly 5 minutes.
+  const buttons = reviewer.getByRole('button', { name: c.document!.getLink! });
+  const links = reviewer.getByRole('link', { name: c.document!.open! });
+  await expect(buttons).toHaveCount(2);
+  await buttons.nth(0).click();
+  await expect(links).toHaveCount(1);
+  const href = (await links.first().getAttribute('href')) ?? '';
+  expect(new URL(href).pathname.startsWith(SEALED_PATH_PREFIX)).toBe(true);
+  expect(lifetime(href)).toBe(300);
+  expect((await reviewer.request.get(href)).status()).toBe(200);
+
   await reviewer.getByLabel(c.review!.decision!).selectOption('approve');
+  for (const box of await reviewer.getByRole('checkbox').all()) await box.check();
   await reviewer.getByLabel(c.review!.source!).fill('Test register (synthetic)');
   const expiry = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
   await reviewer.getByLabel(c.review!.expiresOn!).fill(expiry);
+  await reviewer.getByRole('button', { name: c.review!.record! }).click();
+  // One document was confirmed but never opened.
+  await expect(reviewer.getByText(c.errors!.documentNotOpened!)).toBeVisible();
+  await buttons.nth(1).click();
+  await expect(links).toHaveCount(2);
   await reviewer.getByRole('button', { name: c.review!.record! }).click();
 
   // Verified is not active: the doctor still cannot practise.
@@ -142,12 +157,21 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
 
   await reviewer.getByLabel(c.fields!.role!).selectOption('doctor');
   await reviewer.getByRole('button', { name: c.review!.activate! }).click();
+  await expect(reviewer.getByText(c.errors!.facilityNotConfirmed!)).toBeVisible();
+
+  // The facility confirms that the doctor works there; only then can the reviewer activate.
+  const facility = await staffSession(browser, FACILITY_ADMIN, '/fr/facility/staff');
+  await facility.getByLabel(c.affiliation!.answer!).selectOption('accept');
+  await facility.getByRole('button', { name: c.affiliation!.submit! }).click();
+  await expect(facility.getByLabel(c.affiliation!.answer!)).toHaveCount(0);
+
+  await reviewer.getByRole('button', { name: c.review!.activate! }).click();
   await expect(reviewer.getByText(c.status!.active!, { exact: true })).toBeVisible();
   await doctor.reload();
   await expect(doctor.getByText(c.status!.active!, { exact: true })).toBeVisible();
 });
 
-test('a document link stops working after it expires', async () => {
+test('uploads are checked and sealed, and a document link stops working after it expires', async () => {
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
@@ -157,12 +181,16 @@ test('a document link stops working after it expires', async () => {
     email: APPLICANT_2,
     password: LOCAL_PASSWORD,
   });
-  const path = `${signIn.user?.id}/${crypto.randomUUID()}.pdf`;
+  const newPath = () => `${signIn.user?.id}/${crypto.randomUUID()}.pdf`;
   const bucket = supabase.storage.from(DOCUMENTS_BUCKET);
-  const upload = () => bucket.upload(path, PDF.buffer, { contentType: PDF.mimeType });
+  const sealedBucket = supabase.storage.from('credential-evidence');
+  const seal = (path: string) =>
+    supabase.functions.invoke(DOCUMENTS_FUNCTION, { body: { action: 'seal', path } });
+  const upload = (path: string, body: Buffer) =>
+    bucket.upload(path, body, { contentType: PDF.mimeType });
 
-  expect((await upload()).error, 'uploading without MFA is refused').not.toBeNull();
-
+  const path = newPath();
+  expect((await upload(path, PDF.buffer)).error, 'uploading needs MFA').not.toBeNull();
   const { data: factor } = await supabase.auth.mfa.enroll({ factorType: 'totp' });
   if (!factor) throw new Error('MFA enrolment failed');
   const verified = await supabase.auth.mfa.challengeAndVerify({
@@ -170,49 +198,38 @@ test('a document link stops working after it expires', async () => {
     code: totp(factor.totp.secret),
   });
   expect(verified.error).toBeNull();
-  expect((await upload()).error).toBeNull();
+  expect((await upload(path, PDF.buffer)).error).toBeNull();
 
-  // Swap attack: a ticket asked for with upsert must not let a file be replaced unnoticed after submission.
-  const target = `${signIn.user?.id}/${crypto.randomUUID()}.pdf`;
-  const ticket = await bucket.createSignedUploadUrl(target, { upsert: true });
-  const token = ticket.data?.token ?? '';
-  const send = (body: string) =>
-    bucket.uploadToSignedUrl(target, token, Buffer.from(body), {
-      contentType: PDF.mimeType,
-      upsert: true,
-    });
-  if (!ticket.error && !(await send('%PDF-1.4 first')).error) {
-    const submitted = await supabase.schema('api').rpc('submit_practitioner_application', {
-      p_family_name: 'Applicant',
-      p_given_names: 'Test 002',
-      p_display_name: 'Dr Test Applicant 002',
-      p_phone: null,
-      p_specialty_code: 'general_practice',
-      p_organization_id: '00000000-0000-4000-8000-0000000000a1',
-      p_credentials: [
-        { kind: 'registration', issuer: 'Test Council', number: 'T-2', evidence_path: target },
-      ],
-    });
-    expect(submitted.error).toBeNull();
-    const before = await bucket.info(target);
-    const replaced = !(await send('%PDF-1.4 second')).error;
-    const after = await bucket.info(target);
-    // Either Storage refuses the replacement, or the version recorded at submission no longer matches.
-    if (replaced) {
-      expect([after.data?.version, after.data?.etag]).not.toEqual([
-        before.data?.version,
-        before.data?.etag,
-      ]);
-    }
-  }
-
-  // Same Storage call as the app, with a short life so the test can wait for the link to expire.
+  // Storage refuses a link once its time is up (the app's own links are checked at 300 s in the journey above).
   const short = await bucket.createSignedUrl(path, 3);
   const url = short.data?.signedUrl ?? '';
   expect((await fetch(url)).status).toBe(200);
   await expect.poll(async () => (await fetch(url)).ok, { timeout: 15_000 }).toBe(false);
+  const fresh = await bucket.createSignedUrl(path, 60);
+  expect((await fetch(fresh.data?.signedUrl ?? '')).status, 'the file itself is still there').toBe(
+    200,
+  );
 
-  // The same file is still readable through a new link, so it was the link that expired.
-  const fresh = await bucket.createSignedUrl(path, DOCUMENT_URL_SECONDS);
-  expect((await fetch(fresh.data?.signedUrl ?? '')).status).toBe(200);
+  // Content decides: HTML named .pdf and declared as a PDF is refused.
+  const fake = newPath();
+  expect((await upload(fake, Buffer.from('<html>not a pdf</html>'))).error).toBeNull();
+  expect((await seal(fake)).error).not.toBeNull();
+  // Nobody seals someone else's path.
+  expect((await seal(`${crypto.randomUUID()}/${crypto.randomUUID()}.pdf`)).error).not.toBeNull();
+
+  expect((await seal(path)).error).toBeNull();
+  const evidence = () =>
+    supabase.schema('provider').from('evidence_file').select('sha256').eq('path', path).single();
+  const before = (await evidence()).data?.sha256;
+  expect(before).toMatch(/^[0-9a-f]{64}$/);
+
+  // Swap attempt: a new upload under the same name, sealed again, never changes the sealed version.
+  await upload(path, Buffer.from('%PDF-1.4 another document'));
+  await seal(path);
+  expect((await evidence()).data?.sha256).toBe(before);
+
+  // The applicant can neither read nor write the sealed bucket.
+  expect((await sealedBucket.download(path)).error).not.toBeNull();
+  expect((await sealedBucket.createSignedUrl(path, 60)).error).not.toBeNull();
+  expect((await sealedBucket.upload(newPath(), PDF.buffer)).error).not.toBeNull();
 });

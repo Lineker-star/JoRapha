@@ -14,7 +14,12 @@ import {
 } from 'react';
 
 import { FormMessage } from '@/components/auth/FormParts';
-import { type ActionState, openDocument, requestDocumentUpload } from '@/lib/credentialing/actions';
+import {
+  type ActionState,
+  openDocument,
+  requestDocumentUpload,
+  sealDocument,
+} from '@/lib/credentialing/actions';
 import {
   type CredentialingError,
   DOCUMENT_EXTENSIONS,
@@ -114,7 +119,7 @@ type UploadState =
 
 /**
  * Document field: uploads straight to the private bucket with a one-time URL, then keeps only the stored path.
- * It says "uploaded" only after Storage has confirmed. `onBusyChange` lets the form wait for the upload.
+ * It says "uploaded" only once the document is checked and sealed. `onBusyChange` lets the form wait for the upload.
  */
 export function DocumentField({
   name,
@@ -150,10 +155,12 @@ export function DocumentField({
         headers: { 'content-type': file.type, 'x-upsert': 'false' },
         body: file,
       });
+      if (!response.ok) return update({ step: 'failed', error: 'uploadFailed' });
+      const sealed = await sealDocument(ticket.path);
       update(
-        response.ok
+        sealed.done
           ? { step: 'uploaded', path: ticket.path }
-          : { step: 'failed', error: 'uploadFailed' },
+          : { step: 'failed', error: sealed.error ?? 'uploadFailed' },
       );
     } catch {
       update({ step: 'failed', error: 'uploadFailed' });

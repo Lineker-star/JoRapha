@@ -228,7 +228,8 @@
       "next": "Continuer",
       "back": "Retour",
       "submit": "Envoyer ma candidature",
-      "submitHint": "Vérifiez vos réponses : elles ne sont plus modifiables après l’envoi. L’équipe de vérification peut vous demander un autre document."
+      "submitHint": "Vérifiez vos réponses : elles ne sont plus modifiables après l’envoi. L’équipe de vérification peut vous demander un autre document.",
+      "facilityHint": "Cette structure verra votre nom légal et votre spécialité, et devra confirmer que vous y exercez."
     },
     "fields": {
       "familyName": "Nom de famille",
@@ -276,7 +277,8 @@
       "under_review": "En cours de vérification",
       "verified": "Vérifié",
       "rejected": "Refusé",
-      "expired": "Expiré"
+      "expired": "Expiré",
+      "superseded": "Remplacé par un renouvellement"
     },
     "status": {
       "applied": "Candidature reçue",
@@ -300,13 +302,13 @@
     },
     "document": {
       "hint": "PDF, JPEG ou PNG, 10 Mo maximum.",
-      "uploading": "Envoi du document…",
-      "uploaded": "Document envoyé.",
+      "uploading": "Envoi et vérification du document…",
+      "uploaded": "Document envoyé et vérifié.",
       "required": "Attendez la confirmation de l’envoi de chaque document avant de continuer.",
       "none": "Aucun document joint.",
       "getLink": "Obtenir le lien du document",
       "open": "Télécharger le document (lien valable 5 minutes)",
-      "linkHint": "Chaque lien créé ici expire après 5 minutes et sa création est enregistrée. Ne partagez pas les liens.",
+      "linkHint": "Chaque lien expire après 5 minutes et chaque ouverture est enregistrée. Ne partagez pas les liens.",
       "linkExpired": "Ce lien a expiré. Demandez-en un nouveau."
     },
     "respond": {
@@ -359,18 +361,23 @@
       "expiryValue": "Expire le : {date}",
       "specialty": "Spécialité : {specialty}",
       "facility": "Structure demandée : {name} ({kind})",
-      "facilityUnconfirmed": "Choisie par le candidat. La structure ne l’a pas confirmée.",
       "facilityUnlisted": "Cette structure n’est plus active et vérifiée : l’activation sera refusée.",
-      "lastMessage": "Dernier message du dossier : {message}"
+      "lastMessage": "Dernier message du dossier : {message}",
+      "confirmTitle": "Pour chaque document, confirmez l’avoir ouvert et comparé à la source officielle",
+      "confirmation": {
+        "pending": "La structure n’a pas encore répondu : l’activation est impossible.",
+        "accepted": "La structure a confirmé.",
+        "declined": "La structure n’a pas confirmé : l’activation est impossible."
+      }
     },
     "staff": {
       "title": "Personnel de la structure",
-      "intro": "Ajoutez ou retirez des cliniciens déjà vérifiés et actifs. Seule l’équipe JoRapha vérifie les justificatifs.",
+      "intro": "Confirmez les candidats qui travaillent ici et invitez des cliniciens actifs. Une invitation ne donne aucun accès avant d’être acceptée. Seule l’équipe JoRapha vérifie les justificatifs.",
       "search": "Rechercher un clinicien actif",
       "searchHint": "Au moins 2 lettres du nom",
       "searchSubmit": "Rechercher",
       "noResult": "Aucun clinicien actif trouvé.",
-      "add": "Ajouter au personnel",
+      "add": "Envoyer une invitation",
       "end": "Mettre fin à cette fonction",
       "reason": "Motif du retrait",
       "empty": "Aucun membre du personnel.",
@@ -387,7 +394,9 @@
         "credential_expiring": "Une inscription professionnelle ou un justificatif expire le {date}.",
         "credential_expired": "Une inscription professionnelle a expiré : aucun soin n’est autorisé depuis le {date}.",
         "verification_decision": "Votre dossier a été mis à jour le {date}.",
-        "practitioner_activated": "Votre compte de clinicien a été activé le {date}."
+        "practitioner_activated": "Votre compte de clinicien a été activé le {date}.",
+        "affiliation_requested": "Une demande ou une invitation du {date} attend votre réponse.",
+        "affiliation_decided": "Une demande ou une invitation a reçu une réponse le {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page."
     },
@@ -409,12 +418,35 @@
       "documentChanged": "Un document a été remplacé après son envoi. Ne l’approuvez pas. Demandez un nouveau document ou refusez le dossier.",
       "documentMissing": "Un document est manquant. Il doit être envoyé avant de continuer.",
       "identityMismatch": "Ce nom est différent de celui de votre compte. Utilisez le nom de votre compte ou contactez l’assistance pour le corriger.",
-      "roleExists": "Ce clinicien a déjà cette fonction dans la structure."
+      "roleExists": "Ce clinicien a déjà cette fonction ou une invitation en attente dans cette structure.",
+      "documentsNotConfirmed": "Confirmez chaque document avant d’approuver.",
+      "documentNotOpened": "Ouvrez la version actuelle de chaque document avant d’approuver.",
+      "facilityNotConfirmed": "La structure n’a pas confirmé ce clinicien. Rien n’a été enregistré.",
+      "newDocumentRequired": "Envoyez une nouvelle attestation : ce document a déjà été utilisé.",
+      "renewalExists": "Un renouvellement est déjà en cours de vérification.",
+      "scannerNotConfigured": "L’envoi de documents n’est pas encore disponible, car l’analyse antivirus n’est pas configurée."
     },
     "facilityKinds": {
       "hospital": "hôpital",
       "health_centre": "centre de santé",
       "clinic": "clinique"
+    },
+    "affiliation": {
+      "request": "{name} ({specialty}) indique travailler ici.",
+      "requestHint": "Confirmez seulement si vous connaissez cette personne et qu’elle travaille ici. Votre réponse est définitive. Elle ne vérifie pas ses justificatifs.",
+      "invitation": "{facility} vous invite à rejoindre son personnel. Fonction : {role}.",
+      "answer": "Votre réponse",
+      "accept": "Oui, confirmer",
+      "decline": "Non, refuser",
+      "reason": "Motif du refus",
+      "submit": "Envoyer la réponse"
+    },
+    "renewal": {
+      "title": "Renouveler mon inscription",
+      "hint": "Envoyez votre nouvelle attestation avant l’expiration de l’actuelle, qui reste valable jusqu’à sa date d’expiration. Après cette date, le renouvellement en ligne n’est plus possible. Vos fonctions ne changent pas.",
+      "submit": "Envoyer le renouvellement",
+      "pending": "Votre renouvellement est en cours de vérification. Votre inscription actuelle reste valable jusqu’à sa date d’expiration.",
+      "queue": "Renouvellements à vérifier"
     }
   }
 }

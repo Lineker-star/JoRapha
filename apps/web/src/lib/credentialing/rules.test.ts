@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  confirmedIds,
   credentialsPayload,
   decisionSchema,
   DOCUMENT_URL_SECONDS,
@@ -10,6 +11,7 @@ import {
   likePattern,
   MAX_DOCUMENT_BYTES,
   parseApplication,
+  parseRenewal,
   uploadRequestSchema,
 } from './rules';
 
@@ -135,6 +137,24 @@ describe('review decisions', () => {
     expect(ok({ decision: 'reject', notes: ' ' })).toBe(false);
     expect(ok({ decision: 'request_info', notes: '' })).toBe(false);
     expect(ok({ decision: 'activate', notes: 'anything' })).toBe(false);
+  });
+});
+
+describe('renewal and confirmations', () => {
+  it('reads a renewal and needs its document', () => {
+    const renewal = new FormData();
+    renewal.set('renewal.issuer', 'Test Council');
+    renewal.set('renewal.number', 'TC-0001');
+    expect(parseRenewal(renewal)).toBeNull();
+    renewal.set('renewal.evidencePath', `${USER}/aaaaaaaa-0000-4000-8000-000000000003.pdf`);
+    expect(parseRenewal(renewal)?.number).toBe('TC-0001');
+  });
+
+  it('keeps only valid confirmed ids', () => {
+    const data = new FormData();
+    data.append('confirmed', USER);
+    data.append('confirmed', 'not-an-id');
+    expect(confirmedIds(data)).toEqual([USER]);
   });
 });
 

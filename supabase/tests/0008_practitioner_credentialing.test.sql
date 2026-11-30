@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(129);
+select plan(150);
 
 -- ── Fixtures (as postgres, no JWT) ──────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '', true);
@@ -88,7 +88,7 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select count(*)::int from storage.objects where bucket_id = 'credential-documents'
-  and name = '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000001.pdf'), 1, 'a reviewer (MFA) reads applicants'' documents');
+  and name = '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000001.pdf'), 0, 'a reviewer has no direct Storage access');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
@@ -113,6 +113,10 @@ select is((select count(*)::int from storage.objects where bucket_id = 'credenti
   'a suspended account reads no document');
 reset role;
 update identity.user_account set status = 'active' where id = '00000000-0000-4000-8000-d00000000001';
+
+-- What the Edge Function records once it has checked and copied the files.
+select api.record_sealed_evidence('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000001.pdf', repeat('a', 64), 100, 'application/pdf', 'skipped_local');
+select api.record_sealed_evidence('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000002.png', repeat('b', 64), 100, 'image/png', 'skipped_local');
 
 -- ── Application ─────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000001","role":"authenticated","aal":"aal1"}', true);
@@ -230,6 +234,10 @@ select throws_ok($$select api.respond_to_info_request(
   (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'),
   '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf', 'not uploaded')$$, '22023', 'DOCUMENT_MISSING', 'an answer needs an uploaded document');
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('credential-documents', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf')$$, 'uploads reopen while information is requested');
+reset role;
+select api.record_sealed_evidence('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf', repeat('c', 64), 100, 'application/pdf', 'skipped_local');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select lives_ok($$select api.respond_to_info_request(
   (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner')
      and kind = 'registration'),
@@ -250,19 +258,41 @@ reset role;
 update storage.objects set version = 'replaced' where name = '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.open_credential_document((select id from provider.credential
-  where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'))$$,
-  '22023', 'DOCUMENT_CHANGED', 'a document replaced after submission is not opened');
+select is(api.open_credential_document((select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration')), '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf',
+  'replacing the uploaded file changes nothing: the sealed copy is what counts');
 select throws_ok($$select api.decide_credential_review((select id from tap_ids where name = 'practitioner'),
   'approve', (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'ONMC register', current_date + 365, null)$$,
-  '22023', 'DOCUMENT_CHANGED', 'nor approved, even with a fresh page');
+  '22023', 'DOCUMENTS_NOT_CONFIRMED', 'approval needs every document confirmed');
+select throws_ok($$select api.decide_credential_review((select id from tap_ids where name = 'practitioner'),
+  'approve', (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'ONMC register', current_date + 365, null, array[(select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration')])$$,
+  '22023', 'DOCUMENTS_NOT_CONFIRMED', 'confirming only some documents is not enough');
+select throws_ok($$select api.decide_credential_review((select id from tap_ids where name = 'practitioner'),
+  'approve', (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'ONMC register', current_date + 365, null, array[(select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'), (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'qualification')])$$,
+  '22023', 'DOCUMENT_NOT_OPENED', 'a document that was confirmed but never opened blocks approval');
+select is((select status from provider.practitioner where id = (select id from tap_ids where name = 'practitioner')), 'under_review',
+  'a refused approval changes nothing');
 reset role;
-update storage.objects set version = null where name = '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf';
+select throws_ok($$update provider.evidence_file set sha256 = repeat('f', 64) where path = '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf'$$,
+  '42501', null, 'a sealed version is append-only');
+-- Another admin's view does not count for this reviewer.
+select api.record_document_view('00000000-0000-4000-8000-d00000000008', (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'), '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf');
+select api.record_document_view('00000000-0000-4000-8000-d00000000002', (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'qualification'), '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000002.png');
+select throws_ok($$select api.record_document_view('00000000-0000-4000-8000-d00000000002', (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'), '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000001.pdf')$$,
+  '22023', 'DOCUMENT_CHANGED', 'opening the replaced document does not count as opening the current one');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.decide_credential_review((select id from tap_ids where name = 'practitioner'),
+  'approve', (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'ONMC register', current_date + 365, null, array[(select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'), (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'qualification')])$$,
+  '22023', 'DOCUMENT_NOT_OPENED', 'someone else''s view does not count');
+reset role;
+select api.record_document_view('00000000-0000-4000-8000-d00000000002', (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'), '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf');
+select is((select count(*)::int from provider.evidence_submission where credential_id = (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration')), 2,
+  'both submitted versions stay in the history');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select lives_ok($$select api.decide_credential_review((select id from tap_ids where name = 'practitioner'),
-  'approve', (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'ONMC public register, checked by phone', current_date + 365, null)$$,
-  'the reviewer approves with the official source and an expiry');
+  'approve', (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'ONMC public register, checked by phone', current_date + 365, null, array[(select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'registration'), (select id from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner') and kind = 'qualification')])$$,
+  'the reviewer approves what they opened and confirmed');
 select is((select status from provider.practitioner where id = (select id from tap_ids where name = 'practitioner')),
   'verified', 'status is verified');
 select is((select count(*)::int from provider.credential
@@ -313,6 +343,43 @@ select throws_ok($$select api.activate_practitioner((select id from tap_ids wher
   '22023', 'STALE_FILE', 'activating from an outdated page is refused');
 select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'surgeon general')$$,
   '22023', null, 'an unknown role is refused');
+select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'doctor')$$,
+  '22023', 'FACILITY_NOT_CONFIRMED', 'no activation before the facility confirms');
+select is((select status from provider.practitioner where id = (select id from tap_ids where name = 'practitioner')), 'verified',
+  'a refused activation changes nothing');
+select throws_ok($$select api.respond_affiliation((select id from provider.affiliation
+  where practitioner_id = (select id from tap_ids where name = 'practitioner')), true)$$, '42501', null, 'a reviewer cannot confirm for the facility');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.respond_affiliation((select id from provider.affiliation
+  where practitioner_id = (select id from tap_ids where name = 'practitioner')), true)$$, '42501', null, 'an applicant cannot confirm their own request');
+reset role;
+insert into tap_ids select 'affiliation', id from provider.affiliation where practitioner_id = (select id from tap_ids where name = 'practitioner');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000006","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from api.facility_confirmation_requests()), 0,
+  'another facility does not see the request');
+select is((select count(*)::int from provider.affiliation), 0, 'nor its row');
+select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$,
+  '42501', null, 'nor can it answer');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$,
+  '42501', null, 'confirming needs MFA');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select family_name from api.facility_confirmation_requests()), 'Ndongo',
+  'the requested facility sees who asks');
+select lives_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$,
+  'and confirms');
+select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), false, 'no')$$,
+  '22023', null, 'an answer is final');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select lives_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'doctor')$$,
   'the reviewer activates the verified practitioner');
 reset role;
@@ -417,14 +484,25 @@ select throws_ok($$update provider.practitioner set status = 'active'
 -- ── Facility staff list ─────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select lives_ok($$select api.add_staff_role((select id from tap_ids where name = 'practitioner'),
-  '00000000-0000-4000-8000-e00000000001', 'consultant')$$,
-  'a facility admin adds an active practitioner to the staff list');
+insert into tap_ids select 'invitation', api.invite_staff((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'consultant');
+select is((select count(*)::int from provider.practitioner_role where practitioner_id = (select id from tap_ids where name = 'practitioner')
+  and role_code = 'consultant'), 0, 'an invitation alone gives no role');
+select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'invitation'), true)$$,
+  '42501', null, 'a facility cannot accept its own invitation');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select role_code from api.my_invitations()), 'consultant', 'the practitioner sees the invitation');
+select lives_ok($$select api.respond_affiliation((select id from tap_ids where name = 'invitation'), true)$$,
+  'and accepts it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select is((select count(*)::int from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner')), 0,
   'adding someone to the staff list does not open their credentials');
-select throws_ok($$select api.add_staff_role((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'consultant')$$, '22023', 'ROLE_EXISTS',
+select throws_ok($$select api.invite_staff((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'consultant')$$, '22023', 'ROLE_EXISTS',
   'the same role cannot be added twice');
-select throws_ok($$select api.add_staff_role((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'anything')$$, '22023', null,
+select throws_ok($$select api.invite_staff((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'anything')$$, '22023', null,
   'an unknown staff role is refused');
 select lives_ok($$select api.end_staff_role((select id from provider.practitioner_role
   where practitioner_id = (select id from tap_ids where name = 'practitioner') and role_code = 'consultant'), 'left the centre')$$,
@@ -432,13 +510,13 @@ select lives_ok($$select api.end_staff_role((select id from provider.practitione
 select throws_ok($$select api.end_staff_role((select id from provider.practitioner_role
   where practitioner_id = (select id from tap_ids where name = 'practitioner') and role_code = 'consultant'), 'again')$$, '22023', null,
   'ending a role twice is reported, not logged as done');
-select throws_ok($$select api.add_staff_role('00000000-0000-4000-8000-f20000000005',
+select throws_ok($$select api.invite_staff('00000000-0000-4000-8000-f20000000005',
   '00000000-0000-4000-8000-e00000000001', 'doctor')$$, '42501', 'PRACTITIONER_NOT_ACTIVE',
   'a facility admin cannot add an unverified applicant');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000006","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.add_staff_role((select id from tap_ids where name = 'practitioner'),
+select throws_ok($$select api.invite_staff((select id from tap_ids where name = 'practitioner'),
   '00000000-0000-4000-8000-e00000000001', 'doctor')$$, '42501', null,
   'an admin of another facility cannot change this staff list');
 select throws_ok($$select api.end_staff_role((select id from tap_ids where name = 'role'), 'not my facility')$$, '42501', null,
@@ -447,7 +525,7 @@ reset role;
 update provider.organization set status = 'suspended' where id = '00000000-0000-4000-8000-e00000000001';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.add_staff_role((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'nurse')$$, '42501', null,
+select throws_ok($$select api.invite_staff((select id from tap_ids where name = 'practitioner'), '00000000-0000-4000-8000-e00000000001', 'nurse')$$, '42501', null,
   'a suspended facility cannot add staff');
 reset role;
 update provider.organization set status = 'active' where id = '00000000-0000-4000-8000-e00000000001';
@@ -466,7 +544,8 @@ select is((select count(*)::int from notification.outbox where template_code = '
            and recipient_user_id = '00000000-0000-4000-8000-d00000000002'), 1,
   'and the platform admins');
 select is((select count(*)::int from notification.outbox
-           where entity_table not in ('provider.credential', 'provider.practitioner', 'provider.verification_review')), 0,
+           where entity_table not in ('provider.credential', 'provider.practitioner', 'provider.verification_review',
+             'provider.affiliation')), 0,
   'notices carry entity ids only');
 
 update provider.credential set expires_on = current_date - 1
