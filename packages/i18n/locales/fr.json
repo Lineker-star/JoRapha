@@ -215,7 +215,7 @@
       "history": "Décisions et messages",
       "applicationLabel": "Candidature",
       "validUntil": "Inscription valable jusqu’au {date}.",
-      "noWorkplace": "Votre inscription est valide, mais vous n’avez aucune fonction active dans une structure. Vous ne pouvez pas commencer de soins.",
+      "noWorkplace": "Votre inscription est valide, mais vous ne pouvez actuellement exercer dans aucune structure. Contactez votre structure ou l’équipe de vérification.",
       "activationBlocked": "Vos documents sont vérifiés, mais l’activation est impossible. Contactez l’équipe de vérification.",
       "facilityReason": "Motif : {reason}",
       "facilityAnswer": {
@@ -389,8 +389,9 @@
         "cancelled": "La demande à la structure a été annulée : l’activation est impossible."
       },
       "cannotActivate": "L’activation n’est possible qu’après la confirmation de la structure, qui doit rester active et vérifiée.",
-      "duplicateExact": "Même ordre et même numéro que {name} (statut enregistré : {status}). L’approbation est bloquée. Adressez ce dossier à la gouvernance clinique.",
-      "duplicateNumber": "Même numéro que {name} (statut enregistré : {status}), mais le nom de l’ordre est différent. Vérifiez qu’il ne s’agit pas de la même inscription."
+      "duplicateBlocks": "Même numéro d’inscription que {name} (statut enregistré : {status}). L’approbation est bloquée. Adressez ce dossier à la gouvernance clinique.",
+      "duplicateWarning": "Même numéro d’inscription que {name} (statut enregistré : {status}). Vérifiez ce dossier. Pour approuver, expliquez pourquoi ce n’est pas la même inscription ou pourquoi l’autre demande n’est pas valable.",
+      "matchReason": "Explication sur le numéro identique (visible uniquement par les vérificateurs)"
     },
     "staff": {
       "title": "Personnel de la structure",
@@ -420,7 +421,8 @@
         "affiliation_decided": "Une demande ou une invitation a changé d’état le {date}.",
         "role_ended": "Une structure a mis fin à l’une de vos fonctions le {date}.",
         "practitioner_suspended": "Vos droits cliniques ont été suspendus le {date}.",
-        "staff_activated": "Un clinicien confirmé par votre structure a été activé le {date}."
+        "staff_activated": "Un clinicien confirmé par votre structure a été activé le {date}.",
+        "affiliation_withdrawn": "Une structure a retiré une invitation ou sa confirmation le {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier",
@@ -452,10 +454,12 @@
       "renewalExists": "Un renouvellement est déjà en cours de vérification.",
       "scannerNotConfigured": "L’envoi de documents n’est pas encore disponible, car l’analyse antivirus n’est pas configurée.",
       "accessSuspended": "L’accès de cette personne à la structure est suspendu. Rien n’a été enregistré.",
-      "duplicateRegistration": "Cette inscription figure déjà dans un autre dossier. Adressez ce cas à la gouvernance clinique. Rien n’a été enregistré.",
+      "duplicateRegistration": "Ce numéro d’inscription correspond à un autre dossier qui bloque l’approbation. Adressez ce cas à la gouvernance clinique. Rien n’a été enregistré.",
       "invitationExpired": "Cette invitation n’est plus valable. Demandez-en une nouvelle à la structure.",
       "registrationMismatch": "Le renouvellement doit garder le même ordre et le même numéro. Contactez l’équipe de vérification s’ils ont changé.",
-      "uploadLimit": "Vous avez atteint le nombre maximal de documents. Contactez l’équipe de vérification."
+      "uploadLimit": "Vous avez atteint le nombre maximal de documents. Contactez l’équipe de vérification.",
+      "accountNotActive": "Le compte de cette personne n’est pas actif. Rien n’a été enregistré.",
+      "matchReasonRequired": "Donnez une explication d’au moins 10 caractères sur le numéro identique. Rien n’a été enregistré."
     },
     "facilityKinds": {
       "hospital": "hôpital",
@@ -483,6 +487,12 @@
         "cancelled": "Annulée",
         "withdrawn": "Retirée",
         "expired": "Expirée"
+      },
+      "reasonCodes": {
+        "invitation_expired": "L’invitation a expiré.",
+        "access_ended": "Annulée, car l’accès clinicien dans cette structure a pris fin ou a été suspendu.",
+        "role_ended": "Annulée, car la structure a mis fin à une fonction.",
+        "application_rejected": "Annulée, car la candidature a été refusée."
       }
     },
     "renewal": {

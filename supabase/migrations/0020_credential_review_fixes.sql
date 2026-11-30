@@ -5,10 +5,14 @@
 --    project needs a reviewed migration once a malware scanner is chosen. Every upload uses a server-reserved name,
 --    so tickets requested in advance or sealed in parallel cannot exceed the limit.
 -- 2. Ended access stays ended: ending any role, or ending/suspending a clinician membership, cancels open
---    invitations. Invitations expire after 30 days and can be withdrawn; accepting rechecks the inviter. A suspended
---    membership is never worked around. A facility can withdraw its confirmation until activation.
+--    invitations; ending the membership also ends the roles there. Invitations expire after 30 days and can be
+--    withdrawn; accepting rechecks the inviter. A suspended clinician membership cannot be ended, reactivated or
+--    replaced, by anyone, until clinical governance defines reinstatement. A facility can withdraw its confirmation
+--    until activation.
 -- 3. A renewal keeps the same council and registration number.
--- 4. A registration already used by someone else blocks approval.
+-- 4. A registration number used elsewhere blocks approval when the other claim is open or was ever verified (same
+--    council), or when its holder is suspended or expired (any council). Any other match, such as a refused claim,
+--    needs the reviewer's written explanation, so an impostor cannot block the real holder.
 -- 5. Own rows of evidence history and affiliations need MFA. Ended roles cannot be reopened.
 -- 6. Truthful screens: current workplaces, staff with live eligibility, sent invitations, unread notices.
 -- Tested by supabase/tests/0008, 0009 and 0010.
@@ -144,6 +148,30 @@ begin
 end;
 $$;
 
+-- Redefined (0019): only a name reserved for this user can be recorded as sealed.
+create or replace function api.record_sealed_evidence(
+  p_user_account_id uuid, p_path text, p_sha256 text, p_size_bytes integer, p_mime_type text, p_scan_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from provider.evidence_upload as u
+                 where u.path = p_path and u.user_account_id = p_user_account_id) then
+    raise exception 'DOCUMENT_MISSING' using errcode = '22023';
+  end if;
+  insert into provider.evidence_file (user_account_id, path, sha256, size_bytes, mime_type, scan_status, created_by)
+  values (p_user_account_id, p_path, p_sha256, p_size_bytes, p_mime_type, p_scan_status, p_user_account_id)
+  on conflict (path) do nothing;
+  if not exists (select 1 from provider.evidence_file as f
+                 where f.path = p_path and f.sha256 = p_sha256 and f.user_account_id = p_user_account_id) then
+    raise exception 'DOCUMENT_CHANGED' using errcode = '22023';
+  end if;
+end;
+$$;
+
 do $do$
 begin
   if to_regclass('storage.objects') is null then
@@ -206,6 +234,13 @@ grant select (id, practitioner_id, organization_id, location_id, role_code, spec
   permitted_service_categories, valid_from, valid_to, status, created_at, updated_at, row_version)
   on provider.practitioner_role to authenticated;
 
+-- The same for organizations, services and affiliations: no account ids.
+revoke select on provider.organization, provider.healthcare_service, provider.affiliation from authenticated;
+grant select (id, kind, name, part_of_id, licence_number, verification_status, verified_at, status, phone, email,
+  created_at, updated_at, row_version) on provider.organization to authenticated;
+grant select (id, organization_id, location_id, category, specialty_code, channels, price_xaf, price_source,
+  price_updated_at, status, created_at, updated_at, row_version) on provider.healthcare_service to authenticated;
+
 create or replace trigger c_status_transition before update on provider.practitioner_role
   for each row execute function private.guard_status_transition('status',
     'active>suspended', 'active>ended', 'suspended>ended');
@@ -213,6 +248,13 @@ create or replace trigger c_status_transition before update on provider.practiti
 -- ── 2. Invitations, confirmations and access ───────────────────────────────────────────────────────
 alter table provider.affiliation add column if not exists expires_at timestamptz not null
   default now() + interval '30 days';
+-- Why the system closed a request, translated by the app. "reason" holds only text typed by people.
+alter table provider.affiliation add column if not exists reason_code text check (reason_code in (
+  'invitation_expired', 'access_ended', 'role_ended', 'application_rejected'));
+select private.add_row_triggers('provider.affiliation',
+  array['status', 'reason', 'reason_code', 'decided_by', 'decided_at']);
+grant select (id, practitioner_id, organization_id, initiated_by, role_code, status, reason, reason_code,
+  expires_at, decided_at, created_at, updated_at, row_version) on provider.affiliation to authenticated;
 comment on column provider.affiliation.expires_at is
   'Invitations from a facility can be accepted until then. Not used for requests from applicants.';
 alter table provider.affiliation drop constraint if exists affiliation_status_check;
@@ -230,7 +272,7 @@ create or replace trigger c_status_transition before update on provider.affiliat
 alter table notification.outbox drop constraint if exists outbox_template_code_check;
 alter table notification.outbox add constraint outbox_template_code_check check (template_code in (
   'credential_expiring', 'credential_expired', 'verification_decision', 'practitioner_activated',
-  'affiliation_requested', 'affiliation_decided', 'role_ended', 'practitioner_suspended', 'staff_activated'));
+  'affiliation_requested', 'affiliation_decided', 'affiliation_withdrawn', 'role_ended', 'practitioner_suspended', 'staff_activated'));
 alter table notification.outbox drop constraint if exists outbox_entity_table_check;
 alter table notification.outbox add constraint outbox_entity_table_check check (entity_table in (
   'provider.credential', 'provider.practitioner', 'provider.verification_review', 'provider.affiliation',
@@ -265,7 +307,7 @@ as $$
 $$;
 
 create or replace function private.cancel_invitations(
-  p_practitioner_id uuid, p_organization_id uuid, p_reason text, p_only_expired boolean default false
+  p_practitioner_id uuid, p_organization_id uuid, p_code text, p_only_expired boolean default false
 )
 returns void
 language plpgsql
@@ -277,13 +319,13 @@ declare
 begin
   for v_id in
     update provider.affiliation as a
-       set status = 'cancelled', reason = p_reason, decided_by = auth.uid(), decided_at = now()
+       set status = 'cancelled', reason_code = p_code, decided_by = auth.uid(), decided_at = now()
      where a.practitioner_id = p_practitioner_id and a.organization_id = p_organization_id
        and a.initiated_by = 'facility' and a.status = 'pending'
        and (not p_only_expired or a.expires_at <= now())
     returning a.id
   loop
-    perform private.log_event('end', 'provider', 'affiliation', v_id, p_reason => p_reason);
+    perform private.log_event('end', 'provider', 'affiliation', v_id, p_reason => p_code);
   end loop;
 end;
 $$;
@@ -291,26 +333,141 @@ revoke execute on function private.user_has_role(uuid, text, uuid),
   private.clinician_access_suspended(uuid, uuid), private.cancel_invitations(uuid, uuid, text, boolean)
   from public, anon, authenticated;
 
--- Covers api.end_membership and any service write. An acceptance in progress either finishes first without
--- creating a membership (the old one was still active, and ends here) or waits and finds the invitation cancelled.
-create or replace function private.cancel_invitations_on_access_end()
+-- A suspended clinician membership is final, for every writer including service code. The advisory lock makes an
+-- insert and a suspension of the same person at the same facility wait for each other.
+create or replace function private.guard_clinician_access()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  perform private.cancel_invitations(pr.id, new.organization_id, 'clinician access ended or suspended')
+  if tg_op = 'UPDATE' then
+    if old.status is not distinct from new.status then
+      return new;
+    end if;
+    if old.status = 'suspended' then
+      raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
+    end if;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(
+    'clinician_access:' || new.user_account_id::text || ':' || new.organization_id::text, 0));
+  if tg_op = 'INSERT' and private.clinician_access_suspended(new.user_account_id, new.organization_id) then
+    raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.guard_clinician_access() from public, anon, authenticated;
+create or replace trigger d_guard_clinician_access before insert or update on identity.membership
+  for each row when (new.role = 'clinician') execute function private.guard_clinician_access();
+
+-- Every way a clinician membership ends or is suspended:
+-- - open invitations are cancelled (any later access needs a new one);
+-- - a suspension also suspends the person's other active clinician memberships at that facility;
+-- - when none is left, the roles there end too: a later role must not bring an old one back.
+-- api functions lock the practitioner before any of these rows. Service code that writes memberships must as well.
+create or replace function private.on_clinician_access_end()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_practitioner uuid;
+  v_role uuid;
+begin
+  if new.status = 'suspended' then
+    update identity.membership as m set status = 'suspended'
+    where m.user_account_id = new.user_account_id and m.organization_id = new.organization_id
+      and m.role = 'clinician' and m.status = 'active' and m.id <> new.id;
+  end if;
+  select pr.id into v_practitioner
   from provider.practitioner as pr join identity.person as pe on pe.id = pr.person_id
   where pe.user_account_id = new.user_account_id;
+  if v_practitioner is null then
+    return null;
+  end if;
+  perform private.cancel_invitations(v_practitioner, new.organization_id, 'access_ended');
+  if new.status = 'ended' and not exists (
+    select 1 from identity.membership as m
+    where m.user_account_id = new.user_account_id and m.organization_id = new.organization_id
+      and m.role = 'clinician' and m.status in ('active', 'suspended')
+      and (m.valid_to is null or m.valid_to > now())
+  ) then
+    for v_role in
+      update provider.practitioner_role as r
+         set status = 'ended', end_reason = 'clinician access ended',
+             valid_to = least(coalesce(r.valid_to, 'infinity'::timestamptz), greatest(now(), r.valid_from))
+       where r.practitioner_id = v_practitioner and r.organization_id = new.organization_id
+         and r.status in ('active', 'suspended')
+      returning r.id
+    loop
+      perform private.log_event('end', 'provider', 'practitioner_role', v_role, p_reason => 'access_ended');
+      perform private.notify(new.user_account_id, 'role_ended', 'provider.practitioner_role', v_role, current_date);
+    end loop;
+  end if;
   return null;
 end;
 $$;
-revoke execute on function private.cancel_invitations_on_access_end() from public, anon, authenticated;
-create or replace trigger e_cancel_invitations after update of status on identity.membership
+revoke execute on function private.on_clinician_access_end() from public, anon, authenticated;
+create or replace trigger e_clinician_access_end after update of status on identity.membership
   for each row
   when (new.role = 'clinician' and new.status in ('ended', 'suspended') and old.status is distinct from new.status)
-  execute function private.cancel_invitations_on_access_end();
+  execute function private.on_clinician_access_end();
+
+-- Redefined (0013): authorizes before locking, then locks practitioner -> membership like end_staff_role, so the
+-- two cannot deadlock. Ends every active clinician membership the person has at the facility.
+create or replace function api.end_membership(p_membership_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_m identity.membership%rowtype;
+  v_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  if p_reason is null or char_length(trim(p_reason)) < 3 then
+    raise exception 'a reason is required' using errcode = '22023';
+  end if;
+  -- Holder, role and organization never change, so they can be checked before locking.
+  select * into v_m from identity.membership as m where m.id = p_membership_id;
+  if not found then
+    raise exception 'membership not found' using errcode = 'P0002';
+  end if;
+  if v_m.user_account_id = auth.uid() then
+    raise exception 'memberships cannot be self-ended' using errcode = '42501';
+  end if;
+  if not private.may_manage_membership(v_m.role, v_m.organization_id) then
+    raise exception 'not allowed to end this membership' using errcode = '42501';
+  end if;
+
+  if v_m.role = 'clinician' then
+    perform 1 from provider.practitioner as pr join identity.person as pe on pe.id = pr.person_id
+    where pe.user_account_id = v_m.user_account_id
+    for update of pr;
+  end if;
+  select * into v_m from identity.membership as m where m.id = p_membership_id for update;
+  if v_m.role = 'clinician' and v_m.status = 'suspended' then
+    raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
+  end if;
+  for v_id in
+    update identity.membership as m
+       set status = 'ended', end_reason = p_reason,
+           valid_to = least(coalesce(m.valid_to, 'infinity'::timestamptz), greatest(now(), m.valid_from))
+     where (m.id = p_membership_id and m.status <> 'ended')
+        or (v_m.role = 'clinician' and m.role = 'clinician' and m.status = 'active'
+            and m.user_account_id = v_m.user_account_id and m.organization_id = v_m.organization_id)
+    returning m.id
+  loop
+    perform private.log_event('revoke', 'identity', 'membership', v_id, p_reason => p_reason);
+  end loop;
+end;
+$$;
 
 create or replace function api.invite_staff(p_practitioner_id uuid, p_organization_id uuid, p_role_code text)
 returns uuid
@@ -339,7 +496,7 @@ begin
   if private.clinician_access_suspended(v_user, p_organization_id) then
     raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
   end if;
-  perform private.cancel_invitations(p_practitioner_id, p_organization_id, 'invitation expired', true);
+  perform private.cancel_invitations(p_practitioner_id, p_organization_id, 'invitation_expired', true);
   if exists (select 1 from provider.practitioner_role as x
              where x.practitioner_id = p_practitioner_id and x.organization_id = p_organization_id
                and x.role_code = p_role_code and x.status in ('active', 'suspended'))
@@ -473,7 +630,8 @@ begin
    where id = p_affiliation_id;
   v_user := private.practitioner_user(v_a.practitioner_id);
   if v_user is not null then
-    perform private.notify(v_user, 'affiliation_decided', 'provider.affiliation', p_affiliation_id, current_date);
+    perform private.notify(v_user, 'affiliation_withdrawn', 'provider.affiliation', p_affiliation_id,
+      current_date);
   end if;
   perform private.log_event('end', 'provider', 'affiliation', p_affiliation_id, p_reason => 'withdrawn',
     p_actor_role => 'facility_admin');
@@ -494,6 +652,12 @@ declare
 begin
   if not private.is_credential_reviewer() then
     raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from identity.user_account as u
+    where u.id = private.practitioner_user(p_practitioner_id) and u.status = 'active'
+  ) then
+    raise exception 'ACCOUNT_NOT_ACTIVE' using errcode = '22023';
   end if;
   -- The core locks the practitioner, so a withdrawal either happened before or is refused afterwards.
   perform private.activate_practitioner_core(p_practitioner_id, p_file_version, p_role_code);
@@ -537,7 +701,7 @@ begin
   perform 1 from provider.practitioner where id = v_role.practitioner_id for update;
   perform private.end_staff_role_core(p_practitioner_role_id, p_reason);
   -- Any later access needs a new invitation, whichever role was ended.
-  perform private.cancel_invitations(v_role.practitioner_id, v_role.organization_id, 'a staff role was ended');
+  perform private.cancel_invitations(v_role.practitioner_id, v_role.organization_id, 'role_ended');
   v_user := private.practitioner_user(v_role.practitioner_id);
   if v_user is not null then
     perform private.notify(v_user, 'role_ended', 'provider.practitioner_role', v_role.id, current_date);
@@ -555,7 +719,7 @@ begin
            end_reason = 'last staff role at this facility ended'
      where m.user_account_id = v_user
        and m.organization_id = v_role.organization_id and m.role = 'clinician'
-       and m.status in ('active', 'suspended')
+       and m.status = 'active'
     returning m.id
   loop
     perform private.log_event('end', 'identity', 'membership', v_membership, p_actor_role => 'facility_admin');
@@ -597,16 +761,45 @@ create or replace trigger d_renewal_identity before insert or update on provider
   for each row when (new.supersedes_id is not null) execute function private.guard_renewal_identity();
 
 -- ── 4. Duplicate registrations ─────────────────────────────────────────────────────────────────────
--- Same number elsewhere, for the reviewer. exact: the council matches too, which blocks approval.
+-- Why a reviewer decided that a matching number is a different registration. Reviewers only: it names other people.
+create table if not exists provider.registration_match_review (
+  id uuid primary key default gen_random_uuid(),
+  practitioner_id uuid not null references provider.practitioner (id),
+  matched_practitioner_ids uuid[] not null check (cardinality(matched_practitioner_ids) > 0),
+  reason text not null check (char_length(reason) between 10 and 1000),
+  reviewer_id uuid not null references identity.user_account (id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1
+);
+comment on table provider.registration_match_review is
+  'Append-only: why a matching registration number did not stop an approval (0020).';
+create index if not exists registration_match_review_idx
+  on provider.registration_match_review (practitioner_id);
+select private.add_row_triggers('provider.registration_match_review', '{}');
+alter table provider.registration_match_review enable row level security;
+alter table provider.registration_match_review force row level security;
+revoke all on provider.registration_match_review from public, anon, authenticated;
+grant select on provider.registration_match_review to authenticated;
+drop policy if exists registration_match_review_select on provider.registration_match_review;
+create policy registration_match_review_select on provider.registration_match_review
+  for select to authenticated
+  using ((select private.is_credential_reviewer()));
+
+-- Everyone else with the same number. blocks: see the header (4).
 create or replace function private.registration_matches(p_practitioner_id uuid)
-returns table (practitioner_id uuid, display_name text, status text, exact boolean)
+returns table (practitioner_id uuid, display_name text, status text, blocks boolean)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
   select pr.id, pr.display_name, pr.status,
-    bool_or(private.normalize_registration(o.issuer) = private.normalize_registration(c.issuer))
+    pr.status in ('suspended', 'expired') or bool_or(
+      private.normalize_registration(o.issuer) = private.normalize_registration(c.issuer)
+      and (o.verified_at is not null or o.verification_status in ('submitted', 'under_review')))
   from provider.credential as c
   join provider.credential as o on o.practitioner_id <> c.practitioner_id
     and o.kind in ('registration', 'licence')
@@ -619,7 +812,7 @@ $$;
 revoke execute on function private.registration_matches(uuid) from public, anon, authenticated;
 
 create or replace function api.registration_matches(p_practitioner_id uuid)
-returns table (practitioner_id uuid, display_name text, status text, exact boolean)
+returns table (practitioner_id uuid, display_name text, status text, blocks boolean)
 language plpgsql
 stable
 security definer
@@ -629,13 +822,15 @@ begin
   if not private.is_credential_reviewer() then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  return query select m.practitioner_id, m.display_name, m.status, m.exact
+  return query select m.practitioner_id, m.display_name, m.status, m.blocks
     from private.registration_matches(p_practitioner_id) as m;
 end;
 $$;
 revoke execute on function api.registration_matches(uuid) from public, anon;
 grant execute on function api.registration_matches(uuid) to authenticated;
 
+-- p_matches: the matches the reviewer saw; p_match_reason: why they are different registrations.
+drop function if exists api.decide_credential_review(uuid, text, text, text, date, text, uuid[]);
 create or replace function api.decide_credential_review(
   p_practitioner_id uuid,
   p_decision text,
@@ -643,7 +838,9 @@ create or replace function api.decide_credential_review(
   p_official_source text default null,
   p_expires_on date default null,
   p_notes text default null,
-  p_confirmed uuid[] default '{}'
+  p_confirmed uuid[] default '{}',
+  p_matches uuid[] default '{}',
+  p_match_reason text default null
 )
 returns void
 language plpgsql
@@ -653,6 +850,8 @@ as $$
 declare
   v_ids uuid[];
   v_number text;
+  v_matches uuid[];
+  v_reason text := nullif(trim(coalesce(p_match_reason, '')), '');
 begin
   if not private.is_credential_reviewer() then
     raise exception 'not allowed' using errcode = '42501';
@@ -668,19 +867,35 @@ begin
   if p_decision = 'reject' then
     -- The facility no longer needs the applicant's legal name.
     update provider.affiliation
-       set status = 'cancelled', reason = 'application rejected', decided_by = auth.uid(), decided_at = now()
+       set status = 'cancelled', reason_code = 'application_rejected', decided_by = auth.uid(), decided_at = now()
      where practitioner_id = p_practitioner_id and initiated_by = 'practitioner' and status = 'pending';
   end if;
   if p_decision = 'approve' then
     perform private.check_documents(v_ids, p_confirmed);
     -- Two applications with the same number cannot be approved at the same moment.
     perform pg_advisory_xact_lock(hashtextextended('registration:' || coalesce(v_number, ''), 0));
-    if exists (select 1 from private.registration_matches(p_practitioner_id) as m where m.exact) then
+    if exists (select 1 from private.registration_matches(p_practitioner_id) as m where m.blocks) then
       raise exception 'DUPLICATE_REGISTRATION' using errcode = '22023';
+    end if;
+    select array_agg(m.practitioner_id order by m.practitioner_id) into v_matches
+    from private.registration_matches(p_practitioner_id) as m;
+    if v_matches is distinct from (select array_agg(distinct x order by x) from unnest(p_matches) as x) then
+      raise exception 'STALE_FILE' using errcode = '22023';
+    end if;
+    if v_matches is not null then
+      if v_reason is null or char_length(v_reason) < 10 then
+        raise exception 'MATCH_REASON_REQUIRED' using errcode = '22023';
+      end if;
+      insert into provider.registration_match_review (practitioner_id, matched_practitioner_ids, reason, reviewer_id)
+      values (p_practitioner_id, v_matches, left(v_reason, 1000), auth.uid());
     end if;
   end if;
 end;
 $$;
+revoke execute on function
+  api.decide_credential_review(uuid, text, text, text, date, text, uuid[], uuid[], text) from public, anon;
+grant execute on function
+  api.decide_credential_review(uuid, text, text, text, date, text, uuid[], uuid[], text) to authenticated;
 
 -- ── 6. What is true now ────────────────────────────────────────────────────────────────────────────
 -- Reviewer: live eligibility (the stored status lags behind an expiry until the daily job).
@@ -805,33 +1020,52 @@ $$;
 revoke execute on function api.facility_staff() from public, anon;
 grant execute on function api.facility_staff() to authenticated;
 
--- Invitations my facilities sent, and confirmations they can still withdraw.
+-- Invitations my facilities sent, and confirmations they can still withdraw. A confirmation shows the legal name it
+-- was given for (audited), because the display name is chosen by the applicant. What can be withdrawn comes first.
 create or replace function api.facility_affiliations()
-returns table (id uuid, organization_id uuid, display_name text, initiated_by text, role_code text, status text,
-  reason text, expires_at timestamptz, can_withdraw boolean)
+returns table (id uuid, organization_id uuid, display_name text, legal_name text, initiated_by text, role_code text,
+  status text, reason text, reason_code text, expires_at timestamptz, can_withdraw boolean)
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
+declare
+  r record;
 begin
   if not (private.caller_active() and identity.aal2() and identity.has_role('facility_admin')) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  return query
-    select a.id, a.organization_id, pr.display_name, a.initiated_by, a.role_code,
-      case when a.initiated_by = 'facility' and a.status = 'pending' and a.expires_at <= now()
-        then 'expired' else a.status end,
-      a.reason, a.expires_at,
+  for r in
+    select a.*, pr.display_name as shown_name, pe.family_name || ' ' || pe.given_names as full_name,
       (a.initiated_by = 'facility' and a.status = 'pending')
-        or (a.initiated_by = 'practitioner' and a.status = 'accepted'
-            and pr.status in ('applied', 'under_review', 'more_info_requested', 'verified'))
-    from provider.affiliation as a join provider.practitioner as pr on pr.id = a.practitioner_id
+        or (a.initiated_by = 'practitioner' and a.status = 'accepted') as withdrawable
+    from provider.affiliation as a
+    join provider.practitioner as pr on pr.id = a.practitioner_id
+    join identity.person as pe on pe.id = pr.person_id
     where identity.has_role('facility_admin', a.organization_id)
       and (a.initiated_by = 'facility' or (a.status = 'accepted'
            and pr.status in ('applied', 'under_review', 'more_info_requested', 'verified')))
-    order by a.created_at desc
-    limit 100;
+    order by withdrawable desc, a.created_at desc, a.id
+    limit 200
+  loop
+    id := r.id;
+    organization_id := r.organization_id;
+    display_name := r.shown_name;
+    legal_name := null;
+    initiated_by := r.initiated_by;
+    role_code := r.role_code;
+    status := case when r.initiated_by = 'facility' and r.status = 'pending' and r.expires_at <= now()
+      then 'expired' else r.status end;
+    reason := r.reason;
+    reason_code := r.reason_code;
+    expires_at := r.expires_at;
+    can_withdraw := r.withdrawable;
+    if r.initiated_by = 'practitioner' then
+      legal_name := r.full_name;
+      perform private.log_event('read', 'provider', 'affiliation', r.id, p_actor_role => 'facility_admin');
+    end if;
+    return next;
+  end loop;
 end;
 $$;
 revoke execute on function api.facility_affiliations() from public, anon;

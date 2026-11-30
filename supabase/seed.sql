@@ -73,6 +73,28 @@ values
   ('00000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-000000000051', 'platform_admin', null, null)
 on conflict (id) do nothing;
 
+-- Step 2.3: two synthetic active clinicians with the same number at different councils (duplicate warning and
+-- wrong-person tests). One block: an active practitioner needs its verified registration in the same transaction.
+do $$
+begin
+  insert into identity.person (id, family_name, given_names) values
+    ('00000000-0000-4000-8000-0000000000c1', 'Duplicate A', 'Test'),
+    ('00000000-0000-4000-8000-0000000000c2', 'Duplicate B', 'Test')
+  on conflict (id) do nothing;
+  insert into provider.practitioner (id, person_id, display_name, status) values
+    ('00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-0000000000c1', 'Dr Test Duplicate A', 'active'),
+    ('00000000-0000-4000-8000-0000000000c4', '00000000-0000-4000-8000-0000000000c2', 'Dr Test Duplicate B', 'active')
+  on conflict (id) do nothing;
+  insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_by,
+    verified_at, expires_on) values
+    ('00000000-0000-4000-8000-0000000000c5', '00000000-0000-4000-8000-0000000000c3', 'registration',
+     'Test Council One', 'SEED-DUP-1', 'verified', '00000000-0000-4000-8000-000000000051', now(), current_date + 365),
+    ('00000000-0000-4000-8000-0000000000c6', '00000000-0000-4000-8000-0000000000c4', 'registration',
+     'Test Council Two', 'SEED-DUP-1', 'verified', '00000000-0000-4000-8000-000000000051', now(), current_date + 365)
+  on conflict (id) do nothing;
+end
+$$;
+
 -- Step 2.3: opens credential uploads on the LOCAL stack only (synthetic files, no malware scan). Closed by default
 -- everywhere else (migration 0020); this seed is never pushed to a hosted project.
 insert into provider.evidence_upload_gate (uploads_enabled) values (true)

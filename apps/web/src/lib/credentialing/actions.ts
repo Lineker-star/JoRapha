@@ -9,7 +9,6 @@ import { supabaseEnv } from '@/lib/supabase/env';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 import {
-  confirmedIds,
   credentialsPayload,
   type CredentialingError,
   decisionSchema,
@@ -18,6 +17,7 @@ import {
   DOCUMENTS_FUNCTION,
   errorKey,
   evidencePathSchema,
+  idsOf,
   fileVersionSchema,
   parseApplication,
   parseRenewal,
@@ -176,7 +176,9 @@ export async function decideReview(_prev: ActionState, form: FormData): Promise<
     p_official_source: d.decision === 'approve' ? d.source : null,
     p_expires_on: d.decision === 'approve' ? d.expiresOn : null,
     p_notes: d.notes || null,
-    p_confirmed: confirmedIds(form),
+    p_confirmed: idsOf(form, 'confirmed'),
+    p_matches: idsOf(form, 'match'),
+    p_match_reason: z.string().max(1000).catch('').parse(form.get('matchReason')) || null,
   });
   if (error) return { error: errorKey(error) };
   refreshQueue(form);
@@ -205,7 +207,7 @@ export async function decideRenewal(_prev: ActionState, form: FormData): Promise
     p_official_source: d.decision === 'approve' ? d.source : null,
     p_expires_on: d.decision === 'approve' ? d.expiresOn : null,
     p_notes: d.notes || null,
-    p_confirmed: confirmedIds(form),
+    p_confirmed: idsOf(form, 'confirmed'),
   });
   if (error) return { error: errorKey(error) };
   refreshQueue(form);

@@ -51,7 +51,10 @@ describe('malware scan', () => {
 
 describe('storage errors', () => {
   it('only a confirmed "not found" means the document is missing', () => {
-    expect(isNotFound({ status: 404 })).toBe(true);
+    expect(isNotFound({ status: 404, code: 'NoSuchKey', message: 'missing' })).toBe(true);
+    expect(isNotFound({ status: 404 })).toBe(false);
+    expect(isNotFound({ message: 'getaddrinfo ENOTFOUND kong' })).toBe(false);
+    expect(isNotFound({ status: 404, message: 'Tenant or user not found' })).toBe(false);
     expect(isNotFound({ status: 400, statusCode: '404', message: 'Object not found' })).toBe(true);
     expect(isNotFound({ status: 503, message: 'upstream timeout' })).toBe(false);
     expect(isNotFound({ status: 404, message: 'Bucket not found' })).toBe(false);

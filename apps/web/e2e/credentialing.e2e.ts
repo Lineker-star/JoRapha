@@ -169,6 +169,20 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await expect(reviewer.getByText(c.status!.active!, { exact: true })).toBeVisible();
   await doctor.reload();
   await expect(doctor.getByText(c.status!.active!, { exact: true })).toBeVisible();
+
+  // Wrong-person check: a suspension prepared for one person never carries over to another.
+  await reviewer.goto('/fr/admin/verification?id=00000000-0000-4000-8000-0000000000c3');
+  await expect(reviewer.getByRole('heading', { name: 'Duplicate A Test' })).toBeVisible();
+  await reviewer.locator('textarea[name="reason"]').fill('synthetic reason about A');
+  await reviewer.locator('input[name="confirm"]').check();
+  await reviewer
+    .getByRole('alert')
+    .filter({ hasText: 'Dr Test Duplicate B' })
+    .getByRole('link')
+    .click();
+  await expect(reviewer.getByRole('heading', { name: 'Duplicate B Test' })).toBeVisible();
+  await expect(reviewer.locator('textarea[name="reason"]')).toHaveValue('');
+  await expect(reviewer.locator('input[name="confirm"]')).not.toBeChecked();
 });
 
 test('uploads are checked and sealed, and a document link stops working after it expires', async () => {

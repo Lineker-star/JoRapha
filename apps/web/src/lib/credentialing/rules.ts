@@ -170,16 +170,22 @@ export function parseRenewal(form: FormData): Application['registration'] | null
   return parsed.success ? parsed.data : null;
 }
 
-/** Ids of the documents the reviewer confirmed (one checkbox each). */
-export function confirmedIds(form: FormData): string[] {
-  return form.getAll('confirmed').filter((v): v is string => z.guid().safeParse(v).success);
+/** Ids in a repeated field: confirmed documents ("confirmed") or the matches the reviewer saw ("match"). */
+export function idsOf(form: FormData, field: 'confirmed' | 'match'): string[] {
+  return form.getAll(field).filter((v): v is string => z.guid().safeParse(v).success);
 }
+
+/** Why the system closed a request (provider.affiliation.reason_code). */
+export type AffiliationReasonCode =
+  'invitation_expired' | 'access_ended' | 'role_ended' | 'application_rejected';
 
 export type CredentialingError =
   | 'applicationExists'
   | 'facilityNotFound'
   | 'documentChanged'
   | 'accessSuspended'
+  | 'accountNotActive'
+  | 'matchReasonRequired'
   | 'duplicateRegistration'
   | 'invitationExpired'
   | 'registrationMismatch'
@@ -223,6 +229,10 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'documentChanged';
     case 'ACCESS_SUSPENDED':
       return 'accessSuspended';
+    case 'ACCOUNT_NOT_ACTIVE':
+      return 'accountNotActive';
+    case 'MATCH_REASON_REQUIRED':
+      return 'matchReasonRequired';
     case 'DUPLICATE_REGISTRATION':
       return 'duplicateRegistration';
     case 'INVITATION_EXPIRED':

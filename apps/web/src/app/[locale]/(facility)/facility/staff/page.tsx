@@ -11,7 +11,12 @@ import {
 import { redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
-import { likePattern, SPECIALTIES, STAFF_ROLES } from '@/lib/credentialing/rules';
+import {
+  type AffiliationReasonCode,
+  likePattern,
+  SPECIALTIES,
+  STAFF_ROLES,
+} from '@/lib/credentialing/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 type Props = LocaleParams & { searchParams: Promise<{ q?: string | string[] }> };
@@ -34,6 +39,8 @@ interface SentRow {
   role_code: string | null;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'withdrawn' | 'expired';
   reason: string | null;
+  reason_code: AffiliationReasonCode | null;
+  legal_name: string | null;
   expires_at: string;
   can_withdraw: boolean;
 }
@@ -173,7 +180,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
                           name: a.display_name,
                           role: roleLabel(a.role_code ?? ''),
                         })
-                      : t('affiliation.confirmed', { name: a.display_name })}
+                      : t('affiliation.confirmed', { name: a.legal_name ?? a.display_name })}
                   </p>
                   <p className="text-sm text-ink-600">
                     {t(`affiliation.status.${a.status}`)}
@@ -184,6 +191,9 @@ export default async function StaffPage({ params, searchParams }: Props) {
                       : null}
                   </p>
                   {a.reason ? <p className="text-sm">{a.reason}</p> : null}
+                  {a.reason_code ? (
+                    <p className="text-sm">{t(`affiliation.reasonCodes.${a.reason_code}`)}</p>
+                  ) : null}
                   {a.can_withdraw ? <WithdrawForm affiliationId={a.id} /> : null}
                 </div>
               ))}
