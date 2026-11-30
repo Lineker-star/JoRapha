@@ -263,7 +263,7 @@
       "history": "Decisions and messages",
       "applicationLabel": "Application",
       "validUntil": "Registration valid until {date}.",
-      "noWorkplace": "Your registration is valid, but you have no active role at a facility. You cannot start care.",
+      "noWorkplace": "Your registration is valid, but you cannot currently work at any facility. Contact your facility or the verification team.",
       "activationBlocked": "Your documents are verified, but activation is not possible. Contact the verification team.",
       "facilityReason": "Reason: {reason}",
       "facilityAnswer": {
@@ -437,8 +437,9 @@
         "cancelled": "The request to the facility was cancelled: activation is not possible."
       },
       "cannotActivate": "You can activate this clinician only after the facility confirms, and while it is active and verified.",
-      "duplicateExact": "Same council and number as {name} (recorded status: {status}). Approval is blocked. Refer this case to clinical governance.",
-      "duplicateNumber": "Same number as {name} (recorded status: {status}), but the council name is different. Check that it is not the same registration."
+      "duplicateBlocks": "Same registration number as {name} (recorded status: {status}). Approval is blocked. Refer this case to clinical governance.",
+      "duplicateWarning": "Same registration number as {name} (recorded status: {status}). Check that file. To approve, explain why this is a different registration or why the other claim is not valid.",
+      "matchReason": "Explanation for the matching number (visible to reviewers only)"
     },
     "staff": {
       "title": "Facility staff",
@@ -468,7 +469,8 @@
         "affiliation_decided": "The status of a request or invitation changed on {date}.",
         "role_ended": "A facility ended one of your roles on {date}.",
         "practitioner_suspended": "Your clinical permissions were suspended on {date}.",
-        "staff_activated": "A clinician your facility confirmed was activated on {date}."
+        "staff_activated": "A clinician your facility confirmed was activated on {date}.",
+        "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
@@ -500,10 +502,12 @@
       "renewalExists": "A renewal is already being reviewed.",
       "scannerNotConfigured": "Document uploads are not available yet because malware scanning is not set up.",
       "accessSuspended": "This person’s access to the facility is suspended. Nothing was saved.",
-      "duplicateRegistration": "This registration is already on another file. Refer this case to clinical governance. Nothing was saved.",
+      "duplicateRegistration": "This registration number matches another file that blocks approval. Refer this case to clinical governance. Nothing was saved.",
       "invitationExpired": "This invitation is no longer valid. Ask the facility for a new one.",
       "registrationMismatch": "A renewal must keep the same council and number. Contact the verification team if they have changed.",
-      "uploadLimit": "You have reached the maximum number of documents. Contact the verification team."
+      "uploadLimit": "You have reached the maximum number of documents. Contact the verification team.",
+      "accountNotActive": "This person’s account is not active. Nothing was saved.",
+      "matchReasonRequired": "Explain the matching number in at least 10 characters. Nothing was saved."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -531,6 +535,12 @@
         "cancelled": "Cancelled",
         "withdrawn": "Withdrawn",
         "expired": "Expired"
+      },
+      "reasonCodes": {
+        "invitation_expired": "The invitation expired.",
+        "access_ended": "Cancelled because clinician access at this facility ended or was suspended.",
+        "role_ended": "Cancelled because the facility ended a role.",
+        "application_rejected": "Cancelled because the application was rejected."
       }
     },
     "renewal": {

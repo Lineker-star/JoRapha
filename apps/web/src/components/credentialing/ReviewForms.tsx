@@ -48,10 +48,13 @@ export interface ReviewDocument {
 function DecisionForm({
   renewal,
   canApprove = true,
+  matches = [],
   hidden,
   documents,
 }: {
   renewal: boolean;
+  /** People with the same registration number: approving needs an explanation. */
+  matches?: readonly string[];
   canApprove?: boolean;
   hidden: ReactNode;
   documents: readonly ReviewDocument[];
@@ -102,6 +105,20 @@ function DecisionForm({
             required
           />
           <Field label={t('review.expiresOn')} name="expiresOn" type="date" required />
+          {matches.length > 0 ? (
+            <>
+              {matches.map((m) => (
+                <input key={m} type="hidden" name="match" value={m} />
+              ))}
+              <TextAreaField
+                label={t('review.matchReason')}
+                name="matchReason"
+                minLength={10}
+                maxLength={1000}
+                required
+              />
+            </>
+          ) : null}
         </>
       ) : null}
       {renewal && decision === 'reject' ? (
@@ -156,7 +173,12 @@ export function ReviewActions({
   fileVersion,
   documents,
   canActivate,
+  canApprove,
+  matches,
 }: {
+  /** False when another file with the same registration number blocks approval. */
+  canApprove: boolean;
+  matches: readonly string[];
   /** The facility confirmed and is still listed (the database checks again). */
   canActivate: boolean;
   practitionerId: string;
@@ -193,7 +215,16 @@ export function ReviewActions({
   }
   if (status !== 'under_review') return <p className="text-ink-600">{t('review.nothingToDo')}</p>;
 
-  return <DecisionForm key={status} renewal={false} hidden={hidden} documents={documents} />;
+  return (
+    <DecisionForm
+      key={status}
+      renewal={false}
+      canApprove={canApprove}
+      matches={matches}
+      hidden={hidden}
+      documents={documents}
+    />
+  );
 }
 
 /** Separate from every other decision: needs a reason and an explicit confirmation. */

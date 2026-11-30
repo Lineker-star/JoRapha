@@ -25,6 +25,11 @@ insert into identity.person (id, user_account_id, family_name, given_names, sex)
   ('00000000-0000-4000-8000-c10000000001', '00000000-0000-4000-8000-c00000000001', 'Clinician', 'Gov', 'female');
 insert into provider.practitioner (id, person_id, display_name, status) values
   ('00000000-0000-4000-8000-c20000000001', '00000000-0000-4000-8000-c10000000001', 'Dr Gov', 'active');
+insert into provider.evidence_upload (user_account_id, path) values
+  ('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000001.pdf'),
+  ('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000002.pdf'),
+  ('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000003.pdf'),
+  ('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000004.pdf');
 select api.record_sealed_evidence('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000001.pdf', repeat('1', 64), 100, 'application/pdf', 'clean');
 insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_at,
   expires_on, evidence_object_path, evidence_version) values
@@ -34,7 +39,6 @@ insert into provider.practitioner_role (id, practitioner_id, organization_id, ro
   ('00000000-0000-4000-8000-c40000000001', '00000000-0000-4000-8000-c20000000001', '00000000-0000-4000-8000-ce0000000001', 'doctor');
 insert into provider.evidence_upload_gate (uploads_enabled) values (true)
 on conflict (singleton) do update set uploads_enabled = true;
-insert into provider.evidence_upload (user_account_id, path) values ('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000002.pdf');
 create temporary table tap_ids (name text primary key, id uuid) on commit drop;
 grant select, insert on tap_ids to authenticated;
 
@@ -63,7 +67,7 @@ select is((select count(*)::int from pg_policies where schemaname = 'storage'
 select throws_ok($$select api.record_sealed_evidence('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000001.pdf', repeat('9', 64), 100,
   'application/pdf', 'clean')$$, '22023', 'DOCUMENT_CHANGED', 'a sealed path never gets a second version');
 select throws_ok($$select api.record_sealed_evidence('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000004/bbbbbbbb-0000-4000-8000-000000000008.pdf', repeat('9', 64), 100,
-  'application/pdf', 'clean')$$, '23514', null, 'evidence belongs to its folder''s owner');
+  'application/pdf', 'clean')$$, '22023', 'DOCUMENT_MISSING', 'only a name reserved for this user can be sealed');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select lives_ok($$select api.authorize_evidence_seal('00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000002.pdf')$$, 'a user may seal their own upload');

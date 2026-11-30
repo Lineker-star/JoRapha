@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  confirmedIds,
   credentialsPayload,
   decisionSchema,
   DOCUMENT_URL_SECONDS,
   errorKey,
   evidencePathSchema,
+  idsOf,
   likePattern,
   MAX_DOCUMENT_BYTES,
   parseApplication,
@@ -149,7 +149,8 @@ describe('renewal and confirmations', () => {
     const data = new FormData();
     data.append('confirmed', USER);
     data.append('confirmed', 'not-an-id');
-    expect(confirmedIds(data)).toEqual([USER]);
+    expect(idsOf(data, 'confirmed')).toEqual([USER]);
+    expect(idsOf(data, 'match')).toEqual([]);
   });
 });
 

@@ -432,7 +432,7 @@ revoke execute on function api.submit_practitioner_application(text, text, text,
 grant execute on function api.submit_practitioner_application(text, text, text, text, text, uuid, jsonb)
   to authenticated;
 
--- Activation: only after the requested facility confirmed ("accepted" is final, so this cannot change meanwhile).
+-- Activation: only after the requested facility confirmed (0020 lets it withdraw, under the same lock).
 alter function api.activate_practitioner(uuid, text, text) set schema private;
 alter function private.activate_practitioner(uuid, text, text) rename to activate_practitioner_core;
 revoke execute on function private.activate_practitioner_core(uuid, text, text) from public, anon, authenticated;

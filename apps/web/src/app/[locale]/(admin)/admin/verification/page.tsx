@@ -9,6 +9,7 @@ import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
 import {
+  type AffiliationReasonCode,
   likePattern,
   type PractitionerStatus,
   QUEUE_STATUSES,
@@ -239,7 +240,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
       .order('decided_at', { ascending: false }),
     provider
       .from('affiliation')
-      .select('status, reason')
+      .select('status, reason, reason_code')
       .eq('practitioner_id', practitionerId)
       .eq('initiated_by', 'practitioner')
       .maybeSingle(),
@@ -264,6 +265,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
   const facility = affiliation.data as {
     status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'withdrawn';
     reason: string | null;
+    reason_code: AffiliationReasonCode | null;
   } | null;
   const confirmation = facility?.status ?? 'none';
   const canPractise = eligible.data === true;
@@ -271,7 +273,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
     practitioner_id: string;
     display_name: string;
     status: PractitionerStatus;
-    exact: boolean;
+    blocks: boolean;
   }[];
   // The stored status lags behind an expiry until the daily job.
   const liveStatus = row.status === 'active' && !canPractise ? 'expired' : row.status;
@@ -327,10 +329,13 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         {beforeActivation && facility?.reason ? (
           <p>{t('apply.facilityReason', { reason: facility.reason })}</p>
         ) : null}
+        {facility?.reason_code ? (
+          <p>{t(`affiliation.reasonCodes.${facility.reason_code}`)}</p>
+        ) : null}
         <p className="font-medium">{t(`status.${liveStatus}`)}</p>
         {matches.map((m) => (
           <p key={m.practitioner_id} role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">
-            {t(m.exact ? 'review.duplicateExact' : 'review.duplicateNumber', {
+            {t(m.blocks ? 'review.duplicateBlocks' : 'review.duplicateWarning', {
               name: m.display_name,
               status: t(`status.${m.status}`),
             })}{' '}
@@ -405,6 +410,8 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         ) : (
           <ReviewActions
             key={person.file_version}
+            canApprove={!matches.some((m) => m.blocks)}
+            matches={matches.map((m) => m.practitioner_id)}
             canActivate={confirmation === 'accepted' && person.facility_listed}
             documents={underReview.map((c) => ({ id: c.id, label: credentialLabel(c) }))}
             practitionerId={row.id}
@@ -418,6 +425,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         <div className="space-y-3 rounded-2xl border border-red-300 p-4">
           <h3 className="text-lg font-semibold">{t('suspend.title')}</h3>
           <SuspendForm
+            key={`suspend-${row.id}-${person.file_version}`}
             practitionerId={row.id}
             name={`${person.family_name} ${person.given_names}`}
           />
@@ -532,7 +540,8 @@ export default async function VerificationPage({ params, searchParams }: Props) 
           <Link href="/admin/verification" className="font-medium text-brand-700 hover:underline">
             {t('queue.back')}
           </Link>
-          <Review practitionerId={practitionerId.data} />
+          {/* Keyed: nothing typed, ticked or opened for one person may carry over to another. */}
+          <Review key={practitionerId.data} practitionerId={practitionerId.data} />
         </>
       ) : (
         <>

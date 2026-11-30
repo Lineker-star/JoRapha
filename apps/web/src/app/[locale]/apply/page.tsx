@@ -11,7 +11,11 @@ import { AffiliationForm } from '@/components/credentialing/ReviewForms';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
-import { type PractitionerStatus, STAFF_ROLES } from '@/lib/credentialing/rules';
+import {
+  type AffiliationReasonCode,
+  type PractitionerStatus,
+  STAFF_ROLES,
+} from '@/lib/credentialing/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 interface CredentialRow {
@@ -120,7 +124,7 @@ export default async function ApplyPage({ params }: LocaleParams) {
       .order('decided_at', { ascending: false }),
     provider
       .from('affiliation')
-      .select('status, reason')
+      .select('status, reason, reason_code')
       .eq('practitioner_id', application.id)
       .eq('initiated_by', 'practitioner')
       .maybeSingle(),
@@ -133,6 +137,7 @@ export default async function ApplyPage({ params }: LocaleParams) {
   const facility = affiliation.data as {
     status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'withdrawn';
     reason: string | null;
+    reason_code: AffiliationReasonCode | null;
   } | null;
   const format = await getFormatter();
   const day = (value: string) =>
@@ -188,6 +193,9 @@ export default async function ApplyPage({ params }: LocaleParams) {
           ) : null}
           {beforeActivation && blocked && facility.reason ? (
             <p>{t('apply.facilityReason', { reason: facility.reason })}</p>
+          ) : null}
+          {beforeActivation && facility?.reason_code ? (
+            <p>{t(`affiliation.reasonCodes.${facility.reason_code}`)}</p>
           ) : null}
         </div>
         {showReason && application.status_reason ? (

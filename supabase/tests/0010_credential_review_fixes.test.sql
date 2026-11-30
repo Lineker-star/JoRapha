@@ -4,10 +4,10 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(60);
+select plan(90);
 
 -- Users: 1 active doctor · 2 reviewer · 3 facility admin · 4 patient · 5 applicant (same registration as 1)
---        6 second facility admin · 7 verified practitioner waiting for activation.
+--        6 second facility admin · 7 verified practitioner waiting for activation · 8 the real holder of 5's number.
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-b00000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.1@jorapha.test'),
@@ -16,7 +16,8 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-b00000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.4@jorapha.test'),
   ('00000000-0000-4000-8000-b00000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.5@jorapha.test'),
   ('00000000-0000-4000-8000-b00000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.6@jorapha.test'),
-  ('00000000-0000-4000-8000-b00000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.7@jorapha.test');
+  ('00000000-0000-4000-8000-b00000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.7@jorapha.test'),
+  ('00000000-0000-4000-8000-b00000000008', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.8@jorapha.test');
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
   ('00000000-0000-4000-8000-be0000000001', 'health_centre', 'TAP Fix Centre', 'verified', '00000000-0000-4000-8000-b00000000002', now(), 'active');
 insert into identity.membership (user_account_id, role, organization_id, granted_by) values
@@ -28,12 +29,17 @@ insert into identity.person (id, user_account_id, family_name, given_names, sex)
   ('00000000-0000-4000-8000-b10000000001', '00000000-0000-4000-8000-b00000000001', 'Doctor', 'Fix', 'female'),
   ('00000000-0000-4000-8000-b10000000004', '00000000-0000-4000-8000-b00000000004', 'Patient', 'Fix', 'female'),
   ('00000000-0000-4000-8000-b10000000005', '00000000-0000-4000-8000-b00000000005', 'Applicant', 'Fix', 'female'),
-  ('00000000-0000-4000-8000-b10000000007', '00000000-0000-4000-8000-b00000000007', 'Verified', 'Fix', 'female');
+  ('00000000-0000-4000-8000-b10000000007', '00000000-0000-4000-8000-b00000000007', 'Verified', 'Fix', 'female'),
+  ('00000000-0000-4000-8000-b10000000008', '00000000-0000-4000-8000-b00000000008', 'Holder', 'Real', 'female');
 insert into patient.patient (id, person_id) values ('00000000-0000-4000-8000-b60000000004', '00000000-0000-4000-8000-b10000000004');
 insert into provider.practitioner (id, person_id, display_name, status, requested_organization_id) values
   ('00000000-0000-4000-8000-b20000000001', '00000000-0000-4000-8000-b10000000001', 'Dr Fix', 'active', '00000000-0000-4000-8000-be0000000001'),
   ('00000000-0000-4000-8000-b20000000005', '00000000-0000-4000-8000-b10000000005', 'Dr Same Number', 'under_review', '00000000-0000-4000-8000-be0000000001'),
-  ('00000000-0000-4000-8000-b20000000007', '00000000-0000-4000-8000-b10000000007', 'Dr Verified', 'verified', '00000000-0000-4000-8000-be0000000001');
+  ('00000000-0000-4000-8000-b20000000007', '00000000-0000-4000-8000-b10000000007', 'Dr Verified', 'verified', '00000000-0000-4000-8000-be0000000001'),
+  ('00000000-0000-4000-8000-b20000000008', '00000000-0000-4000-8000-b10000000008', 'Dr Real Holder', 'under_review', '00000000-0000-4000-8000-be0000000001');
+insert into provider.evidence_upload (user_account_id, path) values
+  ('00000000-0000-4000-8000-b00000000005', '00000000-0000-4000-8000-b00000000005/cccccccc-0000-4000-8000-000000000001.pdf'), ('00000000-0000-4000-8000-b00000000001', '00000000-0000-4000-8000-b00000000001/cccccccc-0000-4000-8000-000000000001.pdf'), ('00000000-0000-4000-8000-b00000000008', '00000000-0000-4000-8000-b00000000008/cccccccc-0000-4000-8000-000000000001.pdf');
+select api.record_sealed_evidence('00000000-0000-4000-8000-b00000000008', '00000000-0000-4000-8000-b00000000008/cccccccc-0000-4000-8000-000000000001.pdf', repeat('8', 64), 100, 'application/pdf', 'clean');
 select api.record_sealed_evidence('00000000-0000-4000-8000-b00000000005', '00000000-0000-4000-8000-b00000000005/cccccccc-0000-4000-8000-000000000001.pdf', repeat('5', 64), 100, 'application/pdf', 'clean');
 select api.record_sealed_evidence('00000000-0000-4000-8000-b00000000001', '00000000-0000-4000-8000-b00000000001/cccccccc-0000-4000-8000-000000000001.pdf', repeat('6', 64), 100, 'application/pdf', 'clean');
 insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_at,
@@ -43,6 +49,10 @@ insert into provider.credential (id, practitioner_id, kind, issuer, number, veri
    null, '00000000-0000-4000-8000-b00000000005/cccccccc-0000-4000-8000-000000000001.pdf', repeat('5', 64)),
   ('00000000-0000-4000-8000-b30000000007', '00000000-0000-4000-8000-b20000000007', 'registration', 'TAP Council', 'ZZ-9', 'verified', now(),
    current_date + 100, null, null);
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status,
+  evidence_object_path, evidence_version) values
+  ('00000000-0000-4000-8000-b30000000008', '00000000-0000-4000-8000-b20000000008', 'registration', 'Council X', 'HOLD-1', 'under_review',
+   '00000000-0000-4000-8000-b00000000008/cccccccc-0000-4000-8000-000000000001.pdf', repeat('8', 64));
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
   ('00000000-0000-4000-8000-b40000000001', '00000000-0000-4000-8000-b20000000001', '00000000-0000-4000-8000-be0000000001', 'doctor');
 create temporary table tap_ids (name text primary key, id uuid) on commit drop;
@@ -83,6 +93,7 @@ select throws_ok($$select api.reserve_evidence_upload('html')$$, '22023', 'INVAL
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('credential-documents', '00000000-0000-4000-8000-b00000000004/cccccccc-0000-4000-8000-000000000001.pdf')$$, 'open: a reserved name can be uploaded');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('credential-documents', '00000000-0000-4000-8000-b00000000004/cccccccc-0000-4000-8000-000000000002.pdf')$$, '42501', null, 'a name that was not reserved is refused');
 select throws_ok($$select api.authorize_evidence_seal('00000000-0000-4000-8000-b00000000004/cccccccc-0000-4000-8000-000000000002.pdf')$$, '42501', null, 'and cannot be sealed');
+select ok(not private.evidence_reserved('00000000-0000-4000-8000-b00000000005/cccccccc-0000-4000-8000-000000000001.pdf'), 'someone else''s reservation does not count');
 select ok(private.own_evidence_path(api.reserve_evidence_upload('pdf')), 'a reserved name follows the strict format');
 reset role;
 insert into provider.evidence_upload (user_account_id, path)
@@ -148,6 +159,34 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b000000
 set local role authenticated;
 select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'second'), true)$$, '22023', null, 'its open invitation is cancelled too');
 reset role;
+select is((select reason_code from provider.affiliation where id = (select id from tap_ids where name = 'second')),
+  'access_ended', 'with a code the app translates');
+select is((select count(*)::int from provider.practitioner_role where practitioner_id = '00000000-0000-4000-8000-b20000000001'
+  and status in ('active', 'suspended')), 0, 'ending the membership ends the roles there');
+insert into tap_ids select 'olddoctor', id from provider.practitioner_role
+where practitioner_id = '00000000-0000-4000-8000-b20000000001' and role_code = 'doctor' and id <> '00000000-0000-4000-8000-b40000000001';
+insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to)
+select '00000000-0000-4000-8000-b60000000004', id, 'appointment', now() + interval '1 day' from tap_ids where name = 'olddoctor';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+insert into tap_ids select 'nurse', api.invite_staff('00000000-0000-4000-8000-b20000000001', '00000000-0000-4000-8000-be0000000001', 'nurse');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.respond_affiliation((select id from tap_ids where name = 'nurse'), true)$$,
+  'the former doctor accepts a new nurse invitation');
+select results_eq($$select role_code from api.my_workplaces()$$, $$values ('nurse'::text)$$,
+  'only the nurse role works');
+select throws_ok($$select api.start_encounter('00000000-0000-4000-8000-b60000000004', (select id from tap_ids where name = 'olddoctor'),
+  '00000000-0000-4000-8000-b80000000001')$$, '42501', null, 'the old doctor role cannot start an encounter');
+select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-b60000000004'), 0, 'nor open the patient it used to treat');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.end_staff_role((select id from provider.practitioner_role
+  where practitioner_id = '00000000-0000-4000-8000-b20000000001' and role_code = 'nurse' and status = 'active'), 'end of test role')$$,
+  'the nurse role is ended again');
+reset role;
 
 -- Withdrawn, expired, and sent by someone who is no longer an admin.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
@@ -155,6 +194,19 @@ set local role authenticated;
 insert into tap_ids select 'withdrawn', api.invite_staff('00000000-0000-4000-8000-b20000000001', '00000000-0000-4000-8000-be0000000001', 'nurse');
 select throws_ok($$select api.withdraw_affiliation((select id from tap_ids where name = 'withdrawn'), ' ')$$, '22023', null,
   'withdrawing needs a reason');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.withdraw_affiliation((select id from tap_ids where name = 'withdrawn'), 'no MFA')$$,
+  '42501', null, 'withdrawing needs MFA');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.withdraw_affiliation((select id from tap_ids where name = 'withdrawn'), 'not my facility')$$,
+  '42501', null, 'and an admin role at that facility');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select lives_ok($$select api.withdraw_affiliation((select id from tap_ids where name = 'withdrawn'), 'sent by mistake')$$,
   'a facility withdraws an invitation');
 reset role;
@@ -196,7 +248,15 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b000000
 set local role authenticated;
 select throws_ok($$select api.invite_staff('00000000-0000-4000-8000-b20000000001', '00000000-0000-4000-8000-be0000000001', 'consultant')$$, '42501', 'ACCESS_SUSPENDED',
   'nobody with suspended access can be invited');
+select throws_ok($$select api.grant_membership('00000000-0000-4000-8000-b00000000001', 'clinician', '00000000-0000-4000-8000-be0000000001')$$, '42501', 'ACCESS_SUSPENDED',
+  'nor given a second membership');
+select throws_ok($$select api.end_membership('00000000-0000-4000-8000-b70000000001', 'clearing the suspension')$$, '42501', 'ACCESS_SUSPENDED',
+  'and the suspension cannot be cleared by ending it');
 reset role;
+select throws_ok($$insert into identity.membership (user_account_id, role, organization_id, granted_by)
+  values ('00000000-0000-4000-8000-b00000000001', 'clinician', '00000000-0000-4000-8000-be0000000001', '00000000-0000-4000-8000-b00000000002')$$, '42501', 'ACCESS_SUSPENDED', 'not even by service code');
+select throws_ok($$update identity.membership set status = 'active' where id = '00000000-0000-4000-8000-b70000000001'$$,
+  '42501', 'ACCESS_SUSPENDED', 'which cannot reactivate it either');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
 insert into provider.affiliation (id, practitioner_id, organization_id, initiated_by, role_code) values
   ('00000000-0000-4000-8000-b50000000010', '00000000-0000-4000-8000-b20000000001', '00000000-0000-4000-8000-be0000000001', 'facility', 'consultant');
@@ -213,6 +273,22 @@ select is((select count(*)::int from api.facility_confirmation_requests()), 2, '
 select lives_ok($$select api.respond_affiliation('00000000-0000-4000-8000-b50000000007', true)$$, 'and confirms one');
 select is((select can_withdraw from api.facility_affiliations()
   where id = '00000000-0000-4000-8000-b50000000007'), true, 'which it can still withdraw');
+select is((select legal_name from api.facility_affiliations() where id = '00000000-0000-4000-8000-b50000000007'), 'Verified Fix',
+  'shown with the legal name that was confirmed');
+reset role;
+update identity.user_account set status = 'suspended' where id = '00000000-0000-4000-8000-b00000000007';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-b20000000007', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000007')), 'doctor')$$,
+  '22023', 'ACCOUNT_NOT_ACTIVE', 'a suspended account cannot be activated');
+select is(api.review_can_practise('00000000-0000-4000-8000-b20000000001'), true, 'a reviewer reads live eligibility');
+reset role;
+select is((select count(*)::int from provider.practitioner_role where practitioner_id = '00000000-0000-4000-8000-b20000000007')
+  + (select count(*)::int from identity.membership where user_account_id = '00000000-0000-4000-8000-b00000000007'), 0,
+  'and the refused activation leaves no role or membership');
+update identity.user_account set status = 'active' where id = '00000000-0000-4000-8000-b00000000007';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select lives_ok($$select api.withdraw_affiliation('00000000-0000-4000-8000-b50000000007', 'offer withdrawn')$$,
   'the facility withdraws its confirmation');
 reset role;
@@ -238,7 +314,7 @@ reset role;
 select api.record_document_view('00000000-0000-4000-8000-b00000000002', '00000000-0000-4000-8000-b30000000005', '00000000-0000-4000-8000-b00000000005/cccccccc-0000-4000-8000-000000000001.pdf');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select is((select exact from api.registration_matches('00000000-0000-4000-8000-b20000000005') where practitioner_id = '00000000-0000-4000-8000-b20000000001'), true,
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000005') where practitioner_id = '00000000-0000-4000-8000-b20000000001'), true,
   'a reviewer is warned about the same council and number');
 select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000005', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000005')), 'TAP register',
   current_date + 300, null, array['00000000-0000-4000-8000-b30000000005'::uuid])$$,
@@ -252,6 +328,57 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b000000
 set local role authenticated;
 select is((select count(*)::int from api.facility_confirmation_requests()), 0,
   'the facility no longer sees a rejected applicant''s legal name');
+reset role;
+
+-- A refused impostor who used the real holder's council and number.
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status) values
+  ('00000000-0000-4000-8000-b30000000009', '00000000-0000-4000-8000-b20000000005', 'registration', 'Council X', 'HOLD 1', 'rejected');
+select api.record_document_view('00000000-0000-4000-8000-b00000000002', '00000000-0000-4000-8000-b30000000008', '00000000-0000-4000-8000-b00000000008/cccccccc-0000-4000-8000-000000000001.pdf');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000008') where practitioner_id = '00000000-0000-4000-8000-b20000000005'), false,
+  'a refused claim that was never verified only warns');
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000008', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000008')), 'TAP register',
+  current_date + 300, null, array['00000000-0000-4000-8000-b30000000008'::uuid])$$,
+  '22023', 'STALE_FILE', 'approving without having seen the match is refused');
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000008', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000008')), 'TAP register',
+  current_date + 300, null, array['00000000-0000-4000-8000-b30000000008'::uuid], array['00000000-0000-4000-8000-b20000000005'::uuid], 'short')$$,
+  '22023', 'MATCH_REASON_REQUIRED', 'and so is approving without an explanation');
+reset role;
+-- The same number at ANOTHER council, held by someone whose registration expired.
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_at, expires_on) values
+  ('00000000-0000-4000-8000-b30000000010', '00000000-0000-4000-8000-b20000000007', 'licence', 'Differently spelled council', 'HOLD-1', 'expired', now(), current_date - 1);
+update provider.practitioner set status = 'expired' where id = '00000000-0000-4000-8000-b20000000007';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000008') where practitioner_id = '00000000-0000-4000-8000-b20000000007'), true,
+  'an expired holder blocks whatever the council is called');
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000008', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000008')), 'TAP register',
+  current_date + 300, null, array['00000000-0000-4000-8000-b30000000008'::uuid],
+  array['00000000-0000-4000-8000-b20000000005'::uuid, '00000000-0000-4000-8000-b20000000007'::uuid], 'a long enough explanation')$$,
+  '22023', 'DUPLICATE_REGISTRATION', 'and no explanation gets around that');
+reset role;
+update provider.credential set number = 'UNRELATED-7' where id = '00000000-0000-4000-8000-b30000000010';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000008', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000008')), 'TAP register',
+  current_date + 300, null, array['00000000-0000-4000-8000-b30000000008'::uuid], array['00000000-0000-4000-8000-b20000000005'::uuid],
+  'the other claim was refused as an impostor')$$, 'the real holder can be approved with an explanation');
+select is((select count(*)::int from provider.registration_match_review where practitioner_id = '00000000-0000-4000-8000-b20000000008'), 1,
+  'which reviewers can read');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000008","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.registration_match_review), 0,
+  'but not the applicant: it names someone else');
+select throws_ok($$select decided_by, created_by from provider.affiliation$$, '42501', null,
+  'account ids on affiliations are not readable');
+select throws_ok($$select verified_by from provider.organization$$, '42501', null, 'nor on organizations');
+select throws_ok($$select created_by from provider.healthcare_service$$, '42501', null, 'nor on services');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.registration_match_review), 0, 'nor a reviewer without MFA');
 reset role;
 
 -- ── Notices and staff lists ──────────────────────────────────────────────────────────────────────

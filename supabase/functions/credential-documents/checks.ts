@@ -43,15 +43,16 @@ export function maySkipScan(supabaseUrl: string, flag: string | undefined): bool
   }
 }
 
-/** Storage answers 400 or 404 with "not found" for a missing object; anything else is a temporary error. */
+/**
+ * True only for Storage's own "this object does not exist" answer (HTTP 404, or 400 carrying statusCode 404 on
+ * older servers). Network errors (ENOTFOUND), a missing bucket or an unknown tenant are temporary or set-up problems.
+ */
 export function isNotFound(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
-  const e = error as { status?: unknown; statusCode?: unknown; message?: unknown };
-  // A missing bucket is a set-up problem, not a missing document.
-  if (typeof e.message === 'string' && /bucket/i.test(e.message)) return false;
-  return (
-    e.status === 404 ||
-    String(e.statusCode) === '404' ||
-    (typeof e.message === 'string' && /not.?found/i.test(e.message))
-  );
+  const e = error as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
+  const answered404 = e.status === 404 || (e.status === 400 && String(e.statusCode) === '404');
+  const aboutObject =
+    e.code === 'NoSuchKey' ||
+    (typeof e.message === 'string' && /^object not found/i.test(e.message));
+  return answered404 && aboutObject;
 }

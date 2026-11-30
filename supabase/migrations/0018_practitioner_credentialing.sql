@@ -652,7 +652,7 @@ begin
   end if;
   if jsonb_typeof(p_credentials) <> 'array' or jsonb_array_length(p_credentials) not between 1 and 10
      or (select count(*) from jsonb_array_elements(p_credentials) as c
-         where c ->> 'kind' = 'registration' and nullif(trim(c ->> 'number'), '') is not null) <> 1
+         where c ->> 'kind' = 'registration' and c ->> 'number' ~ '[[:alnum:]]') <> 1
      or exists (select 1 from jsonb_array_elements(p_credentials) as c
                 where coalesce(c ->> 'kind', '') not in ('registration', 'qualification'))
      or (select count(*) from jsonb_array_elements(p_credentials) as c where c ->> 'kind' = 'registration') <> 1
