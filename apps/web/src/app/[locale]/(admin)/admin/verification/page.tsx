@@ -53,6 +53,15 @@ interface CredentialRow {
   supersedes_id: string | null;
 }
 
+/** Why a matching registration number did not stop an approval (reviewers only). */
+interface MatchReviewRow {
+  id: string;
+  matched_practitioner_ids: string[];
+  reason: string;
+  reviewer_id: string;
+  created_at: string;
+}
+
 interface ReviewRow {
   id: string;
   credential_id: string | null;
@@ -218,35 +227,41 @@ async function Review({ practitionerId }: { practitionerId: string }) {
   const identity = await supabase
     .schema('api')
     .rpc('get_applicant_identity', { p_practitioner_id: practitionerId });
-  const [practitioner, credentials, reviews, affiliation, eligible, matched] = await Promise.all([
-    provider
-      .from('practitioner')
-      .select('id, display_name, status, specialty_code, created_at')
-      .eq('id', practitionerId)
-      .maybeSingle(),
-    provider
-      .from('credential')
-      .select(
-        'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status, supersedes_id',
-      )
-      .eq('practitioner_id', practitionerId)
-      .order('kind', { ascending: false }),
-    provider
-      .from('verification_review')
-      .select(
-        'id, credential_id, decision, official_source_checked, credential_expires_on, notes, reviewer_id, decided_at',
-      )
-      .eq('practitioner_id', practitionerId)
-      .order('decided_at', { ascending: false }),
-    provider
-      .from('affiliation')
-      .select('status, reason, reason_code')
-      .eq('practitioner_id', practitionerId)
-      .eq('initiated_by', 'practitioner')
-      .maybeSingle(),
-    supabase.schema('api').rpc('review_can_practise', { p_practitioner_id: practitionerId }),
-    supabase.schema('api').rpc('registration_matches', { p_practitioner_id: practitionerId }),
-  ]);
+  const [practitioner, credentials, reviews, affiliation, eligible, matched, matchReviews] =
+    await Promise.all([
+      provider
+        .from('practitioner')
+        .select('id, display_name, status, specialty_code, created_at')
+        .eq('id', practitionerId)
+        .maybeSingle(),
+      provider
+        .from('credential')
+        .select(
+          'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status, supersedes_id',
+        )
+        .eq('practitioner_id', practitionerId)
+        .order('kind', { ascending: false }),
+      provider
+        .from('verification_review')
+        .select(
+          'id, credential_id, decision, official_source_checked, credential_expires_on, notes, reviewer_id, decided_at',
+        )
+        .eq('practitioner_id', practitionerId)
+        .order('decided_at', { ascending: false }),
+      provider
+        .from('affiliation')
+        .select('status, reason, reason_code')
+        .eq('practitioner_id', practitionerId)
+        .eq('initiated_by', 'practitioner')
+        .maybeSingle(),
+      supabase.schema('api').rpc('review_can_practise', { p_practitioner_id: practitionerId }),
+      supabase.schema('api').rpc('registration_matches', { p_practitioner_id: practitionerId }),
+      provider
+        .from('registration_match_review')
+        .select('id, matched_practitioner_ids, reason, reviewer_id, created_at')
+        .eq('practitioner_id', practitionerId)
+        .order('created_at', { ascending: false }),
+    ]);
   // A decision must never be taken on a partly loaded file.
   if (
     practitioner.error ||
@@ -255,7 +270,8 @@ async function Review({ practitionerId }: { practitionerId: string }) {
     reviews.error ||
     affiliation.error ||
     eligible.error ||
-    matched.error
+    matched.error ||
+    matchReviews.error
   ) {
     throw new Error('could not read the application');
   }
@@ -335,10 +351,14 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         <p className="font-medium">{t(`status.${liveStatus}`)}</p>
         {matches.map((m) => (
           <p key={m.practitioner_id} role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">
-            {t(m.blocks ? 'review.duplicateBlocks' : 'review.duplicateWarning', {
-              name: m.display_name,
-              status: t(`status.${m.status}`),
-            })}{' '}
+            {t(
+              row.status !== 'under_review'
+                ? 'review.duplicateNotice'
+                : m.blocks
+                  ? 'review.duplicateBlocks'
+                  : 'review.duplicateWarning',
+              { name: m.display_name, status: t(`status.${m.status}`) },
+            )}{' '}
             <Link
               href={`/admin/verification?id=${m.practitioner_id}`}
               prefetch={false}
@@ -429,6 +449,36 @@ async function Review({ practitionerId }: { practitionerId: string }) {
             practitionerId={row.id}
             name={`${person.family_name} ${person.given_names}`}
           />
+        </div>
+      ) : null}
+
+      {(matchReviews.data as MatchReviewRow[]).length > 0 ? (
+        <div className="space-y-3">
+          <h3 className="text-lg font-semibold">{t('review.matchHistory')}</h3>
+          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+            {(matchReviews.data as MatchReviewRow[]).map((r) => (
+              <li key={r.id} className="space-y-1 p-4 text-sm">
+                <p className="font-medium">
+                  {format.dateTime(new Date(r.created_at), {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </p>
+                <p className="text-ink-600">{t('review.reviewer', { id: r.reviewer_id })}</p>
+                <p>{r.reason}</p>
+                {r.matched_practitioner_ids.map((matchedId, i) => (
+                  <Link
+                    key={matchedId}
+                    href={`/admin/verification?id=${matchedId}`}
+                    prefetch={false}
+                    className="mr-3 inline-flex min-h-12 items-center font-medium text-brand-700 underline"
+                  >
+                    {t('review.matchedFile', { number: i + 1 })}
+                  </Link>
+                ))}
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 

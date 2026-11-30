@@ -391,7 +391,11 @@
       "cannotActivate": "You can activate this clinician only after the facility confirms, and while it is active and verified.",
       "duplicateBlocks": "Same registration number as {name} (recorded status: {status}). Approval is blocked. Refer this case to clinical governance.",
       "duplicateWarning": "Same registration number as {name} (recorded status: {status}). Check that file. To approve, explain why this is a different registration or why the other claim is not valid.",
-      "matchReason": "Explanation for the matching number (visible to reviewers only)"
+      "matchReason": "Explanation for the matching number (visible to reviewers only)",
+      "waitingHint": "Waiting for the applicant to reply. Until then, you can only reject the application, for example if they never reply.",
+      "duplicateNotice": "Same registration number as {name} (recorded status: {status}).",
+      "matchHistory": "Explanations for matching numbers (reviewers only)",
+      "matchedFile": "Open matching file {number}"
     },
     "staff": {
       "title": "Facility staff",
