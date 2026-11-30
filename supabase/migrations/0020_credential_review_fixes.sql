@@ -5,14 +5,17 @@
 --    project needs a reviewed migration once a malware scanner is chosen. Every upload uses a server-reserved name,
 --    so tickets requested in advance or sealed in parallel cannot exceed the limit.
 -- 2. Ended access stays ended: ending any role, or ending/suspending a clinician membership, cancels open
---    invitations; ending the membership also ends the roles there. Invitations expire after 30 days and can be
+--    invitations; ending the membership also ends the roles there, and so does any new access after the old
+--    access lapsed by date. Invitations expire after 30 days and can be
 --    withdrawn; accepting rechecks the inviter. A suspended clinician membership cannot be ended, reactivated or
 --    replaced, by anyone, until clinical governance defines reinstatement. A facility can withdraw its confirmation
 --    until activation.
 -- 3. A renewal keeps the same council and registration number.
 -- 4. A registration number used elsewhere blocks approval when the other claim is open or was ever verified (same
 --    council), or when its holder is suspended or expired (any council). Any other match, such as a refused claim,
---    needs the reviewer's written explanation, so an impostor cannot block the real holder.
+--    needs the reviewer's written explanation (a different registration, or an invalid claim), so a refused
+--    impostor cannot block the real holder. Expiry is checked live. Councils are free text for now: a verified
+--    holder whose council is spelled differently only warns, until governance provides a list of council codes.
 -- 5. Own rows of evidence history and affiliations need MFA. Ended roles cannot be reopened.
 -- 6. Truthful screens: current workplaces, staff with live eligibility, sent invitations, unread notices.
 -- Tested by supabase/tests/0008, 0009 and 0010.
@@ -333,8 +336,37 @@ revoke execute on function private.user_has_role(uuid, text, uuid),
   private.clinician_access_suspended(uuid, uuid), private.cancel_invitations(uuid, uuid, text, boolean)
   from public, anon, authenticated;
 
--- A suspended clinician membership is final, for every writer including service code. The advisory lock makes an
--- insert and a suspension of the same person at the same facility wait for each other.
+-- Ends every role someone still has at a facility. Callers hold the practitioner lock.
+create or replace function private.end_roles_at(p_practitioner_id uuid, p_organization_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_role uuid;
+  v_user uuid := private.practitioner_user(p_practitioner_id);
+begin
+  for v_role in
+    update provider.practitioner_role as r
+       set status = 'ended', end_reason = 'clinician access ended',
+           valid_to = least(coalesce(r.valid_to, 'infinity'::timestamptz), greatest(now(), r.valid_from))
+     where r.practitioner_id = p_practitioner_id and r.organization_id = p_organization_id
+       and r.status in ('active', 'suspended')
+    returning r.id
+  loop
+    perform private.log_event('end', 'provider', 'practitioner_role', v_role, p_reason => 'access_ended');
+    if v_user is not null then
+      perform private.notify(v_user, 'role_ended', 'provider.practitioner_role', v_role, current_date);
+    end if;
+  end loop;
+end;
+$$;
+revoke execute on function private.end_roles_at(uuid, uuid) from public, anon, authenticated;
+
+-- A suspended clinician membership is final, for every writer including service code. New access starts active. The advisory lock makes an
+-- insert and a suspension of the same person at the same facility wait for each other. Lock order everywhere,
+-- service code included: practitioner -> this advisory lock -> membership rows.
 create or replace function private.guard_clinician_access()
 returns trigger
 language plpgsql
@@ -349,6 +381,8 @@ begin
     if old.status = 'suspended' then
       raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
     end if;
+  elsif new.status <> 'active' then
+    raise exception 'new clinician access must start active' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(
     'clinician_access:' || new.user_account_id::text || ':' || new.organization_id::text, 0));
@@ -362,7 +396,8 @@ revoke execute on function private.guard_clinician_access() from public, anon, a
 create or replace trigger d_guard_clinician_access before insert or update on identity.membership
   for each row when (new.role = 'clinician') execute function private.guard_clinician_access();
 
--- Every way a clinician membership ends or is suspended:
+-- Every status change that ends or suspends a clinician membership (access that lapses by date is handled when
+-- new access is given: respond_affiliation and grant_membership):
 -- - open invitations are cancelled (any later access needs a new one);
 -- - a suspension also suspends the person's other active clinician memberships at that facility;
 -- - when none is left, the roles there end too: a later role must not bring an old one back.
@@ -375,7 +410,6 @@ set search_path = ''
 as $$
 declare
   v_practitioner uuid;
-  v_role uuid;
 begin
   if new.status = 'suspended' then
     update identity.membership as m set status = 'suspended'
@@ -395,17 +429,7 @@ begin
       and m.role = 'clinician' and m.status in ('active', 'suspended')
       and (m.valid_to is null or m.valid_to > now())
   ) then
-    for v_role in
-      update provider.practitioner_role as r
-         set status = 'ended', end_reason = 'clinician access ended',
-             valid_to = least(coalesce(r.valid_to, 'infinity'::timestamptz), greatest(now(), r.valid_from))
-       where r.practitioner_id = v_practitioner and r.organization_id = new.organization_id
-         and r.status in ('active', 'suspended')
-      returning r.id
-    loop
-      perform private.log_event('end', 'provider', 'practitioner_role', v_role, p_reason => 'access_ended');
-      perform private.notify(new.user_account_id, 'role_ended', 'provider.practitioner_role', v_role, current_date);
-    end loop;
+    perform private.end_roles_at(v_practitioner, new.organization_id);
   end if;
   return null;
 end;
@@ -450,8 +474,13 @@ begin
     perform 1 from provider.practitioner as pr join identity.person as pe on pe.id = pr.person_id
     where pe.user_account_id = v_m.user_account_id
     for update of pr;
+    perform pg_advisory_xact_lock(hashtextextended(
+      'clinician_access:' || v_m.user_account_id::text || ':' || v_m.organization_id::text, 0));
   end if;
   select * into v_m from identity.membership as m where m.id = p_membership_id for update;
+  if v_m.status = 'ended' then
+    return; -- a repeated request must not end access given since
+  end if;
   if v_m.role = 'clinician' and v_m.status = 'suspended' then
     raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
   end if;
@@ -466,6 +495,61 @@ begin
   loop
     perform private.log_event('revoke', 'identity', 'membership', v_id, p_reason => p_reason);
   end loop;
+end;
+$$;
+
+-- Redefined (0014): same checks. For clinicians it also takes the locks above, and ends roles left over from
+-- access that lapsed by date, so that new access does not bring them back.
+create or replace function api.grant_membership(
+  p_user_account_id uuid,
+  p_role text,
+  p_organization_id uuid default null,
+  p_valid_from timestamptz default now(),
+  p_valid_to timestamptz default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_practitioner uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  if p_user_account_id = auth.uid() then
+    raise exception 'memberships cannot be self-granted' using errcode = '42501';
+  end if;
+  if not private.may_manage_membership(p_role, p_organization_id) then
+    raise exception 'not allowed to grant role % in this organization', p_role using errcode = '42501';
+  end if;
+  if not exists (select 1 from identity.user_account as u where u.id = p_user_account_id and u.status = 'active') then
+    raise exception 'the account is not active' using errcode = '22023';
+  end if;
+
+  if p_role = 'clinician' and p_organization_id is not null then
+    select pr.id into v_practitioner
+    from provider.practitioner as pr join identity.person as pe on pe.id = pr.person_id
+    where pe.user_account_id = p_user_account_id
+    for update of pr;
+    perform pg_advisory_xact_lock(hashtextextended(
+      'clinician_access:' || p_user_account_id::text || ':' || p_organization_id::text, 0));
+    if v_practitioner is not null
+       and not private.clinician_access_suspended(p_user_account_id, p_organization_id)
+       and not private.user_has_role(p_user_account_id, 'clinician', p_organization_id) then
+      perform private.end_roles_at(v_practitioner, p_organization_id);
+    end if;
+  end if;
+
+  -- No backdating: a membership starts now or later.
+  insert into identity.membership (user_account_id, role, organization_id, valid_from, valid_to, granted_by)
+  values (p_user_account_id, p_role, p_organization_id, greatest(coalesce(p_valid_from, now()), now()), p_valid_to, auth.uid())
+  returning id into v_id;
+
+  perform private.log_event('grant', 'identity', 'membership', v_id, p_reason => p_role);
+  return v_id;
 end;
 $$;
 
@@ -564,6 +648,10 @@ begin
     if private.clinician_access_suspended(v_user, v_a.organization_id) then
       raise exception 'ACCESS_SUSPENDED' using errcode = '42501';
     end if;
+    -- Roles left over from access that lapsed by date end BEFORE the new role exists: they must not come back.
+    if not private.user_has_role(v_user, 'clinician', v_a.organization_id) then
+      perform private.end_roles_at(v_a.practitioner_id, v_a.organization_id);
+    end if;
     if exists (select 1 from provider.practitioner_role as x
                where x.practitioner_id = v_a.practitioner_id and x.organization_id = v_a.organization_id
                  and x.role_code = v_a.role_code and x.status in ('active', 'suspended')) then
@@ -653,10 +741,11 @@ begin
   if not private.is_credential_reviewer() then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  if not exists (
-    select 1 from identity.user_account as u
-    where u.id = private.practitioner_user(p_practitioner_id) and u.status = 'active'
-  ) then
+  -- Locked, so the account cannot be suspended between this check and the grant.
+  perform 1 from identity.user_account as u
+  where u.id = private.practitioner_user(p_practitioner_id) and u.status = 'active'
+  for share;
+  if not found then
     raise exception 'ACCOUNT_NOT_ACTIVE' using errcode = '22023';
   end if;
   -- The core locks the practitioner, so a withdrawal either happened before or is refused afterwards.
@@ -761,7 +850,8 @@ create or replace trigger d_renewal_identity before insert or update on provider
   for each row when (new.supersedes_id is not null) execute function private.guard_renewal_identity();
 
 -- ── 4. Duplicate registrations ─────────────────────────────────────────────────────────────────────
--- Why a reviewer decided that a matching number is a different registration. Reviewers only: it names other people.
+-- Why a matching number did not stop an approval: a different registration, or a claim that is not valid.
+-- Reviewers only: it names other people.
 create table if not exists provider.registration_match_review (
   id uuid primary key default gen_random_uuid(),
   practitioner_id uuid not null references provider.practitioner (id),
@@ -797,7 +887,7 @@ security definer
 set search_path = ''
 as $$
   select pr.id, pr.display_name, pr.status,
-    pr.status in ('suspended', 'expired') or bool_or(
+    pr.status in ('suspended', 'expired') or private.practitioner_licence_expired(pr.id) or bool_or(
       private.normalize_registration(o.issuer) = private.normalize_registration(c.issuer)
       and (o.verified_at is not null or o.verification_status in ('submitted', 'under_review')))
   from provider.credential as c
@@ -829,7 +919,7 @@ $$;
 revoke execute on function api.registration_matches(uuid) from public, anon;
 grant execute on function api.registration_matches(uuid) to authenticated;
 
--- p_matches: the matches the reviewer saw; p_match_reason: why they are different registrations.
+-- p_matches: the matches the reviewer saw; p_match_reason: why they do not stop this approval.
 drop function if exists api.decide_credential_review(uuid, text, text, text, date, text, uuid[]);
 create or replace function api.decide_credential_review(
   p_practitioner_id uuid,
@@ -1060,7 +1150,8 @@ begin
     reason_code := r.reason_code;
     expires_at := r.expires_at;
     can_withdraw := r.withdrawable;
-    if r.initiated_by = 'practitioner' then
+    -- The row stays, so it can be withdrawn; the legal name only while the facility is listed.
+    if r.initiated_by = 'practitioner' and private.org_listed(r.organization_id) then
       legal_name := r.full_name;
       perform private.log_event('read', 'provider', 'affiliation', r.id, p_actor_role => 'facility_admin');
     end if;

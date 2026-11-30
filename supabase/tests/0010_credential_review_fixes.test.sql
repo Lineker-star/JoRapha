@@ -4,10 +4,11 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(90);
+select plan(119);
 
 -- Users: 1 active doctor · 2 reviewer · 3 facility admin · 4 patient · 5 applicant (same registration as 1)
 --        6 second facility admin · 7 verified practitioner waiting for activation · 8 the real holder of 5's number.
+--        9 doctor whose access lapsed by date · a (10) impostor who never replies.
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-b00000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.1@jorapha.test'),
@@ -380,6 +381,132 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b000000
 set local role authenticated;
 select is((select count(*)::int from provider.registration_match_review), 0, 'nor a reviewer without MFA');
 reset role;
+
+-- ── Access that lapsed by date ───────────────────────────────────────────────────────────────────
+insert into auth.users (id, instance_id, aud, role, email) values
+  ('00000000-0000-4000-8000-b00000000009', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.9@jorapha.test'),
+  ('00000000-0000-4000-8000-b0000000000a', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.fix.10@jorapha.test');
+insert into identity.person (id, user_account_id, family_name, given_names, sex) values
+  ('00000000-0000-4000-8000-b10000000009', '00000000-0000-4000-8000-b00000000009', 'Lapsed', 'Fix', 'male'),
+  ('00000000-0000-4000-8000-b1000000000a', '00000000-0000-4000-8000-b0000000000a', 'Silent', 'Fix', 'male');
+insert into provider.practitioner (id, person_id, display_name, status) values
+  ('00000000-0000-4000-8000-b20000000009', '00000000-0000-4000-8000-b10000000009', 'Dr Lapsed', 'active'),
+  ('00000000-0000-4000-8000-b2000000000a', '00000000-0000-4000-8000-b1000000000a', 'Dr Silent', 'under_review');
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_at, expires_on) values
+  ('00000000-0000-4000-8000-b3000000000b', '00000000-0000-4000-8000-b20000000009', 'registration', 'Council Nine', 'WAIT-1', 'verified', now(), current_date + 100),
+  ('00000000-0000-4000-8000-b3000000000c', '00000000-0000-4000-8000-b2000000000a', 'registration', 'Council X', 'WAIT-1', 'under_review', null, null);
+insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
+  ('00000000-0000-4000-8000-b40000000009', '00000000-0000-4000-8000-b20000000009', '00000000-0000-4000-8000-be0000000001', 'doctor');
+insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to) values
+  ('00000000-0000-4000-8000-b60000000004', '00000000-0000-4000-8000-b40000000009', 'appointment', now() + interval '1 day');
+insert into identity.membership (user_account_id, role, organization_id, granted_by, valid_from, valid_to) values
+  ('00000000-0000-4000-8000-b00000000009', 'clinician', '00000000-0000-4000-8000-be0000000001', '00000000-0000-4000-8000-b00000000002', now() - interval '10 days', now() - interval '1 day');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+insert into tap_ids select 'lapsednurse', api.invite_staff('00000000-0000-4000-8000-b20000000009', '00000000-0000-4000-8000-be0000000001', 'nurse');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000009","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from api.my_workplaces()), 0, 'access that lapsed by date gives no workplace');
+select lives_ok($$select api.respond_affiliation((select id from tap_ids where name = 'lapsednurse'), true)$$,
+  'the former doctor accepts a nurse invitation');
+select results_eq($$select role_code from api.my_workplaces()$$, $$values ('nurse'::text)$$,
+  'only the new role works, and it was not ended by the clean-up');
+select throws_ok($$select api.start_encounter('00000000-0000-4000-8000-b60000000004', '00000000-0000-4000-8000-b40000000009', '00000000-0000-4000-8000-b80000000002')$$,
+  '42501', null, 'the lapsed doctor role cannot start an encounter');
+select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-b60000000004'), 0, 'or read its former patient');
+select throws_ok($$select api.break_glass('00000000-0000-4000-8000-b60000000004', '00000000-0000-4000-8000-b40000000009', 'synthetic emergency reason, long enough')$$,
+  '42501', null, 'or break the glass');
+reset role;
+select is((select status from provider.practitioner_role where id = '00000000-0000-4000-8000-b40000000009'), 'ended', 'it has ended');
+
+-- The same when an admin grants access directly.
+update identity.membership set valid_to = now()
+where user_account_id = '00000000-0000-4000-8000-b00000000009' and role = 'clinician' and valid_to is null;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.grant_membership('00000000-0000-4000-8000-b00000000009', 'clinician', '00000000-0000-4000-8000-be0000000001')$$,
+  'an admin grants access again after it lapsed');
+reset role;
+select is((select count(*)::int from provider.practitioner_role where practitioner_id = '00000000-0000-4000-8000-b20000000009'
+  and status in ('active', 'suspended')), 0, 'which brings no old role back');
+
+-- Several memberships, repeated requests and suspension.
+insert into tap_ids select 'current9', id from identity.membership
+where user_account_id = '00000000-0000-4000-8000-b00000000009' and role = 'clinician' and valid_to is null;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.grant_membership('00000000-0000-4000-8000-b00000000009', 'clinician', '00000000-0000-4000-8000-be0000000001')$$, 'a second membership is granted');
+select lives_ok($$select api.end_membership((select id from tap_ids where name = 'current9'), 'ended')$$,
+  'ending one');
+reset role;
+select is((select count(*)::int from identity.membership where user_account_id = '00000000-0000-4000-8000-b00000000009'
+  and role = 'clinician' and status = 'active' and valid_to is null), 0, 'ends every current one');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.grant_membership('00000000-0000-4000-8000-b00000000009', 'clinician', '00000000-0000-4000-8000-be0000000001')$$, 'access is granted later');
+select lives_ok($$select api.end_membership((select id from tap_ids where name = 'current9'), 'sent again')$$,
+  'the old request is sent again');
+reset role;
+select is((select count(*)::int from identity.membership where user_account_id = '00000000-0000-4000-8000-b00000000009'
+  and role = 'clinician' and status = 'active' and valid_to is null), 1, 'and does not end the newer access');
+insert into identity.membership (user_account_id, role, organization_id, granted_by) values
+  ('00000000-0000-4000-8000-b00000000009', 'clinician', '00000000-0000-4000-8000-be0000000001', '00000000-0000-4000-8000-b00000000002');
+update identity.membership set status = 'suspended' where id = (select id from identity.membership where user_account_id = '00000000-0000-4000-8000-b00000000009' and role = 'clinician' and status = 'active' and valid_to is null order by id limit 1);
+select is((select count(*)::int from identity.membership where user_account_id = '00000000-0000-4000-8000-b00000000009'
+  and role = 'clinician' and status = 'active'), 0, 'suspending one membership suspends the others there');
+select throws_ok($$insert into identity.membership (user_account_id, role, organization_id, granted_by, status)
+  values ('00000000-0000-4000-8000-b00000000004', 'clinician', '00000000-0000-4000-8000-be0000000001', '00000000-0000-4000-8000-b00000000002', 'suspended')$$, '22023', null,
+  'new clinician access cannot start suspended');
+
+-- ── An impostor who never replies, and live expiry ───────────────────────────────────────────────
+update provider.credential set issuer = 'Council X', number = 'WAIT-1'
+where id = '00000000-0000-4000-8000-b30000000010';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000007') where practitioner_id = '00000000-0000-4000-8000-b2000000000a'), true,
+  'an open claim blocks the holder');
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b2000000000a') where practitioner_id = '00000000-0000-4000-8000-b20000000009'), false,
+  'a current holder at another council only warns');
+select lives_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'request_info', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b2000000000a')), null, null,
+  'Please send your certificate')$$, 'the reviewer asks for information');
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b2000000000a')), 'TAP register',
+  current_date + 300)$$, '22023', 'application is not under review', 'approval is refused before a reply');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'reject', 'any', null, null, 'no reply')$$,
+  '42501', null, 'a facility admin cannot reject it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'reject', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b2000000000a')), null, null, ' ')$$,
+  '22023', null, 'rejecting without a reason is refused');
+select lives_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'reject', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b2000000000a')), null, null,
+  'the applicant never replied')$$, 'the reviewer rejects an applicant who never replied');
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000007') where practitioner_id = '00000000-0000-4000-8000-b2000000000a'), false,
+  'and the holder is no longer blocked');
+reset role;
+select is((select verification_status from provider.credential where id = '00000000-0000-4000-8000-b3000000000c'), 'rejected', 'the claim is closed');
+update provider.credential set expires_on = current_date - 1, issued_on = null where id = '00000000-0000-4000-8000-b3000000000b';
+select is((select status from provider.practitioner where id = '00000000-0000-4000-8000-b20000000009'), 'active', 'before the daily job runs');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b2000000000a') where practitioner_id = '00000000-0000-4000-8000-b20000000009'), true,
+  'a holder whose registration has expired already blocks, whatever the council');
+reset role;
+-- Legal names only while the facility is listed.
+insert into provider.affiliation (id, practitioner_id, organization_id, initiated_by, status, decided_by, decided_at)
+values ('00000000-0000-4000-8000-b50000000011', '00000000-0000-4000-8000-b20000000008', '00000000-0000-4000-8000-be0000000001', 'practitioner',
+  'accepted', '00000000-0000-4000-8000-b00000000003', now());
+update provider.organization set status = 'suspended' where id = '00000000-0000-4000-8000-be0000000001';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from api.facility_affiliations()
+  where id = '00000000-0000-4000-8000-b50000000011' and legal_name is null and can_withdraw), 1,
+  'an unlisted facility can still withdraw, without seeing the legal name');
+reset role;
+update provider.organization set status = 'active' where id = '00000000-0000-4000-8000-be0000000001';
 
 -- ── Notices and staff lists ──────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000004","role":"authenticated","aal":"aal2"}', true);

@@ -48,11 +48,14 @@ export interface ReviewDocument {
 function DecisionForm({
   renewal,
   canApprove = true,
+  rejectOnly = false,
   matches = [],
   hidden,
   documents,
 }: {
   renewal: boolean;
+  /** Waiting for the applicant: the application can only be rejected. */
+  rejectOnly?: boolean;
   /** People with the same registration number: approving needs an explanation. */
   matches?: readonly string[];
   canApprove?: boolean;
@@ -74,8 +77,12 @@ function DecisionForm({
         <option value="" disabled>
           {t('fields.choose')}
         </option>
-        {canApprove ? <option value="approve">{t('decisions.approve')}</option> : null}
-        {renewal ? null : <option value="request_info">{t('decisions.request_info')}</option>}
+        {canApprove && !rejectOnly ? (
+          <option value="approve">{t('decisions.approve')}</option>
+        ) : null}
+        {renewal || rejectOnly ? null : (
+          <option value="request_info">{t('decisions.request_info')}</option>
+        )}
         <option value="reject">{t('decisions.reject')}</option>
       </SelectField>
       {decision === 'approve' ? (
@@ -213,17 +220,24 @@ export function ReviewActions({
       </ActionForm>
     );
   }
-  if (status !== 'under_review') return <p className="text-ink-600">{t('review.nothingToDo')}</p>;
+  if (status !== 'under_review' && status !== 'more_info_requested') {
+    return <p className="text-ink-600">{t('review.nothingToDo')}</p>;
+  }
+  const waiting = status === 'more_info_requested';
 
   return (
-    <DecisionForm
-      key={status}
-      renewal={false}
-      canApprove={canApprove}
-      matches={matches}
-      hidden={hidden}
-      documents={documents}
-    />
+    <div className="space-y-4">
+      {waiting ? <p className="text-ink-600">{t('review.waitingHint')}</p> : null}
+      <DecisionForm
+        key={status}
+        renewal={false}
+        rejectOnly={waiting}
+        canApprove={canApprove}
+        matches={matches}
+        hidden={hidden}
+        documents={documents}
+      />
+    </div>
   );
 }
 

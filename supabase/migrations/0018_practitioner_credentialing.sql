@@ -4,7 +4,8 @@
 --
 -- 1. practitioner.status becomes ONE lifecycle, enforced in SQL:
 --      applied -> under_review -> verified -> active -> suspended | expired
---      side branches: under_review -> more_info_requested -> under_review; under_review -> rejected.
+--      side branches: under_review -> more_info_requested -> under_review; both of these -> rejected (an
+--      applicant who never replies must not keep a registration number blocked).
 --      Renewal and reinstatement are closed (fail safe) until designed: erd.md wants a NEW credential row on
 --      re-verification, and a facility's decision to end a role must never be undone by a renewal.
 --    practitioner.verification_status is kept for old rows/tests but no longer drives anything (deprecated).
@@ -69,7 +70,7 @@ create or replace trigger c_status_transition before update on provider.practiti
   for each row execute function private.guard_status_transition('status',
     'applied>under_review',
     'under_review>more_info_requested', 'more_info_requested>under_review',
-    'under_review>verified', 'under_review>rejected',
+    'under_review>verified', 'under_review>rejected', 'more_info_requested>rejected',
     'verified>active', 'verified>expired', 'verified>suspended',
     'active>suspended', 'active>expired');
 
@@ -889,7 +890,9 @@ begin
   end if;
   perform 1 from provider.practitioner where id = p_practitioner_id for update;
   perform 1 from provider.credential where practitioner_id = p_practitioner_id for update;
-  if not exists (select 1 from provider.practitioner where id = p_practitioner_id and status = 'under_review') then
+  -- While waiting for the applicant, the only possible decision is a rejection.
+  if not exists (select 1 from provider.practitioner where id = p_practitioner_id
+      and (status = 'under_review' or (status = 'more_info_requested' and p_decision = 'reject'))) then
     raise exception 'application is not under review' using errcode = '22023';
   end if;
   if p_file_version is distinct from private.application_version(p_practitioner_id) then

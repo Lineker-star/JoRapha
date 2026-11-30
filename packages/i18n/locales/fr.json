@@ -439,7 +439,11 @@
       "cannotActivate": "L’activation n’est possible qu’après la confirmation de la structure, qui doit rester active et vérifiée.",
       "duplicateBlocks": "Même numéro d’inscription que {name} (statut enregistré : {status}). L’approbation est bloquée. Adressez ce dossier à la gouvernance clinique.",
       "duplicateWarning": "Même numéro d’inscription que {name} (statut enregistré : {status}). Vérifiez ce dossier. Pour approuver, expliquez pourquoi ce n’est pas la même inscription ou pourquoi l’autre demande n’est pas valable.",
-      "matchReason": "Explication sur le numéro identique (visible uniquement par les vérificateurs)"
+      "matchReason": "Explication sur le numéro identique (visible uniquement par les vérificateurs)",
+      "waitingHint": "En attente de la réponse du candidat. Avant sa réponse, vous pouvez seulement refuser le dossier, par exemple s’il ne répond pas.",
+      "duplicateNotice": "Même numéro d’inscription que {name} (statut enregistré : {status}).",
+      "matchHistory": "Explications sur les numéros identiques (vérificateurs uniquement)",
+      "matchedFile": "Ouvrir le dossier correspondant {number}"
     },
     "staff": {
       "title": "Personnel de la structure",
