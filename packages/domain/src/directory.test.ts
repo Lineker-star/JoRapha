@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  applySnapshot,
+  coarse,
+  distanceKm,
+  type Facility,
+  isStale,
+  nearestFacilities,
+  parseStoredDirectory,
+  STALE_AFTER_DAYS,
+  type StoredDirectory,
+  TOWNS,
+} from './directory';
+
+const V1 = 'a'.repeat(32);
+const V2 = 'b'.repeat(32);
+
+function facility(n: number, overrides: Partial<Facility> = {}): Facility {
+  return {
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    name: `Test Facility ${n} (synthetic)`,
+    facility_type: 'health_centre',
+    services: ['general_consultation'],
+    address: null,
+    town: 'Bertoua',
+    region: 'Est',
+    hours: { mon: '08:00-16:00', sun: null },
+    hours_updated_at: '2026-11-01T08:00:00+00:00',
+    phone: '+237000000001',
+    last_verified_at: '2026-11-01T08:00:00+00:00',
+    lat: 4.58,
+    lng: 13.68,
+    ...overrides,
+  };
+}
+
+function answer(facilities: unknown[], overrides: object = {}) {
+  return {
+    schema: 1,
+    version: V1,
+    generated_at: '2026-11-30T10:00:00.123456+00:00',
+    count: facilities.length,
+    unchanged: false,
+    facilities,
+    ...overrides,
+  };
+}
+
+const stored: StoredDirectory = {
+  version: V1,
+  generatedAt: '2026-11-20T10:00:00+00:00',
+  confirmedAt: '2026-11-20T10:00:00+00:00',
+  facilities: [facility(1)],
+};
+
+describe('applying a snapshot', () => {
+  it('replaces the copy with a complete, valid list', () => {
+    const next = applySnapshot(stored, answer([facility(1), facility(2)], { version: V2 }));
+    expect(next?.version).toBe(V2);
+    expect(next?.facilities).toHaveLength(2);
+    expect(next?.confirmedAt).toBe('2026-11-30T10:00:00.123456+00:00');
+  });
+
+  it('keeps the list and moves only the confirmed date when nothing changed', () => {
+    const next = applySnapshot(stored, answer([], { unchanged: true, facilities: null, count: 1 }));
+    expect(next).toEqual({ ...stored, confirmedAt: '2026-11-30T10:00:00.123456+00:00' });
+  });
+
+  it.each([
+    ['a shortened list', answer([facility(1)], { count: 2 })],
+    ['a duplicated facility', answer([facility(1), facility(1)])],
+    ['an invalid facility', answer([{ ...facility(1), lat: 200 }])],
+    ['a facility without its check date', answer([{ ...facility(1), last_verified_at: null }])],
+    ['a newer format', answer([facility(1)], { schema: 2 })],
+    ['"unchanged" for another version', answer([], { unchanged: true, version: V2 })],
+    ['an error page', '<html>'],
+    ['nothing', null],
+  ])('refuses %s, so the old copy stays with its old date', (_name, value) => {
+    expect(applySnapshot(stored, value)).toBeNull();
+  });
+
+  it('never accepts "unchanged" without a copy', () => {
+    expect(applySnapshot(null, answer([], { unchanged: true, facilities: null }))).toBeNull();
+  });
+
+  it('shows hours in an unknown format as missing', () => {
+    const next = applySnapshot(null, answer([{ ...facility(1), hours: 'always open' }]));
+    expect(next?.facilities[0]?.hours).toBeNull();
+  });
+});
+
+describe('stored copy', () => {
+  it('reads back what was stored, and nothing else', () => {
+    expect(parseStoredDirectory(JSON.stringify(stored))).toEqual(stored);
+    expect(parseStoredDirectory('{"version":')).toBeNull();
+    expect(parseStoredDirectory('{}')).toBeNull();
+  });
+
+  it('is stale when old, dated in the future or undated', () => {
+    const now = Date.parse('2026-11-30T10:00:00Z');
+    const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+    expect(isStale(daysAgo(1), now)).toBe(false);
+    expect(isStale(daysAgo(STALE_AFTER_DAYS), now)).toBe(true);
+    expect(isStale(daysAgo(-2), now)).toBe(true);
+    expect(isStale('not a date', now)).toBe(true);
+  });
+});
+
+describe('offline search', () => {
+  it('rounds the position to about 1 km', () => {
+    expect(coarse({ lat: 4.577312, lng: 13.684567 })).toEqual({ lat: 4.58, lng: 13.68 });
+  });
+
+  it('measures distances', () => {
+    expect(distanceKm({ lat: 0, lng: 0 }, { lat: 0, lng: 1 })).toBeCloseTo(111.2, 1);
+    expect(distanceKm({ lat: 4.58, lng: 13.68 }, { lat: 4.58, lng: 13.68 })).toBe(0);
+  });
+
+  it('lists the nearest first, within the radius, for the chosen service', () => {
+    const near = facility(1, { lat: 4.59, services: ['maternity'] });
+    const here = facility(2);
+    const other = facility(3, { lat: 9.3, lng: 13.4 });
+    const ids = (service: 'maternity' | null) =>
+      nearestFacilities([other, near, here], TOWNS[0], service).map((f) => f.id);
+    expect(ids(null)).toEqual([here.id, near.id]);
+    expect(ids('maternity')).toEqual([near.id]);
+  });
+
+  it('gives the distance and leaves the position out of the list', () => {
+    const [first] = nearestFacilities([facility(1, { lat: 4.59 })], TOWNS[0], null);
+    expect(first?.distance_km).toBe(1.1);
+    expect(first).not.toHaveProperty('lat');
+  });
+});

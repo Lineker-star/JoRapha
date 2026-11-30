@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+
+import { expect, test } from '@playwright/test';
+
+// Step 2.4, against the synthetic facilities in supabase/seed.sql (LOCAL stack only). No account is needed.
+const fr = JSON.parse(
+  readFileSync(new URL('../../../packages/i18n/locales/fr.json', import.meta.url), 'utf8'),
+) as {
+  directory: {
+    town: string;
+    service: string;
+    search: string;
+    useLocation: string;
+    consent: { title: string; accept: string; refuse: string };
+  };
+};
+const d = fr.directory;
+
+test('a visitor finds facilities by town, filtered by service, without an account', async ({
+  page,
+}) => {
+  await page.goto('/fr/directory');
+  await page.getByLabel(d.town).selectOption('bertoua');
+  await page.getByRole('button', { name: d.search, exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Test Hospital Bertoua (synthetic)' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Test Health Centre Batouri (synthetic)' }),
+  ).toHaveCount(0);
+
+  await page.getByLabel(d.service).selectOption('pharmacy');
+  await page.getByRole('button', { name: d.search, exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Test Pharmacy Bertoua (synthetic)' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Test Hospital Bertoua (synthetic)' }),
+  ).toHaveCount(0);
+});
+
+test('a position is used only after consent, rounded, and never in the URL', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 4.433333, longitude: 14.366666 });
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    sent.push(request.url(), request.postData() ?? '');
+  });
+
+  await page.goto('/fr/directory');
+  await page.getByRole('button', { name: d.useLocation }).click();
+  await expect(page.getByRole('heading', { name: d.consent.title })).toBeVisible();
+  await page.getByRole('button', { name: d.consent.refuse }).click();
+  expect(sent.some((text) => text.includes('14.37'))).toBe(false);
+
+  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.consent.accept }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Test Health Centre Batouri (synthetic)' }),
+  ).toBeVisible();
+  expect(sent.some((text) => text.includes('14.37'))).toBe(true);
+  expect(sent.some((text) => text.includes('14.3666'))).toBe(false);
+  expect(page.url()).not.toContain('14.');
+});

@@ -557,5 +557,82 @@
       "confirm": "I confirm the suspension of {name}.",
       "submit": "Suspend"
     }
+  },
+  "directory": {
+    "title": "Find a health facility",
+    "intro": "Find a verified facility, with no account needed.",
+    "town": "Town",
+    "chooseTown": "Choose a town…",
+    "towns": {
+      "bertoua": "Bertoua",
+      "batouri": "Batouri",
+      "abong_mbang": "Abong-Mbang"
+    },
+    "service": "Service",
+    "allServices": "All services",
+    "services": {
+      "general_consultation": "General consultation",
+      "maternity": "Maternity",
+      "vaccination": "Vaccination",
+      "laboratory": "Laboratory",
+      "pharmacy": "Pharmacy"
+    },
+    "types": {
+      "hospital": "Hospital",
+      "health_centre": "Health centre",
+      "clinic": "Clinic",
+      "laboratory": "Laboratory",
+      "pharmacy": "Pharmacy"
+    },
+    "days": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "search": "Search",
+    "searching": "Searching…",
+    "useLocation": "Use my approximate location",
+    "consent": {
+      "title": "Use your approximate location?",
+      "web": "It is rounded to about 1 km before it is sent to JoRapha. It is used only for this search, and JoRapha does not save it. You can choose a town instead.",
+      "mobile": "It is rounded to about 1 km. JoRapha uses it only on this phone to sort the list, and does not send or save it. You can choose a town instead.",
+      "accept": "Use my location",
+      "refuse": "No, thanks"
+    },
+    "locationFailed": "Your location is not available. Choose a town instead.",
+    "searchFailed": "The search did not work. Check your connection and try again.",
+    "callFirst": "Call before you travel: opening hours and services can change.",
+    "hours": "Opening hours",
+    "closed": "Closed",
+    "notGiven": "Not given",
+    "noHours": "Opening hours not given",
+    "noPhone": "Phone number not given",
+    "noServices": "Services not given",
+    "web": {
+      "distance": "About {km} km away in a straight line",
+      "empty": "No listed facility matches within {km} km. There may be others that are not listed.",
+      "hoursUpdated": "Hours last updated on {date}",
+      "lastVerified": "Details last checked on {date}"
+    },
+    "mobile": {
+      "back": "Back",
+      "distance": "About {{km}} km away in a straight line",
+      "empty": "No listed facility matches within {{km}} km. There may be others that are not listed.",
+      "hoursLine": "{{day}}: {{hours}}",
+      "hoursUpdated": "Hours last updated on {{date}}",
+      "lastVerified": "Details last checked on {{date}}",
+      "lastUpdated": "Last updated: {{date}}",
+      "version": "Version {{version}}, list from {{date}}",
+      "stale": "This list may be out of date. Call before you travel.",
+      "refresh": "Update the list",
+      "refreshing": "Checking for a newer list…",
+      "savedCopy": "Could not update. This is the list from the date above.",
+      "noCopy": "No list is available on this phone. Connect to the internet, then update the list.",
+      "notSaved": "This list could not be saved. It will not be available offline."
+    }
   }
 }

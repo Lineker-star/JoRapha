@@ -557,5 +557,82 @@
       "confirm": "Je confirme la suspension de {name}.",
       "submit": "Suspendre"
     }
+  },
+  "directory": {
+    "title": "Trouver une structure de santé",
+    "intro": "Recherchez une structure vérifiée, sans créer de compte.",
+    "town": "Ville",
+    "chooseTown": "Choisir une ville…",
+    "towns": {
+      "bertoua": "Bertoua",
+      "batouri": "Batouri",
+      "abong_mbang": "Abong-Mbang"
+    },
+    "service": "Service",
+    "allServices": "Tous les services",
+    "services": {
+      "general_consultation": "Consultation générale",
+      "maternity": "Maternité",
+      "vaccination": "Vaccination",
+      "laboratory": "Laboratoire",
+      "pharmacy": "Pharmacie"
+    },
+    "types": {
+      "hospital": "Hôpital",
+      "health_centre": "Centre de santé",
+      "clinic": "Clinique",
+      "laboratory": "Laboratoire",
+      "pharmacy": "Pharmacie"
+    },
+    "days": {
+      "mon": "Lundi",
+      "tue": "Mardi",
+      "wed": "Mercredi",
+      "thu": "Jeudi",
+      "fri": "Vendredi",
+      "sat": "Samedi",
+      "sun": "Dimanche"
+    },
+    "search": "Rechercher",
+    "searching": "Recherche en cours…",
+    "useLocation": "Utiliser ma position approximative",
+    "consent": {
+      "title": "Utiliser votre position approximative ?",
+      "web": "Elle est arrondie à environ 1 km avant d’être envoyée à JoRapha. Elle sert seulement à cette recherche, et JoRapha ne l’enregistre pas. Vous pouvez plutôt choisir une ville.",
+      "mobile": "Elle est arrondie à environ 1 km. JoRapha l’utilise seulement sur ce téléphone pour trier la liste, sans l’envoyer ni l’enregistrer. Vous pouvez plutôt choisir une ville.",
+      "accept": "Utiliser ma position",
+      "refuse": "Non merci"
+    },
+    "locationFailed": "Votre position n’est pas disponible. Choisissez une ville.",
+    "searchFailed": "La recherche n’a pas abouti. Vérifiez votre connexion et réessayez.",
+    "callFirst": "Appelez avant de vous déplacer : les horaires et les services peuvent changer.",
+    "hours": "Horaires",
+    "closed": "Fermé",
+    "notGiven": "Non renseigné",
+    "noHours": "Horaires non renseignés",
+    "noPhone": "Téléphone non renseigné",
+    "noServices": "Services non renseignés",
+    "web": {
+      "distance": "À environ {km} km à vol d’oiseau",
+      "empty": "Aucune structure de la liste ne correspond dans un rayon de {km} km. Il peut en exister d’autres.",
+      "hoursUpdated": "Horaires mis à jour le {date}",
+      "lastVerified": "Fiche vérifiée le {date}"
+    },
+    "mobile": {
+      "back": "Retour",
+      "distance": "À environ {{km}} km à vol d’oiseau",
+      "empty": "Aucune structure de la liste ne correspond dans un rayon de {{km}} km. Il peut en exister d’autres.",
+      "hoursLine": "{{day}} : {{hours}}",
+      "hoursUpdated": "Horaires mis à jour le {{date}}",
+      "lastVerified": "Fiche vérifiée le {{date}}",
+      "lastUpdated": "Dernière mise à jour : {{date}}",
+      "version": "Version {{version}}, liste du {{date}}",
+      "stale": "Cette liste est peut-être périmée. Appelez avant de vous déplacer.",
+      "refresh": "Mettre à jour la liste",
+      "refreshing": "Recherche d’une liste plus récente…",
+      "savedCopy": "Mise à jour impossible. Voici la liste affichée à la date ci-dessus.",
+      "noCopy": "Aucune liste n’est disponible sur ce téléphone. Connectez-vous à Internet, puis mettez la liste à jour.",
+      "notSaved": "Cette liste n’a pas pu être enregistrée. Elle ne sera pas disponible hors connexion."
+    }
   }
 }

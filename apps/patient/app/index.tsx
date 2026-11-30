@@ -10,6 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { disableLock, isLockEnabled } from '../src/lib/appLock';
 import { registerDevice } from '../src/lib/device';
 import { readStoredUserId, supabase } from '../src/lib/supabase';
+import { PrimaryButton } from '../src/components/ui';
+import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { LockScreen } from '../src/screens/LockScreen';
 import { SecuritySettings } from '../src/screens/SecuritySettings';
 import { SignInScreen } from '../src/screens/SignInScreen';
@@ -28,6 +30,7 @@ export default function HomeScreen() {
   const lockEnabled = useRef(false);
   // Covers the screen while the app is not in the foreground and the lock is on (app switcher, calls…).
   const [covered, setCovered] = useState(false);
+  const [showDirectory, setShowDirectory] = useState(false);
 
   useEffect(() => {
     void readStoredUserId().then((id) => {
@@ -101,6 +104,8 @@ export default function HomeScreen() {
   // Not in the foreground (app switcher, incoming call…): show nothing until the lock decision is made.
   if (covered) return <View className="flex-1 bg-white" />;
 
+  if (showDirectory) return <DirectoryScreen onBack={() => setShowDirectory(false)} />;
+
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -119,6 +124,7 @@ export default function HomeScreen() {
             {t('mobile.patient.title')}
           </Text>
           <Text className="text-lg leading-7 text-ink-600">{t('mobile.patient.body')}</Text>
+          <PrimaryButton label={t('directory.title')} onPress={() => setShowDirectory(true)} />
           <SecuritySettings onSignOut={signOut} onLockChanged={applyLockSetting} />
           <Pressable
             accessibilityRole="button"
