@@ -1,6 +1,7 @@
 import type { Messages } from '@jorapha/i18n';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
+import { Link } from '@/i18n/navigation';
 import { markNoticeRead } from '@/lib/credentialing/actions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -8,13 +9,16 @@ interface NoticeRow {
   id: string;
   template_code: keyof Messages['credentialing']['notices']['templates'];
   about_date: string;
-  read_at: string | null;
+  practitioner_id: string | null;
+  unread_total: number;
 }
 
 /** My unread notices (ids and a template code only; the text comes from the translations). */
 export async function Notices() {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.schema('api').rpc('my_notifications', { p_limit: 200 });
+  const { data, error } = await supabase
+    .schema('api')
+    .rpc('my_unread_notifications', { p_limit: 20 });
   if (error) {
     // A failed read must not look like "nothing to see".
     const te = await getTranslations('credentialing.notices');
@@ -24,8 +28,10 @@ export async function Notices() {
       </p>
     );
   }
-  const notices = ((data ?? []) as NoticeRow[]).filter((n) => !n.read_at).slice(0, 20);
-  if (notices.length === 0) return null;
+  const notices = data as NoticeRow[];
+  const first = notices[0];
+  if (!first) return null;
+  const more = first.unread_total - notices.length;
   const t = await getTranslations('credentialing.notices');
   const format = await getFormatter();
   const locale = await getLocale();
@@ -44,6 +50,15 @@ export async function Notices() {
                 }),
               })}
             </p>
+            {n.practitioner_id ? (
+              <Link
+                href={`/admin/verification?id=${n.practitioner_id}`}
+                prefetch={false}
+                className="font-medium text-brand-700 underline"
+              >
+                {t('openFile')}
+              </Link>
+            ) : null}
             <form action={markNoticeRead}>
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="noticeId" value={n.id} />
@@ -54,6 +69,7 @@ export async function Notices() {
           </li>
         ))}
       </ul>
+      {more > 0 ? <p className="mt-2 text-sm text-ink-600">{t('more', { count: more })}</p> : null}
     </section>
   );
 }

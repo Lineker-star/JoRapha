@@ -101,7 +101,7 @@ drop trigger if exists e_log_evidence on provider.credential;
 create trigger e_log_evidence after insert or update of evidence_object_path on provider.credential
   for each row execute function private.log_evidence_submission();
 
--- One document proves one credential.
+-- A stored file belongs to one credential (renewals also refuse the same bytes under another name).
 create unique index if not exists credential_evidence_path_key on provider.credential (evidence_object_path)
   where evidence_object_path is not null;
 
@@ -732,7 +732,7 @@ begin
     raise exception 'DOCUMENT_MISSING' using errcode = '22023';
   end if;
   -- New evidence: sealed after the last verification, and a different file from any used before.
-  if v_file.created_at < v_old.verified_at or exists (
+  if v_old.verified_at is null or v_file.created_at < v_old.verified_at or exists (
     select 1 from provider.evidence_submission as s join provider.credential as c on c.id = s.credential_id
     where c.practitioner_id = v_practitioner_id and s.evidence_version = v_file.sha256) then
     raise exception 'NEW_DOCUMENT_REQUIRED' using errcode = '22023';

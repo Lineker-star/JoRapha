@@ -26,10 +26,32 @@ export function detectType(bytes: Uint8Array, path: string): string | null {
   return match && path.endsWith(`.${match.extension}`) ? match.mime : null;
 }
 
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|kong|supabase_kong_[a-z0-9_-]+)$/;
+
 /**
- * Unscanned files are accepted only on a local stack (plain http) that asks for it explicitly. A hosted project
- * always uses https, so this answers false there whatever its secrets say.
+ * Unscanned files are accepted only by the Supabase CLI's local stack (plain http, a known local host) that asks
+ * for it explicitly. A hosted project always uses https. Remove this before self-hosting: a self-hosted stack can
+ * also be called "kong". The database gate (provider.evidence_upload_gate) must be open as well.
  */
 export function maySkipScan(supabaseUrl: string, flag: string | undefined): boolean {
-  return supabaseUrl.startsWith('http://') && flag === 'true';
+  if (flag !== 'true') return false;
+  try {
+    const url = new URL(supabaseUrl);
+    return url.protocol === 'http:' && LOCAL_HOST.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Storage answers 400 or 404 with "not found" for a missing object; anything else is a temporary error. */
+export function isNotFound(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const e = error as { status?: unknown; statusCode?: unknown; message?: unknown };
+  // A missing bucket is a set-up problem, not a missing document.
+  if (typeof e.message === 'string' && /bucket/i.test(e.message)) return false;
+  return (
+    e.status === 404 ||
+    String(e.statusCode) === '404' ||
+    (typeof e.message === 'string' && /not.?found/i.test(e.message))
+  );
 }

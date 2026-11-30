@@ -4,7 +4,6 @@ import { defaultLocale, isLocale, type Locale } from '@jorapha/i18n';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { getAuthState } from '@/lib/auth/session';
 import { normalizeCameroonPhone } from '@/lib/phone';
 import { supabaseEnv } from '@/lib/supabase/env';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -14,10 +13,10 @@ import {
   credentialsPayload,
   type CredentialingError,
   decisionSchema,
+  DOCUMENT_EXTENSIONS,
   DOCUMENTS_BUCKET,
   DOCUMENTS_FUNCTION,
   errorKey,
-  evidencePath,
   evidencePathSchema,
   fileVersionSchema,
   parseApplication,
@@ -68,19 +67,26 @@ export async function sealDocument(path: string): Promise<ActionState> {
 
 export type UploadTicket = { path: string; url: string } | { error: CredentialingError };
 
-/** One-time upload URL for one document in the caller's own folder; the browser sends the file to Storage. */
+/**
+ * Upload URL for one document. The database first reserves the name: it refuses while uploads are closed (no
+ * malware scanner), without MFA, and above the per-account limit, so no link is ever issued for those.
+ */
 export async function requestDocumentUpload(input: {
   type: string;
   size: number;
 }): Promise<UploadTicket> {
   const parsed = uploadRequestSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalidDocument' };
-  const { userId, aal } = await getAuthState();
-  if (!userId || aal !== 'aal2') return { error: 'mfaRequired' };
   const supabase = await createSupabaseServerClient();
+  const reserved = await supabase
+    .schema('api')
+    .rpc('reserve_evidence_upload', { p_extension: DOCUMENT_EXTENSIONS[parsed.data.type] });
+  if (reserved.error) return { error: errorKey(reserved.error) };
+  const path = evidencePathSchema.safeParse(reserved.data);
+  if (!path.success) return { error: 'uploadFailed' };
   const { data, error } = await supabase.storage
     .from(DOCUMENTS_BUCKET)
-    .createSignedUploadUrl(evidencePath(userId, parsed.data.type, crypto.randomUUID()));
+    .createSignedUploadUrl(path.data);
   if (error || !data) return { error: 'uploadFailed' };
   return { path: data.path, url: data.signedUrl };
 }
@@ -310,6 +316,44 @@ export async function respondAffiliation(_prev: ActionState, form: FormData): Pr
   const locale = localeOf(form);
   revalidatePath(`/${locale}/facility/staff`);
   revalidatePath(`/${locale}/apply`);
+  return { done: true };
+}
+
+/** A facility takes back an invitation, or its confirmation of someone who is not active yet. */
+export async function withdrawAffiliation(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const affiliationId = id.safeParse(form.get('affiliationId'));
+  const reason = z.string().trim().min(3).max(500).safeParse(form.get('reason'));
+  if (!affiliationId.success) return { error: 'tryAgain' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('withdraw_affiliation', {
+    p_affiliation_id: affiliationId.data,
+    p_reason: reason.data,
+  });
+  if (error) return { error: errorKey(error) };
+  revalidatePath(`/${localeOf(form)}/facility/staff`);
+  return { done: true };
+}
+
+/** Stops a practitioner's clinical permissions at once. Reinstatement does not exist (governance decision). */
+export async function suspendPractitioner(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const practitionerId = id.safeParse(form.get('practitionerId'));
+  const reason = z.string().trim().min(3).max(500).safeParse(form.get('reason'));
+  if (!practitionerId.success || form.get('confirm') !== 'yes') return { error: 'tryAgain' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('suspend_practitioner', {
+    p_practitioner_id: practitionerId.data,
+    p_reason: reason.data,
+  });
+  if (error) return { error: errorKey(error) };
+  refreshQueue(form);
   return { done: true };
 }
 

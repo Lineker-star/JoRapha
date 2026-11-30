@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   detectType,
   isEvidencePath,
+  isNotFound,
   MAX_BYTES,
   maySkipScan,
 } from '../../../../../supabase/functions/credential-documents/checks';
@@ -42,6 +43,19 @@ describe('malware scan', () => {
 
   it('can never be skipped on a hosted project', () => {
     expect(maySkipScan('https://example.supabase.co', 'true')).toBe(false);
+    expect(maySkipScan('http://health.example.org', 'true')).toBe(false);
+    expect(maySkipScan('http://kong.example.org', 'true')).toBe(false);
+    expect(maySkipScan('not a url', 'true')).toBe(false);
+  });
+});
+
+describe('storage errors', () => {
+  it('only a confirmed "not found" means the document is missing', () => {
+    expect(isNotFound({ status: 404 })).toBe(true);
+    expect(isNotFound({ status: 400, statusCode: '404', message: 'Object not found' })).toBe(true);
+    expect(isNotFound({ status: 503, message: 'upstream timeout' })).toBe(false);
+    expect(isNotFound({ status: 404, message: 'Bucket not found' })).toBe(false);
+    expect(isNotFound(null)).toBe(false);
   });
 });
 

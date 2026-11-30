@@ -72,3 +72,8 @@ values
    '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000051'),
   ('00000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-000000000051', 'platform_admin', null, null)
 on conflict (id) do nothing;
+
+-- Step 2.3: opens credential uploads on the LOCAL stack only (synthetic files, no malware scan). Closed by default
+-- everywhere else (migration 0020); this seed is never pushed to a hosted project.
+insert into provider.evidence_upload_gate (uploads_enabled) values (true)
+on conflict (singleton) do update set uploads_enabled = true;

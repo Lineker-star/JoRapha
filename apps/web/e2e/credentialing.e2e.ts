@@ -150,20 +150,20 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await expect(links).toHaveCount(2);
   await reviewer.getByRole('button', { name: c.review!.record! }).click();
 
-  // Verified is not active: the doctor still cannot practise.
-  await expect(reviewer.getByRole('button', { name: c.review!.activate! })).toBeVisible();
+  // Verified is not active: the doctor still cannot practise, and nobody can activate before the facility answers.
+  await expect(reviewer.getByText(c.review!.cannotActivate!)).toBeVisible();
   await doctor.reload();
   await expect(doctor.getByText(c.status!.verified!, { exact: true })).toBeVisible();
 
-  await reviewer.getByLabel(c.fields!.role!).selectOption('doctor');
-  await reviewer.getByRole('button', { name: c.review!.activate! }).click();
-  await expect(reviewer.getByText(c.errors!.facilityNotConfirmed!)).toBeVisible();
+  await expect(reviewer.getByRole('button', { name: c.review!.activate! })).toHaveCount(0);
 
   // The facility confirms that the doctor works there; only then can the reviewer activate.
   const facility = await staffSession(browser, FACILITY_ADMIN, '/fr/facility/staff');
   await facility.getByLabel(c.affiliation!.answer!).selectOption('accept');
   await facility.getByRole('button', { name: c.affiliation!.submit! }).click();
   await expect(facility.getByLabel(c.affiliation!.answer!)).toHaveCount(0);
+  await reviewer.reload();
+  await reviewer.getByLabel(c.fields!.role!).selectOption('doctor');
 
   await reviewer.getByRole('button', { name: c.review!.activate! }).click();
   await expect(reviewer.getByText(c.status!.active!, { exact: true })).toBeVisible();
@@ -181,7 +181,14 @@ test('uploads are checked and sealed, and a document link stops working after it
     email: APPLICANT_2,
     password: LOCAL_PASSWORD,
   });
-  const newPath = () => `${signIn.user?.id}/${crypto.randomUUID()}.pdf`;
+  const unreserved = () => `${signIn.user?.id}/${crypto.randomUUID()}.pdf`;
+  const newPath = async () => {
+    const reserved = await supabase
+      .schema('api')
+      .rpc('reserve_evidence_upload', { p_extension: 'pdf' });
+    expect(reserved.error).toBeNull();
+    return String(reserved.data);
+  };
   const bucket = supabase.storage.from(DOCUMENTS_BUCKET);
   const sealedBucket = supabase.storage.from('credential-evidence');
   const seal = (path: string) =>
@@ -189,8 +196,9 @@ test('uploads are checked and sealed, and a document link stops working after it
   const upload = (path: string, body: Buffer) =>
     bucket.upload(path, body, { contentType: PDF.mimeType });
 
-  const path = newPath();
-  expect((await upload(path, PDF.buffer)).error, 'uploading needs MFA').not.toBeNull();
+  expect((await upload(unreserved(), PDF.buffer)).error, 'uploading needs MFA').not.toBeNull();
+  const early = await supabase.schema('api').rpc('reserve_evidence_upload', { p_extension: 'pdf' });
+  expect(early.error?.message).toBe('MFA_REQUIRED');
   const { data: factor } = await supabase.auth.mfa.enroll({ factorType: 'totp' });
   if (!factor) throw new Error('MFA enrolment failed');
   const verified = await supabase.auth.mfa.challengeAndVerify({
@@ -198,6 +206,11 @@ test('uploads are checked and sealed, and a document link stops working after it
     code: totp(factor.totp.secret),
   });
   expect(verified.error).toBeNull();
+  expect(
+    (await upload(unreserved(), PDF.buffer)).error,
+    'a name the server did not reserve is refused',
+  ).not.toBeNull();
+  const path = await newPath();
   expect((await upload(path, PDF.buffer)).error).toBeNull();
 
   // Storage refuses a link once its time is up (the app's own links are checked at 300 s in the journey above).
@@ -211,7 +224,7 @@ test('uploads are checked and sealed, and a document link stops working after it
   );
 
   // Content decides: HTML named .pdf and declared as a PDF is refused.
-  const fake = newPath();
+  const fake = await newPath();
   expect((await upload(fake, Buffer.from('<html>not a pdf</html>'))).error).toBeNull();
   expect((await seal(fake)).error).not.toBeNull();
   // Nobody seals someone else's path.
@@ -231,5 +244,5 @@ test('uploads are checked and sealed, and a document link stops working after it
   // The applicant can neither read nor write the sealed bucket.
   expect((await sealedBucket.download(path)).error).not.toBeNull();
   expect((await sealedBucket.createSignedUrl(path, 60)).error).not.toBeNull();
-  expect((await sealedBucket.upload(newPath(), PDF.buffer)).error).not.toBeNull();
+  expect((await sealedBucket.upload(await newPath(), PDF.buffer)).error).not.toBeNull();
 });

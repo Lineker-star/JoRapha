@@ -211,7 +211,20 @@
       "stepMfa": "Configurez la vérification en deux étapes avec une application d’authentification.",
       "stepDocuments": "Préparez votre attestation d’inscription à l’ordre et vos diplômes (PDF, JPEG ou PNG, 10 Mo maximum chacun).",
       "signIn": "Se connecter et commencer",
-      "reason": "Message de l’équipe de vérification : {reason}"
+      "reason": "Message de l’équipe de vérification : {reason}",
+      "history": "Décisions et messages",
+      "applicationLabel": "Candidature",
+      "validUntil": "Inscription valable jusqu’au {date}.",
+      "noWorkplace": "Votre inscription est valide, mais vous n’avez aucune fonction active dans une structure. Vous ne pouvez pas commencer de soins.",
+      "activationBlocked": "Vos documents sont vérifiés, mais l’activation est impossible. Contactez l’équipe de vérification.",
+      "facilityReason": "Motif : {reason}",
+      "facilityAnswer": {
+        "pending": "La structure n’a pas encore répondu à votre demande.",
+        "accepted": "La structure a confirmé que vous y exercez.",
+        "declined": "La structure a refusé de confirmer que vous y exercez.",
+        "withdrawn": "La structure a retiré sa confirmation.",
+        "cancelled": "La demande envoyée à la structure a été annulée."
+      }
     },
     "wizard": {
       "progress": "Étape {step} sur {total}",
@@ -295,20 +308,20 @@
       "under_review": "Vos documents sont en cours d’examen. Vous ne pouvez pas encore soigner de patients.",
       "more_info_requested": "Lisez le message ci-dessous et envoyez le document demandé. Vous ne pouvez pas encore soigner de patients.",
       "verified": "Vos documents sont vérifiés. Vous ne pouvez pas soigner de patients avant l’activation.",
-      "active": "Vous pouvez accéder à l’espace clinicien. S’il ne s’ouvre pas, déconnectez-vous puis reconnectez-vous.",
+      "active": "Vous pouvez travailler dans les structures ci-dessous. Si l’espace clinicien ne s’ouvre pas, déconnectez-vous puis reconnectez-vous.",
       "suspended": "Vos droits cliniques sont suspendus. Contactez l’équipe de vérification.",
-      "expired": "Vous ne pouvez plus soigner de patients, car votre inscription a expiré. Contactez l’équipe de vérification : le renouvellement en ligne n’est pas encore disponible.",
+      "expired": "Vous ne pouvez plus soigner de patients, car votre inscription a expiré. Le renouvellement n’est plus possible après l’expiration. Contactez l’équipe de vérification.",
       "rejected": "Votre candidature a été refusée."
     },
     "document": {
       "hint": "PDF, JPEG ou PNG, 10 Mo maximum.",
       "uploading": "Envoi et vérification du document…",
-      "uploaded": "Document envoyé et vérifié.",
+      "uploaded": "Fichier reçu et type vérifié. Le document n’a pas encore été examiné.",
       "required": "Attendez la confirmation de l’envoi de chaque document avant de continuer.",
       "none": "Aucun document joint.",
       "getLink": "Obtenir le lien du document",
       "open": "Télécharger le document (lien valable 5 minutes)",
-      "linkHint": "Chaque lien expire après 5 minutes et chaque ouverture est enregistrée. Ne partagez pas les liens.",
+      "linkHint": "Chaque lien expire après 5 minutes et chaque obtention de lien est enregistrée. Ne partagez pas les liens.",
       "linkExpired": "Ce lien a expiré. Demandez-en un nouveau."
     },
     "respond": {
@@ -324,7 +337,10 @@
       "empty": "Aucun dossier à traiter.",
       "appliedOn": "Candidature du {date}",
       "back": "Retour à la liste",
-      "notFound": "Dossier introuvable."
+      "notFound": "Dossier introuvable.",
+      "search": "Rechercher un clinicien",
+      "noResult": "Aucun clinicien trouvé.",
+      "recordedStatus": "statut enregistré : {status}"
     },
     "decisions": {
       "start_review": "Vérification commencée",
@@ -367,8 +383,14 @@
       "confirmation": {
         "pending": "La structure n’a pas encore répondu : l’activation est impossible.",
         "accepted": "La structure a confirmé.",
-        "declined": "La structure n’a pas confirmé : l’activation est impossible."
-      }
+        "declined": "La structure a refusé de confirmer : l’activation est impossible.",
+        "none": "Aucune demande de confirmation enregistrée : l’activation est impossible.",
+        "withdrawn": "La structure a retiré sa confirmation : l’activation est impossible.",
+        "cancelled": "La demande à la structure a été annulée : l’activation est impossible."
+      },
+      "cannotActivate": "L’activation n’est possible qu’après la confirmation de la structure, qui doit rester active et vérifiée.",
+      "duplicateExact": "Même ordre et même numéro que {name} (statut enregistré : {status}). L’approbation est bloquée. Adressez ce dossier à la gouvernance clinique.",
+      "duplicateNumber": "Même numéro que {name} (statut enregistré : {status}), mais le nom de l’ordre est différent. Vérifiez qu’il ne s’agit pas de la même inscription."
     },
     "staff": {
       "title": "Personnel de la structure",
@@ -382,23 +404,27 @@
       "reason": "Motif du retrait",
       "empty": "Aucun membre du personnel.",
       "hiddenName": "Nom non disponible",
-      "status": {
-        "active": "Actif",
-        "suspended": "Suspendu"
-      }
+      "canPractise": "Peut exercer ici maintenant",
+      "cannotPractise": "Ne peut pas exercer ici actuellement",
+      "endSummary": "Fonction à terminer : {summary}"
     },
     "notices": {
       "title": "Notifications",
       "markRead": "Marquer comme lue",
       "templates": {
         "credential_expiring": "Une inscription professionnelle ou un justificatif expire le {date}.",
-        "credential_expired": "Une inscription professionnelle a expiré : aucun soin n’est autorisé depuis le {date}.",
+        "credential_expired": "Expiration d’une inscription enregistrée le {date}. Les soins ne sont plus autorisés.",
         "verification_decision": "Votre dossier a été mis à jour le {date}.",
         "practitioner_activated": "Votre compte de clinicien a été activé le {date}.",
-        "affiliation_requested": "Une demande ou une invitation du {date} attend votre réponse.",
-        "affiliation_decided": "Une demande ou une invitation a reçu une réponse le {date}."
+        "affiliation_requested": "Une demande ou une invitation a été envoyée le {date}. Vérifiez son état actuel.",
+        "affiliation_decided": "Une demande ou une invitation a changé d’état le {date}.",
+        "role_ended": "Une structure a mis fin à l’une de vos fonctions le {date}.",
+        "practitioner_suspended": "Vos droits cliniques ont été suspendus le {date}.",
+        "staff_activated": "Un clinicien confirmé par votre structure a été activé le {date}."
       },
-      "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page."
+      "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
+      "openFile": "Ouvrir le dossier",
+      "more": "{count, plural, one {# autre notification non lue} other {# autres notifications non lues}}. Marquez celles-ci comme lues pour voir les suivantes."
     },
     "errors": {
       "applicationExists": "Vous avez déjà déposé une candidature.",
@@ -422,9 +448,14 @@
       "documentsNotConfirmed": "Confirmez chaque document avant d’approuver.",
       "documentNotOpened": "Ouvrez la version actuelle de chaque document avant d’approuver.",
       "facilityNotConfirmed": "La structure n’a pas confirmé ce clinicien. Rien n’a été enregistré.",
-      "newDocumentRequired": "Envoyez une nouvelle attestation : ce document a déjà été utilisé.",
+      "newDocumentRequired": "Envoyez une nouvelle attestation. Ce fichier a déjà été utilisé ou a été envoyé avant votre dernière vérification.",
       "renewalExists": "Un renouvellement est déjà en cours de vérification.",
-      "scannerNotConfigured": "L’envoi de documents n’est pas encore disponible, car l’analyse antivirus n’est pas configurée."
+      "scannerNotConfigured": "L’envoi de documents n’est pas encore disponible, car l’analyse antivirus n’est pas configurée.",
+      "accessSuspended": "L’accès de cette personne à la structure est suspendu. Rien n’a été enregistré.",
+      "duplicateRegistration": "Cette inscription figure déjà dans un autre dossier. Adressez ce cas à la gouvernance clinique. Rien n’a été enregistré.",
+      "invitationExpired": "Cette invitation n’est plus valable. Demandez-en une nouvelle à la structure.",
+      "registrationMismatch": "Le renouvellement doit garder le même ordre et le même numéro. Contactez l’équipe de vérification s’ils ont changé.",
+      "uploadLimit": "Vous avez atteint le nombre maximal de documents. Contactez l’équipe de vérification."
     },
     "facilityKinds": {
       "hospital": "hôpital",
@@ -439,14 +470,44 @@
       "accept": "Oui, confirmer",
       "decline": "Non, refuser",
       "reason": "Motif du refus",
-      "submit": "Envoyer la réponse"
+      "submit": "Envoyer la réponse",
+      "answerBefore": "Réponse possible jusqu’au {date}",
+      "sent": "Invitation envoyée à {name} ({role})",
+      "confirmed": "Vous avez confirmé que {name} travaille ici",
+      "withdraw": "Retirer",
+      "withdrawReason": "Motif du retrait",
+      "status": {
+        "pending": "En attente de réponse",
+        "accepted": "Acceptée",
+        "declined": "Refusée",
+        "cancelled": "Annulée",
+        "withdrawn": "Retirée",
+        "expired": "Expirée"
+      }
     },
     "renewal": {
       "title": "Renouveler mon inscription",
-      "hint": "Envoyez votre nouvelle attestation avant l’expiration de l’actuelle, qui reste valable jusqu’à sa date d’expiration. Après cette date, le renouvellement en ligne n’est plus possible. Vos fonctions ne changent pas.",
+      "hint": "Envoyez votre nouvelle attestation dès que possible. L’envoi ne prolonge pas votre inscription, et vos fonctions ne changent pas.",
       "submit": "Envoyer le renouvellement",
-      "pending": "Votre renouvellement est en cours de vérification. Votre inscription actuelle reste valable jusqu’à sa date d’expiration.",
-      "queue": "Renouvellements à vérifier"
+      "pending": "Votre renouvellement est en cours de vérification. Il doit être approuvé au plus tard le {date}. Sans approbation à cette date, vous devrez arrêter les soins.",
+      "queue": "Renouvellements à vérifier",
+      "label": "Renouvellement",
+      "sameRegistration": "Le renouvellement concerne la même inscription. Si l’ordre ou le numéro a changé, contactez l’équipe de vérification.",
+      "deadline": "Le renouvellement doit être approuvé au plus tard le {date}. Sans approbation à cette date, vous devrez arrêter les soins.",
+      "tooLate": "Ce renouvellement ne peut plus rétablir votre accès. Contactez l’équipe de vérification.",
+      "queueClosed": "Renouvellements qui ne peuvent plus être approuvés",
+      "currentExpiry": "L’inscription actuelle expire le {date}",
+      "current": "Actuelle : {label}. Expire le {date}.",
+      "proposed": "Nouvelle : {label}. Expiration déclarée : {date}.",
+      "closed": "Ce renouvellement ne peut plus être approuvé, car ce clinicien ne peut pas exercer actuellement. Vous pouvez seulement le refuser.",
+      "rejectHint": "Refuser le renouvellement n’arrête pas les soins. L’inscription actuelle reste valable jusqu’à son expiration. Si elle n’est plus valide, suspendez le clinicien ci-dessous.",
+      "rejectClosedHint": "Ce refus clôt la demande. Il ne rétablit aucun accès."
+    },
+    "suspend": {
+      "title": "Suspendre ce clinicien",
+      "hint": "Les droits cliniques s’arrêtent immédiatement dans toutes les structures. L’application ne permet pas encore de les rétablir.",
+      "confirm": "Je confirme la suspension de {name}.",
+      "submit": "Suspendre"
     }
   }
 }

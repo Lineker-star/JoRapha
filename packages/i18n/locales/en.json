@@ -211,7 +211,20 @@
       "stepMfa": "Set up two-step verification with an authenticator app.",
       "stepDocuments": "Have your council registration certificate and diplomas ready (PDF, JPEG or PNG, up to 10 MB each).",
       "signIn": "Sign in and start",
-      "reason": "Message from the verification team: {reason}"
+      "reason": "Message from the verification team: {reason}",
+      "history": "Decisions and messages",
+      "applicationLabel": "Application",
+      "validUntil": "Registration valid until {date}.",
+      "noWorkplace": "Your registration is valid, but you have no active role at a facility. You cannot start care.",
+      "activationBlocked": "Your documents are verified, but activation is not possible. Contact the verification team.",
+      "facilityReason": "Reason: {reason}",
+      "facilityAnswer": {
+        "pending": "The facility has not answered your request yet.",
+        "accepted": "The facility has confirmed that you work there.",
+        "declined": "The facility declined to confirm that you work there.",
+        "withdrawn": "The facility withdrew its confirmation.",
+        "cancelled": "The request to the facility was cancelled."
+      }
     },
     "wizard": {
       "progress": "Step {step} of {total}",
@@ -295,15 +308,15 @@
       "under_review": "Your documents are being reviewed. You cannot care for patients yet.",
       "more_info_requested": "Read the message below and send the requested document. You cannot care for patients yet.",
       "verified": "Your documents are verified. You cannot care for patients until you are activated.",
-      "active": "You can open the clinician area. If it does not open, sign out and sign in again.",
+      "active": "You can work at the facilities below. If the clinician area does not open, sign out and sign in again.",
       "suspended": "Your clinical permissions are suspended. Contact the verification team.",
-      "expired": "You can no longer care for patients because your registration has expired. Contact the verification team: online renewal is not available yet.",
+      "expired": "You can no longer care for patients because your registration has expired. Renewal is not available after expiry. Contact the verification team.",
       "rejected": "Your application was rejected."
     },
     "document": {
       "hint": "PDF, JPEG or PNG, up to 10 MB.",
       "uploading": "Uploading and checking the document…",
-      "uploaded": "Document uploaded and checked.",
+      "uploaded": "File received and its type checked. The document has not been reviewed yet.",
       "required": "Wait until every document is confirmed as uploaded before continuing.",
       "none": "No document attached.",
       "getLink": "Get the document link",
@@ -324,7 +337,10 @@
       "empty": "No applications to process.",
       "appliedOn": "Applied on {date}",
       "back": "Back to the list",
-      "notFound": "Application not found."
+      "notFound": "Application not found.",
+      "search": "Find a clinician",
+      "noResult": "No clinician found.",
+      "recordedStatus": "recorded status: {status}"
     },
     "decisions": {
       "start_review": "Review started",
@@ -367,8 +383,14 @@
       "confirmation": {
         "pending": "The facility has not answered yet: activation is not possible.",
         "accepted": "The facility has confirmed.",
-        "declined": "The facility declined to confirm: activation is not possible."
-      }
+        "declined": "The facility declined to confirm: activation is not possible.",
+        "none": "No confirmation request is recorded: activation is not possible.",
+        "withdrawn": "The facility withdrew its confirmation: activation is not possible.",
+        "cancelled": "The request to the facility was cancelled: activation is not possible."
+      },
+      "cannotActivate": "You can activate this clinician only after the facility confirms, and while it is active and verified.",
+      "duplicateExact": "Same council and number as {name} (recorded status: {status}). Approval is blocked. Refer this case to clinical governance.",
+      "duplicateNumber": "Same number as {name} (recorded status: {status}), but the council name is different. Check that it is not the same registration."
     },
     "staff": {
       "title": "Facility staff",
@@ -382,23 +404,27 @@
       "reason": "Reason for removal",
       "empty": "No staff members yet.",
       "hiddenName": "Name not available",
-      "status": {
-        "active": "Active",
-        "suspended": "Suspended"
-      }
+      "canPractise": "Can practise here now",
+      "cannotPractise": "Cannot practise here now",
+      "endSummary": "Role to end: {summary}"
     },
     "notices": {
       "title": "Notifications",
       "markRead": "Mark as read",
       "templates": {
         "credential_expiring": "A professional registration or credential expires on {date}.",
-        "credential_expired": "A professional registration has expired: no care is allowed as of {date}.",
+        "credential_expired": "An expired registration was recorded on {date}. Care is no longer allowed.",
         "verification_decision": "Your application was updated on {date}.",
         "practitioner_activated": "Your clinician account was activated on {date}.",
-        "affiliation_requested": "A request or invitation from {date} is waiting for your answer.",
-        "affiliation_decided": "A request or invitation was answered on {date}."
+        "affiliation_requested": "A request or invitation was sent on {date}. Check its current status.",
+        "affiliation_decided": "The status of a request or invitation changed on {date}.",
+        "role_ended": "A facility ended one of your roles on {date}.",
+        "practitioner_suspended": "Your clinical permissions were suspended on {date}.",
+        "staff_activated": "A clinician your facility confirmed was activated on {date}."
       },
-      "unavailable": "Notifications could not be loaded. Refresh the page."
+      "unavailable": "Notifications could not be loaded. Refresh the page.",
+      "openFile": "Open the file",
+      "more": "{count, plural, one {# more unread notification} other {# more unread notifications}}. Mark these as read to see more."
     },
     "errors": {
       "applicationExists": "You have already applied.",
@@ -422,9 +448,14 @@
       "documentsNotConfirmed": "Confirm every document before approving.",
       "documentNotOpened": "Open the current version of every document before approving.",
       "facilityNotConfirmed": "The facility has not confirmed this clinician. Nothing was saved.",
-      "newDocumentRequired": "Upload a new certificate: this document has been used before.",
+      "newDocumentRequired": "Upload a new certificate. This file was used before, or uploaded before your last verification.",
       "renewalExists": "A renewal is already being reviewed.",
-      "scannerNotConfigured": "Document uploads are not available yet because malware scanning is not set up."
+      "scannerNotConfigured": "Document uploads are not available yet because malware scanning is not set up.",
+      "accessSuspended": "This person’s access to the facility is suspended. Nothing was saved.",
+      "duplicateRegistration": "This registration is already on another file. Refer this case to clinical governance. Nothing was saved.",
+      "invitationExpired": "This invitation is no longer valid. Ask the facility for a new one.",
+      "registrationMismatch": "A renewal must keep the same council and number. Contact the verification team if they have changed.",
+      "uploadLimit": "You have reached the maximum number of documents. Contact the verification team."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -439,14 +470,44 @@
       "accept": "Yes, confirm",
       "decline": "No, decline",
       "reason": "Reason for declining",
-      "submit": "Send the answer"
+      "submit": "Send the answer",
+      "answerBefore": "Open until {date}",
+      "sent": "Invitation sent to {name} ({role})",
+      "confirmed": "You confirmed that {name} works here",
+      "withdraw": "Withdraw",
+      "withdrawReason": "Reason for withdrawing",
+      "status": {
+        "pending": "Waiting for an answer",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "cancelled": "Cancelled",
+        "withdrawn": "Withdrawn",
+        "expired": "Expired"
+      }
     },
     "renewal": {
       "title": "Renew my registration",
-      "hint": "Send your new certificate before the current one expires. The current one stays valid until its expiry date. After that, you cannot renew online. Your roles do not change.",
+      "hint": "Send your new certificate as early as possible. Sending it does not extend your registration, and your roles do not change.",
       "submit": "Submit the renewal",
-      "pending": "Your renewal is being reviewed. Your current registration stays valid until its expiry date.",
-      "queue": "Renewals to review"
+      "pending": "Your renewal is being reviewed. It must be approved by {date}. If it is not, you must stop providing care.",
+      "queue": "Renewals to review",
+      "label": "Renewal",
+      "sameRegistration": "A renewal is for the same registration. If the council or number has changed, contact the verification team.",
+      "deadline": "Your renewal must be approved by {date}. If it is not, you must stop providing care.",
+      "tooLate": "This renewal can no longer restore your access. Contact the verification team.",
+      "queueClosed": "Renewals that can no longer be approved",
+      "currentExpiry": "Current registration expires on {date}",
+      "current": "Current: {label}. Expires on {date}.",
+      "proposed": "New: {label}. Stated expiry: {date}.",
+      "closed": "This renewal can no longer be approved because this clinician cannot practise now. You can only reject it.",
+      "rejectHint": "Rejecting the renewal does not stop care. The current registration stays valid until it expires. If it is no longer valid, suspend the clinician below.",
+      "rejectClosedHint": "Rejecting closes the request. It does not restore any access."
+    },
+    "suspend": {
+      "title": "Suspend this clinician",
+      "hint": "Clinical permissions stop immediately at every facility. The app cannot restore them yet.",
+      "confirm": "I confirm the suspension of {name}.",
+      "submit": "Suspend"
     }
   }
 }

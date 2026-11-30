@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(58);
+select plan(63);
 
 -- Users: 1 clinician · 2 platform admin (reviewer) · 3 facility admin · 4 unrelated patient.
 select set_config('request.jwt.claims', '', true);
@@ -32,6 +32,9 @@ insert into provider.credential (id, practitioner_id, kind, issuer, number, veri
    repeat('1', 64));
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
   ('00000000-0000-4000-8000-c40000000001', '00000000-0000-4000-8000-c20000000001', '00000000-0000-4000-8000-ce0000000001', 'doctor');
+insert into provider.evidence_upload_gate (uploads_enabled) values (true)
+on conflict (singleton) do update set uploads_enabled = true;
+insert into provider.evidence_upload (user_account_id, path) values ('00000000-0000-4000-8000-c00000000001', '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000002.pdf');
 create temporary table tap_ids (name text primary key, id uuid) on commit drop;
 grant select, insert on tap_ids to authenticated;
 
@@ -67,7 +70,6 @@ select lives_ok($$select api.authorize_evidence_seal('00000000-0000-4000-8000-c0
 select throws_ok($$select api.authorize_evidence_seal('00000000-0000-4000-8000-c00000000004/bbbbbbbb-0000-4000-8000-000000000002.pdf')$$, '42501', null, 'but not another user''s');
 select is((select count(*)::int from provider.evidence_file), 1, 'a user reads their own evidence rows');
 select is((select count(*)::int from provider.evidence_submission), 1, 'and their own submission history');
-select is((select count(*)::int from provider.evidence_view), 0, 'but never who opened them');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
@@ -82,6 +84,13 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000003","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select count(*)::int from provider.evidence_file), 0, 'nor does a facility admin');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.evidence_file where user_account_id = '00000000-0000-4000-8000-c00000000001'), 1,
+  'a reviewer reads evidence rows');
+select is((select count(*)::int from provider.evidence_submission
+  where credential_id = '00000000-0000-4000-8000-c30000000001'), 1, 'and the submission history');
 reset role;
 
 -- ── Renewal ──────────────────────────────────────────────────────────────────────────────────────
@@ -124,6 +133,19 @@ select throws_ok($$select api.decide_credential_renewal((select id from tap_ids 
 select throws_ok($$select api.decide_credential_renewal((select id from tap_ids where name = 'renewal'), 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-c20000000001')), 'TAP register', current_date + 400, null, array[(select id from tap_ids where name = 'renewal')])$$, '22023', 'DOCUMENT_NOT_OPENED', 'and opened');
 reset role;
 select api.record_document_view('00000000-0000-4000-8000-c00000000002', (select id from tap_ids where name = 'renewal'), '00000000-0000-4000-8000-c00000000001/bbbbbbbb-0000-4000-8000-000000000002.pdf');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.evidence_view), 0, 'a clinician never sees who opened their documents');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.evidence_view), 0, 'nor does a facility admin');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.evidence_view), 0, 'nor a reviewer without MFA');
+reset role;
 
 -- The facility ends the role before the renewal is approved: the renewal must not bring it back.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000004","role":"authenticated","aal":"aal2"}', true);
@@ -200,8 +222,12 @@ select ok(exists (select 1 from identity.membership where user_account_id = '000
   and organization_id = '00000000-0000-4000-8000-ce0000000002' and status = 'active'), 'accepting gives the role the membership it needs');
 
 -- ── No renewal after an expiry ───────────────────────────────────────────────────────────────────
-select is((private.credential_expiry_sweep(current_date) ->> 'credentials_expired')::int, 0,
-  'a superseded registration never expires a renewed clinician');
+update provider.credential set expires_on = current_date - 1, issued_on = null
+where id = '00000000-0000-4000-8000-c30000000001';
+select private.credential_expiry_sweep(current_date);
+select is((select status from provider.practitioner where id = '00000000-0000-4000-8000-c20000000001'), 'active',
+  'a superseded registration whose date has passed never expires a renewed clinician');
+select ok(private.can_practise('00000000-0000-4000-8000-c20000000001'), 'who may still practise');
 update provider.credential set expires_on = current_date - 1, issued_on = null where id = (select id from tap_ids where name = 'renewal');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c00000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;

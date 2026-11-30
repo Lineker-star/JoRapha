@@ -250,8 +250,9 @@ begin
 end;
 $$;
 
--- Last line of defence, also for service code: no transaction may leave a practitioner active without a verified,
--- unexpired registration or licence. Deferred, so credentials can be written in the same transaction.
+-- Also for service code: a practitioner cannot BECOME active without a verified, unexpired registration or licence.
+-- Deferred, so credentials can be written in the same transaction. Later credential changes do not fire it:
+-- private.can_practise is the live control on every clinical path.
 create or replace function private.require_verified_active()
 returns trigger
 language plpgsql
@@ -1164,6 +1165,13 @@ begin
   end loop;
 
   -- Expired: credential expired; practitioners without a valid registration/licence expire and lose their roles.
+  -- Practitioners are locked first, in id order: the same order as review decisions, so the two cannot deadlock.
+  perform 1 from provider.practitioner as pr
+  where pr.id in (
+    select c.practitioner_id from provider.credential as c
+    where c.verification_status = 'verified' and c.expires_on < p_today)
+  order by pr.id
+  for update;
   update provider.credential set verification_status = 'expired'
   where verification_status = 'verified' and expires_on is not null and expires_on < p_today;
   get diagnostics v_expired = row_count;

@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(150);
+select plan(161);
 
 -- ── Fixtures (as postgres, no JWT) ──────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '', true);
@@ -49,6 +49,15 @@ insert into provider.practitioner_role (id, practitioner_id, organization_id, ro
   ('00000000-0000-4000-8000-f40000000007', '00000000-0000-4000-8000-f20000000007', '00000000-0000-4000-8000-e00000000001', 'doctor');
 insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to) values
   ('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000007', 'appointment', now() + interval '1 day');
+
+-- Uploads are closed by default (0020; tested in 0010): open them here and reserve the names used below.
+insert into provider.evidence_upload_gate (uploads_enabled) values (true)
+on conflict (singleton) do update set uploads_enabled = true;
+insert into provider.evidence_upload (user_account_id, path) values
+  ('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000001.pdf'),
+  ('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000002.png'),
+  ('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000003.pdf'),
+  ('00000000-0000-4000-8000-d00000000001', '00000000-0000-4000-8000-d00000000001/aaaaaaaa-0000-4000-8000-000000000008.pdf');
 
 create temporary table tap_ids (name text primary key, id uuid) on commit drop;
 grant select, insert on tap_ids to authenticated;
@@ -347,15 +356,37 @@ select throws_ok($$select api.activate_practitioner((select id from tap_ids wher
   '22023', 'FACILITY_NOT_CONFIRMED', 'no activation before the facility confirms');
 select is((select status from provider.practitioner where id = (select id from tap_ids where name = 'practitioner')), 'verified',
   'a refused activation changes nothing');
-select throws_ok($$select api.respond_affiliation((select id from provider.affiliation
-  where practitioner_id = (select id from tap_ids where name = 'practitioner')), true)$$, '42501', null, 'a reviewer cannot confirm for the facility');
+reset role;
+insert into tap_ids select 'affiliation', id from provider.affiliation where practitioner_id = (select id from tap_ids where name = 'practitioner');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.affiliation where id = (select id from tap_ids where name = 'affiliation')), 1, 'a reviewer reads the request');
+select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$, '42501', null,
+  'a reviewer cannot confirm for the facility');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.affiliation where id = (select id from tap_ids where name = 'affiliation')), 0,
+  'reading one''s own request needs MFA');
+select is((select count(*)::int from provider.credential where practitioner_id = (select id from tap_ids where name = 'practitioner')), 0,
+  'reading one''s own credentials needs MFA');
+select is((select count(*)::int from provider.verification_review where practitioner_id = (select id from tap_ids where name = 'practitioner')), 0,
+  'reading one''s own review log needs MFA');
+select is((select count(*)::int from provider.evidence_submission), 0,
+  'reading one''s own document history needs MFA');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.verification_review), 0,
+  'an unrelated user reads no review log (it has rows now)');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.respond_affiliation((select id from provider.affiliation
-  where practitioner_id = (select id from tap_ids where name = 'practitioner')), true)$$, '42501', null, 'an applicant cannot confirm their own request');
+select is((select count(*)::int from provider.affiliation where id = (select id from tap_ids where name = 'affiliation')), 1,
+  'the applicant reads their own request');
+select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$, '42501', null,
+  'an applicant cannot confirm their own request');
 reset role;
-insert into tap_ids select 'affiliation', id from provider.affiliation where practitioner_id = (select id from tap_ids where name = 'practitioner');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000006","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select count(*)::int from api.facility_confirmation_requests()), 0,
@@ -366,11 +397,14 @@ select throws_ok($$select api.respond_affiliation((select id from tap_ids where 
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
+select is((select count(*)::int from provider.affiliation), 0, 'a facility admin without MFA reads no request');
 select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$,
   '42501', null, 'confirming needs MFA');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000003","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
+select is((select count(*)::int from provider.affiliation where id = (select id from tap_ids where name = 'affiliation')), 1,
+  'the requested facility reads the request');
 select is((select family_name from api.facility_confirmation_requests()), 'Ndongo',
   'the requested facility sees who asks');
 select lives_ok($$select api.respond_affiliation((select id from tap_ids where name = 'affiliation'), true)$$,
@@ -467,15 +501,22 @@ select is((select status from provider.practitioner_role where id = '00000000-00
   'suspended', 'their roles are suspended');
 select is((select reason from audit.audit_event where action = 'revoke'
   and entity_id = '00000000-0000-4000-8000-f20000000007'), 'suspended', 'the audit trail holds no free text');
--- Role made active again on purpose: the practitioner's own status must be enough to block care.
-update provider.practitioner_role set status = 'active' where id = '00000000-0000-4000-8000-f40000000007';
+select throws_ok($$update provider.practitioner_role set status = 'active'
+  where id = '00000000-0000-4000-8000-f40000000007'$$, '42501', null, 'a suspended role cannot be made active again');
+select is((select count(*)::int from notification.outbox where template_code = 'practitioner_suspended'
+  and recipient_user_id = '00000000-0000-4000-8000-d00000000007'), 1, 'the suspended clinician is told');
+-- A second, active role on purpose: the practitioner's own status must be enough to block care.
+insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
+  ('00000000-0000-4000-8000-f40000000008', '00000000-0000-4000-8000-f20000000007', '00000000-0000-4000-8000-e00000000001', 'nurse');
+insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to) values
+  ('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000008', 'appointment', now() + interval '1 day');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000007","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.start_encounter('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000007', '00000000-0000-4000-8000-f30000000009')$$,
+select throws_ok($$select api.start_encounter('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000008', '00000000-0000-4000-8000-f30000000009')$$,
   '42501', 'PRACTITIONER_NOT_ACTIVE', 'a suspended clinician cannot start an encounter');
 select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-f10000000004'), 0,
   'a suspended clinician no longer reads the patient');
-select throws_ok($$select api.break_glass('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000007',
+select throws_ok($$select api.break_glass('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000008',
   'synthetic emergency reason, long enough')$$, '42501', null, 'a suspended clinician cannot break the glass');
 reset role;
 select throws_ok($$update provider.practitioner set status = 'active'
@@ -545,7 +586,7 @@ select is((select count(*)::int from notification.outbox where template_code = '
   'and the platform admins');
 select is((select count(*)::int from notification.outbox
            where entity_table not in ('provider.credential', 'provider.practitioner', 'provider.verification_review',
-             'provider.affiliation')), 0,
+             'provider.affiliation', 'provider.practitioner_role')), 0,
   'notices carry entity ids only');
 
 update provider.credential set expires_on = current_date - 1

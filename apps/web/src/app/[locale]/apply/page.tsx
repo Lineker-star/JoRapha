@@ -1,4 +1,4 @@
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { FormMessage } from '@/components/auth/FormParts';
 import {
@@ -22,9 +22,19 @@ interface CredentialRow {
   verification_status:
     'submitted' | 'under_review' | 'verified' | 'rejected' | 'expired' | 'superseded';
   supersedes_id: string | null;
+  expires_on: string | null;
+}
+
+interface ReviewRow {
+  id: string;
+  credential_id: string | null;
+  decision: 'start_review' | 'approve' | 'reject' | 'request_info' | 'activate' | 'suspend';
+  notes: string | null;
+  decided_at: string;
 }
 
 interface InvitationRow {
+  expires_at: string;
   id: string;
   organization_name: string;
   role_code: string;
@@ -94,15 +104,44 @@ export default async function ApplyPage({ params }: LocaleParams) {
 
   const credentials = await provider
     .from('credential')
-    .select('id, kind, issuer, number, verification_status, supersedes_id')
+    .select('id, kind, issuer, number, verification_status, supersedes_id, expires_on')
     .eq('practitioner_id', application.id)
     .order('kind', { ascending: false });
   if (credentials.error) throw new Error('could not read the credentials');
   const invited = await supabase.schema('api').rpc('my_invitations');
   if (invited.error) throw new Error('could not read the invitations');
   const invitations = invited.data as InvitationRow[];
+  const [workplaces, reviewed, affiliation] = await Promise.all([
+    supabase.schema('api').rpc('my_workplaces'),
+    provider
+      .from('verification_review')
+      .select('id, credential_id, decision, notes, decided_at')
+      .eq('practitioner_id', application.id)
+      .order('decided_at', { ascending: false }),
+    provider
+      .from('affiliation')
+      .select('status, reason')
+      .eq('practitioner_id', application.id)
+      .eq('initiated_by', 'practitioner')
+      .maybeSingle(),
+  ]);
+  if (workplaces.error || reviewed.error || affiliation.error) {
+    throw new Error('could not read the application status');
+  }
+  const places = workplaces.data as { organization_name: string; role_code: string }[];
+  const reviews = reviewed.data as ReviewRow[];
+  const facility = affiliation.data as {
+    status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'withdrawn';
+    reason: string | null;
+  } | null;
+  const format = await getFormatter();
+  const day = (value: string) =>
+    format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' });
   const rows = credentials.data as CredentialRow[];
   const renewing = rows.some((c) => c.supersedes_id && c.verification_status === 'under_review');
+  const current = rows.find(
+    (c) => c.kind === 'registration' && c.verification_status === 'verified',
+  );
   const roleLabel = (code: string) => {
     const known = STAFF_ROLES.find((role) => role === code);
     return known ? t(`roles.${known}`) : code;
@@ -113,6 +152,11 @@ export default async function ApplyPage({ params }: LocaleParams) {
   // Between an expiry and the daily job the stored status is still "active": show what is true now.
   const status =
     application.status === 'active' && !application.can_practise ? 'expired' : application.status;
+  const beforeActivation = ['applied', 'under_review', 'more_info_requested', 'verified'].includes(
+    application.status,
+  );
+  const blocked =
+    facility !== null && ['declined', 'withdrawn', 'cancelled'].includes(facility.status);
   const showReason = ['more_info_requested', 'rejected', 'suspended'].includes(application.status);
 
   return (
@@ -122,7 +166,29 @@ export default async function ApplyPage({ params }: LocaleParams) {
         <h1 className="text-2xl font-semibold tracking-tight">{t('apply.mine')}</h1>
         <div className="space-y-2 rounded-2xl border border-slate-200 p-5">
           <p className="font-semibold">{t(`status.${status}`)}</p>
-          <p className="text-ink-600">{t(`statusHint.${status}`)}</p>
+          <p className="text-ink-600">
+            {status === 'active' && places.length === 0
+              ? t('apply.noWorkplace')
+              : status === 'verified' && blocked
+                ? t('apply.activationBlocked')
+                : t(`statusHint.${status}`)}
+          </p>
+          {places.map((p) => (
+            <p key={`${p.organization_name}-${p.role_code}`} className="font-medium">
+              {p.organization_name}
+              {' · '}
+              {roleLabel(p.role_code)}
+            </p>
+          ))}
+          {current?.expires_on ? (
+            <p>{t('apply.validUntil', { date: day(current.expires_on) })}</p>
+          ) : null}
+          {beforeActivation && facility ? (
+            <p>{t(`apply.facilityAnswer.${facility.status}`)}</p>
+          ) : null}
+          {beforeActivation && blocked && facility.reason ? (
+            <p>{t('apply.facilityReason', { reason: facility.reason })}</p>
+          ) : null}
         </div>
         {showReason && application.status_reason ? (
           <FormMessage tone="info">
@@ -149,15 +215,49 @@ export default async function ApplyPage({ params }: LocaleParams) {
                 role: roleLabel(i.role_code),
               })}
             </p>
+            <p className="text-sm text-ink-600">
+              {t('affiliation.answerBefore', {
+                date: format.dateTime(new Date(i.expires_at), { dateStyle: 'medium' }),
+              })}
+            </p>
             <AffiliationForm affiliationId={i.id} />
           </div>
         ))}
-        {status === 'active' ? (
+        {renewing && (status !== 'active' || !current) ? (
+          <FormMessage tone="error">{t('renewal.tooLate')}</FormMessage>
+        ) : null}
+        {status === 'active' && current?.expires_on ? (
           renewing ? (
-            <FormMessage tone="info">{t('renewal.pending')}</FormMessage>
+            <FormMessage tone="info">
+              {t('renewal.pending', { date: day(current.expires_on) })}
+            </FormMessage>
           ) : (
-            <RenewalForm />
+            <>
+              <FormMessage tone="info">
+                {t('renewal.deadline', { date: day(current.expires_on) })}
+              </FormMessage>
+              <RenewalForm issuer={current.issuer} number={current.number ?? ''} />
+            </>
           )
+        ) : null}
+        {reviews.length > 0 ? (
+          <div className="space-y-3">
+            <h2 className="text-lg font-semibold">{t('apply.history')}</h2>
+            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+              {reviews.map((r) => (
+                <li key={r.id} className="space-y-1 p-4 text-sm">
+                  <p className="font-medium">
+                    {r.credential_id ? t('renewal.label') : t('apply.applicationLabel')}
+                    {' · '}
+                    {t(`decisions.${r.decision}`)}
+                    {' · '}
+                    {format.dateTime(new Date(r.decided_at), { dateStyle: 'medium' })}
+                  </p>
+                  {r.notes ? <p>{r.notes}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </section>
     </>

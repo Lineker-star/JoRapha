@@ -6,7 +6,6 @@ import {
   decisionSchema,
   DOCUMENT_URL_SECONDS,
   errorKey,
-  evidencePath,
   evidencePathSchema,
   likePattern,
   MAX_DOCUMENT_BYTES,
@@ -92,17 +91,13 @@ describe('documents', () => {
     expect(ok('image/svg+xml', 100)).toBe(false);
     expect(ok('text/html', 100)).toBe(false);
   });
-
-  it('stores files in the applicant folder under a server-chosen name', () => {
-    expect(evidencePath(USER, 'image/jpeg', 'abc')).toBe(`${USER}/abc.jpg`);
-  });
 });
 
 describe('document names', () => {
   const name = 'aaaaaaaa-0000-4000-8000-000000000001.pdf';
 
-  it('accepts the name the server generates', () => {
-    const path = evidencePath(USER, 'image/png', crypto.randomUUID());
+  it('accepts the name the database reserves', () => {
+    const path = `${USER}/${crypto.randomUUID()}.png`;
     expect(evidencePathSchema.safeParse(path).success).toBe(true);
   });
 

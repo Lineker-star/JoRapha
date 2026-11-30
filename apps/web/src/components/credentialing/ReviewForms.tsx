@@ -12,6 +12,8 @@ import {
   inviteStaff,
   respondAffiliation,
   startReview,
+  suspendPractitioner,
+  withdrawAffiliation,
 } from '@/lib/credentialing/actions';
 import { type PractitionerStatus, STAFF_ROLES } from '@/lib/credentialing/rules';
 
@@ -45,10 +47,12 @@ export interface ReviewDocument {
  */
 function DecisionForm({
   renewal,
+  canApprove = true,
   hidden,
   documents,
 }: {
   renewal: boolean;
+  canApprove?: boolean;
   hidden: ReactNode;
   documents: readonly ReviewDocument[];
 }) {
@@ -67,7 +71,7 @@ function DecisionForm({
         <option value="" disabled>
           {t('fields.choose')}
         </option>
-        <option value="approve">{t('decisions.approve')}</option>
+        {canApprove ? <option value="approve">{t('decisions.approve')}</option> : null}
         {renewal ? null : <option value="request_info">{t('decisions.request_info')}</option>}
         <option value="reject">{t('decisions.reject')}</option>
       </SelectField>
@@ -100,6 +104,11 @@ function DecisionForm({
           <Field label={t('review.expiresOn')} name="expiresOn" type="date" required />
         </>
       ) : null}
+      {renewal && decision === 'reject' ? (
+        <p className="rounded-lg bg-amber-50 p-3">
+          {canApprove ? t('renewal.rejectHint') : t('renewal.rejectClosedHint')}
+        </p>
+      ) : null}
       <TextAreaField
         label={decision === 'approve' ? t('review.notes') : t('review.reason')}
         name="notes"
@@ -110,12 +119,14 @@ function DecisionForm({
   );
 }
 
-/** Give it key={fileVersion}, like ReviewActions. */
+/** Give it key={fileVersion}, like ReviewActions. Without canApprove it can only be closed (rejected). */
 export function RenewalActions({
   credentialId,
   fileVersion,
   label,
+  canApprove,
 }: {
+  canApprove: boolean;
   credentialId: string;
   fileVersion: string;
   label: string;
@@ -123,6 +134,7 @@ export function RenewalActions({
   return (
     <DecisionForm
       renewal
+      canApprove={canApprove}
       documents={[{ id: credentialId, label }]}
       hidden={
         <>
@@ -143,7 +155,10 @@ export function ReviewActions({
   status,
   fileVersion,
   documents,
+  canActivate,
 }: {
+  /** The facility confirmed and is still listed (the database checks again). */
+  canActivate: boolean;
   practitionerId: string;
   status: PractitionerStatus;
   fileVersion: string;
@@ -164,6 +179,9 @@ export function ReviewActions({
       </ActionForm>
     );
   }
+  if (status === 'verified' && !canActivate) {
+    return <p className="text-ink-600">{t('review.cannotActivate')}</p>;
+  }
   if (status === 'verified') {
     return (
       <ActionForm key={status} action={activatePractitioner} submitLabel={t('review.activate')}>
@@ -176,6 +194,44 @@ export function ReviewActions({
   if (status !== 'under_review') return <p className="text-ink-600">{t('review.nothingToDo')}</p>;
 
   return <DecisionForm key={status} renewal={false} hidden={hidden} documents={documents} />;
+}
+
+/** Separate from every other decision: needs a reason and an explicit confirmation. */
+export function SuspendForm({ practitionerId, name }: { practitionerId: string; name: string }) {
+  const t = useTranslations('credentialing');
+  return (
+    <ActionForm action={suspendPractitioner} submitLabel={t('suspend.submit')} tone="danger">
+      <input type="hidden" name="practitionerId" value={practitionerId} />
+      <p className="text-ink-600">{t('suspend.hint')}</p>
+      <TextAreaField
+        label={t('review.reason')}
+        name="reason"
+        minLength={3}
+        maxLength={500}
+        required
+      />
+      <label className="flex min-h-12 items-center gap-3">
+        <input type="checkbox" name="confirm" value="yes" required className="h-5 w-5 shrink-0" />
+        <span>{t('suspend.confirm', { name })}</span>
+      </label>
+    </ActionForm>
+  );
+}
+
+export function WithdrawForm({ affiliationId }: { affiliationId: string }) {
+  const t = useTranslations('credentialing');
+  return (
+    <ActionForm action={withdrawAffiliation} submitLabel={t('affiliation.withdraw')} tone="danger">
+      <input type="hidden" name="affiliationId" value={affiliationId} />
+      <Field
+        label={t('affiliation.withdrawReason')}
+        name="reason"
+        minLength={3}
+        maxLength={500}
+        required
+      />
+    </ActionForm>
+  );
 }
 
 export function AddStaffForm({
@@ -232,11 +288,12 @@ export function AffiliationForm({ affiliationId }: { affiliationId: string }) {
   );
 }
 
-export function EndStaffForm({ roleId }: { roleId: string }) {
+export function EndStaffForm({ roleId, summary }: { roleId: string; summary: string }) {
   const t = useTranslations('credentialing');
   return (
     <ActionForm action={endStaffRole} submitLabel={t('staff.end')} tone="danger">
       <input type="hidden" name="roleId" value={roleId} />
+      <p className="text-sm">{t('staff.endSummary', { summary })}</p>
       <Field label={t('staff.reason')} name="reason" minLength={3} maxLength={500} required />
     </ActionForm>
   );

@@ -60,11 +60,6 @@ export const uploadRequestSchema = z.object({
   size: z.number().int().positive().max(MAX_DOCUMENT_BYTES),
 });
 
-/** Server-chosen object name in the applicant's own folder: the original file name is never stored. */
-export function evidencePath(userId: string, type: DocumentType, id: string): string {
-  return `${userId}/${id}.${DOCUMENT_EXTENSIONS[type]}`;
-}
-
 /** The only accepted object name (same rule as private.own_evidence_path): no encoded dots, query or nesting. */
 export const evidencePathSchema = z
   .string()
@@ -184,6 +179,11 @@ export type CredentialingError =
   | 'applicationExists'
   | 'facilityNotFound'
   | 'documentChanged'
+  | 'accessSuspended'
+  | 'duplicateRegistration'
+  | 'invitationExpired'
+  | 'registrationMismatch'
+  | 'uploadLimit'
   | 'documentMissing'
   | 'documentNotOpened'
   | 'documentsNotConfirmed'
@@ -221,6 +221,16 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'staleFile';
     case 'DOCUMENT_CHANGED':
       return 'documentChanged';
+    case 'ACCESS_SUSPENDED':
+      return 'accessSuspended';
+    case 'DUPLICATE_REGISTRATION':
+      return 'duplicateRegistration';
+    case 'INVITATION_EXPIRED':
+      return 'invitationExpired';
+    case 'REGISTRATION_MISMATCH':
+      return 'registrationMismatch';
+    case 'UPLOAD_LIMIT':
+      return 'uploadLimit';
     case 'DOCUMENTS_NOT_CONFIRMED':
       return 'documentsNotConfirmed';
     case 'DOCUMENT_NOT_OPENED':

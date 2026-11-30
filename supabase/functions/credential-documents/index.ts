@@ -15,7 +15,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 
-import { detectType, isEvidencePath, maySkipScan } from './checks.ts';
+import { detectType, isEvidencePath, isNotFound, maySkipScan } from './checks.ts';
 
 const UPLOADS = 'credential-documents';
 const SEALED = 'credential-evidence';
@@ -41,6 +41,7 @@ function refuse(status: number, error: string): Response {
 /** Database refusals the app knows how to explain; anything else is a retry. */
 function databaseError(error: { code?: string; message?: string }): Response {
   if (error.code === '42501') return refuse(403, 'FORBIDDEN');
+  if (error.message === 'SCANNER_NOT_CONFIGURED') return refuse(503, error.message);
   const known = ['DOCUMENT_MISSING', 'DOCUMENT_CHANGED'].find((code) => code === error.message);
   return known ? refuse(409, known) : refuse(503, 'RETRY_LATER');
 }
@@ -90,11 +91,25 @@ Deno.serve(async (req) => {
 
       // A retry after a lost answer finds the sealed copy: it is recorded as it is, never replaced.
       const existing = await sealed.download(path);
-      const source = existing.data ?? (await service.storage.from(UPLOADS).download(path)).data;
-      if (!source) return refuse(409, 'DOCUMENT_MISSING');
+      // Only a confirmed "not found" means missing: a temporary error must not look like a lost document.
+      if (existing.error && !isNotFound(existing.error)) return refuse(503, 'RETRY_LATER');
+      let source = existing.data;
+      if (!source) {
+        const upload = await service.storage.from(UPLOADS).download(path);
+        if (upload.error) {
+          return isNotFound(upload.error)
+            ? refuse(409, 'DOCUMENT_MISSING')
+            : refuse(503, 'RETRY_LATER');
+        }
+        source = upload.data;
+      }
       const bytes = new Uint8Array(await source.arrayBuffer());
       const mime = detectType(bytes, path);
-      if (!mime) return refuse(422, 'INVALID_DOCUMENT');
+      if (!mime) {
+        // A refused file is not kept.
+        await service.storage.from(UPLOADS).remove([path]);
+        return refuse(422, 'INVALID_DOCUMENT');
+      }
       if (!existing.data) {
         // The same bytes are checked, hashed and stored: nothing is read again from the applicant's bucket.
         // upsert false: if another request sealed this path first, this one fails and a retry records that copy.

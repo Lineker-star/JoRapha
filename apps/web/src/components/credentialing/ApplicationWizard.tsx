@@ -221,7 +221,7 @@ export function ApplicationWizard({
 }
 
 /** Early renewal: a new certificate, reviewed while the current registration stays valid. */
-export function RenewalForm() {
+export function RenewalForm({ issuer, number }: { issuer: string; number: string }) {
   const t = useTranslations('credentialing');
   const [busy, setBusy] = useState(false);
   return (
@@ -231,15 +231,15 @@ export function RenewalForm() {
       <Field
         label={t('fields.council')}
         name="renewal.issuer"
-        minLength={2}
-        maxLength={200}
-        required
+        defaultValue={issuer}
+        hint={t('renewal.sameRegistration')}
+        readOnly
       />
       <Field
         label={t('fields.registrationNumber')}
         name="renewal.number"
-        maxLength={100}
-        required
+        defaultValue={number}
+        readOnly
       />
       <Field label={t('fields.issuedOn')} name="renewal.issuedOn" type="date" />
       <Field label={t('fields.expiresOn')} name="renewal.expiresOn" type="date" />
