@@ -628,17 +628,16 @@
     "noPhone": "Téléphone non renseigné",
     "noServices": "Services non renseignés",
     "web": {
-      "distance": "Environ {km} km à vol d’oiseau (départ : {from})",
+      "distance": "Environ {km} km à vol d’oiseau, à {error} km près (départ : {from})",
       "empty": "Aucune structure de la liste ne correspond dans un rayon de {km} km (départ : {from}). D’autres structures peuvent exister sans figurer dans la liste.",
       "hoursUpdated": "Horaires mis à jour le {date}. Source : {source}.",
       "lastVerified": "Dernière vérification de la fiche le {date}. Source : {source}.",
-      "fromTown": "centre de {town}",
-      "near": "Moins de 2 km à vol d’oiseau (départ : {from})",
+      "near": "Moins de {km} km à vol d’oiseau (départ : {from})",
       "more": "Seules les {count} structures les plus proches sont affichées. Il y en a d’autres."
     },
     "mobile": {
       "back": "Retour",
-      "distance": "Environ {{km}} km à vol d’oiseau (départ : {{from}})",
+      "distance": "Environ {{km}} km à vol d’oiseau, à {{error}} km près (départ : {{from}})",
       "empty": "Aucune structure de la liste ne correspond dans un rayon de {{km}} km (départ : {{from}}). D’autres structures peuvent exister sans figurer dans la liste.",
       "hoursLine": "{{day}} : {{hours}}",
       "hoursUpdated": "Horaires mis à jour le {{date}}. Source : {{source}}.",
@@ -650,9 +649,8 @@
       "refreshing": "Recherche d’une liste plus récente…",
       "savedCopy": "Mise à jour impossible. Voici la liste enregistrée, mise à jour pour la dernière fois le {{date}}.",
       "noCopy": "Aucune liste n’est disponible sur ce téléphone. Connectez-vous à Internet, puis mettez la liste à jour.",
-      "notSaved": "Cette liste n’a pas pu être enregistrée. Elle ne sera pas disponible hors connexion.",
-      "fromTown": "centre de {{town}}",
-      "near": "Moins de 2 km à vol d’oiseau (départ : {{from}})",
+      "notSaved": "La dernière mise à jour n’a pas pu être enregistrée. Hors connexion, vous verrez peut-être une liste plus ancienne, ou aucune.",
+      "near": "Moins de {{km}} km à vol d’oiseau (départ : {{from}})",
       "more": "Seules les {{count}} structures les plus proches sont affichées. Il y en a d’autres.",
       "unsavedCopy": "Mise à jour impossible. Voici la dernière liste reçue, mise à jour le {{date}}.",
       "noFacilities": "Aucune structure n’est disponible dans la liste pour le moment. Mettez la liste à jour plus tard."
@@ -665,6 +663,11 @@
     "fromHere": "votre position approximative",
     "locating": "Recherche de votre position…",
     "filterNotice": "Les structures dont les services ne sont pas renseignés n’apparaissent pas ici. Choisissez « Tous les services » pour les voir.",
-    "hoursUnavailable": "Horaires indisponibles"
+    "hoursUnavailable": "Horaires indisponibles",
+    "fromTowns": {
+      "bertoua": "centre de Bertoua",
+      "batouri": "centre de Batouri",
+      "abong_mbang": "centre d’Abong-Mbang"
+    }
   }
 }

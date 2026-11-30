@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(55);
 
 -- Fixtures sit in the Gulf of Guinea (0.00, 0.00), far from the seeded towns.
 select set_config('request.jwt.claims', '', true);
@@ -96,6 +96,8 @@ select throws_ok($$select * from api.nearby_facilities(0, 0, 5, repeat('x', 101)
 select set_config('request.method', 'GET', true);
 select throws_ok($$select * from api.nearby_facilities(0, 0, 5)$$, '22023', 'USE_POST',
   'a position in a URL is refused');
+select set_config('request.method', 'HEAD', true);
+select throws_ok($$select * from api.nearby_facilities(0, 0, 5)$$, '22023', 'USE_POST', 'also with HEAD');
 select set_config('request.method', 'POST', true);
 select throws_ok($$select * from api.nearby_facilities(91, 0, 5)$$, '22023', 'INVALID_SEARCH', 'bad latitude');
 select throws_ok($$select * from api.nearby_facilities('NaN', 0, 5)$$, '22023', 'INVALID_SEARCH', 'not a number');
@@ -139,6 +141,27 @@ select is((select array_agg(id order by id) from provider.location
   'a new organization phone clears the places that show it, not those with their own');
 insert into provider.healthcare_service (organization_id, location_id, category) values ('00000000-0000-4000-8000-ae0000000001', '00000000-0000-4000-8000-a10000000001', 'other');
 select is((select last_verified_at from provider.location where id = '00000000-0000-4000-8000-a10000000001'), null, 'a new service clears the check');
+update provider.location set last_verified_at = now(), last_verified_by = '00000000-0000-4000-8000-a00000000001',
+  last_verified_source = 'phone_call' where id = '00000000-0000-4000-8000-a10000000001';
+update provider.healthcare_service set status = status, category = category where organization_id = '00000000-0000-4000-8000-ae0000000001';
+select isnt((select last_verified_at from provider.location where id = '00000000-0000-4000-8000-a10000000001'), null,
+  'writing the same service values again keeps the check');
+update provider.healthcare_service set status = 'inactive'
+where organization_id = '00000000-0000-4000-8000-ae0000000001' and location_id = '00000000-0000-4000-8000-a10000000001' and category = 'other';
+select is((select last_verified_at from provider.location where id = '00000000-0000-4000-8000-a10000000001'), null,
+  'a service that stops clears the check');
+update provider.location set last_verified_at = now(), last_verified_by = '00000000-0000-4000-8000-a00000000001',
+  last_verified_source = 'phone_call' where id = '00000000-0000-4000-8000-a10000000001';
+update provider.organization set kind = 'clinic' where id = '00000000-0000-4000-8000-ae0000000001';
+select is((select last_verified_at from provider.location where id = '00000000-0000-4000-8000-a10000000001'), null,
+  'a new facility type clears the check');
+set local role service_role;
+select lives_ok($$update provider.location set opening_hours = '{"mon":"08:00-15:00"}',
+  opening_hours_source = 'phone_call', opening_hours_updated_at = now() - interval '1 hour' where id = '00000000-0000-4000-8000-a10000000001'$$,
+  'service code can write valid hours');
+select throws_ok($$update provider.location set opening_hours = '[]', opening_hours_updated_at = now()
+  where id = '00000000-0000-4000-8000-a10000000001'$$, '23514', null, 'but not invalid ones');
+reset role;
 select throws_ok($$update provider.location set opening_hours = '{"mon":"09:00-12:00"}' where id = '00000000-0000-4000-8000-a10000000001'$$,
   '22023', 'HOURS_DATE_REQUIRED', 'new hours need a new date');
 select throws_ok($$update provider.location set opening_hours = '{"monday":"all day"}',

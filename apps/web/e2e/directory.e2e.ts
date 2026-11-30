@@ -66,6 +66,31 @@ test('a position is used only after consent, rounded, and never in the URL', asy
   expect(page.url()).not.toContain('14.');
 });
 
+test('a position that arrives after the person left the page is never sent', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      value: {
+        getCurrentPosition: (done: (p: unknown) => void) => {
+          (window as unknown as { answer: () => void }).answer = () =>
+            done({ coords: { latitude: 4.433333, longitude: 14.366666, accuracy: 500 } });
+        },
+      },
+    });
+  });
+  const sent: string[] = [];
+  page.on('request', (request) => sent.push(request.postData() ?? ''));
+
+  await page.goto('/fr/directory');
+  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.consent.accept }).click();
+  // In-app navigation: the window (and the pending answer) survives, the search screen does not.
+  await page.getByRole('link', { name: 'JoRapha' }).first().click();
+  await expect(page).toHaveURL(/\/fr$/);
+  await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  await page.waitForTimeout(1_000);
+  expect(sent.some((text) => text.includes('14.37'))).toBe(false);
+});
+
 test('a position that arrives after the person chose a town is never sent', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'geolocation', {

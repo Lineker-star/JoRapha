@@ -1,18 +1,19 @@
 import {
   DAYS,
+  distanceLabel,
   isStale,
   type ListedFacility,
   MAX_RESULTS,
   nearestFacilities,
-  type Position,
+  ROUNDING_ERROR_KM,
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
   type ServiceType,
+  type Start,
   type StoredDirectory,
   type TownId,
   TOWNS,
   usablePosition,
-  wholeKm,
 } from '@jorapha/domain';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,7 +33,7 @@ import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import { readDirectory, refreshDirectory } from '../lib/directoryStore';
 
 /** Where distances start: a town centre, or the person's approximate position. */
-type Place = Position & { id: TownId | 'here' };
+type Place = Start & { id: TownId | 'here' };
 
 const LOCATION_TIMEOUT_MS = 20_000;
 
@@ -84,16 +85,18 @@ function Choice({
 function FacilityRow({
   facility,
   from,
+  errorKm,
   day,
 }: {
   facility: ListedFacility;
   from: string;
+  errorKm: number;
   day: (value: string) => string;
 }) {
   const { t } = useTranslation();
   const [showHours, setShowHours] = useState(false);
   const { hours, hours_updated_at: hoursUpdatedAt, hours_source: hoursSource, phone } = facility;
-  const km = wholeKm(facility.distance_km);
+  const distance = distanceLabel(facility.distance_km, errorKm);
   const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
   return (
     <View className="mb-4 gap-2 rounded-2xl border border-ink-200 p-4">
@@ -104,9 +107,9 @@ function FacilityRow({
         {t(`directory.types.${facility.facility_type}`)}
       </Text>
       <Text className="text-base text-ink-600">
-        {km === null
-          ? t('directory.mobile.near', { from })
-          : t('directory.mobile.distance', { km, from })}
+        {distance.kind === 'under'
+          ? t('directory.mobile.near', { km: distance.km, from })
+          : t('directory.mobile.distance', { km: distance.km, error: distance.error, from })}
       </Text>
       <Text className="text-base text-ink-600">
         {[facility.address, facility.town, facility.region].filter(Boolean).join(', ')}
@@ -171,7 +174,14 @@ function FacilityRow({
  * Facility directory: works offline from the saved list and always shows that list's date and version. The search
  * runs on the phone, so the approximate position never leaves it and is never saved.
  */
-export function DirectoryScreen({ onBack }: { onBack: () => void }) {
+export function DirectoryScreen({
+  onBack,
+  isUnlocked,
+}: {
+  onBack: () => void;
+  /** The app is in the foreground and not locked, right now (not at the last render). */
+  isUnlocked: () => boolean;
+}) {
   const { t, i18n } = useTranslation();
   const [directory, setDirectory] = useState<StoredDirectory | null>(null);
   const [state, setState] = useState<'loading' | 'refreshing' | 'ready'>('loading');
@@ -203,7 +213,8 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
     // The saved list is shown first, without waiting for the network.
     void readDirectory().then((saved) => {
       if (!active) return;
-      setDirectory(saved);
+      setDirectory(saved.directory);
+      setNotSaved(!saved.saved);
       void refresh();
     });
     // The age of the list is checked again each time the app comes back.
@@ -230,6 +241,12 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
     setPlace(town);
   }
 
+  function cancelLocate(request: number) {
+    if (request !== locationRequest.current) return;
+    locationRequest.current++;
+    setLocating(false);
+  }
+
   async function locate() {
     const request = ++locationRequest.current;
     const isCurrent = () => request === locationRequest.current;
@@ -237,11 +254,12 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
     setLocationFailed(false);
     setPlace(null); // old results must not stay under a failed or pending request
     setLocating(true);
-    let here: Position | null = null;
+    let here: Start | null = null;
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       await whenActive();
-      if (!isCurrent()) return;
+      // Re-checked at once: the app may have just locked, before this screen is unmounted.
+      if (!isCurrent() || !isUnlocked()) return cancelLocate(request);
       const fix = permission.granted ? await currentPosition() : null;
       if (fix) {
         here = usablePosition({
@@ -279,9 +297,7 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
       timeZone: 'Africa/Douala',
     });
   const from =
-    !place || place.id === 'here'
-      ? t('directory.fromHere')
-      : t('directory.mobile.fromTown', { town: t(`directory.towns.${place.id}`) });
+    !place || place.id === 'here' ? t('directory.fromHere') : t(`directory.fromTowns.${place.id}`);
   const hasPlaces = directory !== null && directory.facilities.length > 0;
 
   const header = (
@@ -356,7 +372,7 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
                 key={town.id}
                 label={t(`directory.towns.${town.id}`)}
                 selected={place?.id === town.id}
-                onPress={() => chooseTown(town)}
+                onPress={() => chooseTown({ ...town, errorKm: ROUNDING_ERROR_KM })}
               />
             ))}
             <Choice
@@ -399,7 +415,14 @@ export function DirectoryScreen({ onBack }: { onBack: () => void }) {
       <FlatList
         data={results.slice(0, MAX_RESULTS)}
         keyExtractor={(f) => f.id}
-        renderItem={({ item }) => <FacilityRow facility={item} from={from} day={day} />}
+        renderItem={({ item }) => (
+          <FacilityRow
+            facility={item}
+            from={from}
+            errorKm={place?.errorKm ?? ROUNDING_ERROR_KM}
+            day={day}
+          />
+        )}
         ListHeaderComponent={header}
         ListEmptyComponent={
           hasPlaces && place ? (

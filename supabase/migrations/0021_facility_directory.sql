@@ -7,7 +7,7 @@
 --    date and source. Changing a checked detail, the inherited phone or a service clears the check; new hours need
 --    a new date; future dates are refused. Age limits are still to be decided by the owner.
 -- 2. api.nearby_facilities: PostGIS search, nearest first. The position is rounded to 0.01 degree (about 1 km) on the
---    server too and is never stored. Our clients send it in a POST body. GET is refused, but a gateway may already
+--    server too and is never stored. Our clients use POST. GET and HEAD are refused, but a gateway may already
 --    have logged the URL of such a request: clients must use POST.
 --    Before public launch: rate limits at the API gateway (they must not log positions) and a cached snapshot.
 -- 3. api.directory_snapshot: the whole public directory with a content version, for the phone's offline copy
@@ -123,6 +123,13 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- "update of" also fires when a column is written with the same value.
+  if tg_op = 'UPDATE' then
+    if new.organization_id = old.organization_id and new.location_id is not distinct from old.location_id
+       and new.category = old.category and new.status = old.status then
+      return null;
+    end if;
+  end if;
   update provider.location as l
      set last_verified_at = null, last_verified_by = null, last_verified_source = null
    where l.last_verified_at is not null and (
@@ -190,7 +197,7 @@ declare
   v_here extensions.geography;
   v_ids uuid[];
 begin
-  if current_setting('request.method', true) = 'GET' then
+  if current_setting('request.method', true) in ('GET', 'HEAD') then
     raise exception 'USE_POST' using errcode = '22023';
   end if;
   if lat is null or lng is null or radius_km is null or not (lat between -90 and 90)

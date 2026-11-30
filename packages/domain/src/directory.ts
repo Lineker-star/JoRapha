@@ -177,16 +177,32 @@ export function coarse({ lat, lng }: Position): Position {
 /** Worse than this (or unknown), a position would give a wrong list or a false "none found". */
 export const MAX_ACCURACY_METRES = 10_000;
 
-/** The rounded position, or null when it is too inaccurate to use. */
-export function usablePosition(fix: Position & { accuracy: number | null }): Position | null {
+/** Possible error, in km, of a starting point rounded to about 1 km (a town centre). */
+export const ROUNDING_ERROR_KM = 1;
+
+/** A starting point and how wrong it can be. */
+export interface Start extends Position {
+  errorKm: number;
+}
+
+/** The rounded position with its possible error, or null when it is too inaccurate to use. */
+export function usablePosition(fix: Position & { accuracy: number | null }): Start | null {
   return fix.accuracy !== null && fix.accuracy >= 0 && fix.accuracy <= MAX_ACCURACY_METRES
-    ? coarse(fix)
+    ? { ...coarse(fix), errorKm: Math.ceil(fix.accuracy / 1000) + ROUNDING_ERROR_KM }
     : null;
 }
 
-/** Whole kilometres, or null for "less than 2 km": the starting point itself is only known to about 1 km. */
-export function wholeKm(km: number): number | null {
-  return km < 2 ? null : Math.round(km);
+export type DistanceLabel =
+  { kind: 'under'; km: number } | { kind: 'about'; km: number; error: number };
+
+/**
+ * What can honestly be said about a distance: "less than N km" when the possible error is at least as large as the
+ * distance, otherwise "about N km, give or take the error".
+ */
+export function distanceLabel(km: number, errorKm: number): DistanceLabel {
+  return km <= errorKm
+    ? { kind: 'under', km: Math.floor(km + errorKm) + 1 }
+    : { kind: 'about', km: Math.round(km), error: errorKm };
 }
 
 export function distanceKm(a: Position, b: Position): number {

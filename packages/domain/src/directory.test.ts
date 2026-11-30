@@ -4,6 +4,7 @@ import {
   applySnapshot,
   coarse,
   distanceKm,
+  distanceLabel,
   type Facility,
   isStale,
   nearestFacilities,
@@ -12,7 +13,6 @@ import {
   type StoredDirectory,
   TOWNS,
   usablePosition,
-  wholeKm,
 } from './directory';
 
 const V1 = 'a'.repeat(32);
@@ -143,16 +143,20 @@ describe('offline search', () => {
   it('refuses positions that are too inaccurate or of unknown accuracy', () => {
     const at = (accuracy: number | null) =>
       usablePosition({ lat: 4.577312, lng: 13.684567, accuracy });
-    expect(at(3_000)).toEqual({ lat: 4.58, lng: 13.68 });
+    expect(at(3_000)).toEqual({ lat: 4.58, lng: 13.68, errorKm: 4 });
+    expect(at(10_000)?.errorKm).toBe(11);
     expect(at(100_000)).toBeNull();
     expect(at(null)).toBeNull();
     expect(at(-1)).toBeNull();
   });
 
   it('never shows more precision than it has', () => {
-    expect(wholeKm(0)).toBeNull();
-    expect(wholeKm(1.9)).toBeNull();
-    expect(wholeKm(7.4)).toBe(7);
+    expect(distanceLabel(0, 1)).toEqual({ kind: 'under', km: 2 });
+    expect(distanceLabel(7.4, 1)).toEqual({ kind: 'about', km: 7, error: 1 });
+    // A position that can be 11 km off: never "less than 2 km" or an exact-looking "about 3 km".
+    expect(distanceLabel(0.4, 11)).toEqual({ kind: 'under', km: 12 });
+    expect(distanceLabel(3, 11)).toEqual({ kind: 'under', km: 15 });
+    expect(distanceLabel(30, 11)).toEqual({ kind: 'about', km: 30, error: 11 });
   });
 
   it('returns one more than it shows, to say that there are others', () => {

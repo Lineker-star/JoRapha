@@ -2,18 +2,19 @@
 
 import {
   DAYS,
+  distanceLabel,
   type ListedFacility,
   MAX_RESULTS,
-  type Position,
+  ROUNDING_ERROR_KM,
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
+  type Start,
   type TownId,
   TOWNS,
   usablePosition,
-  wholeKm,
 } from '@jorapha/domain';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { FormMessage } from '@/components/auth/FormParts';
 import { buttonClass } from '@/components/credentialing/buttonClass';
@@ -21,10 +22,13 @@ import { SelectField } from '@/components/credentialing/parts';
 import { type DirectoryResult, searchFacilities } from '@/lib/directory/actions';
 
 /** Where distances start: a town centre, or the person's approximate position. */
-type Origin = TownId | 'here';
+interface Origin {
+  id: TownId | 'here';
+  errorKm: number;
+}
 
 /** Asks the browser for an approximate position; null when refused, unavailable or too inaccurate. */
-function approximatePosition(): Promise<Position | null> {
+function approximatePosition(): Promise<Start | null> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) return resolve(null);
     navigator.geolocation.getCurrentPosition(
@@ -48,15 +52,16 @@ function FacilityCard({ facility, origin }: { facility: ListedFacility; origin: 
   const day = (value: string) => format.dateTime(new Date(value), { dateStyle: 'medium' });
   const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
   const { hours } = facility;
-  const km = wholeKm(facility.distance_km);
-  const from =
-    origin === 'here' ? t('fromHere') : t('web.fromTown', { town: t(`towns.${origin}`) });
+  const distance = distanceLabel(facility.distance_km, origin.errorKm);
+  const from = origin.id === 'here' ? t('fromHere') : t(`fromTowns.${origin.id}`);
   return (
     <li className="space-y-2 rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="text-lg font-semibold">{facility.name}</h2>
         <p className="text-ink-600">
-          {km === null ? t('web.near', { from }) : t('web.distance', { km, from })}
+          {distance.kind === 'under'
+            ? t('web.near', { km: distance.km, from })
+            : t('web.distance', { km: distance.km, error: distance.error, from })}
         </p>
       </div>
       <p>{t(`types.${facility.facility_type}`)}</p>
@@ -121,11 +126,19 @@ export function DirectorySearch() {
   const [busy, setBusy] = useState(false);
   const [locationFailed, setLocationFailed] = useState(false);
   const [result, setResult] = useState<DirectoryResult | null>(null);
-  const [origin, setOrigin] = useState<Origin>('here');
+  const [origin, setOrigin] = useState<Origin>({ id: 'here', errorKm: ROUNDING_ERROR_KM });
   // Only the latest search may show its answer.
   const attempt = useRef(0);
 
-  async function search(start: Origin, where: () => Promise<Position | null> | Position) {
+  // Leaving the page cancels a pending position request: its answer is never sent.
+  useEffect(
+    () => () => {
+      attempt.current++;
+    },
+    [],
+  );
+
+  async function search(id: Origin['id'], where: () => Promise<Start | null> | Start) {
     const current = ++attempt.current;
     setBusy(true);
     setResult(null);
@@ -136,7 +149,11 @@ export function DirectorySearch() {
     let answer: DirectoryResult | null = null;
     if (position) {
       try {
-        answer = await searchFacilities({ ...position, service: service || null });
+        answer = await searchFacilities({
+          lat: position.lat,
+          lng: position.lng,
+          service: service || null,
+        });
       } catch {
         answer = { failed: true };
       }
@@ -144,7 +161,7 @@ export function DirectorySearch() {
     if (current !== attempt.current) return;
     setBusy(false);
     setLocationFailed(!position);
-    setOrigin(start);
+    if (position) setOrigin({ id, errorKm: position.errorKm });
     setResult(answer);
   }
 
@@ -162,7 +179,9 @@ export function DirectorySearch() {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (chosen) void search(chosen.id, () => chosen);
+          if (chosen) {
+            void search(chosen.id, () => ({ ...chosen, errorKm: ROUNDING_ERROR_KM }));
+          }
         }}
       >
         <SelectField
@@ -251,10 +270,7 @@ export function DirectorySearch() {
             <p>
               {t('web.empty', {
                 km: SEARCH_RADIUS_KM,
-                from:
-                  origin === 'here'
-                    ? t('fromHere')
-                    : t('web.fromTown', { town: t(`towns.${origin}`) }),
+                from: origin.id === 'here' ? t('fromHere') : t(`fromTowns.${origin.id}`),
               })}
             </p>
           ) : (

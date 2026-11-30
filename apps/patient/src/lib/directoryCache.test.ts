@@ -54,16 +54,19 @@ function setup(initial: string | null = null) {
     });
   });
   const fetchSnapshot = vi.fn<CacheDeps['fetchSnapshot']>();
+  const isFileUnreadable = vi.fn(() =>
+    fault.probe ? Promise.reject(fault.probe) : Promise.resolve(file.damaged),
+  );
   const deps: CacheDeps = {
     open,
     deleteFile,
     fetchSnapshot,
-    isFileUnreadable: () =>
-      fault.probe ? Promise.reject(fault.probe) : Promise.resolve(file.damaged),
+    isFileUnreadable,
   };
   return {
     file,
     fault,
+    isFileUnreadable,
     closed,
     deleteFile,
     open,
@@ -77,7 +80,7 @@ describe('normal use', () => {
     const s = setup(storedJson(V1, DAY1));
     s.fetchSnapshot.mockReturnValue(new Promise(() => undefined));
     void s.cache.refresh();
-    expect((await s.cache.read())?.version).toBe(V1);
+    expect((await s.cache.read()).directory?.version).toBe(V1);
   });
 
   it('keeps the old list and its date when the update fails or is invalid', async () => {
@@ -124,12 +127,68 @@ describe('recovery', () => {
   it('replaces a damaged file, or one whose key is lost, once a valid list is here', async () => {
     const s = setup(storedJson(V1, DAY1));
     s.file.damaged = true;
-    expect(await s.cache.read()).toBeNull();
+    expect((await s.cache.read()).directory).toBeNull();
     expect(s.deleteFile).not.toHaveBeenCalled();
     s.fetchSnapshot.mockResolvedValue(full(V2, DAY2));
     expect(await s.cache.refresh()).toMatchObject({ updated: true, saved: true });
     expect(s.deleteFile).toHaveBeenCalledTimes(1);
     expect(s.file.json).toContain(V2);
+  });
+
+  it('keeps the file when two checks disagree', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fault.write = new Error('disk I/O error');
+    s.isFileUnreadable.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    s.fetchSnapshot.mockResolvedValue(full(V2, DAY2));
+    expect(await s.cache.refresh()).toMatchObject({ updated: true, saved: false });
+    expect(s.isFileUnreadable).toHaveBeenCalledTimes(2);
+    expect(s.deleteFile).not.toHaveBeenCalled();
+    expect(s.file.json).toBe(storedJson(V1, DAY1));
+  });
+
+  it('a late failure closes only its own connection, not a newer one', async () => {
+    const closed: number[] = [];
+    const failRead: ((error: Error) => void)[] = [];
+    let finishWrite: () => void = () => undefined;
+    let count = 0;
+    const open = vi.fn((): Promise<Connection> => {
+      const id = ++count;
+      return Promise.resolve({
+        read: () =>
+          id === 1
+            ? new Promise<string | null>((_resolve, reject) => {
+                failRead.push(reject);
+              })
+            : Promise.resolve(null),
+        write: () =>
+          id === 1
+            ? Promise.reject(new Error('database is locked'))
+            : new Promise<void>((resolve) => {
+                finishWrite = resolve;
+              }),
+        close: () => {
+          closed.push(id);
+        },
+      });
+    });
+    const cache = createDirectoryCache({
+      open,
+      isFileUnreadable: () => Promise.resolve(false),
+      deleteFile: () => Promise.reject(new Error('must not be called')),
+      fetchSnapshot: () => Promise.resolve(full(V1, DAY1)),
+    });
+    // Two readers on connection 1: the first fails and lets the refresh go on, the second fails late.
+    const refreshed = cache.refresh();
+    await vi.waitFor(() => expect(failRead).toHaveLength(1));
+    const lateRead = cache.read();
+    await vi.waitFor(() => expect(failRead).toHaveLength(2));
+    failRead[0]?.(new Error('read failed'));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    failRead[1]?.(new Error('late failure'));
+    await lateRead;
+    expect(closed).not.toContain(2);
+    finishWrite();
+    expect(await refreshed).toMatchObject({ updated: true, saved: true });
   });
 
   it('never deletes a damaged file without a valid replacement', async () => {
@@ -167,9 +226,9 @@ describe('recovery', () => {
   it('a failed opening works again later', async () => {
     const s = setup(storedJson(V1, DAY1));
     s.fault.open = new Error('keystore');
-    expect(await s.cache.read()).toBeNull();
+    expect((await s.cache.read()).directory).toBeNull();
     delete s.fault.open;
-    expect((await s.cache.read())?.version).toBe(V1);
+    expect((await s.cache.read()).directory?.version).toBe(V1);
   });
 });
 
@@ -182,7 +241,8 @@ describe('a list that could not be saved', () => {
 
     s.fetchSnapshot.mockRejectedValueOnce(new Error('offline'));
     expect(await s.cache.refresh()).toMatchObject({ updated: false, saved: false });
-    expect((await s.cache.read())?.version).toBe(V1);
+    // Reopening the screen still says that it is not saved.
+    expect(await s.cache.read()).toMatchObject({ directory: { version: V1 }, saved: false });
 
     delete s.fault.write;
     s.fetchSnapshot.mockResolvedValueOnce(unchanged(V1, DAY2));

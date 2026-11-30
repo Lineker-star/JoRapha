@@ -17,7 +17,8 @@ const options: SecureStore.SecureStoreOptions = {
 
 /**
  * 256 random bits, only on this phone. A missing key gets a new one: the old file then cannot be read, and is
- * replaced only when a new list is ready. A key store error throws, so a temporary problem never changes the key.
+ * replaced only when a new list is ready. Errors that SecureStore reports never change the key. On Android it can
+ * also answer "no key" by itself (and forget the value); that cannot be told apart from a lost key.
  */
 async function databaseKey(): Promise<string> {
   const existing = await SecureStore.getItemAsync(KEY, options);
@@ -68,6 +69,7 @@ const cache = createDirectoryCache({
   },
 
   async isFileUnreadable() {
+    // A fresh connection each time, closed at the end: the cache asks twice before it deletes anything.
     const db = open({ name: FILE, encryptionKey: await databaseKey() });
     try {
       await requireEncryption(db);

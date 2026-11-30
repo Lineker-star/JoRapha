@@ -4,7 +4,15 @@ import { useLocalSearchParams } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, AppState, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { disableLock, isLockEnabled } from '../src/lib/appLock';
@@ -23,7 +31,18 @@ export default function HomeScreen() {
   const { linkError } = useLocalSearchParams<{ linkError?: string }>();
   // "Signed in" comes from the session stored on the phone (works offline); SIGNED_OUT clears it.
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
-  const [locked, setLocked] = useState<boolean | null>(null);
+  const [locked, setLockedState] = useState<boolean | null>(null);
+  // Same value, readable at once: React may unmount the screen a little after the lock decision, and nothing may
+  // start in between. Locked until decided.
+  const lockedNow = useRef(true);
+  const setLocked = useCallback((value: boolean) => {
+    lockedNow.current = value;
+    setLockedState(value);
+  }, []);
+  const isUnlocked = useCallback(
+    () => !lockedNow.current && AppState.currentState === 'active',
+    [],
+  );
   const authEventSeen = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
   // Cached "lock on" so the re-lock decision is synchronous when the app comes back (no flash of data).
@@ -54,6 +73,15 @@ export default function HomeScreen() {
     void (
       enabled ? ScreenCapture.preventScreenCaptureAsync() : ScreenCapture.allowScreenCaptureAsync()
     ).catch(() => undefined);
+    // iOS also has its own cover for the app switcher, which does not wait for JavaScript. It fades in, so the
+    // app's opaque cover stays. Check both on a phone.
+    if (Platform.OS === 'ios') {
+      void (
+        enabled
+          ? ScreenCapture.enableAppSwitcherProtectionAsync(1)
+          : ScreenCapture.disableAppSwitcherProtectionAsync()
+      ).catch(() => undefined);
+    }
   }, []);
 
   // Cold start: lock if the app lock is on.
@@ -63,7 +91,7 @@ export default function HomeScreen() {
       applyLockSetting(enabled);
       setLocked(shouldLock(enabled, null, Date.now()));
     });
-  }, [userId, applyLockSetting]);
+  }, [userId, applyLockSetting, setLocked]);
 
   // Coming back after a while in the background: lock again, synchronously, before anything is shown.
   useEffect(() => {
@@ -79,7 +107,7 @@ export default function HomeScreen() {
       setCovered(false);
     });
     return () => subscription.remove();
-  }, []);
+  }, [setLocked]);
 
   // Sign out FIRST, then remove the lock (security review): an interruption never leaves a session unlocked.
   const signOut = useCallback(() => {
@@ -92,7 +120,7 @@ export default function HomeScreen() {
           .catch(() => undefined);
       });
   }, [applyLockSetting]);
-  const unlock = useCallback(() => setLocked(false), []);
+  const unlock = useCallback(() => setLocked(false), [setLocked]);
 
   if (userId === undefined || (userId && locked === null)) {
     return (
@@ -105,7 +133,7 @@ export default function HomeScreen() {
   if (locked) return <LockScreen onUnlocked={unlock} onTooManyAttempts={signOut} />;
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   const content = showDirectory ? (
-    <DirectoryScreen onBack={() => setShowDirectory(false)} />
+    <DirectoryScreen onBack={() => setShowDirectory(false)} isUnlocked={isUnlocked} />
   ) : (
     <SafeAreaView className="flex-1 bg-white">
       <ScrollView contentContainerClassName="pb-10">

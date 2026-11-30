@@ -628,17 +628,16 @@
     "noPhone": "Phone number not given",
     "noServices": "Services not given",
     "web": {
-      "distance": "About {km} km in a straight line from {from}",
+      "distance": "About {km} km, give or take {error} km, in a straight line from {from}",
       "empty": "No listed facility matches within {km} km of {from}. There may be others that are not listed.",
       "hoursUpdated": "Hours last updated on {date}. Source: {source}.",
       "lastVerified": "Details last checked on {date}. Source: {source}.",
-      "fromTown": "the centre of {town}",
-      "near": "Less than 2 km in a straight line from {from}",
+      "near": "Less than {km} km in a straight line from {from}",
       "more": "Only the nearest {count} places are shown. There are more."
     },
     "mobile": {
       "back": "Back",
-      "distance": "About {{km}} km in a straight line from {{from}}",
+      "distance": "About {{km}} km, give or take {{error}} km, in a straight line from {{from}}",
       "empty": "No listed facility matches within {{km}} km of {{from}}. There may be others that are not listed.",
       "hoursLine": "{{day}}: {{hours}}",
       "hoursUpdated": "Hours last updated on {{date}}. Source: {{source}}.",
@@ -650,9 +649,8 @@
       "refreshing": "Checking for a newer list…",
       "savedCopy": "Could not update. This is the saved list, last updated on {{date}}.",
       "noCopy": "No list is available on this phone. Connect to the internet, then update the list.",
-      "notSaved": "This list could not be saved. It will not be available offline.",
-      "fromTown": "the centre of {{town}}",
-      "near": "Less than 2 km in a straight line from {{from}}",
+      "notSaved": "The latest update could not be saved. Offline, you may see an older list or none.",
+      "near": "Less than {{km}} km in a straight line from {{from}}",
       "more": "Only the nearest {{count}} places are shown. There are more.",
       "unsavedCopy": "Could not update. This is the last list received, updated on {{date}}.",
       "noFacilities": "No facilities are available in the list right now. Update the list later."
@@ -665,6 +663,11 @@
     "fromHere": "your approximate location",
     "locating": "Finding your location…",
     "filterNotice": "Places with no service information are not shown here. Choose \"All services\" to see them.",
-    "hoursUnavailable": "Opening hours unavailable"
+    "hoursUnavailable": "Opening hours unavailable",
+    "fromTowns": {
+      "bertoua": "the centre of Bertoua",
+      "batouri": "the centre of Batouri",
+      "abong_mbang": "the centre of Abong-Mbang"
+    }
   }
 }
