@@ -16,8 +16,9 @@ the date. We record these with the rule in the software.
 
 ## 1. Roles each profession may hold
 
-JoRapha has four roles: doctor, nurse, midwife and consultant. The reviewer records a clinician's verified profession.
-The software then allows only the roles you approved for that profession. This applies to activation, invitations
+JoRapha has four roles: doctor, nurse, midwife and consultant. Before activation, a
+reviewer must open and confirm the verified documents, name an official source, and record the profession. Each record
+is kept. The software then allows only the roles you approved for that profession. This applies to activation, invitations
 from facilities and every other way of adding a role.
 
 Please send us:
@@ -26,6 +27,10 @@ Please send us:
 - the roles each profession may hold;
 - who may be a "consultant", and what evidence is needed;
 - what should happen to existing roles if you later withdraw an approval (today, they stay active);
+- which evidence and official source prove each profession, and whether a second reviewer must agree;
+- how to correct a wrong profession after activation, and what then happens to existing roles and past care (today, the
+  only option is suspension, which cannot be reversed);
+- what to do if someone has several professions (today, only the latest record counts);
 - whether any roles have other conditions, such as supervision or limits on certain services.
 
 ## 2. Emergency notice
@@ -53,8 +58,14 @@ A registration number held by a verified clinician cannot be approved for anyone
 called. Reviewers cannot override this. It prevents one registration from being used by two people. It also stops a
 genuine applicant if two councils use the same number.
 
+The software also blocks a number if its holder is suspended or expired, or if someone else has an open or previously
+verified claim with the same council. For other matches, one reviewer can approve after writing an explanation. An
+applicant cannot correct a mistyped number.
+
 Please decide:
 
+- whether one reviewer's explanation is enough for those other matches;
+- how an applicant can correct a mistyped number;
 - whether different councils can issue the same number;
 - how a genuine match is confirmed, what evidence is needed, and whether two reviewers must agree;
 - what to do if a number was used dishonestly, and who must be told.

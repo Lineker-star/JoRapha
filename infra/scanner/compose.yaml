@@ -10,17 +10,42 @@ x-hardening: &hardening
     options: { max-size: '5m', max-file: '3' }
 
 services:
+  # Reads untrusted files: no internet access, nothing written to disk, no extra rights.
   clamav:
     <<: *hardening
     image: ${CLAMAV_IMAGE:?pin an official clamav image by digest}
-    environment:
-      CLAMD_CONF_StreamMaxLength: 11M
-      CLAMD_CONF_MaxFileSize: 11M
-      # Without this, a file that goes over a limit would be reported as clean.
-      CLAMD_CONF_AlertExceedsMax: 'yes'
-    volumes: ['definitions:/var/lib/clamav']
-    # "updates" lets freshclam download definitions. clamd's port is not published.
-    networks: [scan, updates]
+    entrypoint: ['clamd', '--foreground', '--config-file=/etc/scanner/clamd.conf']
+    user: ${CLAMAV_USER:?numeric uid:gid of the clamav user in that image}
+    read_only: true
+    cap_drop: [ALL]
+    # Equal limits: no swap, so pieces of documents in memory never reach the disk that way either.
+    mem_limit: 4g
+    memswap_limit: 4g
+    pids_limit: 100
+    tmpfs: ['/tmp:size=1g,mode=1777,noexec,nosuid,nodev']
+    volumes:
+      - ./clamd.conf:/etc/scanner/clamd.conf:ro
+      - definitions:/var/lib/clamav:ro
+    # clamd's port is not published. It restarts until the first definitions have been downloaded.
+    networks: [scan]
+    depends_on: [updates]
+
+  # Downloads definitions. Has internet access but never sees a document.
+  updates:
+    <<: *hardening
+    image: ${CLAMAV_IMAGE:?pin an official clamav image by digest}
+    entrypoint:
+      ['freshclam', '--daemon', '--foreground', '--config-file=/etc/scanner/freshclam.conf']
+    user: ${CLAMAV_USER:?numeric uid:gid of the clamav user in that image}
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 3g
+    pids_limit: 100
+    tmpfs: ['/tmp:size=1g,mode=1777,noexec,nosuid,nodev']
+    volumes:
+      - ./freshclam.conf:/etc/scanner/freshclam.conf:ro
+      - definitions:/var/lib/clamav
+    networks: [updates]
 
   scanner:
     <<: *hardening

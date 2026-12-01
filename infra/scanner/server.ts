@@ -2,7 +2,8 @@
 //   POST /scan    Authorization: Bearer <SCANNER_TOKEN>, body = the file  ->  200 { status, sha256 }
 //   GET  /health  ->  200 when clamd answers with recent definitions, otherwise 503
 // Runs with Node 22.18+ (TypeScript type stripping), no dependencies, behind Caddy (TLS). See README.md.
-// Files stay in memory only. Never logs file content, names or tokens.
+// This service keeps files in memory only. clamd also writes them to its temporary folder, which compose.yaml puts
+// in memory. Never logs file content, names or tokens.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect } from 'node:net';
@@ -40,6 +41,15 @@ function ask(frames: readonly Uint8Array[]): Promise<string> {
 
 async function ready(): Promise<boolean> {
   return definitionsAreRecent(await ask([Buffer.from('zVERSION\0')]), Date.now());
+}
+
+/** For /health only, which needs no token: one check at a time, reused for 10 seconds. Scans always check again. */
+let health: { at: number; result: Promise<boolean> } | null = null;
+function cachedHealth(): Promise<boolean> {
+  if (!health || Date.now() - health.at > 10_000) {
+    health = { at: Date.now(), result: ready().catch(() => false) };
+  }
+  return health.result;
 }
 
 /** The request body, or null when it is larger than allowed. */
@@ -93,7 +103,7 @@ const server = createServer((req, res) => {
   const handle = async () => {
     if (req.method === 'POST' && req.url === '/scan') return scan(req, res);
     if (req.method === 'GET' && req.url === '/health') {
-      const ok = await ready();
+      const ok = await cachedHealth();
       return send(res, ok ? 200 : 503, { ok });
     }
     send(res, 404, { error: 'NOT_FOUND' });

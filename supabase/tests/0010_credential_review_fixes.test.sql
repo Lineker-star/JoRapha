@@ -11,7 +11,14 @@ insert into provider.profession (code, label_fr, label_en, approval_reference, a
 values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
 insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
 select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
-alter table provider.practitioner alter column verified_profession_code set default 'tap_any';
+create function private.tap_verify_profession() returns trigger language plpgsql security definer set search_path = ''
+as $f$ begin
+  insert into provider.profession_verification (practitioner_id, profession_code, official_source, credential_ids, reviewer_id)
+  values (new.id, 'tap_any', 'TAP test only', '{}', (select u.id from identity.user_account as u order by u.id limit 1));
+  return null;
+end $f$;
+create trigger a_tap_verify after insert on provider.practitioner
+  for each row execute function private.tap_verify_profession();
 
 -- Users: 1 active doctor · 2 reviewer · 3 facility admin · 4 patient · 5 applicant (same registration as 1)
 --        6 second facility admin · 7 verified practitioner waiting for activation · 8 the real holder of 5's number.

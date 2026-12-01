@@ -31,7 +31,7 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1|kong|supabase_kong_[a-z0-9_-]+)$/;
 /**
  * Unscanned files are accepted only by the Supabase CLI's local stack (plain http, a known local host) that asks
  * for it explicitly. A hosted project always uses https. Remove this before self-hosting: a self-hosted stack can
- * also be called "kong". A configured scanner is always used. The database gate must be open as well.
+ * also be called "kong". When any scanner setting is present, a scan is required. The database gate must be open as well.
  */
 export function maySkipScan(supabaseUrl: string, flag: string | undefined): boolean {
   if (flag !== 'true') return false;

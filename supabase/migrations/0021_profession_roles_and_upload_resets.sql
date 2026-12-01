@@ -3,9 +3,15 @@
 -- 1. Which roles a verified profession may hold is a clinical rule. The approved list starts EMPTY, so nobody can be
 --    activated or given a new role until the clinical lead approves entries. Entries are added only by a reviewed
 --    migration that names the approval: no API role can write them, not even service_role. A trigger checks every
---    new or changed role, whatever writes it. Existing roles are not ended by a later change to the list: what should
+--    new role and every change that gives more access, whatever writes it. It uses the latest profession recorded by
+--    api.verify_profession: a reviewer who opened and confirmed the verified documents, with an official source. No
+--    API role can write that record directly. Before activation a new record replaces a wrong one, and both are kept.
+--    Corrections after activation wait for governance. Service code can still insert a practitioner who is already
+--    active, but nobody gets a role, and so nobody can give care, without this record. Existing roles are not ended by a later change to the list: what should
 --    happen then is a question for governance (docs/governance/decisions-needed.md).
 -- 2. A reviewer can reset someone's limit of 60 uploads, with a reason. Every reset is kept and audited.
+-- 3. A sealed document that a later scan finds infected can no longer be opened or used for any decision. The file
+--    is kept, and reviewers are told which credential uses it.
 -- Tested by supabase/tests/0011.
 
 -- ── 1. Approved professions and roles ──────────────────────────────────────────────────────────────
@@ -66,9 +72,68 @@ create policy profession_role_select on provider.profession_role
     or ((select private.caller_active()) and (select identity.aal2())
         and (select identity.has_role('facility_admin'))));
 
--- The profession the reviewer verified, recorded at activation. Not readable through the directory.
-alter table provider.practitioner add column if not exists verified_profession_code text
-  references provider.profession (code);
+-- Which profession was verified, by whom, from which documents and official source. The latest row counts.
+create table if not exists provider.profession_verification (
+  id uuid primary key default gen_random_uuid(),
+  position bigint generated always as identity,
+  practitioner_id uuid not null references provider.practitioner (id),
+  profession_code text not null references provider.profession (code),
+  official_source text not null check (char_length(official_source) between 3 and 300),
+  credential_ids uuid[] not null,
+  reviewer_id uuid not null references identity.user_account (id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1
+);
+comment on table provider.profession_verification is
+  'Append-only: the profession a reviewer verified (0021). Written only by api.verify_profession.';
+create index if not exists profession_verification_idx
+  on provider.profession_verification (practitioner_id, position desc);
+select private.add_row_triggers('provider.profession_verification', '{}');
+alter table provider.profession_verification enable row level security;
+alter table provider.profession_verification force row level security;
+revoke all on provider.profession_verification from public, anon, authenticated, service_role;
+grant select on provider.profession_verification to authenticated;
+drop policy if exists profession_verification_select on provider.profession_verification;
+create policy profession_verification_select on provider.profession_verification
+  for select to authenticated
+  using ((select private.is_credential_reviewer()));
+
+create or replace function private.verified_profession(p_practitioner_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select v.profession_code from provider.profession_verification as v
+  where v.practitioner_id = p_practitioner_id
+  order by v.position desc limit 1;
+$$;
+revoke execute on function private.verified_profession(uuid) from public, anon, authenticated;
+
+-- Redefined (0018): recording another profession also makes open pages out of date.
+create or replace function private.application_version(p_practitioner_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select md5(pr.row_version::text || '|' || coalesce((
+    select string_agg(
+      concat_ws(',', c.id, c.row_version, c.evidence_object_path, c.evidence_version,
+        private.evidence_version(c.evidence_object_path)), ';' order by c.id)
+    from provider.credential as c where c.practitioner_id = pr.id), '')
+    || '|' || coalesce((
+    select max(v.position)::text from provider.profession_verification as v
+    where v.practitioner_id = pr.id), ''))
+  from provider.practitioner as pr where pr.id = p_practitioner_id;
+$$;
+revoke execute on function private.application_version(uuid) from public, anon, authenticated;
+
 alter table provider.verification_review add column if not exists profession_code text
   references provider.profession (code);
 
@@ -80,9 +145,9 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from provider.practitioner as pr
-    join provider.profession_role as a on a.profession_code = pr.verified_profession_code
-    where pr.id = p_practitioner_id and a.role_code = p_role_code and a.status = 'approved'
+    select 1 from provider.profession_role as a
+    where a.profession_code = private.verified_profession(p_practitioner_id)
+      and a.role_code = p_role_code and a.status = 'approved'
   );
 $$;
 revoke execute on function private.role_approved(uuid, text) from public, anon, authenticated;
@@ -95,7 +160,11 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' then
-    if new.role_code = old.role_code and new.practitioner_id = old.practitioner_id then
+    -- Ending, suspending or shortening a role never needs an approval. Moving or extending one does.
+    if new.role_code = old.role_code and new.practitioner_id = old.practitioner_id
+       and new.organization_id = old.organization_id and new.location_id is not distinct from old.location_id
+       and new.valid_from >= old.valid_from
+       and coalesce(new.valid_to, 'infinity'::timestamptz) <= coalesce(old.valid_to, 'infinity'::timestamptz) then
       return new;
     end if;
   end if;
@@ -109,7 +178,196 @@ revoke execute on function private.guard_role_approved() from public, anon, auth
 create or replace trigger d_role_approved before insert or update on provider.practitioner_role
   for each row execute function private.guard_role_approved();
 
--- Activation records the verified profession; the trigger then checks the role. Same checks as 0020 otherwise.
+create or replace function private.guard_active_profession()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from provider.profession_role as a
+    where a.profession_code = private.verified_profession(new.id) and a.status = 'approved'
+  ) then
+    raise exception 'ROLE_NOT_APPROVED' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.guard_active_profession() from public, anon, authenticated;
+create or replace trigger d_active_profession before update on provider.practitioner
+  for each row when (new.status = 'active' and old.status is distinct from 'active')
+  execute function private.guard_active_profession();
+
+-- ── Documents found infected after they were sealed ─────────────────────────────────────────────────
+create table if not exists provider.evidence_quarantine (
+  id uuid primary key default gen_random_uuid(),
+  path text not null unique,
+  sha256 text not null check (sha256 ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1
+);
+comment on table provider.evidence_quarantine is
+  'Append-only: sealed documents that a later scan found infected (0021). The files are kept.';
+select private.add_row_triggers('provider.evidence_quarantine', '{}');
+alter table provider.evidence_quarantine enable row level security;
+alter table provider.evidence_quarantine force row level security;
+-- No policy and no grant: used only by the functions below.
+revoke all on provider.evidence_quarantine from public, anon, authenticated, service_role;
+
+alter table notification.outbox drop constraint if exists outbox_template_code_check;
+alter table notification.outbox add constraint outbox_template_code_check check (template_code in (
+  'credential_expiring', 'credential_expired', 'verification_decision', 'practitioner_activated',
+  'affiliation_requested', 'affiliation_decided', 'affiliation_withdrawn', 'role_ended', 'practitioner_suspended',
+  'staff_activated', 'document_quarantined'));
+
+create or replace function private.document_quarantined(p_path text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from provider.evidence_quarantine as q where q.path = p_path);
+$$;
+revoke execute on function private.document_quarantined(text) from public, anon, authenticated;
+
+-- service_role only (Edge Function). Reviewers are told which credential uses the document, by id only.
+create or replace function api.quarantine_evidence(p_path text, p_sha256 text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  insert into provider.evidence_quarantine (path, sha256) values (p_path, p_sha256)
+  on conflict (path) do nothing
+  returning id into v_id;
+  if v_id is null then
+    return;
+  end if;
+  perform private.log_event('denied', 'provider', 'evidence_quarantine', v_id,
+    p_reason => 'sealed_document_infected', p_outcome => 'denied');
+  perform private.notify(a.id, 'document_quarantined', 'provider.credential', c.id, current_date)
+  from provider.credential as c cross join private.credential_admin_ids() as a (id)
+  where c.evidence_object_path = p_path;
+end;
+$$;
+revoke execute on function api.quarantine_evidence(text, text) from public, anon, authenticated;
+grant execute on function api.quarantine_evidence(text, text) to service_role;
+
+-- The view is recorded before a link is handed over: no record, no link.
+create or replace function private.guard_quarantined_view()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from provider.credential as c
+             where c.id = new.credential_id and private.document_quarantined(c.evidence_object_path)) then
+    raise exception 'DOCUMENT_QUARANTINED' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.guard_quarantined_view() from public, anon, authenticated;
+create or replace trigger d_quarantined_view before insert on provider.evidence_view
+  for each row execute function private.guard_quarantined_view();
+
+create or replace function private.guard_quarantined_credential()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if private.document_quarantined(new.evidence_object_path) then
+    raise exception 'DOCUMENT_QUARANTINED' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.guard_quarantined_credential() from public, anon, authenticated;
+create or replace trigger d_quarantined_new before insert on provider.credential
+  for each row execute function private.guard_quarantined_credential();
+create or replace trigger d_quarantined_change before update on provider.credential
+  for each row when (
+    new.evidence_object_path is distinct from old.evidence_object_path
+    or (new.verification_status = 'verified' and old.verification_status is distinct from 'verified'))
+  execute function private.guard_quarantined_credential();
+
+-- ── Verifying the profession, then activating ───────────────────────────────────────────────────────
+create or replace function private.check_not_quarantined(p_practitioner_id uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from provider.credential as c
+             where c.practitioner_id = p_practitioner_id and c.verification_status = 'verified'
+               and private.document_quarantined(c.evidence_object_path)) then
+    raise exception 'DOCUMENT_QUARANTINED' using errcode = '22023';
+  end if;
+end;
+$$;
+revoke execute on function private.check_not_quarantined(uuid) from public, anon, authenticated;
+
+-- Same evidence rules as an approval: this reviewer opened and confirmed every verified document, and names the
+-- official source. Only between verification and activation.
+create or replace function api.verify_profession(
+  p_practitioner_id uuid, p_file_version text, p_profession_code text, p_official_source text, p_confirmed uuid[]
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_status text;
+  v_ids uuid[];
+  v_source text := nullif(trim(coalesce(p_official_source, '')), '');
+begin
+  if not private.is_credential_reviewer() or private.is_own_practitioner(p_practitioner_id) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select pr.status into v_status from provider.practitioner as pr where pr.id = p_practitioner_id for update;
+  if v_status is distinct from 'verified' then
+    raise exception 'practitioner is not verified' using errcode = '22023';
+  end if;
+  if p_file_version is distinct from private.application_version(p_practitioner_id) then
+    raise exception 'STALE_FILE' using errcode = '22023';
+  end if;
+  if not exists (select 1 from provider.profession_role as a
+                 where a.profession_code = p_profession_code and a.status = 'approved') then
+    raise exception 'ROLE_NOT_APPROVED' using errcode = '42501';
+  end if;
+  if v_source is null or char_length(v_source) not between 3 and 300 then
+    raise exception 'an official source is required' using errcode = '22023';
+  end if;
+  select array_agg(c.id) into v_ids from provider.credential as c
+  where c.practitioner_id = p_practitioner_id and c.verification_status = 'verified';
+  perform private.check_not_quarantined(p_practitioner_id);
+  perform private.check_documents(v_ids, p_confirmed);
+  insert into provider.profession_verification
+    (practitioner_id, profession_code, official_source, credential_ids, reviewer_id)
+  values (p_practitioner_id, p_profession_code, v_source, v_ids, auth.uid());
+  perform private.log_event('amend', 'provider', 'practitioner', p_practitioner_id,
+    p_reason => 'profession_verified', p_actor_role => 'credential_reviewer');
+end;
+$$;
+revoke execute on function api.verify_profession(uuid, text, text, text, uuid[]) from public, anon;
+grant execute on function api.verify_profession(uuid, text, text, text, uuid[]) to authenticated;
+
+-- The reviewer confirms the recorded profession again: a different one is refused, and the trigger checks the role.
+-- Same checks as 0020 otherwise.
 alter function api.activate_practitioner(uuid, text, text) set schema private;
 alter function private.activate_practitioner(uuid, text, text) rename to activate_practitioner_confirmed_core;
 revoke execute on function private.activate_practitioner_confirmed_core(uuid, text, text)
@@ -138,13 +396,12 @@ begin
   if p_file_version is distinct from private.application_version(p_practitioner_id) then
     raise exception 'STALE_FILE' using errcode = '22023';
   end if;
-  if not exists (select 1 from provider.profession as p where p.code = p_profession_code) then
+  if p_profession_code is null
+     or p_profession_code is distinct from private.verified_profession(p_practitioner_id) then
     raise exception 'ROLE_NOT_APPROVED' using errcode = '42501';
   end if;
-  update provider.practitioner set verified_profession_code = p_profession_code where id = p_practitioner_id;
-  -- The reviewer's version was checked above, under the lock; recording the profession made a new one.
-  perform private.activate_practitioner_confirmed_core(p_practitioner_id,
-    private.application_version(p_practitioner_id), p_role_code);
+  perform private.check_not_quarantined(p_practitioner_id);
+  perform private.activate_practitioner_confirmed_core(p_practitioner_id, p_file_version, p_role_code);
 end;
 $$;
 revoke execute on function api.activate_practitioner(uuid, text, text, text) from public, anon;
@@ -158,8 +415,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  select pr.verified_profession_code into new.profession_code
-  from provider.practitioner as pr where pr.id = new.practitioner_id;
+  new.profession_code := private.verified_profession(new.practitioner_id);
   return new;
 end;
 $$;
