@@ -1,0 +1,7 @@
+# TLS in front of the scanner. No access log: nothing about who uploads what is kept here.
+{$SCANNER_HOST} {
+	request_body {
+		max_size 11MB
+	}
+	reverse_proxy scanner:8080
+}

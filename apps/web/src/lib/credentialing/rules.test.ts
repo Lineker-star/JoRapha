@@ -10,6 +10,7 @@ import {
   likePattern,
   MAX_DOCUMENT_BYTES,
   parseApplication,
+  parseProfessionRole,
   parseRenewal,
   uploadRequestSchema,
 } from './rules';
@@ -151,6 +152,26 @@ describe('renewal and confirmations', () => {
     data.append('confirmed', 'not-an-id');
     expect(idsOf(data, 'confirmed')).toEqual([USER]);
     expect(idsOf(data, 'match')).toEqual([]);
+  });
+});
+
+describe('approved profession and role', () => {
+  it('reads only "profession:role" with a known role', () => {
+    expect(parseProfessionRole('test_nurse:nurse')).toEqual({
+      profession: 'test_nurse',
+      role: 'nurse',
+    });
+    for (const value of [
+      null,
+      '',
+      'nurse',
+      ':nurse',
+      'test_nurse:surgeon',
+      'a:nurse',
+      'x_y:nurse:z',
+    ]) {
+      expect(parseProfessionRole(value), String(value)).toBeNull();
+    }
   });
 });
 

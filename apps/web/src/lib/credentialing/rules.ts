@@ -175,6 +175,23 @@ export function idsOf(form: FormData, field: 'confirmed' | 'match'): string[] {
   return form.getAll(field).filter((v): v is string => z.guid().safeParse(v).success);
 }
 
+/** A profession and one role the clinical lead approved for it; "profession:role" in the activation form. */
+export interface ApprovedRole {
+  profession: string;
+  role: (typeof STAFF_ROLES)[number];
+  label: string;
+}
+
+/** Reads "profession:role"; the database decides whether it is approved. */
+export function parseProfessionRole(value: unknown) {
+  if (typeof value !== 'string') return null;
+  const [profession, role, ...rest] = value.split(':');
+  const known = STAFF_ROLES.find((r) => r === role);
+  return profession && known && rest.length === 0 && /^[a-z][a-z0-9_]{1,49}$/.test(profession)
+    ? { profession, role: known }
+    : null;
+}
+
 /** Why the system closed a request (provider.affiliation.reason_code). */
 export type AffiliationReasonCode =
   'invitation_expired' | 'access_ended' | 'role_ended' | 'application_rejected';
@@ -184,6 +201,9 @@ export type CredentialingError =
   | 'facilityNotFound'
   | 'documentChanged'
   | 'accessSuspended'
+  | 'infectedDocument'
+  | 'roleNotApproved'
+  | 'scanUnavailable'
   | 'accountNotActive'
   | 'matchReasonRequired'
   | 'duplicateRegistration'
@@ -229,6 +249,12 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'documentChanged';
     case 'ACCESS_SUSPENDED':
       return 'accessSuspended';
+    case 'ROLE_NOT_APPROVED':
+      return 'roleNotApproved';
+    case 'INFECTED_DOCUMENT':
+      return 'infectedDocument';
+    case 'SCAN_UNAVAILABLE':
+      return 'scanUnavailable';
     case 'ACCOUNT_NOT_ACTIVE':
       return 'accountNotActive';
     case 'MATCH_REASON_REQUIRED':

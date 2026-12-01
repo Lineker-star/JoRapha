@@ -1,15 +1,21 @@
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 
 import { OpenDocument } from '@/components/credentialing/parts';
 import { Field } from '@/components/auth/FormParts';
 import { buttonClass } from '@/components/credentialing/buttonClass';
-import { RenewalActions, ReviewActions, SuspendForm } from '@/components/credentialing/ReviewForms';
+import {
+  RenewalActions,
+  ResetUploadsForm,
+  ReviewActions,
+  SuspendForm,
+} from '@/components/credentialing/ReviewForms';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
 import {
   type AffiliationReasonCode,
+  type ApprovedRole,
   likePattern,
   type PractitionerStatus,
   QUEUE_STATUSES,
@@ -227,41 +233,56 @@ async function Review({ practitionerId }: { practitionerId: string }) {
   const identity = await supabase
     .schema('api')
     .rpc('get_applicant_identity', { p_practitioner_id: practitionerId });
-  const [practitioner, credentials, reviews, affiliation, eligible, matched, matchReviews] =
-    await Promise.all([
-      provider
-        .from('practitioner')
-        .select('id, display_name, status, specialty_code, created_at')
-        .eq('id', practitionerId)
-        .maybeSingle(),
-      provider
-        .from('credential')
-        .select(
-          'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status, supersedes_id',
-        )
-        .eq('practitioner_id', practitionerId)
-        .order('kind', { ascending: false }),
-      provider
-        .from('verification_review')
-        .select(
-          'id, credential_id, decision, official_source_checked, credential_expires_on, notes, reviewer_id, decided_at',
-        )
-        .eq('practitioner_id', practitionerId)
-        .order('decided_at', { ascending: false }),
-      provider
-        .from('affiliation')
-        .select('status, reason, reason_code')
-        .eq('practitioner_id', practitionerId)
-        .eq('initiated_by', 'practitioner')
-        .maybeSingle(),
-      supabase.schema('api').rpc('review_can_practise', { p_practitioner_id: practitionerId }),
-      supabase.schema('api').rpc('registration_matches', { p_practitioner_id: practitionerId }),
-      provider
-        .from('registration_match_review')
-        .select('id, matched_practitioner_ids, reason, reviewer_id, created_at')
-        .eq('practitioner_id', practitionerId)
-        .order('created_at', { ascending: false }),
-    ]);
+  const [
+    practitioner,
+    credentials,
+    reviews,
+    affiliation,
+    eligible,
+    matched,
+    matchReviews,
+    professions,
+    professionRoles,
+  ] = await Promise.all([
+    provider
+      .from('practitioner')
+      .select('id, display_name, status, specialty_code, created_at')
+      .eq('id', practitionerId)
+      .maybeSingle(),
+    provider
+      .from('credential')
+      .select(
+        'id, kind, issuer, number, issued_on, expires_on, evidence_object_path, verification_status, supersedes_id',
+      )
+      .eq('practitioner_id', practitionerId)
+      .order('kind', { ascending: false }),
+    provider
+      .from('verification_review')
+      .select(
+        'id, credential_id, decision, official_source_checked, credential_expires_on, notes, reviewer_id, decided_at',
+      )
+      .eq('practitioner_id', practitionerId)
+      .order('decided_at', { ascending: false }),
+    provider
+      .from('affiliation')
+      .select('status, reason, reason_code')
+      .eq('practitioner_id', practitionerId)
+      .eq('initiated_by', 'practitioner')
+      .maybeSingle(),
+    supabase.schema('api').rpc('review_can_practise', { p_practitioner_id: practitionerId }),
+    supabase.schema('api').rpc('registration_matches', { p_practitioner_id: practitionerId }),
+    provider
+      .from('registration_match_review')
+      .select('id, matched_practitioner_ids, reason, reviewer_id, created_at')
+      .eq('practitioner_id', practitionerId)
+      .order('created_at', { ascending: false }),
+    provider.from('profession').select('code, label_fr, label_en').order('code'),
+    provider
+      .from('profession_role')
+      .select('profession_code, role_code')
+      .eq('status', 'approved')
+      .order('role_code'),
+  ]);
   // A decision must never be taken on a partly loaded file.
   if (
     practitioner.error ||
@@ -271,10 +292,26 @@ async function Review({ practitionerId }: { practitionerId: string }) {
     affiliation.error ||
     eligible.error ||
     matched.error ||
-    matchReviews.error
+    matchReviews.error ||
+    professions.error ||
+    professionRoles.error
   ) {
     throw new Error('could not read the application');
   }
+  const locale = await getLocale();
+  const labels = new Map(
+    (professions.data as { code: string; label_fr: string; label_en: string }[]).map((p) => [
+      p.code,
+      locale === 'en' ? p.label_en : p.label_fr,
+    ]),
+  );
+  const approvedRoles: ApprovedRole[] = (
+    professionRoles.data as { profession_code: string; role_code: ApprovedRole['role'] }[]
+  ).map((a) => ({
+    profession: a.profession_code,
+    role: a.role_code,
+    label: labels.get(a.profession_code) ?? a.profession_code,
+  }));
   const row = practitioner.data as PractitionerRow | null;
   const person = (identity.data as ApplicantRow[])[0];
   if (!row || !person) return <p>{t('queue.notFound')}</p>;
@@ -430,6 +467,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         ) : (
           <ReviewActions
             key={person.file_version}
+            approvedRoles={approvedRoles}
             canApprove={!matches.some((m) => m.blocks)}
             matches={matches.map((m) => m.practitioner_id)}
             canActivate={confirmation === 'accepted' && person.facility_listed}
@@ -451,6 +489,13 @@ async function Review({ practitionerId }: { practitionerId: string }) {
           />
         </div>
       ) : null}
+
+      <details className="rounded-2xl border border-slate-200 p-4">
+        <summary className="min-h-12 cursor-pointer py-3 font-semibold">
+          {t('uploadReset.title')}
+        </summary>
+        <ResetUploadsForm key={`reset-${row.id}`} practitionerId={row.id} />
+      </details>
 
       {(matchReviews.data as MatchReviewRow[]).length > 0 ? (
         <div className="space-y-3">

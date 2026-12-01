@@ -8,6 +8,13 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(46);
 
+-- Roles need an approved profession (0021; the real list is empty). This one exists only inside this test.
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
+values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
+select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
+alter table provider.practitioner alter column verified_profession_code set default 'tap_any';
+
 -- ── Fixtures (as postgres, no JWT) ──────────────────────────────────────────────────────────────
 
 select set_config('request.jwt.claims', '', true);

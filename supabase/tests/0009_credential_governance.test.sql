@@ -6,6 +6,13 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(63);
 
+-- Roles need an approved profession (0021; the real list is empty). This one exists only inside this test.
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
+values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
+select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
+alter table provider.practitioner alter column verified_profession_code set default 'tap_any';
+
 -- Users: 1 clinician · 2 platform admin (reviewer) · 3 facility admin · 4 unrelated patient.
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email) values
@@ -56,7 +63,7 @@ select is((select count(*)::int from pg_proc as p join pg_namespace as n on n.oi
     and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))),
   0, 'the core functions cannot be called directly, so the new checks cannot be skipped');
 select is((select count(*)::int from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
-  where n.nspname = 'private' and p.proname like '%\_core'), 4, 'all four core functions were moved');
+  where n.nspname = 'private' and p.proname like '%\_core'), 5, 'all five core functions were moved');
 select is((select public from storage.buckets where id = 'credential-evidence'), false,
   'the sealed bucket is private');
 select is((select count(*)::int from pg_policies where schemaname = 'storage'
