@@ -15,7 +15,8 @@ export default function AuthCallback() {
     void (async () => {
       const ok =
         typeof code === 'string' && !(await supabase.auth.exchangeCodeForSession(code)).error;
-      router.replace(ok ? '/' : { pathname: '/', params: { linkError: '1' } });
+      // Back to the home screen that is already open: replace() would put a second one on top of it.
+      router.dismissTo({ pathname: '/', params: { linkError: ok ? '' : '1' } });
     })();
   }, [code]);
 

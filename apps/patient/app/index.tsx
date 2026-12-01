@@ -1,24 +1,12 @@
-import { shouldLock } from '@jorapha/domain';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import * as ScreenCapture from 'expo-screen-capture';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  AppState,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { disableLock, isLockEnabled } from '../src/lib/appLock';
-import { registerDevice } from '../src/lib/device';
-import { readStoredUserId, supabase } from '../src/lib/supabase';
-import { PrimaryButton } from '../src/components/ui';
+import { useAppSession } from '../src/lib/AppSession';
+import { Message, PrimaryButton } from '../src/components/ui';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { LockScreen } from '../src/screens/LockScreen';
 import { SecuritySettings } from '../src/screens/SecuritySettings';
@@ -29,116 +17,24 @@ const helloImage = require('../assets/images/hello.webp');
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const { linkError } = useLocalSearchParams<{ linkError?: string }>();
-  // "Signed in" comes from the session stored on the phone (works offline); SIGNED_OUT clears it.
-  const [userId, setUserId] = useState<string | null | undefined>(undefined);
-  const [locked, setLockedState] = useState<boolean | null>(null);
-  const [showDirectory, setShowDirectory] = useState(false);
-  // Same value, readable at once: React may unmount the screen a little after the lock decision, and nothing may
-  // start in between. Locked until decided.
-  const lockedNow = useRef(true);
-  const setLocked = useCallback((value: boolean) => {
-    lockedNow.current = value;
-    setLockedState(value);
-  }, []);
-  // The account on screen, readable at once like lockedNow (undefined = not known yet).
-  const userNow = useRef<string | null | undefined>(undefined);
-  // Signed out, only the public directory can be open, and there is nothing to lock.
-  const isUnlocked = useCallback(
-    () => AppState.currentState === 'active' && (userNow.current === null || !lockedNow.current),
-    [],
-  );
-  // A lock decision is never carried over from one account to the next, or past a sign-out: locked until the app
-  // lock has been checked again. The directory closes too, with any location request in progress.
-  const changeUser = useCallback((id: string | null) => {
-    if (id === userNow.current) return;
-    userNow.current = id;
-    lockedNow.current = true;
-    setLockedState(null);
-    setShowDirectory(false);
-    setUserId(id);
-  }, []);
-  const authEventSeen = useRef(false);
-  const backgroundedAt = useRef<number | null>(null);
-  // Cached "lock on" so the re-lock decision is synchronous when the app comes back (no flash of data).
-  const lockEnabled = useRef(false);
-  // Covers the screen while the app is not in the foreground and the lock is on (app switcher, calls…).
-  const [covered, setCovered] = useState(false);
+  const session = useAppSession();
+  const { userId, locked, covered, account, startRequest, startUnlock, signOut } = session;
+  // Belongs to one account: a sign-in, a sign-out or another account closes the directory.
+  const [directoryFor, setDirectoryFor] = useState<number | null>(null);
+  const showDirectory = directoryFor === account;
+  const openDirectory = () => setDirectoryFor(account);
+  const closeDirectory = useCallback(() => setDirectoryFor(null), []);
 
-  useEffect(() => {
-    void readStoredUserId().then((id) => {
-      if (!authEventSeen.current) changeUser(id);
-    });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
-      if (event === 'SIGNED_OUT') changeUser(null);
-      else if (session) changeUser(session.user.id);
-      // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
-      if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
-    });
-    return () => data.subscription.unsubscribe();
-  }, [changeUser]);
-
-  const applyLockSetting = useCallback((enabled: boolean) => {
-    lockEnabled.current = enabled;
-    // With the lock on, no screenshots and no recent-apps preview of health data (Android FLAG_SECURE).
-    void (
-      enabled ? ScreenCapture.preventScreenCaptureAsync() : ScreenCapture.allowScreenCaptureAsync()
-    ).catch(() => undefined);
-    // iOS also has its own cover for the app switcher, which does not wait for JavaScript. It fades in, so the
-    // app's opaque cover stays. Check both on a phone.
-    if (Platform.OS === 'ios') {
-      void (
-        enabled
-          ? ScreenCapture.enableAppSwitcherProtectionAsync(1)
-          : ScreenCapture.disableAppSwitcherProtectionAsync()
-      ).catch(() => undefined);
-    }
-  }, []);
-
-  // Cold start: lock if the app lock is on.
-  useEffect(() => {
-    if (!userId) return;
-    // An answer that arrives after a sign-out or an account change is ignored.
-    let current = true;
-    void isLockEnabled().then((enabled) => {
-      if (!current || userNow.current !== userId) return;
-      applyLockSetting(enabled);
-      setLocked(shouldLock(enabled, null, Date.now()));
-    });
-    return () => {
-      current = false;
-    };
-  }, [userId, applyLockSetting, setLocked]);
-
-  // Coming back after a while in the background: lock again, synchronously, before anything is shown.
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
-        backgroundedAt.current ??= Date.now();
-        setCovered(lockEnabled.current);
-        return;
-      }
-      const at = backgroundedAt.current;
-      backgroundedAt.current = null;
-      if (at !== null && shouldLock(lockEnabled.current, at, Date.now())) setLocked(true);
-      setCovered(false);
-    });
-    return () => subscription.remove();
-  }, [setLocked]);
-
-  // Sign out FIRST, then remove the lock (security review): an interruption never leaves a session unlocked.
-  const signOut = useCallback(() => {
-    void supabase.auth
-      .signOut({ scope: 'local' })
-      .catch(() => undefined)
-      .finally(() => {
-        void disableLock()
-          .then(() => applyLockSetting(false))
-          .catch(() => undefined);
-      });
-  }, [applyLockSetting]);
-  const unlock = useCallback(() => setLocked(false), [setLocked]);
-
+  if (userId && locked === null && session.lockUnreadable) {
+    return (
+      <SafeAreaView className="flex-1 bg-white">
+        <View className="gap-4 px-6 pt-16">
+          <Message tone="error">{t('mobile.auth.lock.unreadable')}</Message>
+          <PrimaryButton label={t('mobile.auth.lock.retry')} onPress={session.retryLock} />
+        </View>
+      </SafeAreaView>
+    );
+  }
   if (userId === undefined || (userId && locked === null)) {
     return (
       <View className="flex-1 items-center justify-center bg-white">
@@ -147,16 +43,22 @@ export default function HomeScreen() {
     );
   }
   if (!userId) {
-    return showDirectory ? (
-      <DirectoryScreen onBack={() => setShowDirectory(false)} isUnlocked={isUnlocked} />
-    ) : (
-      <SignInScreen linkError={linkError === '1'} onOpenDirectory={() => setShowDirectory(true)} />
+    return (
+      <View className="flex-1">
+        {/* Stays mounted (hidden from sight, touch and screen readers): an SMS code can still be entered later. */}
+        <View className="flex-1" style={showDirectory ? { display: 'none' } : undefined}>
+          <SignInScreen linkError={linkError === '1'} onOpenDirectory={openDirectory} />
+        </View>
+        {showDirectory ? (
+          <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
+        ) : null}
+      </View>
     );
   }
-  if (locked) return <LockScreen onUnlocked={unlock} onTooManyAttempts={signOut} />;
+  if (locked) return <LockScreen startUnlock={startUnlock} onTooManyAttempts={signOut} />;
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   const content = showDirectory ? (
-    <DirectoryScreen onBack={() => setShowDirectory(false)} isUnlocked={isUnlocked} />
+    <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
   ) : (
     <SafeAreaView className="flex-1 bg-white">
       <ScrollView contentContainerClassName="pb-10">
@@ -174,8 +76,8 @@ export default function HomeScreen() {
             {t('mobile.patient.title')}
           </Text>
           <Text className="text-lg leading-7 text-ink-600">{t('mobile.patient.body')}</Text>
-          <PrimaryButton label={t('directory.title')} onPress={() => setShowDirectory(true)} />
-          <SecuritySettings onSignOut={signOut} onLockChanged={applyLockSetting} />
+          <PrimaryButton label={t('directory.title')} onPress={openDirectory} />
+          <SecuritySettings onSignOut={signOut} onLockChanged={session.applyLockSetting} />
           <Pressable
             accessibilityRole="button"
             onPress={() => void i18n.changeLanguage(nextLanguage)}

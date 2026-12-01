@@ -22,11 +22,13 @@ import {
 } from '@jorapha/domain';
 import { emergencyNotice, resolveLocale } from '@jorapha/i18n';
 import * as Location from 'expo-location';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   FlatList,
   Linking,
   Pressable,
@@ -36,6 +38,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
+import type { RefreshFailure } from '../lib/directoryCache';
 import { readDirectory, refreshDirectory } from '../lib/directoryStore';
 
 /** Where distances start: a town centre, or the person's approximate position. */
@@ -189,17 +192,20 @@ function FacilityRow({
  */
 export function DirectoryScreen({
   onBack,
-  isUnlocked,
+  startRequest,
 }: {
   onBack: () => void;
-  /** The app is in the foreground and not locked, right now (not at the last render). */
-  isUnlocked: () => boolean;
+  /**
+   * Call when a location request starts. Its answer says whether it may go on, right now (not at the last render):
+   * the app is in the foreground, and it was not locked and the account did not change since the start.
+   */
+  startRequest: () => () => boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [directory, setDirectory] = useState<StoredDirectory | null>(null);
   const [state, setState] = useState<'loading' | 'refreshing' | 'ready'>('loading');
   // Two separate facts: a failed update must not hide that the list is not saved.
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [failure, setFailure] = useState<RefreshFailure | null>(null);
   const [notSaved, setNotSaved] = useState(false);
   const [service, setService] = useState<ServiceType | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
@@ -215,7 +221,7 @@ export function DirectoryScreen({
     setState('refreshing');
     const result = await refreshDirectory();
     setDirectory(result.directory);
-    setRefreshFailed(!result.updated);
+    setFailure(result.failure);
     setNotSaved(!result.saved);
     setNow(Date.now());
     setState('ready');
@@ -242,6 +248,17 @@ export function DirectoryScreen({
     };
   }, [refresh]);
 
+  // Android's Back returns from the directory instead of leaving the app.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        onBack();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [onBack]),
+  );
+
   useEffect(
     () => () => {
       locationRequest.current++;
@@ -265,6 +282,7 @@ export function DirectoryScreen({
   async function locate() {
     const request = ++locationRequest.current;
     const isCurrent = () => request === locationRequest.current;
+    const allowed = startRequest();
     setAsking(false);
     setLocationFailed(false);
     setPlace(null); // old results must not stay under a failed or pending request
@@ -274,8 +292,9 @@ export function DirectoryScreen({
       const permission = await Location.requestForegroundPermissionsAsync();
       await whenActive();
       // Re-checked at once: the app may have just locked, before this screen is unmounted.
-      if (!isCurrent() || !isUnlocked()) return cancelLocate(request);
+      if (!isCurrent() || !allowed()) return cancelLocate(request);
       const fix = permission.granted ? await currentPosition() : null;
+      if (!isCurrent() || !allowed()) return cancelLocate(request);
       if (fix) {
         here = usablePosition({
           lat: fix.coords.latitude,
@@ -318,12 +337,19 @@ export function DirectoryScreen({
   const from =
     !place || place.id === 'here' ? t('directory.fromHere') : t(`directory.fromTowns.${place.id}`);
   const hasPlaces = facilities.length > 0;
-  const tooOld = directory !== null && isTooOld(directory.confirmedAt, now);
+  const tooOld = directory !== null && isTooOld(directory, now);
+  const paused = directory?.updatesPaused ?? false;
+  // Places whose own check is too old: they exist, so "no facilities" would be wrong.
+  const hidden = directory && !tooOld ? directory.facilities.length - facilities.length : 0;
   const notice = emergencyNotice(resolveLocale(i18n.language));
 
   const header = (
     <View className="gap-4 pb-4">
       <SecondaryButton label={t('directory.mobile.back')} onPress={onBack} />
+      <SecondaryButton
+        label={t('mobile.switchLanguage')}
+        onPress={() => void i18n.changeLanguage(i18n.language === 'fr' ? 'en' : 'fr')}
+      />
       <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
         {t('directory.title')}
       </Text>
@@ -343,23 +369,39 @@ export function DirectoryScreen({
             })}
           </Text>
           <Text className="text-sm text-ink-600">
-            {t('directory.mobile.version', {
-              version: directory.version.slice(0, 8),
-              date: day(directory.generatedAt),
-            })}
+            {t('directory.mobile.version', { version: directory.version.slice(0, 8) })}
           </Text>
         </View>
       ) : null}
-      {tooOld ? (
-        <Message tone="error">{t('directory.mobile.tooOld', { days: HIDE_AFTER_DAYS })}</Message>
+      {directory && paused ? (
+        <Message tone="error">
+          {t('directory.mobile.paused', { date: moment(directory.confirmedAt) })}
+        </Message>
       ) : null}
-      {directory && !tooOld && isStale(directory.confirmedAt, now) ? (
+      {tooOld ? (
+        <Message tone="error">
+          {t(paused ? 'directory.mobile.tooOldPaused' : 'directory.mobile.tooOld', {
+            days: HIDE_AFTER_DAYS,
+          })}
+        </Message>
+      ) : null}
+      {directory && !tooOld && isStale(directory, now) ? (
         <Message tone="error">{t('directory.mobile.stale')}</Message>
       ) : null}
+      {hidden > 0 ? (
+        <Message tone="info">
+          {t(hasPlaces ? 'directory.mobile.someHidden' : 'directory.mobile.allHidden')}
+        </Message>
+      ) : null}
+      {/* The notice and Back are shown at once, even while the saved list is slow to open. */}
+      {state === 'loading' ? <ActivityIndicator /> : null}
       {state === 'refreshing' ? (
         <Message tone="info">{t('directory.mobile.refreshing')}</Message>
       ) : null}
-      {state === 'ready' && refreshFailed ? (
+      {state === 'ready' && failure ? (
+        <Message tone="info">{t(`directory.mobile.failures.${failure}`)}</Message>
+      ) : null}
+      {state === 'ready' && failure && !tooOld ? (
         <Message tone="info">
           {!directory
             ? t('directory.mobile.noCopy')
@@ -375,7 +417,7 @@ export function DirectoryScreen({
         <SecondaryButton label={t('directory.mobile.refresh')} onPress={() => void refresh()} />
       ) : null}
 
-      {directory && !tooOld && !hasPlaces ? (
+      {directory && !tooOld && !hasPlaces && hidden === 0 ? (
         <Message tone="info">{t('directory.mobile.noFacilities')}</Message>
       ) : null}
       {hasPlaces ? (
@@ -434,13 +476,6 @@ export function DirectoryScreen({
     </View>
   );
 
-  if (state === 'loading') {
-    return (
-      <View className="flex-1 items-center justify-center bg-white">
-        <ActivityIndicator />
-      </View>
-    );
-  }
   return (
     <SafeAreaView className="flex-1 bg-white">
       <FlatList
@@ -452,7 +487,7 @@ export function DirectoryScreen({
             from={from}
             errorKm={place?.errorKm ?? ROUNDING_ERROR_KM}
             day={day}
-            now={directory ? referenceTime(directory.confirmedAt, now) : now}
+            now={directory ? referenceTime(directory, now) : now}
           />
         )}
         ListHeaderComponent={header}

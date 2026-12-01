@@ -22,7 +22,7 @@ export function SignInScreen({
   /** The public facility directory, without an account and offline (owner decision, 2026-12-01). */
   onOpenDirectory: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
   const [phoneInput, setPhoneInput] = useState('');
   const [phone, setPhone] = useState<string | null>(null);
@@ -166,6 +166,10 @@ export function SignInScreen({
         {error ? <Message tone="error">{t(`mobile.auth.errors.${error}`)}</Message> : null}
 
         <SecondaryButton label={t('directory.title')} onPress={onOpenDirectory} />
+        <SecondaryButton
+          label={t('mobile.switchLanguage')}
+          onPress={() => void i18n.changeLanguage(i18n.language === 'fr' ? 'en' : 'fr')}
+        />
       </ScrollView>
     </SafeAreaView>
   );

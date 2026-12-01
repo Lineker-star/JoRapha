@@ -23,6 +23,8 @@ export interface CacheDeps {
   deleteFile(): Promise<void>;
   /** The server's answer; throws when there is none. */
   fetchSnapshot(knownVersion: string | null): Promise<unknown>;
+  /** Time that only moves forward, unlike the phone's clock. */
+  elapsed(): number;
 }
 
 export interface ReadResult {
@@ -32,10 +34,26 @@ export interface ReadResult {
   saved: boolean;
 }
 
-export interface RefreshResult extends ReadResult {
-  /** True when the server answered and its answer was accepted. */
-  updated: boolean;
+/** limited: too many requests from this network. server: it answered, but not with a usable list. */
+export type RefreshFailure = 'limited' | 'offline' | 'server';
+
+/** Thrown by fetchSnapshot. Any other error counts as 'server': never "you are offline" without knowing it. */
+export class SnapshotError extends Error {
+  readonly reason: RefreshFailure;
+  constructor(reason: RefreshFailure) {
+    super(reason);
+    this.reason = reason;
+  }
 }
+
+export interface RefreshResult extends ReadResult {
+  /** True when the server answered and its answer was accepted. The list can still be paused (updatesPaused). */
+  updated: boolean;
+  failure: RefreshFailure | null;
+}
+
+/** After "too many requests", the server is not asked again for this long, even if the screen is reopened. */
+export const LIMITED_PAUSE_MS = 60_000;
 
 /** SQLite/SQLCipher errors that mean "wrong key or damaged file", and nothing else. */
 export function isUnreadableError(error: unknown): boolean {
@@ -55,6 +73,7 @@ export function createDirectoryCache(deps: CacheDeps) {
   let latest: StoredDirectory | null = null;
   let latestSaved = true;
   let inFlight: Promise<RefreshResult> | null = null;
+  let limitedUntil = -Infinity;
 
   function connect(): Promise<Connection> {
     connection ??= deps.open().catch((error: unknown) => {
@@ -122,17 +141,27 @@ export function createDirectoryCache(deps: CacheDeps) {
 
   async function doRefresh(): Promise<RefreshResult> {
     await load();
-    let next: StoredDirectory | null = null;
+    const failed = (failure: RefreshFailure): RefreshResult => ({
+      directory: latest,
+      updated: false,
+      saved: latestSaved,
+      failure,
+    });
+    if (deps.elapsed() < limitedUntil) return failed('limited');
+    let answer: unknown;
     try {
-      next = applySnapshot(latest, await deps.fetchSnapshot(latest?.version ?? null));
-    } catch {
-      next = null;
+      answer = await deps.fetchSnapshot(latest?.version ?? null);
+    } catch (error) {
+      const reason = error instanceof SnapshotError ? error.reason : 'server';
+      if (reason === 'limited') limitedUntil = deps.elapsed() + LIMITED_PAUSE_MS;
+      return failed(reason);
     }
-    if (!next) return { directory: latest, updated: false, saved: latestSaved };
+    const next = applySnapshot(latest, answer, Date.now());
+    if (!next) return failed('server');
     latest = next;
     // Saved even when unchanged: it stores the new date, and a list that could not be saved before.
     latestSaved = await save(next);
-    return { directory: next, updated: true, saved: latestSaved };
+    return { directory: next, updated: true, saved: latestSaved, failure: null };
   }
 
   /** Asks the server for a newer list. Callers that arrive during a refresh share it. */

@@ -40,7 +40,8 @@ not an emergency service.
 
 Please send us approved text in French and English, with a version number, who approved it and the date. If you want
 to include phone numbers, please check that each one works in the East, Adamawa and North regions. The notice appears
-above the search on the web and in the app, including offline. The software does not add or change any wording.
+above the search on the web and in the app, including offline. Production builds on Vercel and EAS are blocked
+automatically until then. For other kinds of release, the team must run the same check. The software does not add or change any wording.
 
 ## 3. Reinstatement
 

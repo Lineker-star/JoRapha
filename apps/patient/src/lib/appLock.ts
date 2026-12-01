@@ -98,7 +98,8 @@ export type PinResult = 'ok' | 'wrong' | 'too-many';
  * caller must sign the person out.
  */
 export async function verifyPin(pin: string): Promise<PinResult> {
-  if (!(await isLockEnabled())) return 'ok';
+  // The lock screen is showing, so a missing flag is an error, never a correct PIN.
+  if (!(await isLockEnabled())) return 'too-many';
   const secret = await readSecret();
   if (!secret) return 'too-many'; // fail closed
   const failedBefore = Number((await SecureStore.getItemAsync(KEY_FAILED, options)) ?? '0');

@@ -19,7 +19,8 @@ const searchSchema = z.object({
 });
 
 export type DirectoryResult =
-  { facilities: ListedFacility[] } | { failed: true } | { limited: true };
+  /** now: the server's time, because the visitor's clock can be wrong. */
+  { facilities: ListedFacility[]; now: number } | { failed: true } | { limited: true };
 
 /**
  * Public search (no account needed). The position arrives in a POST body, already rounded by the browser; it is
@@ -48,7 +49,7 @@ export async function searchFacilities(input: {
     if (error?.code === 'PT429') return { limited: true };
     // A failed or malformed answer must never look like "no facility near you".
     const rows = error ? null : z.array(nearbyFacilitySchema).safeParse(data);
-    return rows?.success ? { facilities: rows.data } : { failed: true };
+    return rows?.success ? { facilities: rows.data, now: Date.now() } : { failed: true };
   } catch {
     return { failed: true };
   }

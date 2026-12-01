@@ -53,6 +53,11 @@ export async function readStoredUserId(): Promise<string | null> {
   }
 }
 
+/** True only when the stored session is really gone. Throws when that cannot be checked. */
+export async function isStoredSessionGone(): Promise<boolean> {
+  return (await secureStorage.getItem(AUTH_STORAGE_KEY)) === null;
+}
+
 /** Publishable key only (never service_role). The session lives in the Keystore-backed secure store. */
 export const supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
   auth: {

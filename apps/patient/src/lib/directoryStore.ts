@@ -2,7 +2,12 @@ import { type DB, open } from '@op-engineering/op-sqlite';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
-import { createDirectoryCache, isUnreadableError, provesDamage } from './directoryCache';
+import {
+  createDirectoryCache,
+  isUnreadableError,
+  provesDamage,
+  SnapshotError,
+} from './directoryCache';
 import { publicClient } from './publicClient';
 
 /**
@@ -89,12 +94,18 @@ const cache = createDirectoryCache({
   },
 
   async fetchSnapshot(knownVersion) {
-    const { data, error } = await publicClient
+    const { data, error, status } = await publicClient
       .schema('api')
       .rpc('directory_snapshot', { known_version: knownVersion });
-    if (error) throw new Error('directory request failed');
+    // status 0: no answer arrived at all.
+    if (error) {
+      const limited = error.code === 'PT429' || status === 429;
+      throw new SnapshotError(limited ? 'limited' : status === 0 ? 'offline' : 'server');
+    }
     return data as unknown;
   },
+
+  elapsed: () => performance.now(),
 });
 
 export const readDirectory = cache.read;

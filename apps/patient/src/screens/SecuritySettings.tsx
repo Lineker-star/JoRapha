@@ -31,6 +31,8 @@ export function SecuritySettings({
     if (!isAcceptablePin(pin)) return setError('weakPin');
     if (pin !== confirm) return setError('pinMismatch');
     setError(null);
+    // Never replace a PIN that is already set, even if this screen is out of date.
+    if (await isLockEnabled()) return setEnabled(true);
     await enableLock(pin, biometrics && canBiometrics);
     setPin('');
     setConfirm('');

@@ -5,7 +5,9 @@ import {
   type Connection,
   createDirectoryCache,
   isUnreadableError,
+  LIMITED_PAUSE_MS,
   provesDamage,
+  SnapshotError,
 } from './directoryCache';
 
 const V1 = '1'.repeat(32);
@@ -17,6 +19,8 @@ const full = (version: string, generated_at: string) => ({
   schema: 1,
   version,
   generated_at,
+  server_time: DAY2,
+  updates_paused: false,
   count: 0,
   unchanged: false,
   facilities: [],
@@ -27,12 +31,20 @@ const unchanged = (version: string, generated_at: string) => ({
   facilities: null,
 });
 const storedJson = (version: string, date: string) =>
-  JSON.stringify({ version, generatedAt: date, confirmedAt: date, facilities: [] });
+  JSON.stringify({
+    version,
+    confirmedAt: date,
+    serverTime: date,
+    receivedAt: Date.parse(date),
+    updatesPaused: false,
+    facilities: [],
+  });
 
 /** An in-memory file with switchable faults. */
 function setup(initial: string | null = null) {
   const file = { json: initial, damaged: false };
   const fault: { open?: Error; write?: Error; probe?: Error } = {};
+  const clock = { now: 0 };
   const closed = vi.fn();
   const deleteFile = vi.fn(() => {
     file.json = null;
@@ -62,8 +74,10 @@ function setup(initial: string | null = null) {
     deleteFile,
     fetchSnapshot,
     isFileUnreadable,
+    elapsed: () => clock.now,
   };
   return {
+    clock,
     file,
     fault,
     isFileUnreadable,
@@ -100,6 +114,50 @@ describe('normal use', () => {
     expect(await s.cache.refresh()).toMatchObject({ updated: true, saved: true });
     expect(s.fetchSnapshot).toHaveBeenCalledWith(V1);
     expect(s.file.json).toContain(V2);
+  });
+});
+
+describe('failed updates', () => {
+  it.each([
+    ['offline', new SnapshotError('offline')],
+    ['server', new SnapshotError('server')],
+    ['server', new Error('anything else')],
+  ])('says %s, with or without a saved list', async (failure, error) => {
+    for (const initial of [null, storedJson(V1, DAY1)]) {
+      const s = setup(initial);
+      s.fetchSnapshot.mockRejectedValue(error);
+      expect(await s.cache.refresh()).toMatchObject({ updated: false, failure });
+    }
+  });
+
+  it('reports an unusable answer as a server problem', async () => {
+    const s = setup();
+    s.fetchSnapshot.mockResolvedValue('<html>');
+    expect(await s.cache.refresh()).toMatchObject({ directory: null, failure: 'server' });
+  });
+
+  it('waits after "too many requests", keeps the saved list, then works again', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fetchSnapshot.mockRejectedValueOnce(new SnapshotError('limited'));
+    const limited = { failure: 'limited', directory: { version: V1, confirmedAt: DAY1 } };
+    expect(await s.cache.refresh()).toMatchObject(limited);
+    s.clock.now = LIMITED_PAUSE_MS - 1;
+    expect(await s.cache.refresh()).toMatchObject(limited);
+    expect(s.fetchSnapshot).toHaveBeenCalledTimes(1);
+    s.clock.now = LIMITED_PAUSE_MS;
+    s.fetchSnapshot.mockResolvedValueOnce(full(V2, DAY2));
+    expect(await s.cache.refresh()).toMatchObject({ updated: true, failure: null });
+  });
+
+  it('accepts a paused list without moving its date, also after a restart', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fetchSnapshot.mockResolvedValue({ ...unchanged(V1, DAY1), updates_paused: true });
+    for (let i = 0; i < 2; i++) await s.cache.refresh();
+    const restarted = setup(s.file.json);
+    expect((await restarted.cache.read()).directory).toMatchObject({
+      confirmedAt: DAY1,
+      updatesPaused: true,
+    });
   });
 });
 
@@ -176,6 +234,7 @@ describe('recovery', () => {
       isFileUnreadable: () => Promise.resolve(false),
       deleteFile: () => Promise.reject(new Error('must not be called')),
       fetchSnapshot: () => Promise.resolve(full(V1, DAY1)),
+      elapsed: () => 0,
     });
     // Two readers on connection 1: the first fails and lets the refresh go on, the second fails late.
     const refreshed = cache.refresh();

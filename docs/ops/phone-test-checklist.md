@@ -14,13 +14,13 @@ issue for each failure. Any failure marked **Blocker** stops the release.
 
 Measure each one 20 times and record the 19th fastest time (the 95th percentile).
 
-| #   | Test                                                                         | Expected               |
-| --- | ---------------------------------------------------------------------------- | ---------------------- |
-| 1   | Open the app after closing it completely                                     | 5 seconds or less      |
-| 2   | In airplane mode, with a saved list of 2,000 test places, open the directory | List in 2 s or less    |
-| 3   | Save a new list of 2,000 places after its download                           | 3 seconds or less      |
-| 4   | Download 2,000 places on a 2G connection                                     | Done within 90 s       |
-| 5   | Lose the connection during test 4                                            | Old list and date stay |
+| #   | Test                                                                                                 | Expected               |
+| --- | ---------------------------------------------------------------------------------------------------- | ---------------------- |
+| 1   | Open the app after closing it completely                                                             | 5 seconds or less      |
+| 2   | In airplane mode, with a saved list of 2,000 test places, open the directory                         | List in 2 s or less    |
+| 3   | Save a new list of 2,000 places. Use a test build that measures only the save, with no personal data | 3 seconds or less      |
+| 4   | Download 2,000 places on a 2G connection                                                             | Done within 90 s       |
+| 5   | Lose the connection during test 4                                                                    | Old list and date stay |
 
 If test 2 is too slow, measure how long the database takes to open. SQLCipher derives its key again each time. The
 app's key is already 256 random bits, so passing it as a raw key is an option. That changes how the list is
@@ -28,53 +28,64 @@ encrypted, so it needs a security and offline-sync review, and phones will need 
 
 ## Saved list
 
-| #   | Test                                                                                     | Expected                                                                        |
-| --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 6   | **Blocker.** Copy `jorapha-directory.sqlite` from a test build and open it without a key | Unreadable, with no facility names in the file                                  |
-| 7   | Delete the key on a test build, open the app offline, then go online                     | Offline: no list. Online: a new list is saved and works offline                 |
-| 8   | Damage the file on a test build, then repeat test 7                                      | Same result, with no crash                                                      |
-| 9   | Force-close the app while a list is being saved. Repeat 10 times                         | The complete old list or the complete new one, never a mix                      |
-| 10  | Fill the phone's storage, then update the list                                           | A "could not be saved" message. The earlier saved list is not deleted           |
-| 11  | **Blocker.** Use airplane mode with a saved list                                         | The list shows its own "last updated" date, never today's                       |
-| 12  | Use airplane mode after the sign-in session has expired                                  | The directory still opens                                                       |
-| 13  | **Blocker.** Offline, move the phone's date 15 days ahead, then 61 days                  | 15 days: a warning. 61 days: no places, and a message explains why              |
-| 14  | Offline, move the date back 1 year                                                       | A warning. Places are still shown, with their dates                             |
-| 15  | Offline, with a place checked 170 days ago, move the date 11 days ahead                  | That place is hidden                                                            |
-| 16  | View a place whose hours are more than 90 days old                                       | The hours are marked as possibly out of date                                    |
-| 17  | Once the approved emergency notice has been added, view it offline in both languages     | It appears above the search, exactly as approved, and can be read in large text |
+| #   | Test                                                                                                                                                                                                   | Expected                                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 6   | **Blocker.** Copy `jorapha-directory.sqlite` from a test build and open it without a key                                                                                                               | Unreadable, with no facility names in the file                                                                                                   |
+| 7   | Delete the key on a test build, open the app offline, then go online                                                                                                                                   | Offline: no list. Online: a new list is saved and works offline                                                                                  |
+| 8   | Damage the file on a test build, then repeat test 7                                                                                                                                                    | Same result, with no crash                                                                                                                       |
+| 9   | Force-close the app while a list is being saved. Repeat 10 times                                                                                                                                       | The complete old list or the complete new one, never a mix                                                                                       |
+| 10  | Fill the phone's storage, then update the list                                                                                                                                                         | A "could not be saved" message. The earlier saved list is not deleted                                                                            |
+| 11  | **Blocker.** Write down the date and time shown for a saved list, then use airplane mode until the next day                                                                                            | The date and time have not changed                                                                                                               |
+| 12  | Use airplane mode after the sign-in session has expired                                                                                                                                                | The directory still opens                                                                                                                        |
+| 13  | **Blocker.** Turn off automatic date and time. Update the list, then go offline. Move the date 15 days ahead, then 61 days. Finally correct the date, still offline                                    | 15 days: a warning. 61 days: no places, and a message explains why. Corrected: the places are back without a download                            |
+| 14  | **Blocker.** Set the date 61 days ahead, go online and update the list. Repeat with 50 days back, then 1 year back                                                                                     | Places are shown each time with no age warning, if their own checks are less than 180 days old                                                   |
+| 15  | **Blocker.** Set the date 50 days back, update the list and go offline. Move the date forward 13, 15 and then 61 days from there                                                                       | 13 days: no warning. 15 days: a warning. 61 days: no places                                                                                      |
+| 16  | View a place whose hours are more than 90 days old                                                                                                                                                     | The hours are marked as possibly out of date                                                                                                     |
+| 17  | Once the approved emergency notice has been added, view it offline in both languages, signed in and signed out (use the language button). Repeat on a slow phone while the saved list is still opening | It appears above the search at once, exactly as approved, and can be read in large text                                                          |
+| 17a | **Blocker.** On a staging server, put the list on hold (synthetic data). Update a phone that has a list, and install the app on a new one. Then end the hold                                           | Both show "has not been able to update this list since" with the old date. After the hold, the date moves and the message disappears             |
+| 17b | Repeat 17a with a list last checked more than 60 days ago                                                                                                                                              | No places. The message does not tell people to connect or to check the date                                                                      |
+| 17c | Use a list where some places, then all places, have checks older than 180 days                                                                                                                         | It says that places are hidden. It never says that there are no facilities                                                                       |
+| 17d | With and without a saved list: reach the call limit, stop the server, then use airplane mode                                                                                                           | Three different messages. Only airplane mode tells people to check their connection. After the limit, the server is not asked again for 1 minute |
+| 17e | Leave the screen open while the list passes the 14-day limit (use a test list close to it)                                                                                                             | The warning appears within 10 minutes                                                                                                            |
+| 17f | **Blocker.** On Android and iPhone, check that every date from the server is read correctly                                                                                                            | All dates are correct, and no place is hidden by mistake                                                                                         |
 
 ## Without signing in
 
-| #   | Test                                                                                          | Expected                                              |
-| --- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 18  | Without signing in, open the directory from the sign-in screen: online, then in airplane mode | It works both times. Back returns to sign-in          |
-| 19  | Use your location in the directory without signing in                                         | It works after you accept                             |
-| 20  | Open an e-mail sign-in link while the directory is open                                       | The directory closes and the home screen opens        |
-| 21  | **Blocker.** With the app lock on, close the app completely and reopen it                     | The lock screen appears, with no way to the directory |
-| 22  | **Blocker.** Sign out, then sign in with another account that uses the app lock               | Nothing from the first account appears                |
-| 23  | **Blocker.** With the app lock on, end the session from the server                            | Sign-in screen. Only the public directory can open    |
+| #   | Test                                                                                                                                                                                                                       | Expected                                                                                                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 18  | Without signing in, open the directory: online, then in airplane mode. Return with the Back button on screen, then with Android Back                                                                                       | It works both times, and both kinds of Back return to sign-in                                                                                                    |
+| 19  | Use your location in the directory without signing in                                                                                                                                                                      | It works after you accept                                                                                                                                        |
+| 20  | **Blocker.** With the app already open, sign in with an e-mail link. Turn the app lock on, leave the app for more than 2 minutes and return. On the lock screen, press Android Back or swipe back on iPhone, several times | The lock always stays, and no other home screen appears. Repeat after an invalid link, and after opening the link with the app closed                            |
+| 21  | **Blocker.** With the app lock on, close the app completely and reopen it                                                                                                                                                  | The lock screen appears, with no way to the directory                                                                                                            |
+| 22  | **Blocker.** Sign out normally, then sign in with another account                                                                                                                                                          | Nothing from the first account appears, and the lock is off until the second account turns it on                                                                 |
+| 23  | **Blocker.** With the app lock on, end the session on the server. Go online, then wait for the app to refresh its session (up to 1 hour) or reopen it after that                                                           | Sign-in screen, and only the public directory can open. **Open owner decision:** the next account is still asked for the first person's PIN. Record what happens |
+| 23a | Request an SMS code, open the directory, go back, then enter the code                                                                                                                                                      | The code can still be entered, without a new SMS                                                                                                                 |
 
 ## App lock and privacy cover
 
-| #   | Test                                                                                                | Expected                                                                    |
-| --- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 24  | **Blocker.** With the lock on, check the app switcher (Android and iPhone), including a fast switch | The app's content is never visible                                          |
-| 25  | **Blocker.** With the lock on, leave the app until it locks, then return                            | The lock screen appears first, with no flash of content                     |
-| 26  | With the lock on, answer a call, open notifications and respond to a permission request             | Content is covered each time. A short interruption does not lose the search |
-| 27  | **Blocker.** Ask for your location, then lock the app before answering the permission request       | No location is used                                                         |
-| 28  | Repeat test 24 with a screen reader on (TalkBack, then VoiceOver)                                   | Covered content is not read aloud                                           |
-| 29  | Take a screenshot with the lock on (Android)                                                        | It is blocked                                                               |
+| #   | Test                                                                                                                   | Expected                                                                    |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 24  | **Blocker.** With the lock on, check the app switcher (Android and iPhone), including a fast switch                    | The app's content is never visible                                          |
+| 25  | **Blocker.** With the lock on, leave the app until it locks, then return                                               | The lock screen appears first, with no flash of content                     |
+| 26  | With the lock on, answer a call, open notifications and respond to a permission request                                | Content is covered each time. A short interruption does not lose the search |
+| 27  | **Blocker.** Ask for your location, then lock the app before answering the permission request                          | No location is used                                                         |
+| 28  | Repeat test 24 with a screen reader on (TalkBack, then VoiceOver)                                                      | Covered content is not read aloud                                           |
+| 29  | Take a screenshot with the lock on (Android)                                                                           | It is blocked                                                               |
+| 29a | **Blocker.** Enter the correct PIN and leave the app at once, for more than 2 minutes. Repeat with fingerprint or face | The app is locked when you return, even if the first check finishes late    |
+| 29b | On a test build, make the lock setting unreadable and open the app                                                     | It stays locked and offers to try again                                     |
+| 29c | **Blocker.** On a test build, make removing the stored session fail, then enter 5 wrong PINs                           | The app stays locked. The lock is not removed                               |
 
 ## Location
 
-| #   | Test                                                                       | Expected                                                   |
-| --- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 30  | **Blocker.** Open the directory without pressing the location button       | The phone does not ask for your location                   |
-| 31  | Press the location button and read the explanation. Refuse, then accept    | The phone asks only after you accept                       |
-| 32  | Check the permission request on Android                                    | Only approximate location is offered                       |
-| 33  | On iPhone, turn on precise location in Settings                            | It still works, and distances still show a margin of error |
-| 34  | Refuse the permission permanently. Separately, turn off location services  | A clear message. Choosing a town still works               |
-| 35  | **Blocker.** Capture network traffic during a location search (test build) | No position is sent                                        |
+| #   | Test                                                                                                                  | Expected                                                   |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 30  | **Blocker.** Open the directory without pressing the location button                                                  | The phone does not ask for your location                   |
+| 31  | Press the location button and read the explanation. Refuse, then accept                                               | The phone asks only after you accept                       |
+| 32  | Check the permission request on Android                                                                               | Only approximate location is offered                       |
+| 33  | On iPhone, turn on precise location in Settings                                                                       | It still works, and distances still show a margin of error |
+| 34  | Refuse the permission permanently. Separately, turn off location services                                             | A clear message. Choosing a town still works               |
+| 35  | **Blocker.** Capture network traffic during a location search (test build)                                            | No position is sent                                        |
+| 35a | **Blocker.** Ask for your location. While the permission request is open, sign out (or end the session on the server) | No location is used                                        |
 
 ## iPhone backup
 
@@ -92,5 +103,24 @@ Before public launch, the technical team checks these on staging:
    still works. Use a test script with no real positions. All calls must fall in the same 5-minute window (windows
    start at :00, :05, :10 and so on).
 3. Hosting and API logs contain no positions.
-4. Expected web traffic fits the limit. Every web search shares the web server's address, so the limit for all web
-   visitors together is 600 searches in 5 minutes.
+4. **The website has its own limit per visitor, set up at the web host without logging positions.** Every web search
+   shares the web server's address. Without this, one visitor can use all 600 searches in 5 minutes and stop web
+   search for everyone. Raising the limit does not solve this.
+5. The API gateway has its own limit, which also counts failed requests. Send more than 600 searches in one 5-minute
+   window with the header `Accept: application/vnd.pgrst.object+json` and no real positions. The gateway must stop
+   them: the database does not count requests that fail and are rolled back.
+6. Backups do not keep the temporary call records. Ask Supabase which kind of backup is used. Any logical dump must use
+   `--no-unlogged-table-data`.
+7. An alert outside the database reports when the `publish-directory` or `directory-call-cleanup` job stops.
+
+## After restoring a database backup
+
+1. Stop the `publish-directory` job, and block public access to both directory functions. Web search reads the
+   restored data directly.
+2. Repeat every facility removal and correction made after the backup.
+3. Publish the list, check it on `/admin/directory`, then reopen access. Until a newer list is published, phones
+   correctly refuse the older one.
+
+If publishing stops with `DIRECTORY_CLOCK_ERROR`, the list has a date in the future. Check the server clock. Do not
+change the date by hand: correct it with a reviewed migration. Phones that saved the wrong date refuse newer lists
+until that date, so plan an app update too.

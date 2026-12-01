@@ -141,8 +141,6 @@ export function DirectorySearch() {
   const [locationFailed, setLocationFailed] = useState(false);
   const [result, setResult] = useState<DirectoryResult | null>(null);
   const [origin, setOrigin] = useState<Origin>({ id: 'here', errorKm: ROUNDING_ERROR_KM });
-  // When the results arrived, to tell how old the hours are.
-  const [now, setNow] = useState(0);
   // Only the latest search may show its answer.
   const attempt = useRef(0);
 
@@ -178,7 +176,6 @@ export function DirectorySearch() {
     setBusy(false);
     setLocationFailed(!position);
     if (position) setOrigin({ id, errorKm: position.errorKm });
-    setNow(Date.now());
     setResult(answer);
   }
 
@@ -296,7 +293,7 @@ export function DirectorySearch() {
           ) : (
             <ul className="space-y-4">
               {result.facilities.slice(0, MAX_RESULTS).map((f) => (
-                <FacilityCard key={f.id} facility={f} origin={origin} now={now} />
+                <FacilityCard key={f.id} facility={f} origin={origin} now={result.now} />
               ))}
             </ul>
           )}

@@ -82,7 +82,9 @@
         "useBiometrics": "Utiliser empreinte ou visage",
         "biometricPrompt": "Déverrouiller JoRapha",
         "wrongPin": "Code PIN incorrect.",
-        "tooMany": "Trop de tentatives incorrectes. Veuillez vous reconnecter."
+        "tooMany": "Trop de tentatives incorrectes. Veuillez vous reconnecter.",
+        "unreadable": "Les réglages du verrouillage n’ont pas pu être lus. JoRapha reste verrouillée.",
+        "retry": "Réessayer"
       },
       "settings": {
         "title": "Sécurité",
@@ -670,18 +672,27 @@
       "hoursUpdated": "Horaires mis à jour le {{date}}. Source : {{source}}.",
       "lastVerified": "Dernière vérification de la fiche le {{date}}. Source : {{source}}.",
       "lastUpdated": "Dernière mise à jour auprès de JoRapha : {{date}}",
-      "version": "Version {{version}}, téléchargée le {{date}}",
+      "version": "Version {{version}}",
       "stale": "Cette liste est peut-être périmée. Certaines structures ont peut-être fermé ou ne sont peut-être plus vérifiées. Appelez avant de vous déplacer.",
       "refresh": "Mettre à jour la liste",
       "refreshing": "Recherche d’une liste plus récente…",
       "savedCopy": "Mise à jour impossible. Voici la liste enregistrée, mise à jour pour la dernière fois le {{date}}.",
-      "noCopy": "Aucune liste n’est disponible sur ce téléphone. Connectez-vous à Internet, puis mettez la liste à jour.",
+      "noCopy": "Aucune liste n’est enregistrée sur ce téléphone. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous.",
       "notSaved": "La dernière mise à jour n’a pas pu être enregistrée. Hors connexion, vous verrez peut-être une liste plus ancienne, ou aucune.",
       "near": "Moins de {{km}} km à vol d’oiseau (départ : {{from}})",
       "more": "Seules les {{count}} structures les plus proches sont affichées. Il y en a d’autres.",
       "unsavedCopy": "Mise à jour impossible. Voici la dernière liste reçue, mise à jour le {{date}}.",
       "noFacilities": "Aucune structure n’est disponible dans la liste pour le moment. Mettez la liste à jour plus tard.",
-      "tooOld": "Cette liste date de plus de {{days}} jours : les structures sont donc masquées. Connectez-vous à Internet et mettez la liste à jour. Vérifiez aussi la date de votre téléphone."
+      "tooOld": "Cette liste date de plus de {{days}} jours : les structures sont donc masquées. Connectez-vous à Internet et mettez la liste à jour. Si vous avez récemment changé la date de votre téléphone, vérifiez-la aussi.",
+      "tooOldPaused": "Cette liste date de plus de {{days}} jours : les structures sont donc masquées. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous.",
+      "paused": "JoRapha n’a pas pu mettre cette liste à jour depuis le {{date}}. Elle peut contenir des structures retirées depuis. Appelez avant de vous déplacer.",
+      "someHidden": "Certaines structures sont masquées, car leur fiche n’a pas été vérifiée récemment. Mettez la liste à jour. Si vous avez récemment changé la date de votre téléphone, vérifiez-la aussi.",
+      "allHidden": "Toutes les structures de cette liste sont masquées, car leur fiche n’a pas été vérifiée récemment. Mettez la liste à jour. Si vous avez récemment changé la date de votre téléphone, vérifiez-la aussi.",
+      "failures": {
+        "limited": "Il y a trop de demandes en ce moment. Réessayez dans environ 5 minutes.",
+        "offline": "Connexion impossible. Vérifiez votre connexion Internet, puis mettez la liste à jour.",
+        "server": "La liste n’a pas pu être mise à jour pour le moment. Réessayez plus tard."
+      }
     },
     "sources": {
       "facility_declaration": "déclaration de la structure",
@@ -697,7 +708,7 @@
       "batouri": "centre de Batouri",
       "abong_mbang": "centre d’Abong-Mbang"
     },
-    "tooManySearches": "Trop de recherches ont été faites depuis ce réseau. Patientez quelques minutes, puis réessayez.",
+    "tooManySearches": "La recherche est limitée pour le moment. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Patientez quelques minutes, puis réessayez.",
     "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier."
   },
   "directoryAdmin": {
@@ -705,7 +716,7 @@
     "intro": "Les téléphones téléchargent cette liste pour l’utiliser hors connexion. Elle est mise à jour automatiquement toutes les 5 minutes.",
     "published": "Liste publiée : {count, plural, one {# structure} other {# structures}}. Dernière vérification : {date}.",
     "neverPublished": "La liste n’a jamais été publiée.",
-    "late": "La liste n’a pas été mise à jour depuis plus de 30 minutes. Prévenez l’équipe technique : la mise à jour automatique est peut-être arrêtée.",
+    "late": "La mise à jour automatique ne fonctionne plus depuis plus de 30 minutes, ou la date de la liste est incorrecte. Prévenez l’équipe technique.",
     "unavailable": "L’état de la liste n’a pas pu être chargé. Actualisez la page.",
     "holds": {
       "empty": "Mises à jour bloquées le {date} : la nouvelle liste est vide.",
@@ -713,7 +724,7 @@
     },
     "whileHeld": "En attendant, les téléphones gardent la liste précédente et son ancienne date, y compris les structures retirées depuis. Les recherches sur le site utilisent toujours les données actuelles. Les mises à jour reprennent automatiquement dès que la nouvelle liste est acceptable.",
     "confirmHint": "Confirmez seulement si aucune structure ne doit figurer dans la liste. Les téléphones mis à jour indiqueront alors qu’aucune structure n’est disponible.",
-    "reason": "Motif",
+    "reason": "Motif (sans informations personnelles)",
     "confirm": "Publier la liste vide"
   }
 }

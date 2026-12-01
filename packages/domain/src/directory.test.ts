@@ -14,6 +14,7 @@ import {
   nearestFacilities,
   parseStoredDirectory,
   PLACE_MAX_AGE_DAYS,
+  referenceTime,
   STALE_AFTER_DAYS,
   type StoredDirectory,
   TOWNS,
@@ -23,6 +24,10 @@ import {
 
 const V1 = 'a'.repeat(32);
 const V2 = 'b'.repeat(32);
+const CHECKED = '2026-11-30T10:00:00.123Z';
+const SERVER_TIME = '2026-11-30T10:04:00.000Z';
+const NOW = Date.parse(SERVER_TIME);
+const DAY_MS = 86_400_000;
 
 function facility(n: number, overrides: Partial<Facility> = {}): Facility {
   return {
@@ -49,7 +54,9 @@ function answer(facilities: unknown[], overrides: object = {}) {
   return {
     schema: 1,
     version: V1,
-    generated_at: '2026-11-30T10:00:00.123456+00:00',
+    generated_at: CHECKED,
+    server_time: SERVER_TIME,
+    updates_paused: false,
     count: facilities.length,
     unchanged: false,
     facilities,
@@ -59,22 +66,33 @@ function answer(facilities: unknown[], overrides: object = {}) {
 
 const stored: StoredDirectory = {
   version: V1,
-  generatedAt: '2026-11-20T10:00:00+00:00',
   confirmedAt: '2026-11-20T10:00:00+00:00',
+  serverTime: '2026-11-20T10:00:00+00:00',
+  receivedAt: Date.parse('2026-11-20T10:00:00Z'),
+  updatesPaused: false,
   facilities: [facility(1)],
 };
 
 describe('applying a snapshot', () => {
   it('replaces the copy with a complete, valid list', () => {
-    const next = applySnapshot(stored, answer([facility(1), facility(2)], { version: V2 }));
+    const next = applySnapshot(stored, answer([facility(1), facility(2)], { version: V2 }), NOW);
     expect(next?.version).toBe(V2);
     expect(next?.facilities).toHaveLength(2);
-    expect(next?.confirmedAt).toBe('2026-11-30T10:00:00.123456+00:00');
+    expect(next?.confirmedAt).toBe(CHECKED);
   });
 
   it('keeps the list and moves only the confirmed date when nothing changed', () => {
-    const next = applySnapshot(stored, answer([], { unchanged: true, facilities: null, count: 1 }));
-    expect(next).toEqual({ ...stored, confirmedAt: '2026-11-30T10:00:00.123456+00:00' });
+    const next = applySnapshot(
+      stored,
+      answer([], { unchanged: true, facilities: null, count: 1 }),
+      NOW,
+    );
+    expect(next).toEqual({
+      ...stored,
+      confirmedAt: CHECKED,
+      serverTime: SERVER_TIME,
+      receivedAt: NOW,
+    });
   });
 
   it.each([
@@ -99,25 +117,44 @@ describe('applying a snapshot', () => {
     ['an error page', '<html>'],
     ['nothing', null],
   ])('refuses %s, so the old copy stays with its old date', (_name, value) => {
-    expect(applySnapshot(stored, value)).toBeNull();
+    expect(applySnapshot(stored, value, NOW)).toBeNull();
   });
 
   it('never accepts "unchanged" without a copy', () => {
-    expect(applySnapshot(null, answer([], { unchanged: true, facilities: null }))).toBeNull();
+    expect(applySnapshot(null, answer([], { unchanged: true, facilities: null }), NOW)).toBeNull();
   });
 
   it('accepts a valid empty list, so withdrawn facilities disappear', () => {
-    expect(applySnapshot(stored, answer([], { version: V2 }))?.facilities).toEqual([]);
+    expect(applySnapshot(stored, answer([], { version: V2 }), NOW)?.facilities).toEqual([]);
+  });
+
+  it('keeps the date of a paused list, and says that updates are paused', () => {
+    const paused = { generated_at: stored.confirmedAt, updates_paused: true };
+    for (const value of [
+      answer([facility(1)], paused),
+      answer([], { ...paused, unchanged: true, facilities: null }),
+    ]) {
+      const next = applySnapshot(stored, value, NOW);
+      expect(next).toMatchObject({ confirmedAt: stored.confirmedAt, updatesPaused: true });
+      // Updates start again with the same version: only then does the date move.
+      const resumed = applySnapshot(next, answer([], { unchanged: true, facilities: null }), NOW);
+      expect(resumed).toMatchObject({ confirmedAt: CHECKED, updatesPaused: false });
+    }
+  });
+
+  it('refuses an answer without the server time or the paused state', () => {
+    expect(applySnapshot(null, answer([], { server_time: undefined }), NOW)).toBeNull();
+    expect(applySnapshot(null, answer([], { updates_paused: undefined }), NOW)).toBeNull();
   });
 
   it('compares real times, not text, across time zones', () => {
     // 11:30+02:00 is 09:30 UTC: earlier than the stored 10:00 UTC, although the text sorts later.
     const late = answer([], { version: V2, generated_at: '2026-11-20T11:30:00+02:00' });
-    expect(applySnapshot(stored, late)).toBeNull();
+    expect(applySnapshot(stored, late, NOW)).toBeNull();
   });
 
   it('shows hours in an unknown format as unavailable, also after being stored', () => {
-    const next = applySnapshot(null, answer([{ ...facility(1), hours: 'always open' }]));
+    const next = applySnapshot(null, answer([{ ...facility(1), hours: 'always open' }]), NOW);
     expect(next?.facilities[0]?.hours).toBe('unavailable');
     expect(parseStoredDirectory(JSON.stringify(next))?.facilities[0]?.hours).toBe('unavailable');
   });
@@ -129,52 +166,62 @@ describe('stored copy', () => {
     expect(parseStoredDirectory('{"version":')).toBeNull();
     expect(parseStoredDirectory('{}')).toBeNull();
   });
-
-  it('is stale when old, dated in the future or undated', () => {
-    const now = Date.parse('2026-11-30T10:00:00Z');
-    const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
-    expect(isStale(daysAgo(1), now)).toBe(false);
-    expect(isStale(daysAgo(STALE_AFTER_DAYS), now)).toBe(true);
-    expect(isStale(daysAgo(-0.9), now)).toBe(false);
-    expect(isStale(daysAgo(-1), now)).toBe(true);
-    expect(isStale('not a date', now)).toBe(true);
-  });
 });
 
 describe('age limits', () => {
-  const now = Date.parse('2026-11-30T10:00:00Z');
-  const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
-  const copy = (confirmed: number, ...checked: number[]): StoredDirectory => ({
+  const ago = (days: number) => new Date(NOW - days * DAY_MS).toISOString();
+  /** Answered by the server just now; the phone's clock is wrong by clockError days. */
+  const copy = (listAge: number, clockError: number, ...checked: number[]): StoredDirectory => ({
     version: V1,
-    generatedAt: daysAgo(confirmed),
-    confirmedAt: daysAgo(confirmed),
-    facilities: checked.map((d, i) => facility(i + 1, { last_verified_at: daysAgo(d) })),
+    confirmedAt: ago(listAge),
+    serverTime: ago(0),
+    receivedAt: NOW + clockError * DAY_MS,
+    updatesPaused: false,
+    facilities: checked.map((d, i) => facility(i + 1, { last_verified_at: ago(d) })),
+  });
+  const later = (directory: StoredDirectory, days: number) => directory.receivedAt + days * DAY_MS;
+
+  it.each([0, 61, -50, -2500])('uses the real age when the clock is wrong by %s days', (error) => {
+    const fresh = copy(0, error, 1);
+    expect(isStale(fresh, later(fresh, 0))).toBe(false);
+    expect(usableFacilities(fresh, later(fresh, 0))).toHaveLength(1);
+    expect(isStale(fresh, later(fresh, STALE_AFTER_DAYS - 0.1))).toBe(false);
+    expect(isStale(fresh, later(fresh, STALE_AFTER_DAYS))).toBe(true);
+    expect(isTooOld(fresh, later(fresh, HIDE_AFTER_DAYS - 0.1))).toBe(false);
+    expect(isTooOld(fresh, later(fresh, HIDE_AFTER_DAYS))).toBe(true);
+    expect(usableFacilities(fresh, later(fresh, HIDE_AFTER_DAYS))).toEqual([]);
   });
 
-  it('hides a saved list after 60 days', () => {
-    expect(isTooOld(daysAgo(HIDE_AFTER_DAYS - 0.1), now)).toBe(false);
-    expect(isTooOld(daysAgo(HIDE_AFTER_DAYS), now)).toBe(true);
-    expect(isTooOld('not a date', now)).toBe(true);
-    expect(usableFacilities(copy(HIDE_AFTER_DAYS - 0.1, 70), now)).toHaveLength(1);
-    expect(usableFacilities(copy(HIDE_AFTER_DAYS, 70), now)).toEqual([]);
+  it('counts the age of a paused list from its own date, not from the answer', () => {
+    const paused = copy(HIDE_AFTER_DAYS, 0, 70);
+    expect(isTooOld(paused, later(paused, 0))).toBe(true);
+    expect(isStale(copy(STALE_AFTER_DAYS, 0), NOW)).toBe(true);
+  });
+
+  it('warns when the clock was moved back, and never makes the list look newer', () => {
+    const directory = copy(0, 0, 1, PLACE_MAX_AGE_DAYS);
+    expect(isStale(directory, later(directory, -30))).toBe(true);
+    expect(referenceTime(directory, later(directory, -30))).toBe(NOW);
+    expect(usableFacilities(directory, later(directory, -30)).map((f) => f.id)).toEqual([
+      facility(1).id,
+    ]);
   });
 
   it('hides a place once its own check is 180 days old, also offline', () => {
-    const directory = copy(30, PLACE_MAX_AGE_DAYS - 0.1, PLACE_MAX_AGE_DAYS);
-    expect(usableFacilities(directory, now).map((f) => f.id)).toEqual([facility(1).id]);
+    const directory = copy(0, -50, PLACE_MAX_AGE_DAYS - 30.1, PLACE_MAX_AGE_DAYS - 30);
+    expect(usableFacilities(directory, later(directory, 0))).toHaveLength(2);
+    expect(usableFacilities(directory, later(directory, 30)).map((f) => f.id)).toEqual([
+      facility(1).id,
+    ]);
   });
 
-  it('does not hide places on a phone with a slow clock, nor keep old ones', () => {
-    const directory = copy(0, 1, PLACE_MAX_AGE_DAYS);
-    const slow = Date.parse('2020-01-01T00:00:00Z');
-    expect(isStale(directory.confirmedAt, slow)).toBe(true);
-    expect(usableFacilities(directory, slow).map((f) => f.id)).toEqual([facility(1).id]);
-  });
-
-  it('marks hours as out of date after 90 days', () => {
-    expect(hoursAreOld(daysAgo(HOURS_MAX_AGE_DAYS - 0.1), now)).toBe(false);
-    expect(hoursAreOld(daysAgo(HOURS_MAX_AGE_DAYS), now)).toBe(true);
-    expect(hoursAreOld('not a date', now)).toBe(true);
+  it('marks hours as out of date after 90 days, with the real time', () => {
+    expect(hoursAreOld(ago(HOURS_MAX_AGE_DAYS - 0.1), NOW)).toBe(false);
+    expect(hoursAreOld(ago(HOURS_MAX_AGE_DAYS), NOW)).toBe(true);
+    expect(hoursAreOld('not a date', NOW)).toBe(true);
+    const slow = copy(0, -2500);
+    const now = referenceTime(slow, later(slow, 10));
+    expect(hoursAreOld(ago(HOURS_MAX_AGE_DAYS - 10), now)).toBe(true);
   });
 });
 

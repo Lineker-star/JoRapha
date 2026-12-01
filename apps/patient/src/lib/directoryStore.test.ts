@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   integrity: [] as Record<string, unknown>[],
   writeError: null as Error | null,
   statements: [] as string[],
+  answer: null as object | null,
   closed: 0,
   opened: 0,
   deleted: 0,
@@ -72,17 +73,22 @@ vi.mock('./publicClient', () => ({
   publicClient: {
     schema: () => ({
       rpc: () =>
-        Promise.resolve({
-          data: {
-            schema: 1,
-            version: '1'.repeat(32),
-            generated_at: '2026-11-01T10:00:00+00:00',
-            count: 0,
-            unchanged: false,
-            facilities: [],
+        Promise.resolve(
+          state.answer ?? {
+            data: {
+              schema: 1,
+              version: '1'.repeat(32),
+              generated_at: '2026-11-01T10:00:00.000Z',
+              server_time: '2026-11-01T10:01:00.000Z',
+              updates_paused: false,
+              count: 0,
+              unchanged: false,
+              facilities: [],
+            },
+            error: null,
+            status: 200,
           },
-          error: null,
-        }),
+        ),
     }),
   },
 }));
@@ -103,9 +109,22 @@ beforeEach(() => {
     integrity: [],
     writeError: null,
     statements: [],
+    answer: null,
     closed: 0,
     opened: 0,
     deleted: 0,
+  });
+});
+
+describe('why a download failed', () => {
+  it.each([
+    ['limited', { data: null, error: { code: 'PT429' }, status: 429 }],
+    ['limited', { data: null, error: { code: '' }, status: 429 }],
+    ['offline', { data: null, error: { code: '' }, status: 0 }],
+    ['server', { data: null, error: { code: '55000' }, status: 500 }],
+  ])('%s: %j', async (failure, answer) => {
+    state.answer = answer;
+    expect(await (await store()).refreshDirectory()).toMatchObject({ updated: false, failure });
   });
 });
 

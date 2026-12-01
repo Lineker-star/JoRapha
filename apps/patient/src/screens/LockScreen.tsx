@@ -8,10 +8,11 @@ import { unlockWithBiometrics, usesBiometrics, verifyPin } from '../lib/appLock'
 
 /** Shown at start-up and after a while in the background when the app lock is on. */
 export function LockScreen({
-  onUnlocked,
+  startUnlock,
   onTooManyAttempts,
 }: {
-  onUnlocked: () => void;
+  /** Call when an attempt starts, then call its answer when it succeeds: a late success changes nothing. */
+  startUnlock: () => () => boolean;
   onTooManyAttempts: () => void;
 }) {
   const { t } = useTranslation();
@@ -22,15 +23,19 @@ export function LockScreen({
   useEffect(() => {
     void usesBiometrics().then(async (enabled) => {
       setBiometrics(enabled);
-      if (enabled && (await unlockWithBiometrics(t('mobile.auth.lock.biometricPrompt'))))
-        onUnlocked();
+      const unlock = startUnlock();
+      if (enabled && (await unlockWithBiometrics(t('mobile.auth.lock.biometricPrompt')))) unlock();
     });
-  }, [onUnlocked, t]);
+  }, [startUnlock, t]);
 
   async function submit() {
+    const unlock = startUnlock();
     const result = await verifyPin(pin);
     setPin('');
-    if (result === 'ok') return onUnlocked();
+    if (result === 'ok') {
+      unlock();
+      return;
+    }
     if (result === 'too-many') return onTooManyAttempts();
     setWrong(true);
   }
@@ -54,11 +59,12 @@ export function LockScreen({
         {biometrics ? (
           <SecondaryButton
             label={t('mobile.auth.lock.useBiometrics')}
-            onPress={() =>
+            onPress={() => {
+              const unlock = startUnlock();
               void unlockWithBiometrics(t('mobile.auth.lock.biometricPrompt')).then(
-                (ok) => ok && onUnlocked(),
-              )
-            }
+                (ok) => ok && unlock(),
+              );
+            }}
           />
         ) : null}
       </View>

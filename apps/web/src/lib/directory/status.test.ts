@@ -12,6 +12,7 @@ const status: DirectoryStatus = {
   hold_reason: null,
   hold_count: null,
   held_at: null,
+  last_attempt_at: '2026-12-01T11:56:00.123456+00:00',
 };
 
 describe('directory status', () => {
@@ -22,12 +23,14 @@ describe('directory status', () => {
     );
   });
 
-  it('is late when the automatic update has stopped, but not during a hold', () => {
-    const old = { ...status, checked_at: '2026-12-01T11:00:00+00:00' };
+  it('is late when the automatic update has stopped, also during a hold', () => {
+    const old = '2026-12-01T11:00:00+00:00';
     expect(isLate(status, now)).toBe(false);
-    expect(isLate(old, now)).toBe(true);
+    expect(isLate({ ...status, hold_reason: 'empty', checked_at: old }, now)).toBe(false);
+    expect(isLate({ ...status, hold_reason: 'empty', last_attempt_at: old }, now)).toBe(true);
+    expect(isLate({ ...status, last_attempt_at: null }, now)).toBe(true);
     expect(isLate({ ...status, checked_at: null }, now)).toBe(true);
-    expect(isLate({ ...old, hold_reason: 'empty' }, now)).toBe(false);
+    expect(isLate({ ...status, checked_at: '2026-12-01T13:00:00+00:00' }, now)).toBe(true);
   });
 
   it('explains that the list has changed', () => {

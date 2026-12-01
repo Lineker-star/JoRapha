@@ -87,6 +87,8 @@ const snapshotSchema = z
     version: versionSchema,
     generated_at: timestamp,
     count: z.number().int().min(0),
+    server_time: timestamp,
+    updates_paused: z.boolean(),
     unchanged: z.literal(false),
     facilities: z.array(facilitySchema),
   })
@@ -101,16 +103,22 @@ const unchangedSchema = z.object({
   schema: z.literal(DIRECTORY_SCHEMA),
   version: versionSchema,
   generated_at: timestamp,
+  server_time: timestamp,
+  updates_paused: z.boolean(),
   unchanged: z.literal(true),
 });
 
 /** The copy kept on the phone. */
 const storedSchema = z.object({
   version: versionSchema,
-  /** When the server produced this list. */
-  generatedAt: timestamp,
-  /** When the server last confirmed that this version was still current (server time, not the phone's clock). */
+  /** When the server last checked this version against its data. It does not move while updates are paused. */
   confirmedAt: timestamp,
+  /** Server time of the last accepted answer, and the phone's clock at that moment: together they give the real
+   * time later, even if the phone's clock is wrong. Never shown as the date of the list. */
+  serverTime: timestamp,
+  receivedAt: z.number(),
+  /** JoRapha had stopped updating the list at the last accepted answer. */
+  updatesPaused: z.boolean(),
   facilities: z.array(facilitySchema),
 });
 export type StoredDirectory = z.infer<typeof storedSchema>;
@@ -133,14 +141,22 @@ export function parseStoredDirectory(json: string): StoredDirectory | null {
 export function applySnapshot(
   current: StoredDirectory | null,
   answer: unknown,
+  nowMs: number,
 ): StoredDirectory | null {
   const isOlder = (date: string) =>
     current !== null && Date.parse(date) < Date.parse(current.confirmedAt);
   const full = snapshotSchema.safeParse(answer);
   if (full.success) {
     if (isOlder(full.data.generated_at)) return null;
-    const { version, generated_at, facilities } = full.data;
-    return { version, generatedAt: generated_at, confirmedAt: generated_at, facilities };
+    const { version, generated_at, server_time, updates_paused, facilities } = full.data;
+    return {
+      version,
+      confirmedAt: generated_at,
+      serverTime: server_time,
+      receivedAt: nowMs,
+      updatesPaused: updates_paused,
+      facilities,
+    };
   }
   const same = unchangedSchema.safeParse(answer);
   if (
@@ -149,7 +165,13 @@ export function applySnapshot(
     same.data.version === current.version &&
     !isOlder(same.data.generated_at)
   ) {
-    return { ...current, confirmedAt: same.data.generated_at };
+    return {
+      ...current,
+      confirmedAt: same.data.generated_at,
+      serverTime: same.data.server_time,
+      receivedAt: nowMs,
+      updatesPaused: same.data.updates_paused,
+    };
   }
   return null;
 }
@@ -163,22 +185,23 @@ export const HOURS_MAX_AGE_DAYS = 90;
 const ageInDays = (date: string, nowMs: number) => (nowMs - Date.parse(date)) / 86_400_000;
 
 /**
- * Old copy, or dated more than a day ahead of the phone's clock. A clock that is only slow cannot be detected
- * offline, so the date itself is always shown too.
+ * The real time, as far as the phone can know it offline: the server's time at the last answer, plus the time that
+ * has passed on the phone since then. A clock that was already wrong does not matter. A clock changed since then
+ * cannot be measured; moving it back never makes the list look newer than at the last answer.
  */
-export function isStale(confirmedAt: string, nowMs: number): boolean {
-  const age = ageInDays(confirmedAt, nowMs);
-  return !(age > -1 && age < STALE_AFTER_DAYS);
+export function referenceTime(directory: StoredDirectory, nowMs: number): number {
+  return Date.parse(directory.serverTime) + Math.max(0, nowMs - directory.receivedAt);
 }
 
-/** Too old to show any place. A slow clock (a copy "from the future") does not hide the list. */
-export function isTooOld(confirmedAt: string, nowMs: number): boolean {
-  return !(ageInDays(confirmedAt, nowMs) < HIDE_AFTER_DAYS);
+/** Old list, or a clock that was moved back since the last answer, so that its age is not known. */
+export function isStale(directory: StoredDirectory, nowMs: number): boolean {
+  const age = ageInDays(directory.confirmedAt, referenceTime(directory, nowMs));
+  return nowMs < directory.receivedAt - 60_000 || !(age < STALE_AFTER_DAYS);
 }
 
-/** The best time known offline: it cannot be earlier than the server's last confirmation, even if the clock is slow. */
-export function referenceTime(confirmedAt: string, nowMs: number): number {
-  return Math.max(nowMs, Date.parse(confirmedAt));
+/** Too old to show any place. */
+export function isTooOld(directory: StoredDirectory, nowMs: number): boolean {
+  return !(ageInDays(directory.confirmedAt, referenceTime(directory, nowMs)) < HIDE_AFTER_DAYS);
 }
 
 /** The hours must be marked as out of date. */
@@ -188,8 +211,8 @@ export function hoursAreOld(updatedAt: string, nowMs: number): boolean {
 
 /** The places that may be shown: places get too old while the phone is offline, not only on the server. */
 export function usableFacilities(directory: StoredDirectory, nowMs: number): Facility[] {
-  if (isTooOld(directory.confirmedAt, nowMs)) return [];
-  const reference = referenceTime(directory.confirmedAt, nowMs);
+  if (isTooOld(directory, nowMs)) return [];
+  const reference = referenceTime(directory, nowMs);
   return directory.facilities.filter(
     (f) => ageInDays(f.last_verified_at, reference) < PLACE_MAX_AGE_DAYS,
   );

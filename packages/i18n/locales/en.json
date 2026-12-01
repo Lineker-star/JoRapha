@@ -82,7 +82,9 @@
         "useBiometrics": "Use fingerprint or face",
         "biometricPrompt": "Unlock JoRapha",
         "wrongPin": "Wrong PIN.",
-        "tooMany": "Too many wrong attempts. Please sign in again."
+        "tooMany": "Too many wrong attempts. Please sign in again.",
+        "unreadable": "The app lock settings could not be read. JoRapha stays locked.",
+        "retry": "Try again"
       },
       "settings": {
         "title": "Security",
@@ -670,18 +672,27 @@
       "hoursUpdated": "Hours last updated on {{date}}. Source: {{source}}.",
       "lastVerified": "Details last checked on {{date}}. Source: {{source}}.",
       "lastUpdated": "Last updated from JoRapha: {{date}}",
-      "version": "Version {{version}}, downloaded on {{date}}",
+      "version": "Version {{version}}",
       "stale": "This list may be out of date. Some places may have closed or may no longer be verified. Call before you travel.",
       "refresh": "Update the list",
       "refreshing": "Checking for a newer list…",
       "savedCopy": "Could not update. This is the saved list, last updated on {{date}}.",
-      "noCopy": "No list is available on this phone. Connect to the internet, then update the list.",
+      "noCopy": "There is no saved list on this phone. This does not mean that there are no facilities near you.",
       "notSaved": "The latest update could not be saved. Offline, you may see an older list or none.",
       "near": "Less than {{km}} km in a straight line from {{from}}",
       "more": "Only the nearest {{count}} places are shown. There are more.",
       "unsavedCopy": "Could not update. This is the last list received, updated on {{date}}.",
       "noFacilities": "No facilities are available in the list right now. Update the list later.",
-      "tooOld": "This list is more than {{days}} days old, so places are hidden. Connect to the internet and update the list. Also check the date on your phone."
+      "tooOld": "This list is more than {{days}} days old, so places are hidden. Connect to the internet and update the list. If you recently changed the date on your phone, check it too.",
+      "tooOldPaused": "This list is more than {{days}} days old, so places are hidden. This does not mean that there are no facilities near you.",
+      "paused": "JoRapha has not been able to update this list since {{date}}. It may include places that have since been removed. Call before you travel.",
+      "someHidden": "Some places are hidden because their details have not been checked recently. Update the list. If you recently changed the date on your phone, check it too.",
+      "allHidden": "All the places in this list are hidden because their details have not been checked recently. Update the list. If you recently changed the date on your phone, check it too.",
+      "failures": {
+        "limited": "There are too many requests right now. Try again in about 5 minutes.",
+        "offline": "Could not connect. Check your internet connection, then update the list.",
+        "server": "The list could not be updated right now. Try again later."
+      }
     },
     "sources": {
       "facility_declaration": "declared by the facility",
@@ -697,7 +708,7 @@
       "batouri": "the centre of Batouri",
       "abong_mbang": "the centre of Abong-Mbang"
     },
-    "tooManySearches": "There have been too many searches from this network. Wait a few minutes, then try again.",
+    "tooManySearches": "Search is temporarily limited. This does not mean that there are no facilities near you. Wait a few minutes, then try again.",
     "hoursOld": "These hours may be out of date. Call to check them."
   },
   "directoryAdmin": {
@@ -705,7 +716,7 @@
     "intro": "Phones download this list to use offline. It is updated automatically every 5 minutes.",
     "published": "Published: {count, plural, one {# facility} other {# facilities}}. Last checked: {date}.",
     "neverPublished": "The list has never been published.",
-    "late": "The list has not been updated for more than 30 minutes. Tell the technical team: the automatic update may have stopped.",
+    "late": "The automatic update has not worked for more than 30 minutes, or the list has a wrong date. Tell the technical team.",
     "unavailable": "The status of the list could not be loaded. Refresh the page.",
     "holds": {
       "empty": "Updates stopped on {date}: the new list is empty.",
@@ -713,7 +724,7 @@
     },
     "whileHeld": "Until this is resolved, phones keep the previous list and its old date, including any facilities removed since. Web searches always use the current data. Updates restart automatically once the new list is acceptable.",
     "confirmHint": "Confirm only if no facility should be listed. Phones that update will then show that no facilities are available.",
-    "reason": "Reason",
+    "reason": "Reason (do not include personal details)",
     "confirm": "Publish the empty list"
   }
 }
