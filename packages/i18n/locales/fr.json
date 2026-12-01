@@ -524,7 +524,8 @@
       "infectedDocument": "L’analyse antivirus a détecté un problème dans ce fichier. Il n’a pas été accepté. Analysez votre appareil, puis envoyez un autre fichier.",
       "scanUnavailable": "L’analyse antivirus est indisponible. Le fichier n’a pas été accepté. Réessayez plus tard.",
       "directoryChanged": "La liste a changé depuis l’ouverture de cette page. Actualisez la page.",
-      "documentQuarantined": "Ce document a été signalé comme infecté après son enregistrement. Il ne peut plus être ouvert ni utilisé. Contactez l’équipe technique."
+      "documentQuarantined": "Ce document a été signalé comme infecté après son enregistrement. Il ne peut plus être ouvert ni utilisé. Contactez l’équipe technique.",
+      "unscannableDocument": "Ce fichier ne peut pas être analysé. Il est peut-être protégé par un mot de passe ou trop complexe. Retirez le mot de passe ou enregistrez une copie plus simple, puis envoyez cette version."
     },
     "facilityKinds": {
       "hospital": "hôpital",

@@ -124,6 +124,11 @@ Deno.serve(async (req) => {
       if (scanner) {
         const result = await scanBytes(bytes, hash, scanner);
         if (result === 'failed') return refuse(503, 'SCAN_UNAVAILABLE');
+        if (result === 'unscannable') {
+          // Trying the same file again cannot work, so it is not kept. A copy sealed earlier is not changed.
+          await service.storage.from(UPLOADS).remove([path]);
+          return refuse(422, 'UNSCANNABLE_DOCUMENT');
+        }
         if (result === 'infected') {
           // Not recorded. Newer virus definitions may find something in a document that was sealed earlier: that
           // copy is kept as evidence but blocked, and reviewers are told. If the block cannot be recorded, the

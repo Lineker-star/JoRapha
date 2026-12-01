@@ -524,7 +524,8 @@
       "infectedDocument": "The malware scan found a problem with this file, so it was not accepted. Scan your device, then upload a different file.",
       "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later.",
       "directoryChanged": "The list has changed since this page was opened. Refresh the page.",
-      "documentQuarantined": "This document was found to be infected after it was saved. It can no longer be opened or used. Contact the technical team."
+      "documentQuarantined": "This document was found to be infected after it was saved. It can no longer be opened or used. Contact the technical team.",
+      "unscannableDocument": "This file cannot be checked. It may be password-protected or too complex. Remove the password or save a simpler copy, then upload that version."
     },
     "facilityKinds": {
       "hospital": "hospital",

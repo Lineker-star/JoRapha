@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(63);
+select plan(79);
 
 -- Users: 1 verified nurse (the applicant) · 2 reviewer · 3 facility admin · 4 patient · 5 second reviewer who is also
 -- a verified practitioner. Professions are synthetic and exist only inside this test.
@@ -56,6 +56,14 @@ select ok(to_regprocedure('api.activate_practitioner(uuid,text,text)') is null,
 select throws_ok($$insert into provider.credential (practitioner_id, kind, issuer, number, verification_status)
   values ('00000000-0000-4000-8000-e30000000001', 'licence', 'TAP council', 'ROLE-' || chr(1040), 'submitted')$$, '23514', null,
   'a lookalike letter from another alphabet is refused in a number');
+select throws_ok($$insert into provider.credential (practitioner_id, kind, issuer, number, verification_status)
+  values ('00000000-0000-4000-8000-e30000000001', 'licence', 'TAP council', 'R' || chr(9675) || 'LE-1', 'submitted')$$, '23514', null,
+  'and so is a lookalike symbol');
+insert into identity.person (id, family_name, given_names) values ('00000000-0000-4000-8000-e40000000009', 'Other', 'Role');
+set local role service_role;
+select throws_ok($$update provider.practitioner set person_id = '00000000-0000-4000-8000-e40000000009' where id = '00000000-0000-4000-8000-e30000000001'$$,
+  '42501', 'PRACTITIONER_PERSON_FIXED', 'a clinician record cannot be given to another person, even by service code');
+reset role;
 select is(private.normalize_registration(chr(65297) || chr(65298)), '12', 'full-width digits match ordinary ones');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000004","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
@@ -120,6 +128,17 @@ select lives_ok($$select api.verify_profession('00000000-0000-4000-8000-e3000000
   'a reviewer verifies the profession');
 select is((select reviewer_id from provider.profession_verification where practitioner_id = '00000000-0000-4000-8000-e30000000001'),
   '00000000-0000-4000-8000-e10000000002'::uuid, 'reviewers see who did it');
+select set_config('tap.version', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), true);
+select lives_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', 'TAP register, checked again', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$,
+  'before activation, a new record replaces the first');
+select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-e30000000001', current_setting('tap.version'), 'nurse', 'tap_nurse')$$,
+  '22023', 'STALE_FILE', 'a page opened before the new record is out of date');
+select is((select count(*)::int from provider.profession_verification where practitioner_id = '00000000-0000-4000-8000-e30000000001'), 2,
+  'and both records are kept');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.profession_verification), 0, 'reading them needs MFA');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
@@ -178,7 +197,8 @@ select throws_ok($$insert into provider.practitioner_role (practitioner_id, orga
   'someone without a verified profession gets no role');
 reset role;
 
--- After an approval is withdrawn, a role can be shortened but not moved or extended.
+-- After an approval is withdrawn, a role can be shortened or ended but not moved or extended.
+update provider.practitioner_role set valid_from = now() - interval '5 days' where practitioner_id = '00000000-0000-4000-8000-e30000000001';
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
   ('00000000-0000-4000-8000-e2000000000f', 'health_centre', 'TAP Other Centre', 'verified', '00000000-0000-4000-8000-e10000000002', now(), 'active');
 update provider.profession_role set status = 'withdrawn' where role_code = 'nurse' and profession_code = 'tap_nurse';
@@ -189,6 +209,10 @@ select lives_ok($$update provider.practitioner_role set valid_to = now() + inter
   'it can be shortened');
 select throws_ok($$update provider.practitioner_role set valid_to = null where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
   '42501', 'ROLE_NOT_APPROVED', 'but not extended again');
+select throws_ok($$update provider.practitioner_role set valid_from = now() - interval '6 days' where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
+  '42501', 'ROLE_NOT_APPROVED', 'or started earlier');
+select throws_ok($$update provider.practitioner_role set practitioner_id = '00000000-0000-4000-8000-e30000000005' where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
+  '42501', 'ROLE_NOT_APPROVED', 'or given to someone else');
 reset role;
 
 -- Withdrawn between the invitation and the answer.
@@ -207,6 +231,17 @@ select throws_ok($$select api.respond_affiliation((select id from tap_ids where 
   '42501', 'ROLE_NOT_APPROVED', 'an approval withdrawn after the invitation stops the acceptance');
 reset role;
 
+-- A role whose end date has passed, and whose approval was withdrawn, can still be ended.
+update provider.practitioner_role set valid_to = now() - interval '1 day' where practitioner_id = '00000000-0000-4000-8000-e30000000001';
+insert into tap_ids select 'lapsed', id from provider.practitioner_role where practitioner_id = '00000000-0000-4000-8000-e30000000001';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.end_staff_role((select id from tap_ids where name = 'lapsed'), 'left the facility')$$,
+  'a facility ends a lapsed role although its approval was withdrawn');
+reset role;
+select is((select status from provider.practitioner_role where id = (select id from tap_ids where name = 'lapsed')),
+  'ended', 'and it is ended');
+
 -- ── A sealed document found infected later ──────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
@@ -214,15 +249,38 @@ select throws_ok($$select api.quarantine_evidence('any', repeat('a', 64))$$, '42
   'only the Edge Function quarantines a document');
 reset role;
 select set_config('request.jwt.claims', '', true);
+update provider.profession_role set status = 'approved' where role_code = 'nurse' and profession_code = 'tap_nurse';
+update provider.credential set evidence_object_path = '00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000005.pdf', evidence_version = repeat('b', 64)
+where id = '00000000-0000-4000-8000-e50000000005';
+insert into provider.profession_verification (practitioner_id, profession_code, official_source, credential_ids, reviewer_id)
+values ('00000000-0000-4000-8000-e30000000005', 'tap_nurse', 'TAP fixture', '{}', '00000000-0000-4000-8000-e10000000002');
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, evidence_object_path, evidence_version)
+values ('00000000-0000-4000-8000-e50000000006', '00000000-0000-4000-8000-e30000000005', 'qualification', 'TAP school', 'TAP', 'under_review', '00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64));
 set local role service_role;
+select lives_ok($$select api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000005.pdf', repeat('b', 64)), api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64)),
+  api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64))$$, 'quarantining a document again changes nothing');
 select lives_ok($$select api.quarantine_evidence('00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf', repeat('a', 64))$$,
   'the Edge Function quarantines a sealed document');
 select throws_ok($$select api.record_document_view('00000000-0000-4000-8000-e10000000002', '00000000-0000-4000-8000-e50000000001',
   '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf')$$, '22023', 'DOCUMENT_QUARANTINED',
   'it can no longer be opened');
+select throws_ok($$select api.record_sealed_evidence('00000000-0000-4000-8000-e10000000001', '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf', repeat('a', 64), 100,
+  'application/pdf', 'clean')$$, '22023', 'DOCUMENT_QUARANTINED', 'a later clean scan does not release it');
 reset role;
-select throws_ok($$select private.check_not_quarantined('00000000-0000-4000-8000-e30000000001')$$, '22023', 'DOCUMENT_QUARANTINED',
-  'nor used to verify a profession or activate someone');
+select throws_ok($$insert into provider.credential (practitioner_id, kind, issuer, number, verification_status, evidence_object_path)
+  values ('00000000-0000-4000-8000-e30000000001', 'qualification', 'TAP school', 'TAP', 'submitted', '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf')$$, '22023', 'DOCUMENT_QUARANTINED',
+  'it cannot be used for a new credential');
+select throws_ok($$update provider.credential set evidence_object_path = '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf'
+  where id = '00000000-0000-4000-8000-e50000000006'$$, '22023', 'DOCUMENT_QUARANTINED', 'or replace another document');
+select throws_ok($$update provider.credential set verification_status = 'verified'
+  where id = '00000000-0000-4000-8000-e50000000006'$$, '22023', 'DOCUMENT_QUARANTINED', 'or be approved');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000005', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000005')), 'tap_nurse', 'TAP register', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000005'))$$,
+  '22023', 'DOCUMENT_QUARANTINED', 'a profession cannot be verified with it');
+select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-e30000000005', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000005')), 'nurse', 'tap_nurse')$$,
+  '22023', 'DOCUMENT_QUARANTINED', 'and nobody can be activated with it');
+reset role;
 select is((select count(*)::int from notification.outbox where template_code = 'document_quarantined'
   and recipient_user_id = '00000000-0000-4000-8000-e10000000002' and entity_id = '00000000-0000-4000-8000-e50000000001'), 1,
   'and reviewers are told which credential it belongs to');

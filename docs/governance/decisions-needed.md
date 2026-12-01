@@ -71,6 +71,12 @@ Please decide:
 - how a genuine match is confirmed, what evidence is needed, and whether two reviewers must agree;
 - what to do if a number was used dishonestly, and who must be told.
 
+Two related decisions:
+
+- **Wrong person:** how to correct a clinician record linked to the wrong person (today, this link cannot be changed).
+- **False virus alert:** who may release a document that was blocked by mistake, and after which checks (today,
+  nobody can).
+
 ## 5. Official list of professional councils
 
 Please send us the official name of each council, its short name, the professions it registers, its number format if

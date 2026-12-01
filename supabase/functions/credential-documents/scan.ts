@@ -33,7 +33,7 @@ export async function scanBytes(
   sha256: string,
   config: ScannerConfig,
   send: typeof fetch = fetch,
-): Promise<'clean' | 'infected' | 'failed'> {
+): Promise<'clean' | 'infected' | 'unscannable' | 'failed'> {
   try {
     const response = await send(config.url, {
       method: 'POST',
@@ -49,7 +49,14 @@ export async function scanBytes(
     if (response.status !== 200) return 'failed';
     const answer = (await response.json()) as { status?: unknown; sha256?: unknown } | null;
     if (answer?.sha256 !== sha256) return 'failed';
-    return answer.status === 'clean' || answer.status === 'infected' ? answer.status : 'failed';
+    switch (answer.status) {
+      case 'clean':
+      case 'infected':
+      case 'unscannable':
+        return answer.status;
+      default:
+        return 'failed';
+    }
   } catch {
     return 'failed';
   }
