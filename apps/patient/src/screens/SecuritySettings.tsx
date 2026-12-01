@@ -8,10 +8,13 @@ import { biometricsAvailable, disableLock, enableLock, isLockEnabled } from '../
 
 /** App lock on/off (PIN, optional biometrics) and sign out. */
 export function SecuritySettings({
+  userId,
   onSignOut,
   onLockChanged,
   startAccountCheck,
 }: {
+  /** The lock of this account. */
+  userId: string;
   onSignOut: () => void;
   onLockChanged: (enabled: boolean) => void;
   /** Call when a change starts: a sign-out meanwhile cancels it. */
@@ -28,9 +31,9 @@ export function SecuritySettings({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    isLockEnabled().then(setEnabled, () => undefined);
+    isLockEnabled(userId).then(setEnabled, () => undefined);
     void biometricsAvailable().then(setCanBiometrics);
-  }, []);
+  }, [userId]);
 
   async function turnOn() {
     if (!isAcceptablePin(pin)) return setError('weakPin');
@@ -40,7 +43,7 @@ export function SecuritySettings({
     setBusy(true);
     setError(null);
     try {
-      const result = await enableLock(pin, biometrics && canBiometrics, sameAccount);
+      const result = await enableLock(userId, pin, biometrics && canBiometrics, sameAccount);
       if (!sameAccount() || (result !== 'enabled' && result !== 'already-on')) return;
       setPin('');
       setConfirm('');
@@ -56,7 +59,7 @@ export function SecuritySettings({
   async function turnOff() {
     const sameAccount = startAccountCheck();
     try {
-      if (!(await disableLock(sameAccount)) || !sameAccount()) return;
+      if (!(await disableLock(userId, sameAccount)) || !sameAccount()) return;
       setEnabled(false);
       onLockChanged(false);
     } catch {

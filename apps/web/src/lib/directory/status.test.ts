@@ -13,6 +13,9 @@ const status: DirectoryStatus = {
   hold_count: null,
   held_at: null,
   last_attempt_at: '2026-12-01T11:56:00.123456+00:00',
+  drop_from: null,
+  drop_to: null,
+  dropped_at: null,
 };
 
 describe('directory status', () => {
@@ -35,5 +38,6 @@ describe('directory status', () => {
 
   it('explains that the list has changed', () => {
     expect(errorKey({ code: '22023', message: 'DIRECTORY_CHANGED' })).toBe('directoryChanged');
+    expect(errorKey({ code: '22023', message: 'NEW_CHECK_REQUIRED' })).toBe('newCheckRequired');
   });
 });

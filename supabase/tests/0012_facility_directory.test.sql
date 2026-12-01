@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(109);
+select plan(171);
 
 -- Fixtures sit in the Gulf of Guinea (0.00, 0.00), far from the seeded towns.
 select set_config('request.jwt.claims', '', true);
@@ -52,13 +52,26 @@ update provider.location set last_verified_at = now() - interval '10 days', last
   last_verified_source = 'site_visit'
 where id in ('00000000-0000-4000-8000-a10000000001', '00000000-0000-4000-8000-a10000000002', '00000000-0000-4000-8000-a10000000003', '00000000-0000-4000-8000-a10000000004', '00000000-0000-4000-8000-a10000000005', '00000000-0000-4000-8000-a10000000007', '00000000-0000-4000-8000-a10000000008');
 
+-- The rows of a search, in order. Runs as the caller.
+create function pg_temp.search(double precision, double precision, double precision, text default null)
+returns table (id uuid, name text, hours jsonb, hours_updated_at timestamptz, hours_source text, phone text,
+  last_verified_at timestamptz, last_verified_source text, distance_km double precision)
+language sql volatile as $f$
+  select r.* from jsonb_array_elements(api.nearby_facilities($1, $2, $3, $4) -> 'facilities') with ordinality as f (value, n),
+    jsonb_to_record(f.value) as r (id uuid, name text, hours jsonb, hours_updated_at timestamptz, hours_source text,
+      phone text, last_verified_at timestamptz, last_verified_source text, distance_km double precision)
+  order by f.n
+$f$;
+grant execute on function pg_temp.search(double precision, double precision, double precision, text)
+  to anon, authenticated;
+
 -- ── Who may call what ────────────────────────────────────────────────────────────────────────────
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc as p
    join pg_namespace as n on n.oid = p.pronamespace
    where n.nspname = 'api' and has_function_privilege('anon', p.oid, 'execute')),
-  array['directory_snapshot', 'nearby_facilities'],
-  'anon may execute the two public directory functions and nothing else in api');
+  array['directory_removals', 'directory_snapshot', 'nearby_facilities'],
+  'anon may execute the three public directory functions and nothing else in api');
 select ok(not has_schema_privilege('anon', 'provider', 'usage'), 'anon cannot read the provider tables');
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'nor the private schema');
 select ok(not has_function_privilege('authenticated', 'private.directory_entries(uuid[])', 'execute'),
@@ -71,51 +84,57 @@ select ok(not has_function_privilege('anon', 'private.directory_call(text, boole
   'nor are the call counters');
 select is((select count(*)::int
   from unnest(array['anon', 'authenticated', 'service_role']) as r,
-    unnest(array['provider.directory_state', 'provider.directory_call_salt', 'provider.directory_call_count']) as t
+    unnest(array['provider.directory_state', 'provider.directory_call_salt',
+      'provider.directory_call_count']) as t
   where has_table_privilege(r, t, 'select') or has_table_privilege(r, t, 'insert')
      or has_table_privilege(r, t, 'update') or has_table_privilege(r, t, 'delete')), 0,
   'no API role can read or change the published copy or the call counters');
+select ok(not has_any_column_privilege('authenticated', 'provider.directory_removal', 'insert, update')
+  and not has_any_column_privilege('service_role', 'provider.directory_removal', 'select, insert, update')
+  and not has_table_privilege('anon', 'provider.directory_removal', 'select')
+  and not has_function_privilege('authenticated', 'private.add_directory_removal(uuid, text, timestamptz, text)', 'execute'),
+  'removals are written only by the admin functions, not even by service code');
 select is(private.publish_directory(), 'published', 'the list is published');
 
 set local role anon;
 select throws_ok($$select 1 from provider.location$$, '42501', null, 'anon reads no location row directly');
 
 -- ── Search ───────────────────────────────────────────────────────────────────────────────────────
-select results_eq($$select name from api.nearby_facilities(0, 0, 50)$$, $$values ('TAP near'::text), ('TAP far'::text)$$,
+select results_eq($$select name from pg_temp.search(0, 0, 50)$$, $$values ('TAP near'::text), ('TAP far'::text)$$,
   'only listed places are returned, nearest first');
-select results_eq($$select name from api.nearby_facilities(0, 0, 5)$$, $$values ('TAP near'::text)$$,
+select results_eq($$select name from pg_temp.search(0, 0, 5)$$, $$values ('TAP near'::text)$$,
   'the radius is applied');
-select is((select distance_km from api.nearby_facilities(0, 0, 5)), 1.1::double precision, 'distance is in km');
-select results_eq($$select name from api.nearby_facilities(0, 0, 50, 'maternity')$$, $$values ('TAP near'::text)$$,
+select is((select distance_km from pg_temp.search(0, 0, 5)), 1.1::double precision, 'distance is in km');
+select results_eq($$select name from pg_temp.search(0, 0, 50, 'maternity')$$, $$values ('TAP near'::text)$$,
   'a service of one place does not show up at another');
-select is((select count(*)::int from api.nearby_facilities(0, 0, 50, 'general_consultation')), 2,
+select is((select count(*)::int from pg_temp.search(0, 0, 50, 'general_consultation')), 2,
   'a service of the organization applies to all its places');
-select is((select count(*)::int from api.nearby_facilities(0, 0, 50, 'vaccination')), 0,
+select is((select count(*)::int from pg_temp.search(0, 0, 50, 'vaccination')), 0,
   'an inactive service is not listed');
-select is((select distance_km from api.nearby_facilities(0.0049, 0.0049, 5)),
-  (select distance_km from api.nearby_facilities(0, 0, 5)), 'the position is rounded to about 1 km on the server');
-select is((select phone from api.nearby_facilities(0, 0, 5)), '+237000000102', 'a place shows its own phone');
-select is((select phone from api.nearby_facilities(0, 0, 50) where name = 'TAP far'), '+237000000101',
+select is((select distance_km from pg_temp.search(0.0049, 0.0049, 5)),
+  (select distance_km from pg_temp.search(0, 0, 5)), 'the position is rounded to about 1 km on the server');
+select is((select phone from pg_temp.search(0, 0, 5)), '+237000000102', 'a place shows its own phone');
+select is((select phone from pg_temp.search(0, 0, 50) where name = 'TAP far'), '+237000000101',
   'or the organization''s');
 select ok((select hours is not null and hours_updated_at is not null and hours_source = 'phone_call'
     and last_verified_at is not null and last_verified_source = 'site_visit'
-  from api.nearby_facilities(0, 0, 5)), 'hours and details come with their dates and sources (RULE-08)');
-select throws_ok($$select * from api.nearby_facilities(0, 181, 5)$$, '22023', 'INVALID_SEARCH', 'bad longitude');
-select throws_ok($$select * from api.nearby_facilities(0, 0, 0)$$, '22023', 'INVALID_SEARCH', 'zero radius');
-select throws_ok($$select * from api.nearby_facilities(0, 0, -1)$$, '22023', 'INVALID_SEARCH', 'negative radius');
-select throws_ok($$select * from api.nearby_facilities(0, 0, 'NaN')$$, '22023', 'INVALID_SEARCH', 'radius not a number');
-select throws_ok($$select * from api.nearby_facilities(0, 0, 5, repeat('x', 101))$$, '22023', 'INVALID_SEARCH',
+  from pg_temp.search(0, 0, 5)), 'hours and details come with their dates and sources (RULE-08)');
+select throws_ok($$select * from pg_temp.search(0, 181, 5)$$, '22023', 'INVALID_SEARCH', 'bad longitude');
+select throws_ok($$select * from pg_temp.search(0, 0, 0)$$, '22023', 'INVALID_SEARCH', 'zero radius');
+select throws_ok($$select * from pg_temp.search(0, 0, -1)$$, '22023', 'INVALID_SEARCH', 'negative radius');
+select throws_ok($$select * from pg_temp.search(0, 0, 'NaN')$$, '22023', 'INVALID_SEARCH', 'radius not a number');
+select throws_ok($$select * from pg_temp.search(0, 0, 5, repeat('x', 101))$$, '22023', 'INVALID_SEARCH',
   'service name too long');
 select set_config('request.method', 'GET', true);
-select throws_ok($$select * from api.nearby_facilities(0, 0, 5)$$, '22023', 'USE_POST',
+select throws_ok($$select * from pg_temp.search(0, 0, 5)$$, '22023', 'USE_POST',
   'a position in a URL is refused');
 select set_config('request.method', 'HEAD', true);
-select throws_ok($$select * from api.nearby_facilities(0, 0, 5)$$, '22023', 'USE_POST', 'also with HEAD');
+select throws_ok($$select * from pg_temp.search(0, 0, 5)$$, '22023', 'USE_POST', 'also with HEAD');
 select set_config('request.method', 'POST', true);
-select throws_ok($$select * from api.nearby_facilities(91, 0, 5)$$, '22023', 'INVALID_SEARCH', 'bad latitude');
-select throws_ok($$select * from api.nearby_facilities('NaN', 0, 5)$$, '22023', 'INVALID_SEARCH', 'not a number');
-select throws_ok($$select * from api.nearby_facilities(0, 0, 201)$$, '22023', 'INVALID_SEARCH', 'radius too large');
-select throws_ok($$select * from api.nearby_facilities(0, 0, null)$$, '22023', 'INVALID_SEARCH', 'no radius');
+select throws_ok($$select * from pg_temp.search(91, 0, 5)$$, '22023', 'INVALID_SEARCH', 'bad latitude');
+select throws_ok($$select * from pg_temp.search('NaN', 0, 5)$$, '22023', 'INVALID_SEARCH', 'not a number');
+select throws_ok($$select * from pg_temp.search(0, 0, 201)$$, '22023', 'INVALID_SEARCH', 'radius too large');
+select throws_ok($$select * from pg_temp.search(0, 0, null)$$, '22023', 'INVALID_SEARCH', 'no radius');
 
 -- ── Snapshot ─────────────────────────────────────────────────────────────────────────────────────
 select is((select count(*)::int from jsonb_array_elements(api.directory_snapshot() -> 'facilities') as f
@@ -153,7 +172,7 @@ set local timezone = 'UTC';
 update provider.location set phone = '+237000000104' where id = '00000000-0000-4000-8000-a10000000001';
 select is((select last_verified_at from provider.location where id = '00000000-0000-4000-8000-a10000000001'), null,
   'a new phone number without a new check clears the check');
-select is((select count(*)::int from api.nearby_facilities(0, 0, 5)), 0, 'and the place is no longer listed');
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'and the place is no longer listed');
 update provider.location set last_verified_at = now(), last_verified_by = '00000000-0000-4000-8000-a00000000001',
   last_verified_source = 'phone_call' where id = '00000000-0000-4000-8000-a10000000001';
 update provider.organization set phone = '+237000000109' where id = '00000000-0000-4000-8000-ae0000000001';
@@ -204,7 +223,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a000000
 set local role authenticated;
 select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 1,
   'signed-in users still read listed places');
-select is((select count(*)::int from api.nearby_facilities(0, 0, 5)), 1, 'and can search');
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 1, 'and can search');
 select ok((api.directory_snapshot() ->> 'version') ~ '^[0-9a-f]{32}$', 'and download the list');
 select throws_ok($$select last_verified_by, created_by from provider.location$$, '42501', null,
   'but never the account ids');
@@ -220,9 +239,9 @@ select '00000000-0000-4000-8000-ae0000000001', 'TAP bulk ' || i, 'active',
   now(), '00000000-0000-4000-8000-a00000000001', 'site_visit'
 from generate_series(1, 2000) as i;
 analyze provider.location;
-select performs_ok($$select * from api.nearby_facilities(4.58, 13.68, 25)$$, 300,
+select performs_ok($$select * from pg_temp.search(4.58, 13.68, 25)$$, 300,
   'the nearest-facility search answers within 300 ms');
-select performs_ok($$select * from api.nearby_facilities(1.2, 1.2, 25)$$, 300,
+select performs_ok($$select * from pg_temp.search(1.2, 1.2, 25)$$, 300,
   'also where there are many places');
 
 -- ── Age limit: 180 days ─────────────────────────────────────────────────────────────────────────────
@@ -274,16 +293,183 @@ select ok((select hold_id is null and hold_reason is null and checked_at >= now(
   from provider.directory_state), 'the hold ends by itself once the list is acceptable');
 select performs_ok($$select api.directory_snapshot()$$, 500, 'and downloading the copy is fast');
 
+-- ── Large drops are published, with an alert ───────────────────────────────────────────────────────────
+select is((select peak_count from provider.directory_state), (select facility_count from provider.directory_state),
+  'the highest count is remembered');
+update provider.location set status = 'inactive' where name like 'TAP bulk 1___';
+select is(private.publish_directory(), 'published', 'a drop of about half is published');
+select ok((select drop_id is not null and drop_to = facility_count and drop_from > 1800 and peak_count = facility_count
+  and hold_id is null from provider.directory_state), 'and recorded');
+select is(private.publish_directory(), 'published', 'the next run has nothing new to report');
+select is((select count(*)::int from notification.outbox
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_dropped'), 1,
+  'platform admins are alerted once');
+select is((select count(*)::int from audit.audit_event where reason like 'directory\_large\_drop:%'), 1, 'and it is audited');
+create temporary table tap_peak on commit drop as select facility_count as n from provider.directory_state;
+update provider.location set status = 'inactive' where name like 'TAP bulk 2_' or name like 'TAP bulk 3_';
+select private.publish_directory();
+select ok((select peak_count = (select n from tap_peak) and facility_count < peak_count
+  and drop_to = (select n from tap_peak) from provider.directory_state),
+  'a smaller drop sends no alert, but is still compared with the highest count');
+update provider.directory_state set peak_at = now() - interval '25 hours';
+select private.publish_directory();
+select is((select peak_count from provider.directory_state), (select facility_count from provider.directory_state),
+  'after 24 hours the comparison starts again');
+
+-- ── Safety removals, during a hold ─────────────────────────────────────────────────────────────────────
+insert into auth.users (id, instance_id, aud, role, email) values
+  ('00000000-0000-4000-8000-a00000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.dir.3@jorapha.test');
+insert into identity.membership (user_account_id, role) values ('00000000-0000-4000-8000-a00000000003', 'platform_admin');
+update provider.location set last_verified_at = now() - interval '1 hour', last_verified_by = '00000000-0000-4000-8000-a00000000001',
+  last_verified_source = 'site_visit' where id = '00000000-0000-4000-8000-a10000000001';
+grant select on tap_version to anon;
+select is(private.publish_directory(), 'published', 'the place to remove is in the copy');
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 1, 'and in search');
+create temporary table tap_removal (id uuid) on commit drop;
+grant select, insert on tap_removal to authenticated;
+set local role anon;
+select is(api.directory_removals() -> 'places', '[]'::jsonb, 'nothing has been removed yet');
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$, '42501', null,
+  'a visitor cannot remove a place');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP reason')$$, '42501', null, 'or restore one');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list places by status');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$, '42501', null,
+  'nor can a user without the role');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP reason')$$, '42501', null, 'who cannot restore one');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list them');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$, '42501', null,
+  'an admin needs MFA to remove a place');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP reason')$$, '42501', null, 'to restore one');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'and to list them');
+reset role;
+-- A hold: 2,001 places and more. The copy cannot change.
+insert into provider.location (organization_id, name, status, position, last_verified_at, last_verified_by,
+  last_verified_source)
+select '00000000-0000-4000-8000-ae0000000001', 'TAP extra ' || i, 'active',
+  extensions.st_setsrid(extensions.st_makepoint(1, 1), 4326)::extensions.geography,
+  now(), '00000000-0000-4000-8000-a00000000001', 'site_visit'
+from generate_series(1, 2001) as i;
+select is(private.publish_directory(), 'too_many', 'updates are on hold');
 update provider.directory_state set checked_at = now() - interval '1 hour';
 update tap_version set v = api.directory_snapshot() ->> 'version';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select name from api.directory_places('tap NEAR') where on_phones and listed and removal_id is null), 'TAP near',
+  'an admin finds the place by name');
+select throws_ok($$select * from api.directory_places('x')$$, '22023', 'INVALID_SEARCH', 'with at least two letters');
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', ' ')$$, '22023', null,
+  'a reason is required');
+select throws_ok($$select api.remove_directory_place(gen_random_uuid(), 'TAP unsafe')$$, '22023', 'DIRECTORY_CHANGED',
+  'the place must exist');
+select lives_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$,
+  'a platform admin with MFA removes a place during a hold');
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP again')$$, '22023',
+  'DIRECTORY_CHANGED', 'but not twice');
+insert into tap_removal select removal_id from api.directory_places() where name = 'TAP near' and on_phones and not listed;
+select isnt((select id from tap_removal), null, 'removed places are listed first, without a search');
+reset role;
+set local role anon;
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'the place leaves web search at once');
+select ok((select p ->> 'id' = '00000000-0000-4000-8000-a10000000001' and (p ->> 'active')::boolean
+    and (select array_agg(k order by k) from jsonb_object_keys(p) as k) = array['active', 'id', 'removed_at']
+  from jsonb_array_elements(api.directory_removals() -> 'places') as p),
+  'phones are told during the hold, without the reason or the admin');
+select ok((select s -> 'removals' = api.directory_removals() and (s ->> 'version') = (select v from tap_version)
+    and (s ->> 'unchanged')::boolean and (s ->> 'updates_paused')::boolean
+    and s ->> 'generated_at' = private_time from (select api.directory_snapshot((select v from tap_version)) as s,
+      to_char((now() - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as private_time) as x),
+  'also with an unchanged list, whose date does not move');
+reset role;
+select is((select count(*)::int from audit.audit_event where reason = 'directory_safety_remove'
+  and entity_id = '00000000-0000-4000-8000-a10000000001' and actor_user_id = '00000000-0000-4000-8000-a00000000002'), 1,
+  'the removal is audited, without the free text');
+select ok((select count(*) = 1 and bool_and(recipient_user_id = '00000000-0000-4000-8000-a00000000003')
+  from notification.outbox where template_code = 'directory_removal'
+    and recipient_user_id in ('00000000-0000-4000-8000-a00000000002', '00000000-0000-4000-8000-a00000000003')),
+  'and the other admins are told');
+select throws_ok($$update provider.directory_removal set reason = 'changed'$$, '42501', null, 'the record is append-only');
+set local role authenticated;
+select is((select reason from provider.directory_removal), 'TAP unsafe', 'platform admins read the reason');
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), 'TAP fixed')$$, '22023',
+  'NEW_CHECK_REQUIRED', 'a place needs a new check before it is restored');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.directory_removal), 0, 'only with MFA');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.directory_removal), 0, 'and not other users');
+select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 0,
+  'who cannot read a removed place through the table either');
+reset role;
+insert into identity.membership (user_account_id, role, organization_id, granted_by) values
+  ('00000000-0000-4000-8000-a00000000003', 'facility_admin', '00000000-0000-4000-8000-ae0000000001', '00000000-0000-4000-8000-a00000000002');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 1,
+  'the facility still reads its own place, to correct it');
+reset role;
+-- now() does not move in a test: a fixture moves the removal back, so that a check made now is newer.
+alter table provider.directory_removal disable trigger b_guard_immutable;
+update provider.directory_removal set removed_at = now() - interval '30 minutes';
+alter table provider.directory_removal enable trigger b_guard_immutable;
+update provider.location set last_verified_at = now(), last_verified_by = '00000000-0000-4000-8000-a00000000001',
+  last_verified_source = 'site_visit' where id = '00000000-0000-4000-8000-a10000000001';
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'a new check alone does not bring it back');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select can_restore from api.directory_places('tap near')), true, 'the page shows that it can be restored');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP fixed')$$, '22023', 'DIRECTORY_CHANGED',
+  'only the removal that was shown can be ended');
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), ' ')$$, '22023', null,
+  'a reason is required');
+select lives_ok($$select api.restore_directory_place((select id from tap_removal), 'TAP fixed')$$,
+  'a platform admin with MFA restores it after a new check');
+reset role;
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 1, 'and it is back in search');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 1,
+  'and signed-in users read it again');
+reset role;
+select ok((select not (p ->> 'active')::boolean and p ->> 'removed_at' = private.iso_time(now() - interval '30 minutes')
+  from jsonb_array_elements(api.directory_removals() -> 'places') as p),
+  'phones still hide copies that were checked before the removal');
+select is((select count(*)::int from provider.directory_removal), 2, 'both records are kept');
+select is((api.directory_removals() ->> 'version')::bigint, (select max(sequence) from provider.directory_removal),
+  'and the version went up');
+-- Removed again with an old check: a restore alone would not be enough to list it.
+update provider.location set last_verified_at = now() - interval '40 minutes' where id = '00000000-0000-4000-8000-a10000000001';
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'a check older than the removal never lists the place');
+update provider.location set status = 'inactive' where name like 'TAP extra%';
+select is(private.publish_directory(), 'published', 'the hold ends');
+
+update provider.directory_state set checked_at = now() - interval '1 hour';
+update tap_version set v = api.directory_snapshot() ->> 'version';
+create temporary table tap_count on commit drop as select facility_count as n from provider.directory_state;
+grant select on tap_count to anon;
+select is(api.nearby_facilities(0, 0, 1) ->> 'status', 'ok', 'no result nearby is a normal answer while others are listed');
 update provider.location set last_verified_at = null, last_verified_by = null, last_verified_source = null
 where last_verified_at is not null;
+select is(api.nearby_facilities(0, 0, 5), '{"status": "unavailable", "facilities": []}'::jsonb,
+  'a sudden empty directory is "unavailable" at once, before the next publication');
+delete from provider.directory_call_count;
+select api.nearby_facilities(0, 0, 5);
+select is((select array_agg(calls) from provider.directory_call_count), array[1], 'and that answer is counted too');
 select is(private.publish_directory(), 'empty', 'a sudden empty list is refused');
-select ok((select (s ->> 'version') = (select v from tap_version) and (s ->> 'count')::int > 1800
+select is(api.nearby_facilities(0, 0, 5) ->> 'status', 'unavailable', 'search stays unavailable during the hold');
+select ok((select (s ->> 'version') = (select v from tap_version) and (s ->> 'count')::int = (select n from tap_count)
     and s ->> 'generated_at' = private.iso_time(now() - interval '1 hour')
   from api.directory_snapshot() as s), 'phones keep the old list, with its old date');
 select is((select count(*)::int from notification.outbox
-  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_held'), 2,
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_held'), 3,
   'a new hold sends a new notification, even on the same day');
 create temporary table tap_hold on commit drop as select hold_id as id from provider.directory_state;
 grant select on tap_hold to authenticated, anon;
@@ -319,6 +505,7 @@ set local role authenticated;
 select throws_ok($$select api.confirm_empty_directory((select id from tap_hold), 'TAP reason')$$, '22023',
   'DIRECTORY_CHANGED', 'not when a place is listed again');
 reset role;
+select is(api.nearby_facilities(0, 0, 1) ->> 'status', 'ok', 'and search works again at once');
 update provider.location set last_verified_at = null, last_verified_by = null, last_verified_source = null
 where id = '00000000-0000-4000-8000-a10000000001';
 set local role authenticated;
@@ -329,6 +516,11 @@ select ok((select (s ->> 'count')::int = 0 and s -> 'facilities' = '[]'::jsonb
     and (s ->> 'generated_at')::timestamptz >= now() - interval '1 millisecond'
     and not (s ->> 'updates_paused')::boolean
   from api.directory_snapshot() as s), 'phones now get the empty list');
+select is(api.nearby_facilities(0, 0, 5), '{"status": "ok", "facilities": []}'::jsonb,
+  'and after the confirmation, an empty search is a normal answer');
+select is((select count(*)::int from notification.outbox
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_dropped'), 1,
+  'a confirmed empty list sends no extra alert');
 select is((select count(*)::int from audit.audit_event where reason = 'empty_directory_confirmed'
   and actor_user_id = '00000000-0000-4000-8000-a00000000002'), 1, 'the confirmation is audited, without the free text');
 select is((select reason from provider.directory_confirmation), 'TAP reason', 'which is kept separately');
@@ -361,9 +553,12 @@ delete from provider.directory_call_count;
 select api.directory_snapshot();
 update provider.directory_call_count set calls = 600;
 select throws_ok($$select api.directory_snapshot()$$, 'PT429', 'RATE_LIMITED', 'the 601st call is refused');
-select lives_ok($$select * from api.nearby_facilities(0, 0, 5)$$, 'searches have their own limit');
+select lives_ok($$select * from pg_temp.search(0, 0, 5)$$, 'searches have their own limit');
 update provider.directory_call_count set calls = 600;
-select throws_ok($$select * from api.nearby_facilities(0, 0, 5)$$, 'PT429', 'RATE_LIMITED', 'which is enforced too');
+select throws_ok($$select * from pg_temp.search(0, 0, 5)$$, 'PT429', 'RATE_LIMITED', 'which is enforced too');
+select lives_ok($$select api.directory_removals()$$, 'removals have their own limit, so other calls never block them');
+update provider.directory_call_count set calls = 600;
+select throws_ok($$select api.directory_removals()$$, 'PT429', 'RATE_LIMITED', 'which is enforced too');
 select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.8"}', true);
 select lives_ok($$select api.directory_snapshot()$$, 'another address is not affected');
 select ok(not exists (select 1 from provider.directory_call_count as c

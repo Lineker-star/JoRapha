@@ -70,8 +70,11 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const [lockReads, setLockReads] = useState(0);
   const [covered, setCovered] = useState(false);
   const authEventSeen = useRef(false);
-  /** This app asked for the sign-out. A sign-out by the server keeps the lock (open owner decision). */
-  const signingOut = useRef(false);
+  /**
+   * The account whose sign-out this app asked for. A sign-out by the server keeps that account's lock: it is asked
+   * for again only when the same person signs in.
+   */
+  const signingOut = useRef<string | null>(null);
   const backgroundedAt = useRef<number | null>(null);
   // Cached "lock on" so the re-lock decision is synchronous when the app comes back (no flash of data).
   const lockEnabled = useRef(false);
@@ -101,17 +104,23 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // After a sign-out that this app asked for. The lock stays unless the stored session is really gone and nobody
-  // else has signed in. A new sign-in waits for this before it reads the lock setting.
-  const removeLock = useCallback(() => {
-    const signedOut = () => state.snapshot().userId === null;
-    disableLock(async () => (await isStoredSessionGone()) && signedOut()).then(
-      (removed) => {
-        if (removed && signedOut()) applyLockSetting(false);
-      },
-      () => undefined,
-    );
-  }, [state, applyLockSetting]);
+  // After a sign-out that this app asked for. Only that account's lock is removed, and only when its stored session
+  // is really gone and the same person has not signed in again. A new sign-in waits for this before it reads its own
+  // lock setting. Somebody else's sign-in meanwhile changes nothing.
+  const removeLock = useCallback(
+    (id: string) => {
+      disableLock(
+        id,
+        async () => (await isStoredSessionGone(id)) && state.snapshot().userId !== id,
+      ).then(
+        (removed) => {
+          if (removed && state.snapshot().userId === null) applyLockSetting(false);
+        },
+        () => undefined,
+      );
+    },
+    [state, applyLockSetting],
+  );
 
   useEffect(() => {
     void readStoredUserId().then((id) => {
@@ -122,10 +131,9 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         changeUser(null);
         // Sent as soon as the session is removed from the phone, before the server answers.
-        if (signingOut.current) {
-          signingOut.current = false;
-          removeLock();
-        }
+        const id = signingOut.current;
+        signingOut.current = null;
+        if (id) removeLock(id);
       } else if (session) changeUser(session.user.id);
       // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
       if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
@@ -139,7 +147,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let current = true;
-    isLockEnabled().then(
+    isLockEnabled(userId).then(
       (enabled) => {
         // An answer that arrives after a sign-out or an account change is ignored.
         if (!current || !state.isAccount(account)) return;
@@ -180,14 +188,16 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   // The lock is removed afterwards (removeLock). If the session cannot be removed, there is no SIGNED_OUT event and
   // the lock stays.
   const signOut = useCallback(() => {
-    signingOut.current = true;
+    const id = state.snapshot().userId ?? null;
+    signingOut.current = id;
     void supabase.auth
       .signOut({ scope: 'local' })
       .catch(() => undefined)
       .finally(() => {
-        signingOut.current = false;
+        // A later sign-out of another account is not this one's to clear.
+        if (signingOut.current === id) signingOut.current = null;
       });
-  }, []);
+  }, [state]);
 
   const retryLock = useCallback(() => {
     setUnreadableFor(null); // shows the spinner until the new answer

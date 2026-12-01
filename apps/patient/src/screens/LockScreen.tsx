@@ -8,9 +8,12 @@ import { unlockWithBiometrics, usesBiometrics, verifyPin } from '../lib/appLock'
 
 /** Shown at start-up and after a while in the background when the app lock is on. */
 export function LockScreen({
+  userId,
   startUnlock,
   startSignOut,
 }: {
+  /** The lock of this account. */
+  userId: string;
   /** Call when an attempt starts, then call its answer when it succeeds: a late success changes nothing. */
   startUnlock: () => () => boolean;
   /** The same for the forced sign-out. It depends on the account only: a new lock must not cancel it. */
@@ -23,12 +26,12 @@ export function LockScreen({
   const [biometrics, setBiometrics] = useState(false);
 
   useEffect(() => {
-    void usesBiometrics().then(async (enabled) => {
+    void usesBiometrics(userId).then(async (enabled) => {
       setBiometrics(enabled);
       const unlock = startUnlock();
       if (enabled && (await unlockWithBiometrics(t('mobile.auth.lock.biometricPrompt')))) unlock();
     });
-  }, [startUnlock, t]);
+  }, [userId, startUnlock, t]);
 
   async function submit() {
     if (busy) return;
@@ -37,7 +40,7 @@ export function LockScreen({
     setBusy(true);
     setError(null);
     try {
-      const result = await verifyPin(pin);
+      const result = await verifyPin(userId, pin);
       setPin('');
       if (result === 'ok') unlock();
       else if (result === 'too-many') forceSignOut();

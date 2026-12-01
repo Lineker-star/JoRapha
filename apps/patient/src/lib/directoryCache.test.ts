@@ -12,6 +12,17 @@ import {
 
 const V1 = '1'.repeat(32);
 const V2 = '2'.repeat(32);
+const NONE = { version: 0, places: [] };
+const REMOVED = {
+  version: 1,
+  places: [
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      removed_at: '2026-11-02T10:00:00.000Z',
+      active: true,
+    },
+  ],
+};
 const DAY1 = '2026-11-01T10:00:00+00:00';
 const DAY2 = '2026-11-02T10:00:00+00:00';
 
@@ -21,6 +32,7 @@ const full = (version: string, generated_at: string) => ({
   generated_at,
   server_time: DAY2,
   updates_paused: false,
+  removals: NONE,
   count: 0,
   unchanged: false,
   facilities: [],
@@ -37,6 +49,7 @@ const storedJson = (version: string, date: string) =>
     serverTime: date,
     receivedAt: Date.parse(date),
     updatesPaused: false,
+    removals: NONE,
     facilities: [],
   });
 
@@ -66,6 +79,7 @@ function setup(initial: string | null = null) {
     });
   });
   const fetchSnapshot = vi.fn<CacheDeps['fetchSnapshot']>();
+  const fetchRemovals = vi.fn<CacheDeps['fetchRemovals']>(() => Promise.resolve(NONE));
   const isFileUnreadable = vi.fn(() =>
     fault.probe ? Promise.reject(fault.probe) : Promise.resolve(file.damaged),
   );
@@ -73,6 +87,7 @@ function setup(initial: string | null = null) {
     open,
     deleteFile,
     fetchSnapshot,
+    fetchRemovals,
     isFileUnreadable,
     elapsed: () => clock.now,
   };
@@ -85,6 +100,7 @@ function setup(initial: string | null = null) {
     deleteFile,
     open,
     fetchSnapshot,
+    fetchRemovals,
     cache: createDirectoryCache(deps),
   };
 }
@@ -114,6 +130,100 @@ describe('normal use', () => {
     expect(await s.cache.refresh()).toMatchObject({ updated: true, saved: true });
     expect(s.fetchSnapshot).toHaveBeenCalledWith(V1);
     expect(s.file.json).toContain(V2);
+  });
+});
+
+describe('safety removals', () => {
+  it('are shown and saved while the download is still waiting', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    s.fetchSnapshot.mockReturnValue(new Promise(() => undefined));
+    const seen = vi.fn();
+    s.cache.subscribe(seen);
+    void s.cache.refresh();
+    await vi.waitFor(() => expect(s.file.json).toContain('"active":true'));
+    expect(seen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        directory: expect.objectContaining({ removals: REMOVED }) as object,
+      }),
+    );
+    expect((await s.cache.read()).directory).toMatchObject({ confirmedAt: DAY1, version: V1 });
+  });
+
+  it.each(['offline', 'server', 'limited'] as const)(
+    'stay when the download fails (%s)',
+    async (reason) => {
+      const s = setup(storedJson(V1, DAY1));
+      s.fetchRemovals.mockResolvedValue(REMOVED);
+      s.fetchSnapshot.mockRejectedValue(new SnapshotError(reason));
+      expect(await s.cache.refresh()).toMatchObject({
+        updated: false,
+        failure: reason,
+        directory: { confirmedAt: DAY1, removals: REMOVED },
+      });
+      expect((await setup(s.file.json).cache.read()).directory?.removals).toEqual(REMOVED);
+    },
+  );
+
+  it.each([
+    ['too many requests', () => Promise.reject(new SnapshotError('limited'))],
+    ['a server problem', () => Promise.reject(new SnapshotError('server'))],
+    ['an unusable answer', () => Promise.resolve('<html>')],
+  ])('%s does not stop the download, which contains them too', async (_name, fetchRemovals) => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fetchRemovals.mockImplementation(fetchRemovals);
+    s.fetchSnapshot.mockResolvedValue({ ...full(V2, DAY2), removals: REMOVED });
+    expect(await s.cache.refresh()).toMatchObject({
+      updated: true,
+      directory: { version: V2, removals: REMOVED },
+    });
+  });
+
+  it('are taken from a snapshot whose list is refused', async () => {
+    const s = setup(storedJson(V2, DAY2));
+    s.fetchSnapshot.mockResolvedValue({ ...full(V1, DAY1), removals: REMOVED });
+    expect(await s.cache.refresh()).toMatchObject({
+      updated: false,
+      directory: { version: V2, confirmedAt: DAY2, removals: REMOVED },
+    });
+    expect(s.file.json).toContain('"active":true');
+  });
+
+  it('wait once for a time-out, not twice', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fetchRemovals.mockRejectedValue(new SnapshotError('offline'));
+    expect(await s.cache.refresh()).toMatchObject({ failure: 'offline' });
+    expect(s.fetchSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('that arrive during a download or a slow save are never lost', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    let finish: (answer: unknown) => void = () => undefined;
+    s.fetchSnapshot.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const refreshed = s.cache.refresh();
+    await vi.waitFor(() => expect(s.fetchSnapshot).toHaveBeenCalled());
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    const checked = s.cache.checkRemovals();
+    finish(full(V2, DAY2)); // made before the removal: its removals are older
+    await Promise.all([refreshed, checked]);
+    const restarted = (await setup(s.file.json).cache.read()).directory;
+    expect(restarted).toMatchObject({ version: V2, removals: REMOVED });
+  });
+
+  it('are not asked for again for a minute after "too many requests"', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    s.fetchRemovals.mockRejectedValueOnce(new SnapshotError('limited'));
+    expect(await s.cache.checkRemovals()).toBe('limited');
+    expect(await s.cache.checkRemovals()).toBe('limited');
+    expect(s.fetchRemovals).toHaveBeenCalledTimes(1);
+    s.clock.now = LIMITED_PAUSE_MS;
+    expect(await s.cache.checkRemovals()).toBeNull();
+  });
+
+  it('are not needed without a list', async () => {
+    const s = setup();
+    expect(await s.cache.checkRemovals()).toBeNull();
+    expect(s.fetchRemovals).not.toHaveBeenCalled();
   });
 });
 
@@ -234,6 +344,7 @@ describe('recovery', () => {
       isFileUnreadable: () => Promise.resolve(false),
       deleteFile: () => Promise.reject(new Error('must not be called')),
       fetchSnapshot: () => Promise.resolve(full(V1, DAY1)),
+      fetchRemovals: () => Promise.resolve(NONE),
       elapsed: () => 0,
     });
     // Two readers on connection 1: the first fails and lets the refresh go on, the second fails late.

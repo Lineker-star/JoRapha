@@ -3,8 +3,8 @@
 import {
   coarse,
   type ListedFacility,
-  nearbyFacilitySchema,
   SEARCH_RADIUS_KM,
+  searchAnswerSchema,
   SERVICE_TYPES,
 } from '@jorapha/domain';
 import { createClient } from '@supabase/supabase-js';
@@ -20,7 +20,11 @@ const searchSchema = z.object({
 
 export type DirectoryResult =
   /** now: the server's time, because the visitor's clock can be wrong. */
-  { facilities: ListedFacility[]; now: number } | { failed: true } | { limited: true };
+  | { facilities: ListedFacility[]; now: number }
+  | { failed: true }
+  | { limited: true }
+  /** Suddenly empty, and not confirmed by an admin: never "none found". */
+  | { unavailable: true };
 
 /**
  * Public search (no account needed). The position arrives in a POST body, already rounded by the browser; it is
@@ -48,8 +52,11 @@ export async function searchFacilities(input: {
     });
     if (error?.code === 'PT429') return { limited: true };
     // A failed or malformed answer must never look like "no facility near you".
-    const rows = error ? null : z.array(nearbyFacilitySchema).safeParse(data);
-    return rows?.success ? { facilities: rows.data, now: Date.now() } : { failed: true };
+    const answer = error ? null : searchAnswerSchema.safeParse(data);
+    if (!answer?.success) return { failed: true };
+    return answer.data.status === 'ok'
+      ? { facilities: answer.data.facilities, now: Date.now() }
+      : { unavailable: true };
   } catch {
     return { failed: true };
   }

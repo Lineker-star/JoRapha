@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyRemovals,
   applySnapshot,
+  applySnapshotRemovals,
   coarse,
+  type DirectoryRemovals,
   distanceKm,
   distanceLabel,
   type Facility,
@@ -15,11 +18,13 @@ import {
   parseStoredDirectory,
   PLACE_MAX_AGE_DAYS,
   referenceTime,
+  searchAnswerSchema,
   STALE_AFTER_DAYS,
   type StoredDirectory,
   TOWNS,
   usableFacilities,
   usablePosition,
+  withoutRemoved,
 } from './directory';
 
 const V1 = 'a'.repeat(32);
@@ -28,6 +33,7 @@ const CHECKED = '2026-11-30T10:00:00.123Z';
 const SERVER_TIME = '2026-11-30T10:04:00.000Z';
 const NOW = Date.parse(SERVER_TIME);
 const DAY_MS = 86_400_000;
+const NONE: DirectoryRemovals = { version: 0, places: [] };
 
 function facility(n: number, overrides: Partial<Facility> = {}): Facility {
   return {
@@ -57,6 +63,7 @@ function answer(facilities: unknown[], overrides: object = {}) {
     generated_at: CHECKED,
     server_time: SERVER_TIME,
     updates_paused: false,
+    removals: NONE,
     count: facilities.length,
     unchanged: false,
     facilities,
@@ -70,6 +77,7 @@ const stored: StoredDirectory = {
   serverTime: '2026-11-20T10:00:00+00:00',
   receivedAt: Date.parse('2026-11-20T10:00:00Z'),
   updatesPaused: false,
+  removals: NONE,
   facilities: [facility(1)],
 };
 
@@ -168,6 +176,101 @@ describe('stored copy', () => {
   });
 });
 
+describe('safety removals', () => {
+  const CHECK = '2026-11-01T08:00:00.000Z';
+  const AFTER_CHECK = '2026-11-02T08:00:00.000Z';
+  const removal = (version: number, active = true, removed_at = AFTER_CHECK, n = 1) => ({
+    version,
+    places: [{ id: facility(n).id, removed_at, active }],
+  });
+  const withRemovals = (removals: DirectoryRemovals): StoredDirectory => ({
+    ...stored,
+    removals,
+    facilities: [facility(1, { last_verified_at: CHECK }), facility(2)],
+  });
+  const shown = (d: StoredDirectory) => withoutRemoved(d).map((f) => f.id);
+
+  it('hide a place at once and change nothing else', () => {
+    const before = withRemovals(NONE);
+    const after = applyRemovals(before, removal(1));
+    expect(after).toEqual({ ...before, removals: removal(1) });
+    expect(shown(after)).toEqual([facility(2).id]);
+    expect(usableFacilities(after, after.receivedAt).map((f) => f.id)).toEqual([facility(2).id]);
+    // Still hidden after a restart, and on a phone with a wrong clock.
+    expect(shown(parseStoredDirectory(JSON.stringify(after))!)).toEqual([facility(2).id]);
+    expect(usableFacilities(after, 0).map((f) => f.id)).toEqual([facility(2).id]);
+  });
+
+  it.each([null, {}, '<html>', { version: 1 }, { version: 1, places: [{ id: 'x' }] }])(
+    'ignore an answer that is not valid (%j) and keep what is known',
+    (value) => {
+      const known = withRemovals(removal(1));
+      expect(applyRemovals(known, value)).toBe(known);
+      expect(applySnapshotRemovals(known, value)).toBe(known);
+    },
+  );
+
+  it('keep hiding a restored place until its new entry arrives', () => {
+    const restored = applyRemovals(withRemovals(removal(1)), removal(2, false));
+    expect(shown(restored)).toEqual([facility(2).id]);
+    const sameDate = { ...restored, facilities: [facility(1, { last_verified_at: AFTER_CHECK })] };
+    expect(shown(sameDate)).toEqual([]);
+    const checked = [facility(1, { last_verified_at: '2026-11-03T08:00:00.000Z' })];
+    expect(shown({ ...restored, facilities: checked })).toEqual([facility(1).id]);
+    // While the removal is active, even a newer check does not show it.
+    expect(shown({ ...restored, removals: removal(1), facilities: checked })).toEqual([]);
+  });
+
+  it('are never lost because of an older answer, which can still add some', () => {
+    const known = withRemovals(removal(5));
+    expect(applyRemovals(known, NONE)).toBe(known);
+    expect(applyRemovals(known, removal(4, false))).toBe(known);
+    const added = applyRemovals(known, removal(4, true, AFTER_CHECK, 2));
+    expect(added.removals.version).toBe(5);
+    expect(shown(added)).toEqual([]);
+    const stricter = applyRemovals(withRemovals(removal(5, false, CHECK)), removal(4));
+    expect(stricter.removals.places).toEqual(removal(4).places);
+    // A newer answer replaces them.
+    expect(applyRemovals(known, { version: 6, places: [] }).removals.places).toEqual([]);
+  });
+
+  it('arrive with every snapshot, also when paused or unchanged', () => {
+    const paused = { generated_at: stored.confirmedAt, updates_paused: true, removals: removal(1) };
+    for (const value of [
+      answer([facility(1)], paused),
+      answer([], { ...paused, unchanged: true, facilities: null }),
+    ]) {
+      const next = applySnapshot(stored, value, NOW);
+      expect(next?.confirmedAt).toBe(stored.confirmedAt);
+      expect(shown(next!)).toEqual([]);
+    }
+    expect(
+      shown(applySnapshot(null, answer([facility(1)], { removals: removal(1) }), NOW)!),
+    ).toEqual([]);
+    expect(applySnapshot(null, answer([], { removals: undefined }), NOW)).toBeNull();
+  });
+
+  it('still count when the list itself is refused', () => {
+    const late = { generated_at: '2026-11-01T10:00:00Z', removals: removal(1) };
+    expect(applySnapshot(stored, answer([], late), NOW)).toBeNull();
+    const after = applySnapshotRemovals(stored, answer([], late));
+    expect(after).toEqual({ ...stored, removals: removal(1) });
+  });
+});
+
+describe('web search answer', () => {
+  it('never reads "unavailable", or an answer without its status, as an empty list', () => {
+    const parse = (value: unknown) => searchAnswerSchema.safeParse(value);
+    expect(parse({ status: 'ok', facilities: [] }).data).toEqual({ status: 'ok', facilities: [] });
+    expect(parse({ status: 'unavailable', facilities: [] }).data).toEqual({
+      status: 'unavailable',
+    });
+    for (const value of [[], {}, { facilities: [] }, { status: 'ok' }, { status: 'other' }, null]) {
+      expect(parse(value).success).toBe(false);
+    }
+  });
+});
+
 describe('age limits', () => {
   const ago = (days: number) => new Date(NOW - days * DAY_MS).toISOString();
   /** Answered by the server just now; the phone's clock is wrong by clockError days. */
@@ -177,6 +280,7 @@ describe('age limits', () => {
     serverTime: ago(0),
     receivedAt: NOW + clockError * DAY_MS,
     updatesPaused: false,
+    removals: NONE,
     facilities: checked.map((d, i) => facility(i + 1, { last_verified_at: ago(d) })),
   });
   const later = (directory: StoredDirectory, days: number) => directory.receivedAt + days * DAY_MS;

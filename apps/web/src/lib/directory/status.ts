@@ -11,7 +11,25 @@ export const directoryStatusSchema = z.object({
   hold_count: z.number().int().nullable(),
   held_at: timestamp.nullable(),
   last_attempt_at: timestamp.nullable(),
+  drop_from: z.number().int().nullable(),
+  drop_to: z.number().int().nullable(),
+  dropped_at: timestamp.nullable(),
 });
+
+/** One row of api.directory_places. */
+export const directoryPlaceSchema = z.object({
+  location_id: z.guid(),
+  name: z.string(),
+  organization_name: z.string(),
+  town: z.string().nullable(),
+  listed: z.boolean(),
+  on_phones: z.boolean(),
+  removal_id: z.guid().nullable(),
+  removed_at: timestamp.nullable(),
+  can_restore: z.boolean(),
+  total: z.number().int(),
+});
+export type DirectoryPlace = z.infer<typeof directoryPlaceSchema>;
 export type DirectoryStatus = z.infer<typeof directoryStatusSchema>;
 
 const LATE_AFTER_MS = 30 * 60_000;

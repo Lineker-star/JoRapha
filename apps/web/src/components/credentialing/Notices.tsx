@@ -59,7 +59,7 @@ export async function Notices() {
                 {t('openFile')}
               </Link>
             ) : null}
-            {n.template_code === 'directory_held' ? (
+            {n.template_code.startsWith('directory_') ? (
               <Link
                 href="/admin/directory"
                 prefetch={false}

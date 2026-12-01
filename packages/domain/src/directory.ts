@@ -79,7 +79,24 @@ export const nearbyFacilitySchema = z.object({ ...facilityFields, distance_km: z
 /** What a list needs: both the web search and the phone's offline search produce it. */
 export type ListedFacility = z.infer<typeof nearbyFacilitySchema>;
 
+/** The answer of api.nearby_facilities. "unavailable" = suddenly empty and not confirmed: never "none found". */
+export const searchAnswerSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), facilities: z.array(nearbyFacilitySchema) }),
+  z.object({ status: z.literal('unavailable') }),
+]);
+
 const versionSchema = z.string().regex(/^[0-9a-f]{32}$/);
+
+/**
+ * Places removed for safety (api.directory_removals, and part of every snapshot). Separate from the list, so they
+ * also apply while updates are paused. Each one hides every copy of the place that was checked before removed_at.
+ * While active, it hides every copy.
+ */
+const removalsSchema = z.object({
+  version: z.number().int().min(0),
+  places: z.array(z.object({ id: z.guid(), removed_at: timestamp, active: z.boolean() })),
+});
+export type DirectoryRemovals = z.infer<typeof removalsSchema>;
 
 const snapshotSchema = z
   .object({
@@ -89,6 +106,7 @@ const snapshotSchema = z
     count: z.number().int().min(0),
     server_time: timestamp,
     updates_paused: z.boolean(),
+    removals: removalsSchema,
     unchanged: z.literal(false),
     facilities: z.array(facilitySchema),
   })
@@ -105,6 +123,7 @@ const unchangedSchema = z.object({
   generated_at: timestamp,
   server_time: timestamp,
   updates_paused: z.boolean(),
+  removals: removalsSchema,
   unchanged: z.literal(true),
 });
 
@@ -119,6 +138,7 @@ const storedSchema = z.object({
   receivedAt: z.number(),
   /** JoRapha had stopped updating the list at the last accepted answer. */
   updatesPaused: z.boolean(),
+  removals: removalsSchema,
   facilities: z.array(facilitySchema),
 });
 export type StoredDirectory = z.infer<typeof storedSchema>;
@@ -130,6 +150,40 @@ export function parseStoredDirectory(json: string): StoredDirectory | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The newer removals win. Older ones (a late answer, or a restored database) can only add: for each place, the
+ * stricter of the two is kept, so a removal is never lost.
+ */
+function mergeRemovals(current: DirectoryRemovals, next: DirectoryRemovals): DirectoryRemovals {
+  if (next.version >= current.version) return next;
+  const places = new Map(current.places.map((p) => [p.id, p]));
+  for (const p of next.places) {
+    const known = places.get(p.id);
+    const later = known && Date.parse(known.removed_at) >= Date.parse(p.removed_at) ? known : p;
+    places.set(p.id, { ...later, active: p.active || (known?.active ?? false) });
+  }
+  return { version: current.version, places: [...places.values()] };
+}
+
+/**
+ * Applies only the removals, and nothing else: no date, no pause and no place changes. Takes the answer of
+ * api.directory_removals. Returns the same copy when the answer is not valid or changes nothing.
+ */
+export function applyRemovals(current: StoredDirectory, answer: unknown): StoredDirectory {
+  const parsed = removalsSchema.safeParse(answer);
+  if (!parsed.success) return current;
+  const removals = mergeRemovals(current.removals, parsed.data);
+  return JSON.stringify(removals) === JSON.stringify(current.removals)
+    ? current
+    : { ...current, removals };
+}
+
+/** The same for a snapshot whose list was refused (too old, or not valid): its removals still count. */
+export function applySnapshotRemovals(current: StoredDirectory, answer: unknown): StoredDirectory {
+  const parsed = z.object({ removals: z.unknown() }).safeParse(answer);
+  return parsed.success ? applyRemovals(current, parsed.data.removals) : current;
 }
 
 /**
@@ -148,13 +202,14 @@ export function applySnapshot(
   const full = snapshotSchema.safeParse(answer);
   if (full.success) {
     if (isOlder(full.data.generated_at)) return null;
-    const { version, generated_at, server_time, updates_paused, facilities } = full.data;
+    const { version, generated_at, server_time, updates_paused, removals, facilities } = full.data;
     return {
       version,
       confirmedAt: generated_at,
       serverTime: server_time,
       receivedAt: nowMs,
       updatesPaused: updates_paused,
+      removals: current ? mergeRemovals(current.removals, removals) : removals,
       facilities,
     };
   }
@@ -171,6 +226,7 @@ export function applySnapshot(
       serverTime: same.data.server_time,
       receivedAt: nowMs,
       updatesPaused: same.data.updates_paused,
+      removals: mergeRemovals(current.removals, same.data.removals),
     };
   }
   return null;
@@ -212,11 +268,23 @@ export function hoursAreOld(updatedAt: string, nowMs: number): boolean {
   return !(ageInDays(updatedAt, nowMs) < HOURS_MAX_AGE_DAYS);
 }
 
+/** The places that were not removed for safety. Compares two server dates, so the phone's clock does not matter. */
+export function withoutRemoved(directory: StoredDirectory): Facility[] {
+  const removals = new Map(directory.removals.places.map((p) => [p.id, p]));
+  return directory.facilities.filter((f) => {
+    const removal = removals.get(f.id);
+    return (
+      !removal ||
+      (!removal.active && Date.parse(f.last_verified_at) > Date.parse(removal.removed_at))
+    );
+  });
+}
+
 /** The places that may be shown: places get too old while the phone is offline, not only on the server. */
 export function usableFacilities(directory: StoredDirectory, nowMs: number): Facility[] {
   if (isTooOld(directory, nowMs)) return [];
   const reference = referenceTime(directory, nowMs);
-  return directory.facilities.filter(
+  return withoutRemoved(directory).filter(
     (f) => ageInDays(f.last_verified_at, reference) < PLACE_MAX_AGE_DAYS,
   );
 }

@@ -482,7 +482,9 @@
         "staff_activated": "A clinician your facility confirmed was activated on {date}.",
         "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}.",
         "directory_held": "An update to the facility list was stopped on {date}. Check it.",
-        "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file."
+        "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file.",
+        "directory_dropped": "The number of listed facilities dropped sharply on {date}. Check the list. Updates are still running.",
+        "directory_removal": "A facility was removed from the directory for safety, or restored, on {date}. Check the list."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
@@ -526,7 +528,8 @@
       "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later.",
       "directoryChanged": "The list has changed since this page was opened. Refresh the page.",
       "documentQuarantined": "This document was found to be infected after it was saved. It can no longer be opened or used. Contact the technical team.",
-      "unscannableDocument": "This file cannot be checked. It may be password-protected or too complex. Remove the password or save a simpler copy, then upload that version."
+      "unscannableDocument": "This file cannot be checked. It may be password-protected or too complex. Remove the password or save a simpler copy, then upload that version.",
+      "newCheckRequired": "This place needs a new check of its details, made after it was removed. Record the check, then try again."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -711,7 +714,8 @@
       "abong_mbang": "the centre of Abong-Mbang"
     },
     "tooManySearches": "Search is temporarily limited. This does not mean that there are no facilities near you. Wait a few minutes, then try again.",
-    "hoursOld": "These hours may be out of date. Call to check them."
+    "hoursOld": "These hours may be out of date. Call to check them.",
+    "unavailable": "The facility directory is temporarily unavailable. This does not mean that there are no facilities near you. Please try again later."
   },
   "directoryAdmin": {
     "title": "Facility list for phones",
@@ -724,9 +728,33 @@
       "empty": "Updates stopped on {date}: the new list is empty.",
       "too_many": "Updates stopped on {date}: the new list has {count} facilities, and the limit is 2,000. The limit cannot be overridden. Tell the technical team."
     },
-    "whileHeld": "Until this is resolved, phones keep the previous list and its old date, including any facilities removed since. Web searches always use the current data. Updates restart automatically once the new list is acceptable.",
+    "whileHeld": "Until this is resolved, phones keep the previous list and its old date, including other facilities removed since. Safety removals below still reach phones. Web search uses the current data, but says it is temporarily unavailable while the list is suddenly empty. Updates restart automatically once the new list is acceptable.",
     "confirmHint": "Confirm only if no facility should be listed. Phones that update will then show that no facilities are available.",
     "reason": "Reason (do not include personal details)",
-    "confirm": "Publish the empty list"
+    "confirm": "Publish the empty list",
+    "dropped": "Last sharp drop: from {from} to {to} facilities, on {date}. The list was still published. Check that this was expected.",
+    "removals": {
+      "title": "Safety removals",
+      "intro": "Use this when a facility is unsafe or must no longer be shown. Web search hides it at once. Phones hide it the next time they connect while the directory is open, even when list updates are stopped. Phones that stay offline cannot be told. Every removal is kept, and the other admins are notified.",
+      "search": "Facility or organization name",
+      "submit": "Find",
+      "current": "Removed facilities, and facilities still on phones but no longer in the current data",
+      "results": "Search results",
+      "none": "There are no such facilities.",
+      "noResult": "No facility has this name.",
+      "unavailable": "Removals could not be loaded. Refresh the page.",
+      "listed": "In the current data: yes",
+      "notListed": "In the current data: no",
+      "onPhones": "In the list published for phones: yes",
+      "notOnPhones": "In the list published for phones: no. Some phones may still have an older list.",
+      "removed": "Removed for safety on {date}",
+      "needsCheck": "To restore this facility, first record a new check of its details.",
+      "remove": "Remove for safety",
+      "restore": "Restore",
+      "reason": "Reason (do not include personal details)",
+      "confirmRemove": "I confirm that this facility must be hidden now: {name}",
+      "confirmRestore": "I confirm that this facility is safe to show again: {name}",
+      "more": "{count, plural, one {# more facility is not shown.} other {# more facilities are not shown.}} Search by name to find them."
+    }
   }
 }

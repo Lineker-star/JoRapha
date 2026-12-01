@@ -81,6 +81,7 @@ vi.mock('./publicClient', () => ({
               generated_at: '2026-11-01T10:00:00.000Z',
               server_time: '2026-11-01T10:01:00.000Z',
               updates_paused: false,
+              removals: { version: 0, places: [] },
               count: 0,
               unchanged: false,
               facilities: [],

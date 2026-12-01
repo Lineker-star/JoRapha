@@ -46,6 +46,12 @@ async function requireEncryption(db: DB): Promise<void> {
   if (!version || String(status) !== '1') throw new Error('SQLCipher is not active');
 }
 
+/** status 0: no answer arrived at all. */
+function requestFailed(code: string, status: number): SnapshotError {
+  const limited = code === 'PT429' || status === 429;
+  return new SnapshotError(limited ? 'limited' : status === 0 ? 'offline' : 'server');
+}
+
 const cache = createDirectoryCache({
   async open() {
     const db = open({ name: FILE, encryptionKey: await databaseKey() });
@@ -97,11 +103,13 @@ const cache = createDirectoryCache({
     const { data, error, status } = await publicClient
       .schema('api')
       .rpc('directory_snapshot', { known_version: knownVersion });
-    // status 0: no answer arrived at all.
-    if (error) {
-      const limited = error.code === 'PT429' || status === 429;
-      throw new SnapshotError(limited ? 'limited' : status === 0 ? 'offline' : 'server');
-    }
+    if (error) throw requestFailed(error.code, status);
+    return data as unknown;
+  },
+
+  async fetchRemovals() {
+    const { data, error, status } = await publicClient.schema('api').rpc('directory_removals');
+    if (error) throw requestFailed(error.code, status);
     return data as unknown;
   },
 
@@ -110,3 +118,5 @@ const cache = createDirectoryCache({
 
 export const readDirectory = cache.read;
 export const refreshDirectory = cache.refresh;
+export const checkDirectoryRemovals = cache.checkRemovals;
+export const subscribeToDirectory = cache.subscribe;

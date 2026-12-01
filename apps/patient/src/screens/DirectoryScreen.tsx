@@ -19,6 +19,7 @@ import {
   TOWNS,
   usableFacilities,
   usablePosition,
+  withoutRemoved,
 } from '@jorapha/domain';
 import { emergencyNotice, resolveLocale } from '@jorapha/i18n';
 import * as Location from 'expo-location';
@@ -39,13 +40,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { RefreshFailure } from '../lib/directoryCache';
-import { readDirectory, refreshDirectory } from '../lib/directoryStore';
+import {
+  checkDirectoryRemovals,
+  readDirectory,
+  refreshDirectory,
+  subscribeToDirectory,
+} from '../lib/directoryStore';
 
 /** Where distances start: a town centre, or the person's approximate position. */
 type Place = Start & { id: TownId | 'here' };
 
 const LOCATION_TIMEOUT_MS = 20_000;
-/** How often the ages are checked again while the screen stays open. */
+/** How often the ages and the safety removals are checked again while the screen stays open. */
 const AGE_CHECK_MS = 10 * 60_000;
 
 /** Resolves once the app is in the foreground (the permission prompt puts it in the background). */
@@ -236,13 +242,26 @@ export function DirectoryScreen({
       setNotSaved(!saved.saved);
       void refresh();
     });
-    // The age of the list is checked again each time the app comes back.
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') setNow(Date.now());
+    // Safety removals are shown as soon as they arrive, also in the middle of a slow download.
+    const unsubscribe = subscribeToDirectory((result) => {
+      setDirectory(result.directory);
+      setNotSaved(!result.saved);
     });
-    const timer = setInterval(() => setNow(Date.now()), AGE_CHECK_MS);
+    // The age of the list and the safety removals are checked again each time the app comes back, and while the
+    // screen stays open. Without a connection, the screen already says how old the list is.
+    const check = () => {
+      setNow(Date.now());
+      void checkDirectoryRemovals();
+    };
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') check();
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') check();
+    }, AGE_CHECK_MS);
     return () => {
       active = false;
+      unsubscribe();
       clearInterval(timer);
       subscription.remove();
     };
@@ -340,7 +359,7 @@ export function DirectoryScreen({
   const tooOld = directory !== null && isTooOld(directory, now);
   const paused = directory?.updatesPaused ?? false;
   // Places whose own check is too old: they exist, so "no facilities" would be wrong.
-  const hidden = directory && !tooOld ? directory.facilities.length - facilities.length : 0;
+  const hidden = directory && !tooOld ? withoutRemoved(directory).length - facilities.length : 0;
   const notice = emergencyNotice(resolveLocale(i18n.language));
 
   const header = (

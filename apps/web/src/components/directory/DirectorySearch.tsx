@@ -277,6 +277,9 @@ export function DirectorySearch() {
       {result && 'failed' in result ? (
         <FormMessage tone="error">{t('searchFailed')}</FormMessage>
       ) : null}
+      {result && 'unavailable' in result ? (
+        <FormMessage tone="error">{t('unavailable')}</FormMessage>
+      ) : null}
       {result && 'limited' in result ? (
         <FormMessage tone="error">{t('tooManySearches')}</FormMessage>
       ) : null}

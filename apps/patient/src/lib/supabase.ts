@@ -53,9 +53,13 @@ export async function readStoredUserId(): Promise<string | null> {
   }
 }
 
-/** True only when the stored session is really gone. Throws when that cannot be checked. */
-export async function isStoredSessionGone(): Promise<boolean> {
-  return (await secureStorage.getItem(AUTH_STORAGE_KEY)) === null;
+/** True only when no session of this account is stored any more. Throws when that cannot be checked. */
+export async function isStoredSessionGone(userId: string): Promise<boolean> {
+  const raw = await secureStorage.getItem(AUTH_STORAGE_KEY);
+  if (raw === null) return true;
+  const stored = JSON.parse(raw) as { user?: { id?: unknown } } | null;
+  if (typeof stored?.user?.id !== 'string') throw new Error('The stored session is not readable');
+  return stored.user.id !== userId;
 }
 
 /** Publishable key only (never service_role). The session lives in the Keystore-backed secure store. */

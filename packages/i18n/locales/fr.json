@@ -482,7 +482,9 @@
         "staff_activated": "Un clinicien confirmé par votre structure a été activé le {date}.",
         "affiliation_withdrawn": "Une structure a retiré une invitation ou sa confirmation le {date}.",
         "directory_held": "Une mise à jour de la liste des structures a été bloquée le {date}. Vérifiez-la.",
-        "document_quarantined": "Un document enregistré a été signalé comme infecté le {date}. Il ne peut plus être ouvert. Vérifiez le dossier."
+        "document_quarantined": "Un document enregistré a été signalé comme infecté le {date}. Il ne peut plus être ouvert. Vérifiez le dossier.",
+        "directory_dropped": "Le nombre de structures de la liste a fortement baissé le {date}. Vérifiez la liste. Les mises à jour continuent.",
+        "directory_removal": "Une structure a été retirée de l’annuaire pour des raisons de sécurité, ou rétablie, le {date}. Vérifiez la liste."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier",
@@ -526,7 +528,8 @@
       "scanUnavailable": "L’analyse antivirus est indisponible. Le fichier n’a pas été accepté. Réessayez plus tard.",
       "directoryChanged": "La liste a changé depuis l’ouverture de cette page. Actualisez la page.",
       "documentQuarantined": "Ce document a été signalé comme infecté après son enregistrement. Il ne peut plus être ouvert ni utilisé. Contactez l’équipe technique.",
-      "unscannableDocument": "Ce fichier ne peut pas être analysé. Il est peut-être protégé par un mot de passe ou trop complexe. Retirez le mot de passe ou enregistrez une copie plus simple, puis envoyez cette version."
+      "unscannableDocument": "Ce fichier ne peut pas être analysé. Il est peut-être protégé par un mot de passe ou trop complexe. Retirez le mot de passe ou enregistrez une copie plus simple, puis envoyez cette version.",
+      "newCheckRequired": "La fiche de cette structure doit être vérifiée à nouveau après son retrait. Enregistrez cette vérification, puis réessayez."
     },
     "facilityKinds": {
       "hospital": "hôpital",
@@ -711,7 +714,8 @@
       "abong_mbang": "centre d’Abong-Mbang"
     },
     "tooManySearches": "La recherche est limitée pour le moment. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Patientez quelques minutes, puis réessayez.",
-    "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier."
+    "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier.",
+    "unavailable": "L’annuaire des structures est temporairement indisponible. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Veuillez réessayer plus tard."
   },
   "directoryAdmin": {
     "title": "Liste des structures pour les téléphones",
@@ -724,9 +728,33 @@
       "empty": "Mises à jour bloquées le {date} : la nouvelle liste est vide.",
       "too_many": "Mises à jour bloquées le {date} : la nouvelle liste contient {count} structures, et la limite est de 2 000. Cette limite ne peut pas être contournée. Prévenez l’équipe technique."
     },
-    "whileHeld": "En attendant, les téléphones gardent la liste précédente et son ancienne date, y compris les structures retirées depuis. Les recherches sur le site utilisent toujours les données actuelles. Les mises à jour reprennent automatiquement dès que la nouvelle liste est acceptable.",
+    "whileHeld": "En attendant, les téléphones gardent la liste précédente et son ancienne date, y compris les autres structures retirées depuis. Les retraits de sécurité ci-dessous parviennent quand même aux téléphones. La recherche sur le site utilise les données actuelles, mais indique qu’elle est temporairement indisponible tant que la liste est soudainement vide. Les mises à jour reprennent automatiquement dès que la nouvelle liste est acceptable.",
     "confirmHint": "Confirmez seulement si aucune structure ne doit figurer dans la liste. Les téléphones mis à jour indiqueront alors qu’aucune structure n’est disponible.",
     "reason": "Motif (sans informations personnelles)",
-    "confirm": "Publier la liste vide"
+    "confirm": "Publier la liste vide",
+    "dropped": "Dernière forte baisse : de {from} à {to} structures, le {date}. La liste a quand même été publiée. Vérifiez que cette baisse était prévue.",
+    "removals": {
+      "title": "Retraits de sécurité",
+      "intro": "À utiliser quand une structure présente un danger ou ne doit plus être affichée. La recherche sur le site la masque aussitôt. Les téléphones la masquent à leur prochaine connexion avec l’annuaire ouvert, même si les mises à jour de la liste sont bloquées. Les téléphones qui restent hors connexion ne peuvent pas être prévenus. Chaque retrait est conservé, et les autres administrateurs sont prévenus.",
+      "search": "Nom de la structure ou de l’organisation",
+      "submit": "Rechercher",
+      "current": "Structures retirées, et structures encore sur les téléphones mais absentes des données actuelles",
+      "results": "Résultats de la recherche",
+      "none": "Aucune structure dans ce cas.",
+      "noResult": "Aucune structure ne porte ce nom.",
+      "unavailable": "Les retraits n’ont pas pu être chargés. Actualisez la page.",
+      "listed": "Dans les données actuelles : oui",
+      "notListed": "Dans les données actuelles : non",
+      "onPhones": "Dans la liste publiée pour les téléphones : oui",
+      "notOnPhones": "Dans la liste publiée pour les téléphones : non. Certains téléphones ont peut-être encore une liste plus ancienne.",
+      "removed": "Retirée pour des raisons de sécurité le {date}",
+      "needsCheck": "Pour rétablir cette structure, enregistrez d’abord une nouvelle vérification de sa fiche.",
+      "remove": "Retirer pour des raisons de sécurité",
+      "restore": "Rétablir",
+      "reason": "Motif (sans informations personnelles)",
+      "confirmRemove": "Je confirme que cette structure doit être masquée maintenant : {name}",
+      "confirmRestore": "Je confirme que cette structure peut être affichée à nouveau sans danger : {name}",
+      "more": "{count, plural, one {# autre structure n’est pas affichée.} other {# autres structures ne sont pas affichées.}} Recherchez-les par leur nom."
+    }
   }
 }

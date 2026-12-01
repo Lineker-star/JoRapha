@@ -1,4 +1,10 @@
-import { applySnapshot, parseStoredDirectory, type StoredDirectory } from '@jorapha/domain';
+import {
+  applyRemovals,
+  applySnapshot,
+  applySnapshotRemovals,
+  parseStoredDirectory,
+  type StoredDirectory,
+} from '@jorapha/domain';
 
 /**
  * Rules of the offline directory copy (Step 2.4), without any native module so they can be unit-tested. The wiring
@@ -6,6 +12,8 @@ import { applySnapshot, parseStoredDirectory, type StoredDirectory } from '@jora
  *
  * - Only complete, valid answers that are not older than the current list are accepted (applySnapshot).
  * - One refresh at a time: a late, older answer can never replace a newer list.
+ * - Safety removals are asked for first and shown as soon as they arrive: they are small, and the download that
+ *   follows can be slow or fail. A problem with them never stops the download, which contains them too.
  * - The file is deleted only when a valid new list is in memory, saving it failed twice, and two checks in a row,
  *   each on its own connection, find the file unreadable. A full disk, a locked key store, a busy file or inactive encryption never delete a readable list.
  */
@@ -23,6 +31,8 @@ export interface CacheDeps {
   deleteFile(): Promise<void>;
   /** The server's answer; throws when there is none. */
   fetchSnapshot(knownVersion: string | null): Promise<unknown>;
+  /** The places removed for safety; throws when there is no answer. */
+  fetchRemovals(): Promise<unknown>;
   /** Time that only moves forward, unlike the phone's clock. */
   elapsed(): number;
 }
@@ -74,6 +84,25 @@ export function createDirectoryCache(deps: CacheDeps) {
   let latestSaved = true;
   let inFlight: Promise<RefreshResult> | null = null;
   let limitedUntil = -Infinity;
+  let removalsLimitedUntil = -Infinity;
+  let checkingRemovals: Promise<RefreshFailure | null> | null = null;
+  const listeners = new Set<(result: ReadResult) => void>();
+  // One save at a time, always of the newest list: a slow older save must not overwrite a newer removal.
+  let saving: Promise<void> = Promise.resolve();
+
+  /** Shown at once, then saved. */
+  function keep(next: StoredDirectory): Promise<void> {
+    latest = next;
+    const notify = () => {
+      for (const listener of listeners) listener({ directory: latest, saved: latestSaved });
+    };
+    notify();
+    saving = saving.then(async () => {
+      if (latest) latestSaved = await save(latest);
+      notify();
+    });
+    return saving;
+  }
 
   function connect(): Promise<Connection> {
     connection ??= deps.open().catch((error: unknown) => {
@@ -139,6 +168,32 @@ export function createDirectoryCache(deps: CacheDeps) {
     }
   }
 
+  async function doCheckRemovals(): Promise<RefreshFailure | null> {
+    await load();
+    // Without a list, there is nothing to hide: the first download brings its own removals.
+    if (!latest) return null;
+    if (deps.elapsed() < removalsLimitedUntil) return 'limited';
+    let answer: unknown;
+    try {
+      answer = await deps.fetchRemovals();
+    } catch (error) {
+      const reason = error instanceof SnapshotError ? error.reason : 'server';
+      if (reason === 'limited') removalsLimitedUntil = deps.elapsed() + LIMITED_PAUSE_MS;
+      return reason;
+    }
+    const next = applyRemovals(latest, answer);
+    if (next !== latest) await keep(next);
+    return null;
+  }
+
+  /** Only the safety removals: small enough to ask for often. Callers that arrive meanwhile share the answer. */
+  function checkRemovals(): Promise<RefreshFailure | null> {
+    checkingRemovals ??= doCheckRemovals().finally(() => {
+      checkingRemovals = null;
+    });
+    return checkingRemovals;
+  }
+
   async function doRefresh(): Promise<RefreshResult> {
     await load();
     const failed = (failure: RefreshFailure): RefreshResult => ({
@@ -147,6 +202,8 @@ export function createDirectoryCache(deps: CacheDeps) {
       saved: latestSaved,
       failure,
     });
+    // No answer at all: the download would only wait for the same time-out again.
+    if ((await checkRemovals()) === 'offline') return failed('offline');
     if (deps.elapsed() < limitedUntil) return failed('limited');
     let answer: unknown;
     try {
@@ -157,11 +214,14 @@ export function createDirectoryCache(deps: CacheDeps) {
       return failed(reason);
     }
     const next = applySnapshot(latest, answer, Date.now());
-    if (!next) return failed('server');
-    latest = next;
+    if (!next) {
+      const safer = latest && applySnapshotRemovals(latest, answer);
+      if (safer && safer !== latest) await keep(safer);
+      return failed('server');
+    }
     // Saved even when unchanged: it stores the new date, and a list that could not be saved before.
-    latestSaved = await save(next);
-    return { directory: next, updated: true, saved: latestSaved, failure: null };
+    await keep(next);
+    return { directory: latest, updated: true, saved: latestSaved, failure: null };
   }
 
   /** Asks the server for a newer list. Callers that arrive during a refresh share it. */
@@ -172,5 +232,11 @@ export function createDirectoryCache(deps: CacheDeps) {
     return inFlight;
   }
 
-  return { read, refresh };
+  /** Called for every change of the list, also in the middle of a refresh. */
+  function subscribe(listener: (result: ReadResult) => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  return { read, refresh, checkRemovals, subscribe };
 }

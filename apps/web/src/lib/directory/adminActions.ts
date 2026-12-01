@@ -8,13 +8,52 @@ import type { ActionState } from '@/lib/credentialing/actions';
 import { errorKey } from '@/lib/credentialing/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
+const reasonSchema = z.string().trim().min(3).max(500);
+
+function refreshPage(form: FormData) {
+  const locale = form.get('locale');
+  revalidatePath(`/${isLocale(locale) ? locale : defaultLocale}/admin/directory`);
+}
+
+/** Safety removal: takes effect at once, also while updates are on hold. The database checks the role and MFA. */
+export async function removePlace(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const place = z.guid().safeParse(form.get('locationId'));
+  const reason = reasonSchema.safeParse(form.get('reason'));
+  if (!place.success || form.get('confirm') !== 'yes') return { error: 'tryAgain' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('remove_directory_place', {
+    p_location_id: place.data,
+    p_reason: reason.data,
+  });
+  if (error) return { error: errorKey(error) };
+  refreshPage(form);
+  return { done: true };
+}
+
+/** Ends exactly the removal on screen. The database also requires a check made after it. */
+export async function restorePlace(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const removal = z.guid().safeParse(form.get('removalId'));
+  const reason = reasonSchema.safeParse(form.get('reason'));
+  if (!removal.success || form.get('confirm') !== 'yes') return { error: 'tryAgain' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('restore_directory_place', {
+    p_removal_id: removal.data,
+    p_reason: reason.data,
+  });
+  if (error) return { error: errorKey(error) };
+  refreshPage(form);
+  return { done: true };
+}
+
 /** Runs with the caller's own session: the database checks the role and MFA, and that the list is still empty. */
 export async function confirmEmptyDirectory(
   _prev: ActionState,
   form: FormData,
 ): Promise<ActionState> {
   const holdId = z.guid().safeParse(form.get('holdId'));
-  const reason = z.string().trim().min(3).max(500).safeParse(form.get('reason'));
+  const reason = reasonSchema.safeParse(form.get('reason'));
   if (!holdId.success) return { error: 'tryAgain' };
   if (!reason.success) return { error: 'reasonRequired' };
   const supabase = await createSupabaseServerClient();
@@ -23,7 +62,6 @@ export async function confirmEmptyDirectory(
     p_reason: reason.data,
   });
   if (error) return { error: errorKey(error) };
-  const locale = form.get('locale');
-  revalidatePath(`/${isLocale(locale) ? locale : defaultLocale}/admin/directory`);
+  refreshPage(form);
   return { done: true };
 }

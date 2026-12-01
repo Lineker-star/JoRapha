@@ -61,7 +61,16 @@ export default function HomeScreen() {
       </View>
     );
   }
-  if (locked) return <LockScreen startUnlock={startUnlock} startSignOut={session.startSignOut} />;
+  if (locked)
+    return (
+      <LockScreen
+        // Keyed: a PIN typed for one account never stays on screen for another.
+        key={account}
+        userId={userId}
+        startUnlock={startUnlock}
+        startSignOut={session.startSignOut}
+      />
+    );
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   const content = showDirectory ? (
     <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
@@ -86,6 +95,8 @@ export default function HomeScreen() {
           <SecuritySettings
             onSignOut={signOut}
             onLockChanged={session.applyLockSetting}
+            key={account}
+            userId={userId}
             startAccountCheck={session.startAccountCheck}
           />
           <Pressable
