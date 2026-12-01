@@ -9,15 +9,17 @@ import { unlockWithBiometrics, usesBiometrics, verifyPin } from '../lib/appLock'
 /** Shown at start-up and after a while in the background when the app lock is on. */
 export function LockScreen({
   startUnlock,
-  onTooManyAttempts,
+  startSignOut,
 }: {
   /** Call when an attempt starts, then call its answer when it succeeds: a late success changes nothing. */
   startUnlock: () => () => boolean;
-  onTooManyAttempts: () => void;
+  /** The same for the forced sign-out. It depends on the account only: a new lock must not cancel it. */
+  startSignOut: () => () => void;
 }) {
   const { t } = useTranslation();
   const [pin, setPin] = useState('');
-  const [wrong, setWrong] = useState(false);
+  const [error, setError] = useState<'wrongPin' | 'unreadable' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [biometrics, setBiometrics] = useState(false);
 
   useEffect(() => {
@@ -29,15 +31,22 @@ export function LockScreen({
   }, [startUnlock, t]);
 
   async function submit() {
+    if (busy) return;
     const unlock = startUnlock();
-    const result = await verifyPin(pin);
-    setPin('');
-    if (result === 'ok') {
-      unlock();
-      return;
+    const forceSignOut = startSignOut();
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await verifyPin(pin);
+      setPin('');
+      if (result === 'ok') unlock();
+      else if (result === 'too-many') forceSignOut();
+      else setError('wrongPin');
+    } catch {
+      setError('unreadable'); // still locked
+    } finally {
+      setBusy(false);
     }
-    if (result === 'too-many') return onTooManyAttempts();
-    setWrong(true);
   }
 
   return (
@@ -54,8 +63,12 @@ export function LockScreen({
           value={pin}
           onChangeText={setPin}
         />
-        {wrong ? <Message tone="error">{t('mobile.auth.lock.wrongPin')}</Message> : null}
-        <PrimaryButton label={t('mobile.auth.lock.unlock')} onPress={() => void submit()} />
+        {error ? <Message tone="error">{t(`mobile.auth.lock.${error}`)}</Message> : null}
+        <PrimaryButton
+          label={t('mobile.auth.lock.unlock')}
+          onPress={() => void submit()}
+          disabled={busy}
+        />
         {biometrics ? (
           <SecondaryButton
             label={t('mobile.auth.lock.useBiometrics')}

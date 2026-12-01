@@ -97,7 +97,8 @@
         "biometrics": "Autoriser aussi empreinte ou visage",
         "enable": "Activer le verrouillage",
         "disable": "Désactiver le verrouillage",
-        "signOut": "Se déconnecter"
+        "signOut": "Se déconnecter",
+        "notChanged": "Le verrouillage n’a pas pu être modifié. Réessayez."
       }
     }
   },

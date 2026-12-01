@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
+import { useAppSession } from '../../src/lib/AppSession';
 import { supabase } from '../../src/lib/supabase';
 
 /**
@@ -10,15 +11,17 @@ import { supabase } from '../../src/lib/supabase';
  */
 export default function AuthCallback() {
   const { code } = useLocalSearchParams<{ code?: string }>();
+  const { reportLinkFailure } = useAppSession();
 
   useEffect(() => {
     void (async () => {
       const ok =
         typeof code === 'string' && !(await supabase.auth.exchangeCodeForSession(code)).error;
+      if (!ok) reportLinkFailure();
       // Back to the home screen that is already open: replace() would put a second one on top of it.
-      router.dismissTo({ pathname: '/', params: { linkError: ok ? '' : '1' } });
+      router.dismissTo('/');
     })();
-  }, [code]);
+  }, [code, reportLinkFailure]);
 
   return (
     <View className="flex-1 items-center justify-center bg-white">

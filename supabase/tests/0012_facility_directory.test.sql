@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(106);
+select plan(109);
 
 -- Fixtures sit in the Gulf of Guinea (0.00, 0.00), far from the seeded towns.
 select set_config('request.jwt.claims', '', true);
@@ -340,10 +340,18 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a000000
 set local role authenticated;
 select is((select count(*)::int from provider.directory_confirmation), 1, 'but platform admins read it');
 reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.directory_confirmation), 0, 'only with MFA');
+reset role;
+select throws_ok($$update provider.directory_confirmation set reason = 'changed'$$, '42501', null,
+  'and it is append-only');
 select is(private.publish_directory(), 'published', 'and it stays published');
 update provider.directory_state set checked_at = now() + interval '1 hour';
 select throws_ok($$select private.publish_directory()$$, '55000', 'DIRECTORY_CLOCK_ERROR',
   'a date in the future stops publishing');
+select ok((select (s ->> 'updates_paused')::boolean and (s ->> 'server_time')::timestamptz < now() + interval '30 minutes'
+  from api.directory_snapshot() as s), 'phones are told, and still get the real time');
 update provider.directory_state set checked_at = now() - interval '31 minutes';
 select ok((api.directory_snapshot() ->> 'updates_paused')::boolean, 'phones also learn when publishing has stopped');
 
@@ -389,7 +397,8 @@ select private.delete_old_directory_calls();
 select is((select count(*)::int from provider.directory_call_count)
   + (select count(*)::int from provider.directory_call_salt where window_start < now() - interval '10 minutes'), 0,
   'old counters and salts are deleted');
-select is((select count(*)::int from provider.directory_call_salt where window_start > now()), 2,
+select is((select count(*)::int from provider.directory_call_salt
+  where window_start > now() and window_start <= now() + interval '10 minutes'), 2,
   'and salts for the next windows are ready');
 
 select * from finish();

@@ -363,7 +363,7 @@ create table if not exists provider.directory_state (
   hold_reason text check (hold_reason in ('empty', 'too_many')),
   hold_count integer,
   held_at timestamptz,
-  -- Moves at every run, also during a hold: shows whether the job still runs.
+  -- Moves at every run, also during a hold, but not after DIRECTORY_CLOCK_ERROR: shows whether the job still works.
   last_attempt_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -501,8 +501,8 @@ $$;
 revoke execute on function private.publish_directory(boolean) from public, anon, authenticated;
 
 -- A phone that already has this version gets only the confirmation, so it can show when the list was last checked
--- without downloading it again. generated_at = checked_at, never the time of the call. updates_paused: on hold, or not
--- checked for 30 minutes. server_time only measures the error of the phone's clock and is never shown as a date.
+-- without downloading it again. generated_at = checked_at, never the time of the call. updates_paused: on hold, not
+-- checked for 30 minutes, or dated in the future. server_time only measures the error of the phone's clock and is never shown as a date.
 create or replace function api.directory_snapshot(known_version text default null)
 returns jsonb
 language plpgsql
@@ -519,8 +519,11 @@ begin
     'schema', 1,
     'version', s.version,
     'generated_at', private.iso_time(s.checked_at),
-    'server_time', private.iso_time(greatest(clock_timestamp(), s.checked_at)),
-    'updates_paused', s.hold_id is not null or s.checked_at < clock_timestamp() - interval '30 minutes',
+    'server_time', private.iso_time(clock_timestamp()),
+    'updates_paused', s.hold_id is not null
+      or s.checked_at < clock_timestamp() - interval '30 minutes'
+      -- Publishing has stopped with DIRECTORY_CLOCK_ERROR.
+      or s.checked_at > clock_timestamp() + interval '5 minutes',
     'count', s.facility_count,
     'unchanged', coalesce(known_version = s.version, false),
     'facilities', case when known_version = s.version then null else s.facilities end)
@@ -568,6 +571,7 @@ set search_path = ''
 as $$
 declare
   v_state provider.directory_state;
+  v_result text;
   v_reason text := nullif(trim(coalesce(p_reason, '')), '');
 begin
   if not private.is_credential_reviewer() then
@@ -582,7 +586,9 @@ begin
     raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
   end if;
   -- If a place was listed since that check, everything is undone: nobody confirmed that list.
-  if private.publish_directory(true) <> 'published'
+  -- Two statements: one statement cannot see what its own function call changed.
+  v_result := private.publish_directory(true);
+  if v_result <> 'published'
      or not exists (select 1 from provider.directory_state as s where s.facility_count = 0) then
     raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
   end if;

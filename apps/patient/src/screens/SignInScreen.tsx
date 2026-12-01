@@ -15,10 +15,14 @@ type ErrorKey = 'invalidPhone' | 'invalidEmail' | 'invalidCode' | 'tryAgain' | '
  * (jorapha-patient://auth/callback). Answers never reveal whether an account exists.
  */
 export function SignInScreen({
-  linkError,
+  linkFailed,
+  onAction,
   onOpenDirectory,
 }: {
-  linkError: boolean;
+  /** The last e-mail link did not work. */
+  linkFailed: boolean;
+  /** The person did something else: that message is no longer needed. */
+  onAction: () => void;
   /** The public facility directory, without an account and offline (owner decision, 2026-12-01). */
   onOpenDirectory: () => void;
 }) {
@@ -30,7 +34,12 @@ export function SignInScreen({
   const [email, setEmail] = useState('');
   const [linkSent, setLinkSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(linkError ? 'linkInvalid' : null);
+  const [ownError, setOwnError] = useState<ErrorKey | null>(null);
+  const error = linkFailed ? 'linkInvalid' : ownError;
+  const setError = (next: ErrorKey | null) => {
+    onAction();
+    setOwnError(next);
+  };
 
   async function sendCode() {
     const normalized = normalizeCameroonPhone(phoneInput);

@@ -1,12 +1,11 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppSession } from '../src/lib/AppSession';
-import { Message, PrimaryButton } from '../src/components/ui';
+import { Message, PrimaryButton, SecondaryButton } from '../src/components/ui';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { LockScreen } from '../src/screens/LockScreen';
 import { SecuritySettings } from '../src/screens/SecuritySettings';
@@ -16,13 +15,14 @@ const helloImage = require('../assets/images/hello.webp');
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
-  const { linkError } = useLocalSearchParams<{ linkError?: string }>();
   const session = useAppSession();
   const { userId, locked, covered, account, startRequest, startUnlock, signOut } = session;
-  // Belongs to one account: a sign-in, a sign-out or another account closes the directory.
-  const [directoryFor, setDirectoryFor] = useState<number | null>(null);
-  const showDirectory = directoryFor === account;
-  const openDirectory = () => setDirectoryFor(account);
+  // Belongs to one account: a sign-in, a sign-out or another account closes the directory. So does a failed e-mail
+  // link, so that its message is seen.
+  const directoryKey = `${account}:${session.linkFailures}`;
+  const [directoryFor, setDirectoryFor] = useState<string | null>(null);
+  const showDirectory = directoryFor === directoryKey;
+  const openDirectory = () => setDirectoryFor(directoryKey);
   const closeDirectory = useCallback(() => setDirectoryFor(null), []);
 
   if (userId && locked === null && session.lockUnreadable) {
@@ -31,6 +31,8 @@ export default function HomeScreen() {
         <View className="gap-4 px-6 pt-16">
           <Message tone="error">{t('mobile.auth.lock.unreadable')}</Message>
           <PrimaryButton label={t('mobile.auth.lock.retry')} onPress={session.retryLock} />
+          {/* A damaged setting never becomes readable again: signing in again clears it. */}
+          <SecondaryButton label={t('mobile.auth.settings.signOut')} onPress={signOut} />
         </View>
       </SafeAreaView>
     );
@@ -47,7 +49,11 @@ export default function HomeScreen() {
       <View className="flex-1">
         {/* Stays mounted (hidden from sight, touch and screen readers): an SMS code can still be entered later. */}
         <View className="flex-1" style={showDirectory ? { display: 'none' } : undefined}>
-          <SignInScreen linkError={linkError === '1'} onOpenDirectory={openDirectory} />
+          <SignInScreen
+            linkFailed={session.linkFailed}
+            onAction={session.clearLinkFailure}
+            onOpenDirectory={openDirectory}
+          />
         </View>
         {showDirectory ? (
           <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
@@ -55,7 +61,7 @@ export default function HomeScreen() {
       </View>
     );
   }
-  if (locked) return <LockScreen startUnlock={startUnlock} onTooManyAttempts={signOut} />;
+  if (locked) return <LockScreen startUnlock={startUnlock} startSignOut={session.startSignOut} />;
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   const content = showDirectory ? (
     <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
@@ -77,7 +83,11 @@ export default function HomeScreen() {
           </Text>
           <Text className="text-lg leading-7 text-ink-600">{t('mobile.patient.body')}</Text>
           <PrimaryButton label={t('directory.title')} onPress={openDirectory} />
-          <SecuritySettings onSignOut={signOut} onLockChanged={session.applyLockSetting} />
+          <SecuritySettings
+            onSignOut={signOut}
+            onLockChanged={session.applyLockSetting}
+            startAccountCheck={session.startAccountCheck}
+          />
           <Pressable
             accessibilityRole="button"
             onPress={() => void i18n.changeLanguage(nextLanguage)}

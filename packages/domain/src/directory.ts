@@ -193,10 +193,13 @@ export function referenceTime(directory: StoredDirectory, nowMs: number): number
   return Date.parse(directory.serverTime) + Math.max(0, nowMs - directory.receivedAt);
 }
 
-/** Old list, or a clock that was moved back since the last answer, so that its age is not known. */
+/**
+ * Old list, or a list whose age is not known: the clock was moved back since the last answer, or the server dated
+ * the list in the future by mistake.
+ */
 export function isStale(directory: StoredDirectory, nowMs: number): boolean {
   const age = ageInDays(directory.confirmedAt, referenceTime(directory, nowMs));
-  return nowMs < directory.receivedAt - 60_000 || !(age < STALE_AFTER_DAYS);
+  return nowMs < directory.receivedAt - 60_000 || !(age > -1 && age < STALE_AFTER_DAYS);
 }
 
 /** Too old to show any place. */

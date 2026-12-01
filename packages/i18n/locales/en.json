@@ -97,7 +97,8 @@
         "biometrics": "Also allow fingerprint or face",
         "enable": "Turn on app lock",
         "disable": "Turn off app lock",
-        "signOut": "Sign out"
+        "signOut": "Sign out",
+        "notChanged": "The app lock could not be changed. Try again."
       }
     }
   },

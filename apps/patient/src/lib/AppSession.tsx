@@ -32,8 +32,18 @@ interface AppSession {
   /** Call when an unlock attempt or a location request STARTS. The answer says whether it is still allowed now. */
   startUnlock: () => () => boolean;
   startRequest: () => () => boolean;
+  /** The answer says whether the same account is still signed in. */
+  startAccountCheck: () => () => boolean;
+  /** For a forced sign-out after a slow check: it does nothing if the account has changed meanwhile. */
+  startSignOut: () => () => void;
   applyLockSetting: (enabled: boolean) => void;
   signOut: () => void;
+  /** An e-mail sign-in link did not work. Cleared when the person acts or signs in. */
+  linkFailed: boolean;
+  /** Number of failed links: each one closes the directory, so that the message is seen. */
+  linkFailures: number;
+  reportLinkFailure: () => void;
+  clearLinkFailure: () => void;
 }
 
 const Context = createContext<AppSession | null>(null);
@@ -54,10 +64,14 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const [state] = useState(createLockState);
   const [shown, setShown] = useState(state.snapshot);
   const update = useCallback(() => setShown(state.snapshot()), [state]);
-  const [lockUnreadable, setLockUnreadable] = useState(false);
+  // The account whose lock setting could not be read.
+  const [unreadableFor, setUnreadableFor] = useState<number | null>(null);
+  const [link, setLink] = useState({ failed: false, failures: 0 });
   const [lockReads, setLockReads] = useState(0);
   const [covered, setCovered] = useState(false);
   const authEventSeen = useRef(false);
+  /** This app asked for the sign-out. A sign-out by the server keeps the lock (open owner decision). */
+  const signingOut = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
   // Cached "lock on" so the re-lock decision is synchronous when the app comes back (no flash of data).
   const lockEnabled = useRef(false);
@@ -65,23 +79,10 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const changeUser = useCallback(
     (id: string | null) => {
       if (state.changeUser(id)) update();
+      if (id) setLink((l) => (l.failed ? { ...l, failed: false } : l));
     },
     [state, update],
   );
-
-  useEffect(() => {
-    void readStoredUserId().then((id) => {
-      if (!authEventSeen.current) changeUser(id);
-    });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
-      if (event === 'SIGNED_OUT') changeUser(null);
-      else if (session) changeUser(session.user.id);
-      // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
-      if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
-    });
-    return () => data.subscription.unsubscribe();
-  }, [changeUser]);
 
   const applyLockSetting = useCallback((enabled: boolean) => {
     lockEnabled.current = enabled;
@@ -100,6 +101,38 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // After a sign-out that this app asked for. The lock stays unless the stored session is really gone and nobody
+  // else has signed in. A new sign-in waits for this before it reads the lock setting.
+  const removeLock = useCallback(() => {
+    const signedOut = () => state.snapshot().userId === null;
+    disableLock(async () => (await isStoredSessionGone()) && signedOut()).then(
+      (removed) => {
+        if (removed && signedOut()) applyLockSetting(false);
+      },
+      () => undefined,
+    );
+  }, [state, applyLockSetting]);
+
+  useEffect(() => {
+    void readStoredUserId().then((id) => {
+      if (!authEventSeen.current) changeUser(id);
+    });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
+      if (event === 'SIGNED_OUT') {
+        changeUser(null);
+        // Sent as soon as the session is removed from the phone, before the server answers.
+        if (signingOut.current) {
+          signingOut.current = false;
+          removeLock();
+        }
+      } else if (session) changeUser(session.user.id);
+      // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
+      if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [changeUser, removeLock]);
+
   // Cold start, sign-in or another account: lock if the app lock is on. shown.account changes each time, even when
   // the same person signs in again.
   const { userId, account } = shown;
@@ -110,14 +143,14 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       (enabled) => {
         // An answer that arrives after a sign-out or an account change is ignored.
         if (!current || !state.isAccount(account)) return;
-        setLockUnreadable(false);
+        setUnreadableFor(null);
         applyLockSetting(enabled);
         state.decide(shouldLock(enabled, null, Date.now()));
         update();
       },
       () => {
         // Never "unlocked": the app stays locked and offers to try again.
-        if (current) setLockUnreadable(true);
+        if (current && state.isAccount(account)) setUnreadableFor(account);
       },
     );
     return () => {
@@ -144,19 +177,40 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [state, update]);
 
-  // Sign out FIRST, then remove the lock, and only when the stored session is really gone and nobody else has signed
-  // in meanwhile. If that cannot be checked, the lock stays.
+  // The lock is removed afterwards (removeLock). If the session cannot be removed, there is no SIGNED_OUT event and
+  // the lock stays.
   const signOut = useCallback(() => {
-    void (async () => {
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-      if (state.snapshot().userId !== null || !(await isStoredSessionGone())) return;
-      if (state.snapshot().userId !== null) return;
-      await disableLock();
-      if (state.snapshot().userId === null) applyLockSetting(false);
-    })().catch(() => undefined);
-  }, [state, applyLockSetting]);
+    signingOut.current = true;
+    void supabase.auth
+      .signOut({ scope: 'local' })
+      .catch(() => undefined)
+      .finally(() => {
+        signingOut.current = false;
+      });
+  }, []);
 
-  const retryLock = useCallback(() => setLockReads((n) => n + 1), []);
+  const retryLock = useCallback(() => {
+    setUnreadableFor(null); // shows the spinner until the new answer
+    setLockReads((n) => n + 1);
+  }, []);
+  const startAccountCheck = useCallback(() => {
+    const started = state.snapshot().account;
+    return () => state.isAccount(started);
+  }, [state]);
+  const startSignOut = useCallback(() => {
+    const sameAccount = startAccountCheck();
+    return () => {
+      if (sameAccount()) signOut();
+    };
+  }, [startAccountCheck, signOut]);
+  const reportLinkFailure = useCallback(() => {
+    if (state.snapshot().userId) return; // already signed in: nothing to explain
+    setLink((l) => ({ failed: true, failures: l.failures + 1 }));
+  }, [state]);
+  const clearLinkFailure = useCallback(
+    () => setLink((l) => (l.failed ? { ...l, failed: false } : l)),
+    [],
+  );
   const startUnlock = useCallback(() => {
     const attempt = state.startUnlock();
     return () => {
@@ -173,23 +227,34 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppSession>(
     () => ({
       ...shown,
-      lockUnreadable,
+      lockUnreadable: unreadableFor === shown.account,
       covered,
       retryLock,
       startUnlock,
       startRequest,
+      startAccountCheck,
+      startSignOut,
       applyLockSetting,
       signOut,
+      linkFailed: link.failed,
+      linkFailures: link.failures,
+      reportLinkFailure,
+      clearLinkFailure,
     }),
     [
       shown,
-      lockUnreadable,
+      unreadableFor,
+      link,
       covered,
       retryLock,
       startUnlock,
       startRequest,
+      startAccountCheck,
+      startSignOut,
       applyLockSetting,
       signOut,
+      reportLinkFailure,
+      clearLinkFailure,
     ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;

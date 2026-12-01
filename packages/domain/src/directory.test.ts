@@ -198,6 +198,11 @@ describe('age limits', () => {
     expect(isStale(copy(STALE_AFTER_DAYS, 0), NOW)).toBe(true);
   });
 
+  it('warns when the server dated the list in the future by mistake', () => {
+    expect(isStale(copy(-30, 0), NOW)).toBe(true);
+    expect(isStale(copy(-30, -2500), later(copy(-30, -2500), 0))).toBe(true);
+  });
+
   it('warns when the clock was moved back, and never makes the list look newer', () => {
     const directory = copy(0, 0, 1, PLACE_MAX_AGE_DAYS);
     expect(isStale(directory, later(directory, -30))).toBe(true);
