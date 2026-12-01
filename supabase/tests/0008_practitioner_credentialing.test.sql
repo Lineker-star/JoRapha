@@ -6,6 +6,13 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(161);
 
+-- Roles need an approved profession (0021; the real list is empty). This one exists only inside this test.
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
+values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
+select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
+alter table provider.practitioner alter column verified_profession_code set default 'tap_any';
+
 -- ── Fixtures (as postgres, no JWT) ──────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '', true);
 
@@ -171,7 +178,7 @@ select throws_ok($$select api.start_credential_review((select id from tap_ids wh
 select throws_ok($$select api.decide_credential_review((select id from tap_ids where name = 'practitioner'),
   'approve', 'any', 'ONMC register', current_date + 365, null)$$,
   '42501', null, 'a facility admin cannot verify credentials (decide)');
-select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), 'any', 'doctor')$$,
+select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), 'any', 'doctor', 'tap_any')$$,
   '42501', null, 'a facility admin cannot activate a practitioner');
 select throws_ok($$select api.suspend_practitioner((select id from tap_ids where name = 'practitioner'), 'any reason')$$,
   '42501', null, 'a facility admin cannot suspend a practitioner');
@@ -348,11 +355,11 @@ reset role;
 -- ── Activation ──────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select seen from tap_versions), 'doctor')$$,
+select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select seen from tap_versions), 'doctor', 'tap_any')$$,
   '22023', 'STALE_FILE', 'activating from an outdated page is refused');
-select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'surgeon general')$$,
+select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'surgeon general', 'tap_any')$$,
   '22023', null, 'an unknown role is refused');
-select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'doctor')$$,
+select throws_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'doctor', 'tap_any')$$,
   '22023', 'FACILITY_NOT_CONFIRMED', 'no activation before the facility confirms');
 select is((select status from provider.practitioner where id = (select id from tap_ids where name = 'practitioner')), 'verified',
   'a refused activation changes nothing');
@@ -414,7 +421,7 @@ select throws_ok($$select api.respond_affiliation((select id from tap_ids where 
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select lives_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'doctor')$$,
+select lives_ok($$select api.activate_practitioner((select id from tap_ids where name = 'practitioner'), (select file_version from api.get_applicant_identity((select id from tap_ids where name = 'practitioner'))), 'doctor', 'tap_any')$$,
   'the reviewer activates the verified practitioner');
 reset role;
 select is((select status from provider.practitioner where id = (select id from tap_ids where name = 'practitioner')),

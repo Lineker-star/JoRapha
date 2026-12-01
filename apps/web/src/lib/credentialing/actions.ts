@@ -20,6 +20,7 @@ import {
   idsOf,
   fileVersionSchema,
   parseApplication,
+  parseProfessionRole,
   parseRenewal,
   SEALED_PATH_PREFIX,
   STAFF_ROLES,
@@ -234,19 +235,18 @@ export async function activatePractitioner(
   _prev: ActionState,
   form: FormData,
 ): Promise<ActionState> {
-  const parsed = z
-    .object({ practitionerId: id, role: z.enum(STAFF_ROLES), fileVersion: fileVersionSchema })
-    .safeParse({
-      practitionerId: form.get('practitionerId'),
-      role: form.get('role'),
-      fileVersion: form.get('fileVersion'),
-    });
-  if (!parsed.success) return { error: 'tryAgain' };
+  const parsed = z.object({ practitionerId: id, fileVersion: fileVersionSchema }).safeParse({
+    practitionerId: form.get('practitionerId'),
+    fileVersion: form.get('fileVersion'),
+  });
+  const chosen = parseProfessionRole(form.get('professionRole'));
+  if (!parsed.success || !chosen) return { error: 'tryAgain' };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.schema('api').rpc('activate_practitioner', {
     p_practitioner_id: parsed.data.practitionerId,
     p_file_version: parsed.data.fileVersion,
-    p_role_code: parsed.data.role,
+    p_role_code: chosen.role,
+    p_profession_code: chosen.profession,
   });
   if (error) return { error: errorKey(error) };
   refreshQueue(form);
@@ -356,6 +356,21 @@ export async function suspendPractitioner(
   });
   if (error) return { error: errorKey(error) };
   refreshQueue(form);
+  return { done: true };
+}
+
+/** Restarts someone's count of 60 upload names. Audited; nothing is deleted. */
+export async function resetUploadLimit(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const practitionerId = id.safeParse(form.get('practitionerId'));
+  const reason = z.string().trim().min(3).max(500).safeParse(form.get('reason'));
+  if (!practitionerId.success) return { error: 'tryAgain' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('reset_evidence_uploads', {
+    p_practitioner_id: practitionerId.data,
+    p_reason: reason.data,
+  });
+  if (error) return { error: errorKey(error) };
   return { done: true };
 }
 

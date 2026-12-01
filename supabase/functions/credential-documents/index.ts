@@ -6,8 +6,10 @@
 // 1. The caller's JWT is verified, and the database authorizes AS THE CALLER (role, MFA, ownership) before the
 //    service_role client touches anything. The service_role key exists only in this function's secrets.
 // 2. The client never chooses the bucket, the link's lifetime or, when opening, the path.
-// 3. No malware scanner is chosen yet, so sealing is refused (SCANNER_NOT_CONFIGURED) everywhere except on a local
-//    stack that sets ALLOW_UNSCANNED_DOCUMENTS=true for synthetic files. This fails closed on hosted projects.
+// 3. Every file is scanned by the self-hosted scanner (infra/scanner; secrets SCANNER_URL and SCANNER_TOKEN) before
+//    it is sealed. Without it, sealing is refused (SCANNER_NOT_CONFIGURED), except on a local stack that sets
+//    ALLOW_UNSCANNED_DOCUMENTS=true for synthetic files. Any unclear answer is refused too. The database gate
+//    (provider.evidence_upload_gate) must also be open.
 // 4. Answers: 200 { ok: true } or { signedPath } · 4xx/503 { error: CODE }.
 //
 // Never logs paths, names or file content; only reason codes.
@@ -16,6 +18,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 
 import { detectType, isEvidencePath, isNotFound, maySkipScan } from './checks.ts';
+import { scanBytes, scannerConfig } from './scan.ts';
 
 const UPLOADS = 'credential-documents';
 const SEALED = 'credential-evidence';
@@ -85,7 +88,8 @@ Deno.serve(async (req) => {
       const allowed = await caller.schema('api').rpc('authorize_evidence_seal', { p_path: path });
       if (allowed.error) return databaseError(allowed.error);
 
-      if (!maySkipScan(url, Deno.env.get('ALLOW_UNSCANNED_DOCUMENTS'))) {
+      const scanner = scannerConfig(Deno.env.get('SCANNER_URL'), Deno.env.get('SCANNER_TOKEN'));
+      if (!scanner && !maySkipScan(url, Deno.env.get('ALLOW_UNSCANNED_DOCUMENTS'))) {
         return refuse(503, 'SCANNER_NOT_CONFIGURED');
       }
 
@@ -110,6 +114,19 @@ Deno.serve(async (req) => {
         await service.storage.from(UPLOADS).remove([path]);
         return refuse(422, 'INVALID_DOCUMENT');
       }
+      const hash = await sha256(bytes);
+      if (scanner) {
+        const result = await scanBytes(bytes, hash, scanner);
+        if (result === 'failed') return refuse(503, 'SCAN_UNAVAILABLE');
+        if (result === 'infected') {
+          // Not recorded. A copy sealed earlier is kept as evidence and needs a manual check: newer virus
+          // definitions may have found something in a document that was already reviewed.
+          await service.storage.from(UPLOADS).remove([path]);
+          if (existing.data)
+            console.error('credential-documents: a sealed copy needs a manual check');
+          return refuse(422, 'INFECTED_DOCUMENT');
+        }
+      }
       if (!existing.data) {
         // The same bytes are checked, hashed and stored: nothing is read again from the applicant's bucket.
         // upsert false: if another request sealed this path first, this one fails and a retry records that copy.
@@ -120,10 +137,10 @@ Deno.serve(async (req) => {
       const recorded = await service.schema('api').rpc('record_sealed_evidence', {
         p_user_account_id: userId,
         p_path: path,
-        p_sha256: await sha256(bytes),
+        p_sha256: hash,
         p_size_bytes: bytes.length,
         p_mime_type: mime,
-        p_scan_status: 'skipped_local',
+        p_scan_status: scanner ? 'clean' : 'skipped_local',
       });
       if (recorded.error) return databaseError(recorded.error);
       // Best effort: a leftover upload is never used again.

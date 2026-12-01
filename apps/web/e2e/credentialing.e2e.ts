@@ -163,7 +163,10 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await facility.getByRole('button', { name: c.affiliation!.submit! }).click();
   await expect(facility.getByLabel(c.affiliation!.answer!)).toHaveCount(0);
   await reviewer.reload();
-  await reviewer.getByLabel(c.fields!.role!).selectOption('doctor');
+  // Only pairs approved for a profession are offered (synthetic ones here): no nurse as a doctor.
+  const pairs = reviewer.getByLabel(c.review!.professionRole!);
+  await expect(pairs.locator('option[value="test_nurse:doctor"]')).toHaveCount(0);
+  await pairs.selectOption('test_doctor:doctor');
 
   await reviewer.getByRole('button', { name: c.review!.activate! }).click();
   await expect(reviewer.getByText(c.status!.active!, { exact: true })).toBeVisible();

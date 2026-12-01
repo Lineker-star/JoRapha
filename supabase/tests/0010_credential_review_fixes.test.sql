@@ -6,6 +6,13 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(122);
 
+-- Roles need an approved profession (0021; the real list is empty). This one exists only inside this test.
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
+values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
+select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
+alter table provider.practitioner alter column verified_profession_code set default 'tap_any';
+
 -- Users: 1 active doctor · 2 reviewer · 3 facility admin · 4 patient · 5 applicant (same registration as 1)
 --        6 second facility admin · 7 verified practitioner waiting for activation · 8 the real holder of 5's number.
 --        9 doctor whose access lapsed by date · a (10) impostor who never replies.
@@ -280,7 +287,7 @@ reset role;
 update identity.user_account set status = 'suspended' where id = '00000000-0000-4000-8000-b00000000007';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-b20000000007', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000007')), 'doctor')$$,
+select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-b20000000007', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000007')), 'doctor', 'tap_any')$$,
   '22023', 'ACCOUNT_NOT_ACTIVE', 'a suspended account cannot be activated');
 select is(api.review_can_practise('00000000-0000-4000-8000-b20000000001'), true, 'a reviewer reads live eligibility');
 reset role;
@@ -295,7 +302,7 @@ select lives_ok($$select api.withdraw_affiliation('00000000-0000-4000-8000-b5000
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-b20000000007', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000007')), 'doctor')$$,
+select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-b20000000007', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000007')), 'doctor', 'tap_any')$$,
   '22023', 'FACILITY_NOT_CONFIRMED', 'activation is refused after a withdrawal');
 reset role;
 

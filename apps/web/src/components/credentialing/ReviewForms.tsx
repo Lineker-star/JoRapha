@@ -10,12 +10,13 @@ import {
   decideReview,
   endStaffRole,
   inviteStaff,
+  resetUploadLimit,
   respondAffiliation,
   startReview,
   suspendPractitioner,
   withdrawAffiliation,
 } from '@/lib/credentialing/actions';
-import { type PractitionerStatus, STAFF_ROLES } from '@/lib/credentialing/rules';
+import { type ApprovedRole, type PractitionerStatus, STAFF_ROLES } from '@/lib/credentialing/rules';
 
 import { ActionForm, SelectField, TextAreaField } from './parts';
 
@@ -182,7 +183,10 @@ export function ReviewActions({
   canActivate,
   canApprove,
   matches,
+  approvedRoles,
 }: {
+  /** Approved by the clinical lead. Empty = nobody can be activated. */
+  approvedRoles: readonly ApprovedRole[];
   /** False when another file with the same registration number blocks approval. */
   canApprove: boolean;
   matches: readonly string[];
@@ -211,12 +215,32 @@ export function ReviewActions({
   if (status === 'verified' && !canActivate) {
     return <p className="text-ink-600">{t('review.cannotActivate')}</p>;
   }
+  if (status === 'verified' && approvedRoles.length === 0) {
+    return <p className="text-ink-600">{t('review.noApprovedRoles')}</p>;
+  }
   if (status === 'verified') {
     return (
       <ActionForm key={status} action={activatePractitioner} submitLabel={t('review.activate')}>
         {hidden}
         <p className="text-ink-600">{t('review.activateHint')}</p>
-        <RoleSelect />
+        <SelectField
+          label={t('review.professionRole')}
+          name="professionRole"
+          defaultValue=""
+          required
+        >
+          <option value="" disabled>
+            {t('fields.choose')}
+          </option>
+          {approvedRoles.map((a) => (
+            <option key={`${a.profession}:${a.role}`} value={`${a.profession}:${a.role}`}>
+              {t('review.professionRoleOption', {
+                profession: a.label,
+                role: t(`roles.${a.role}`),
+              })}
+            </option>
+          ))}
+        </SelectField>
       </ActionForm>
     );
   }
@@ -259,6 +283,17 @@ export function SuspendForm({ practitionerId, name }: { practitionerId: string; 
         <input type="checkbox" name="confirm" value="yes" required className="h-5 w-5 shrink-0" />
         <span>{t('suspend.confirm', { name })}</span>
       </label>
+    </ActionForm>
+  );
+}
+
+export function ResetUploadsForm({ practitionerId }: { practitionerId: string }) {
+  const t = useTranslations('credentialing');
+  return (
+    <ActionForm action={resetUploadLimit} submitLabel={t('uploadReset.submit')} tone="secondary">
+      <input type="hidden" name="practitionerId" value={practitionerId} />
+      <p className="text-ink-600">{t('uploadReset.hint')}</p>
+      <Field label={t('uploadReset.reason')} name="reason" minLength={3} maxLength={500} required />
     </ActionForm>
   );
 }

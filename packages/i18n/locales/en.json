@@ -316,7 +316,7 @@
     "document": {
       "hint": "PDF, JPEG or PNG, up to 10 MB.",
       "uploading": "Uploading and checking the document…",
-      "uploaded": "File received and its type checked. The document has not been reviewed yet.",
+      "uploaded": "File received and checked. The document has not been reviewed yet.",
       "required": "Wait until every document is confirmed as uploaded before continuing.",
       "none": "No document attached.",
       "getLink": "Get the document link",
@@ -369,7 +369,7 @@
       "reason": "Reason or information needed (visible to the applicant)",
       "record": "Record the decision",
       "activate": "Activate the clinician",
-      "activateHint": "Activation grants clinician access at the requested facility.",
+      "activateHint": "Choose the profession you verified with the official source. Only roles approved for it are offered. Activation grants clinician access at the requested facility.",
       "nothingToDo": "No action is available in this state.",
       "history": "History",
       "reviewer": "Reviewer: {id}",
@@ -395,7 +395,10 @@
       "waitingHint": "Waiting for the applicant to reply. Until then, you can only reject the application, for example if they never reply.",
       "duplicateNotice": "Same registration number as {name} (recorded status: {status}).",
       "matchHistory": "Explanations for matching numbers (reviewers only)",
-      "matchedFile": "Open matching file {number}"
+      "matchedFile": "Open matching file {number}",
+      "professionRole": "Verified profession and role",
+      "professionRoleOption": "{profession}: {role}",
+      "noApprovedRoles": "Activation is not possible: the clinical lead has not yet approved which roles each profession may hold."
     },
     "staff": {
       "title": "Facility staff",
@@ -463,7 +466,10 @@
       "registrationMismatch": "A renewal must keep the same council and number. Contact the verification team if they have changed.",
       "uploadLimit": "You have reached the maximum number of documents. Contact the verification team.",
       "accountNotActive": "This person’s account is not active. Nothing was saved.",
-      "matchReasonRequired": "Explain the matching number in at least 10 characters. Nothing was saved."
+      "matchReasonRequired": "Explain the matching number in at least 10 characters. Nothing was saved.",
+      "roleNotApproved": "This role is not approved for this person’s verified profession. Nothing was saved.",
+      "infectedDocument": "The malware scan found a problem with this file, so it was not accepted. Scan your device, then upload a different file.",
+      "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -522,6 +528,12 @@
       "hint": "Clinical permissions stop immediately at every facility. The app cannot restore them yet.",
       "confirm": "I confirm the suspension of {name}.",
       "submit": "Suspend"
+    },
+    "uploadReset": {
+      "title": "Reset the file limit",
+      "hint": "This person can upload up to 60 more files when uploads are allowed. No files are deleted, and the reset is recorded.",
+      "reason": "Reason for the reset",
+      "submit": "Reset"
     }
   }
 }

@@ -1,0 +1,61 @@
+# Self-hosted malware scanner (owner decision, 2026-12-01). Only Caddy is reachable from outside.
+# Images must be pinned by digest in .env (see .env.example): nothing here picks a version by itself.
+name: jorapha-scanner
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: '5m', max-file: '3' }
+
+services:
+  clamav:
+    <<: *hardening
+    image: ${CLAMAV_IMAGE:?pin an official clamav image by digest}
+    environment:
+      CLAMD_CONF_StreamMaxLength: 11M
+      CLAMD_CONF_MaxFileSize: 11M
+      # Without this, a file that goes over a limit would be reported as clean.
+      CLAMD_CONF_AlertExceedsMax: 'yes'
+    volumes: ['definitions:/var/lib/clamav']
+    # "updates" lets freshclam download definitions. clamd's port is not published.
+    networks: [scan, updates]
+
+  scanner:
+    <<: *hardening
+    image: ${NODE_IMAGE:?pin a Node 24 image by digest}
+    command: ['node', '/app/server.ts']
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      SCANNER_TOKEN: ${SCANNER_TOKEN:?generate with openssl rand -hex 32}
+      CLAMD_HOST: clamav
+    volumes:
+      - ./server.ts:/app/server.ts:ro
+      - ./protocol.ts:/app/protocol.ts:ro
+    networks: [scan, edge]
+    depends_on: [clamav]
+
+  caddy:
+    <<: *hardening
+    image: ${CADDY_IMAGE:?pin an official caddy image by digest}
+    environment:
+      SCANNER_HOST: ${SCANNER_HOST:?public host name of this server}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks: [edge, public]
+    depends_on: [scanner]
+
+networks:
+  scan: { internal: true }
+  edge: { internal: true }
+  updates: {}
+  public: {}
+
+volumes:
+  definitions: {}
+  certificates: {}

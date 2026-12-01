@@ -95,6 +95,17 @@ begin
 end
 $$;
 
+-- Step 2.3: SYNTHETIC professions and roles so the local stack can activate someone. NOT clinically approved: the
+-- real list is empty until the clinical lead approves it (migration 0021, docs/governance/decisions-needed.md).
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on) values
+  ('test_doctor', 'Médecin de test (fictif)', 'Test doctor (synthetic)', 'SYNTHETIC, not approved', current_date),
+  ('test_nurse', 'Infirmier de test (fictif)', 'Test nurse (synthetic)', 'SYNTHETIC, not approved', current_date)
+on conflict (code) do nothing;
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on) values
+  ('test_doctor', 'doctor', 'SYNTHETIC, not approved', current_date),
+  ('test_nurse', 'nurse', 'SYNTHETIC, not approved', current_date)
+on conflict (profession_code, role_code) do nothing;
+
 -- Step 2.3: opens credential uploads on the LOCAL stack only (synthetic files, no malware scan). Closed by default
 -- everywhere else (migration 0020); this seed is never pushed to a hosted project.
 insert into provider.evidence_upload_gate (uploads_enabled) values (true)
