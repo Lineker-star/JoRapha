@@ -22,6 +22,7 @@ import {
   parseApplication,
   parseProfessionRole,
   parseRenewal,
+  professionSchema,
   SEALED_PATH_PREFIX,
   STAFF_ROLES,
   uploadRequestSchema,
@@ -231,6 +232,35 @@ export async function submitRenewal(_prev: ActionState, form: FormData): Promise
   return { done: true };
 }
 
+/** Same evidence rules as an approval: documents opened and confirmed, and an official source. */
+export async function verifyProfession(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z
+    .object({
+      practitionerId: id,
+      fileVersion: fileVersionSchema,
+      profession: professionSchema,
+      source: z.string().trim().min(3).max(300),
+    })
+    .safeParse({
+      practitionerId: form.get('practitionerId'),
+      fileVersion: form.get('fileVersion'),
+      profession: form.get('profession'),
+      source: form.get('professionSource'),
+    });
+  if (!parsed.success) return { error: 'invalidDecision' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('verify_profession', {
+    p_practitioner_id: parsed.data.practitionerId,
+    p_file_version: parsed.data.fileVersion,
+    p_profession_code: parsed.data.profession,
+    p_official_source: parsed.data.source,
+    p_confirmed: idsOf(form, 'confirmed'),
+  });
+  if (error) return { error: errorKey(error) };
+  refreshQueue(form);
+  return { done: true };
+}
+
 export async function activatePractitioner(
   _prev: ActionState,
   form: FormData,
@@ -240,7 +270,7 @@ export async function activatePractitioner(
     fileVersion: form.get('fileVersion'),
   });
   const chosen = parseProfessionRole(form.get('professionRole'));
-  if (!parsed.success || !chosen) return { error: 'tryAgain' };
+  if (!parsed.success || !chosen || form.get('confirm') !== 'yes') return { error: 'tryAgain' };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.schema('api').rpc('activate_practitioner', {
     p_practitioner_id: parsed.data.practitionerId,

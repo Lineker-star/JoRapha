@@ -68,6 +68,8 @@ describe('clamd protocol (scanner service)', () => {
       'INSTREAM size limit exceeded. ERROR',
       'stream: OK FOUND maybe',
       'stream: Can not read ERROR',
+      'stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND',
+      'stream: Heuristics.Encrypted.PDF FOUND',
       'other: OK',
     ]) {
       expect(parseScanReply(reply), reply).toBeNull();

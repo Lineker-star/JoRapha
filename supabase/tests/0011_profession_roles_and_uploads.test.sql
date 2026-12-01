@@ -4,10 +4,10 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(63);
 
 -- Users: 1 verified nurse (the applicant) · 2 reviewer · 3 facility admin · 4 patient · 5 second reviewer who is also
--- an active practitioner. Professions are synthetic and exist only inside this test.
+-- a verified practitioner. Professions are synthetic and exist only inside this test.
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-e10000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.role.1@jorapha.test'),
@@ -26,10 +26,13 @@ insert into identity.person (id, user_account_id, family_name, given_names, sex)
   ('00000000-0000-4000-8000-e40000000005', '00000000-0000-4000-8000-e10000000005', 'Reviewer', 'Role', 'male');
 insert into provider.practitioner (id, person_id, display_name, status, requested_organization_id) values
   ('00000000-0000-4000-8000-e30000000001', '00000000-0000-4000-8000-e40000000001', 'Nurse Role', 'verified', '00000000-0000-4000-8000-e2000000000e'),
-  ('00000000-0000-4000-8000-e30000000005', '00000000-0000-4000-8000-e40000000005', 'Reviewer Role', 'active', '00000000-0000-4000-8000-e2000000000e');
-insert into provider.credential (practitioner_id, kind, issuer, number, verification_status, verified_at, expires_on) values
-  ('00000000-0000-4000-8000-e30000000001', 'registration', 'TAP council', 'ROLE-1', 'verified', now(), current_date + 100),
-  ('00000000-0000-4000-8000-e30000000005', 'registration', 'TAP council', 'ROLE-5', 'verified', now(), current_date + 100);
+  ('00000000-0000-4000-8000-e30000000005', '00000000-0000-4000-8000-e40000000005', 'Reviewer Role', 'verified', '00000000-0000-4000-8000-e2000000000e');
+insert into provider.evidence_file (user_account_id, path, sha256, size_bytes, mime_type, scan_status, created_by) values
+  ('00000000-0000-4000-8000-e10000000001', '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf', repeat('a', 64), 100, 'application/pdf', 'clean', '00000000-0000-4000-8000-e10000000001');
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_at, expires_on, evidence_object_path, evidence_version) values
+  ('00000000-0000-4000-8000-e50000000001', '00000000-0000-4000-8000-e30000000001', 'registration', 'TAP council', 'ROLE-1', 'verified', now(), current_date + 100,
+   '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf', repeat('a', 64)),
+  ('00000000-0000-4000-8000-e50000000005', '00000000-0000-4000-8000-e30000000005', 'registration', 'TAP council', 'ROLE-5', 'verified', now(), current_date + 100, null, null);
 insert into provider.affiliation (practitioner_id, organization_id, initiated_by, status, decided_by, decided_at)
 values ('00000000-0000-4000-8000-e30000000001', '00000000-0000-4000-8000-e2000000000e', 'practitioner', 'accepted', '00000000-0000-4000-8000-e10000000003', now());
 
@@ -40,7 +43,20 @@ select ok(not has_any_column_privilege('service_role', 'provider.profession_role
   and not has_any_column_privilege('authenticated', 'provider.profession_role', 'insert, update')
   and not has_any_column_privilege('service_role', 'provider.profession', 'insert, update'),
   'no API role can change the list, not even service_role');
-select ok(not has_table_privilege('anon', 'provider.profession', 'select'), 'anon cannot read it');
+select ok(not has_any_column_privilege('service_role', 'provider.profession_verification', 'insert, update')
+  and not has_any_column_privilege('authenticated', 'provider.profession_verification', 'insert, update')
+  and not has_table_privilege('service_role', 'provider.evidence_quarantine', 'insert')
+  and not has_any_column_privilege('service_role', 'provider.evidence_upload_reset', 'select, insert, update'),
+  'nor record a verified profession, a quarantine or a reset directly');
+select ok(not has_any_column_privilege('anon', 'provider.profession', 'select')
+  and not has_any_column_privilege('anon', 'provider.profession_role', 'select')
+  and not has_table_privilege('anon', 'provider.profession_verification', 'select'), 'anon cannot read any of it');
+select ok(to_regprocedure('api.activate_practitioner(uuid,text,text)') is null,
+  'the earlier activation function is gone');
+select throws_ok($$insert into provider.credential (practitioner_id, kind, issuer, number, verification_status)
+  values ('00000000-0000-4000-8000-e30000000001', 'licence', 'TAP council', 'ROLE-' || chr(1040), 'submitted')$$, '23514', null,
+  'a lookalike letter from another alphabet is refused in a number');
+select is(private.normalize_registration(chr(65297) || chr(65298)), '12', 'full-width digits match ordinary ones');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000004","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select count(id)::int from provider.profession), 0, 'a patient reads no profession');
@@ -65,6 +81,63 @@ select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-e30
 reset role;
 insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on) values
   ('tap_nurse', 'nurse', 'TAP test only', current_date);
+
+-- ── The profession is verified from the documents ──────────────────────────────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', 'any', 'tap_nurse', 'TAP register', '{}')$$, '42501', null,
+  'verifying a profession needs MFA');
+select is((select count(id)::int from provider.profession), 0, 'and so does reading the professions');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', 'any', 'tap_nurse', 'TAP register', '{}')$$, '42501', null,
+  'a facility admin cannot verify a profession');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000005', 'any', 'tap_nurse', 'TAP register', '{}')$$, '42501', null,
+  'nor can a reviewer verify their own');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.activate_practitioner('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'nurse', 'tap_nurse')$$, '42501', 'ROLE_NOT_APPROVED',
+  'an approved profession that was not verified is not enough');
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', 'old', 'tap_nurse', 'TAP register', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$, '22023', 'STALE_FILE',
+  'the file must be the one the reviewer saw');
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', 'TAP register', '{}')$$, '22023',
+  'DOCUMENTS_NOT_CONFIRMED', 'every document must be confirmed');
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', 'TAP register', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$, '22023',
+  'DOCUMENT_NOT_OPENED', 'and opened by this reviewer');
+reset role;
+insert into provider.evidence_view (credential_id, evidence_version, reviewer_id) values
+  ('00000000-0000-4000-8000-e50000000001', repeat('a', 64), '00000000-0000-4000-8000-e10000000002');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', ' ', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$, '22023', null,
+  'an official source is required');
+select lives_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', 'TAP register', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$,
+  'a reviewer verifies the profession');
+select is((select reviewer_id from provider.profession_verification where practitioner_id = '00000000-0000-4000-8000-e30000000001'),
+  '00000000-0000-4000-8000-e10000000002'::uuid, 'reviewers see who did it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.profession_verification), 0, 'the person does not read the record');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.profession_verification), 0, 'nor does a facility admin');
+reset role;
+select throws_ok($$update provider.profession_verification set profession_code = 'tap_nurse', official_source = 'changed'$$,
+  '42501', null, 'the record is append-only');
+set local role service_role;
+select throws_ok($$insert into provider.profession_verification (practitioner_id, profession_code, official_source, credential_ids, reviewer_id, created_by)
+  values ('00000000-0000-4000-8000-e30000000001', 'tap_nurse', 'TAP forged', '{}', '00000000-0000-4000-8000-e10000000002', '00000000-0000-4000-8000-e10000000002')$$,
+  '42501', null, 'service code cannot write the record');
+select throws_ok($$update provider.practitioner set status = 'active' where id = '00000000-0000-4000-8000-e30000000005'$$,
+  '42501', 'ROLE_NOT_APPROVED', 'or activate someone without one');
+reset role;
 
 -- ── A nurse cannot become a doctor, whoever writes it ────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal1"}', true);
@@ -95,13 +168,28 @@ set local role authenticated;
 select throws_ok($$select api.invite_staff('00000000-0000-4000-8000-e30000000001', '00000000-0000-4000-8000-e2000000000e', 'doctor')$$,
   '42501', 'ROLE_NOT_APPROVED', 'a facility cannot invite a nurse as a doctor');
 reset role;
-select throws_ok($$insert into provider.practitioner_role (practitioner_id, organization_id, role_code)
-  values ('00000000-0000-4000-8000-e30000000001', '00000000-0000-4000-8000-e2000000000e', 'doctor')$$, '42501', 'ROLE_NOT_APPROVED', 'service code cannot add the role either');
+set local role service_role;
+select throws_ok($$insert into provider.practitioner_role (practitioner_id, organization_id, role_code, created_by)
+  values ('00000000-0000-4000-8000-e30000000001', '00000000-0000-4000-8000-e2000000000e', 'doctor', '00000000-0000-4000-8000-e10000000002')$$, '42501', 'ROLE_NOT_APPROVED', 'service code cannot add the role either');
 select throws_ok($$update provider.practitioner_role set role_code = 'doctor' where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
   '42501', 'ROLE_NOT_APPROVED', 'nor change one into it');
-select throws_ok($$insert into provider.practitioner_role (practitioner_id, organization_id, role_code)
-  values ('00000000-0000-4000-8000-e30000000005', '00000000-0000-4000-8000-e2000000000e', 'nurse')$$, '42501', 'ROLE_NOT_APPROVED',
+select throws_ok($$insert into provider.practitioner_role (practitioner_id, organization_id, role_code, created_by)
+  values ('00000000-0000-4000-8000-e30000000005', '00000000-0000-4000-8000-e2000000000e', 'nurse', '00000000-0000-4000-8000-e10000000002')$$, '42501', 'ROLE_NOT_APPROVED',
   'someone without a verified profession gets no role');
+reset role;
+
+-- After an approval is withdrawn, a role can be shortened but not moved or extended.
+insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
+  ('00000000-0000-4000-8000-e2000000000f', 'health_centre', 'TAP Other Centre', 'verified', '00000000-0000-4000-8000-e10000000002', now(), 'active');
+update provider.profession_role set status = 'withdrawn' where role_code = 'nurse' and profession_code = 'tap_nurse';
+set local role service_role;
+select throws_ok($$update provider.practitioner_role set organization_id = '00000000-0000-4000-8000-e2000000000f' where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
+  '42501', 'ROLE_NOT_APPROVED', 'a role whose approval was withdrawn cannot be moved');
+select lives_ok($$update provider.practitioner_role set valid_to = now() + interval '10 days' where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
+  'it can be shortened');
+select throws_ok($$update provider.practitioner_role set valid_to = null where practitioner_id = '00000000-0000-4000-8000-e30000000001'$$,
+  '42501', 'ROLE_NOT_APPROVED', 'but not extended again');
+reset role;
 
 -- Withdrawn between the invitation and the answer.
 insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on) values
@@ -117,9 +205,27 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e100000
 set local role authenticated;
 select throws_ok($$select api.respond_affiliation((select id from tap_ids where name = 'midwife'), true)$$,
   '42501', 'ROLE_NOT_APPROVED', 'an approval withdrawn after the invitation stops the acceptance');
-select throws_ok($$select verified_profession_code from provider.practitioner$$, '42501', null,
-  'the verified profession is not readable through the directory');
 reset role;
+
+-- ── A sealed document found infected later ──────────────────────────────────────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.quarantine_evidence('any', repeat('a', 64))$$, '42501', null,
+  'only the Edge Function quarantines a document');
+reset role;
+select set_config('request.jwt.claims', '', true);
+set local role service_role;
+select lives_ok($$select api.quarantine_evidence('00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf', repeat('a', 64))$$,
+  'the Edge Function quarantines a sealed document');
+select throws_ok($$select api.record_document_view('00000000-0000-4000-8000-e10000000002', '00000000-0000-4000-8000-e50000000001',
+  '00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf')$$, '22023', 'DOCUMENT_QUARANTINED',
+  'it can no longer be opened');
+reset role;
+select throws_ok($$select private.check_not_quarantined('00000000-0000-4000-8000-e30000000001')$$, '22023', 'DOCUMENT_QUARANTINED',
+  'nor used to verify a profession or activate someone');
+select is((select count(*)::int from notification.outbox where template_code = 'document_quarantined'
+  and recipient_user_id = '00000000-0000-4000-8000-e10000000002' and entity_id = '00000000-0000-4000-8000-e50000000001'), 1,
+  'and reviewers are told which credential it belongs to');
 
 -- ── Upload limit resets ──────────────────────────────────────────────────────────────────────────
 insert into provider.evidence_upload_gate (uploads_enabled) values (true)
@@ -153,6 +259,14 @@ select throws_ok($$select api.reset_evidence_uploads('00000000-0000-4000-8000-e3
 select lives_ok($$select api.reset_evidence_uploads('00000000-0000-4000-8000-e30000000001', 'several failed scans')$$, 'a reviewer resets the limit');
 select is((select count(*)::int from provider.evidence_upload_reset where user_account_id = '00000000-0000-4000-8000-e10000000001'), 1,
   'reviewers read the resets');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.evidence_upload_reset), 0, 'a facility admin does not');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.evidence_upload_reset), 0, 'nor a reviewer without MFA');
 reset role;
 select is((select count(*)::int from audit.audit_event where reason = 'upload_limit_reset'
   and entity_id = '00000000-0000-4000-8000-e30000000001' and actor_user_id = '00000000-0000-4000-8000-e10000000002'), 1, 'and each one is audited, without the free text');

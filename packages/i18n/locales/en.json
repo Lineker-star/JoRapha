@@ -369,7 +369,7 @@
       "reason": "Reason or information needed (visible to the applicant)",
       "record": "Record the decision",
       "activate": "Activate the clinician",
-      "activateHint": "Choose the profession you verified with the official source. Only roles approved for it are offered. Activation grants clinician access at the requested facility.",
+      "activateHint": "Only roles approved for the verified profession are offered. Activation grants clinician access at the requested facility.",
       "nothingToDo": "No action is available in this state.",
       "history": "History",
       "reviewer": "Reviewer: {id}",
@@ -396,7 +396,7 @@
       "duplicateNotice": "Same registration number as {name} (recorded status: {status}).",
       "matchHistory": "Explanations for matching numbers (reviewers only)",
       "matchedFile": "Open matching file {number}",
-      "professionRole": "Verified profession and role",
+      "professionRole": "Role",
       "professionRoleOption": "{profession}: {role}",
       "noApprovedRoles": "Activation is not possible: the clinical lead has not yet approved which roles each profession may hold."
     },
@@ -429,7 +429,8 @@
         "role_ended": "A facility ended one of your roles on {date}.",
         "practitioner_suspended": "Your clinical permissions were suspended on {date}.",
         "staff_activated": "A clinician your facility confirmed was activated on {date}.",
-        "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}."
+        "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}.",
+        "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
@@ -469,7 +470,8 @@
       "matchReasonRequired": "Explain the matching number in at least 10 characters. Nothing was saved.",
       "roleNotApproved": "This role is not approved for this person’s verified profession. Nothing was saved.",
       "infectedDocument": "The malware scan found a problem with this file, so it was not accepted. Scan your device, then upload a different file.",
-      "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later."
+      "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later.",
+      "documentQuarantined": "This document was found to be infected after it was saved. It can no longer be opened or used. Contact the technical team."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -534,6 +536,16 @@
       "hint": "This person can upload up to 60 more files when uploads are allowed. No files are deleted, and the reset is recorded.",
       "reason": "Reason for the reset",
       "submit": "Reset"
+    },
+    "profession": {
+      "label": "Profession",
+      "submit": "Record the verified profession",
+      "hint": "Open each document again and check the profession against the official source. If the profession is not in the list, do not choose another one and do not activate. You can correct the profession until activation. Every record is kept.",
+      "needed": "Record the verified profession first. You can then activate the clinician.",
+      "confirm": "I confirm that {name} holds this verified profession: {profession}.",
+      "history": "Verified profession",
+      "current": "{profession} (recorded on {date})",
+      "replaced": "{profession} (recorded on {date}, then replaced)"
     }
   }
 }

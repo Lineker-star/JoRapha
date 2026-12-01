@@ -163,10 +163,18 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await facility.getByRole('button', { name: c.affiliation!.submit! }).click();
   await expect(facility.getByLabel(c.affiliation!.answer!)).toHaveCount(0);
   await reviewer.reload();
-  // Only pairs approved for a profession are offered (synthetic ones here): no nurse as a doctor.
+  // Activation is offered only after the profession is verified from the documents.
+  await expect(reviewer.getByRole('button', { name: c.review!.activate! })).toHaveCount(0);
+  await reviewer.getByLabel(c.profession!.label!, { exact: true }).selectOption('test_doctor');
+  await reviewer.getByLabel(c.review!.source!).fill('Test register (synthetic)');
+  for (const box of await reviewer.locator('input[name="confirmed"]').all()) await box.check();
+  await reviewer.getByRole('button', { name: c.profession!.submit! }).click();
+  // Only roles approved for that profession (synthetic here) are offered: no nurse as a doctor.
   const pairs = reviewer.getByLabel(c.review!.professionRole!);
   await expect(pairs.locator('option[value="test_nurse:doctor"]')).toHaveCount(0);
+  await expect(pairs.locator('option[value^="test_nurse:"]')).toHaveCount(0);
   await pairs.selectOption('test_doctor:doctor');
+  await reviewer.getByRole('checkbox', { name: /Applicant Test 001/ }).check();
 
   await reviewer.getByRole('button', { name: c.review!.activate! }).click();
   await expect(reviewer.getByText(c.status!.active!, { exact: true })).toBeVisible();

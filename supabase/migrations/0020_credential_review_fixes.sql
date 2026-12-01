@@ -827,9 +827,16 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select lower(regexp_replace(coalesce(p_text, ''), '[^[:alnum:]]', '', 'g'));
+  -- NFKC: full-width and other compatible forms of a character are the same character.
+  select lower(regexp_replace(normalize(coalesce(p_text, ''), nfkc), '[^[:alnum:]]', '', 'g'));
 $$;
 revoke execute on function private.normalize_registration(text) from public, anon, authenticated;
+-- Letters from other alphabets can look like Latin ones and would hide a match. Written out, because service_role
+-- may not execute the function above.
+alter table provider.credential drop constraint if exists credential_number_plain;
+alter table provider.credential add constraint credential_number_plain check (
+  kind not in ('registration', 'licence') or number is null
+  or lower(regexp_replace(normalize(number, nfkc), '[^[:alnum:]]', '', 'g')) ~ '^[a-z0-9]*$');
 
 create or replace function private.guard_renewal_identity()
 returns trigger
@@ -944,7 +951,6 @@ set search_path = ''
 as $$
 declare
   v_ids uuid[];
-  v_number text;
   v_matches uuid[];
   v_reason text := nullif(trim(coalesce(p_match_reason, '')), '');
 begin
@@ -952,9 +958,7 @@ begin
     raise exception 'not allowed' using errcode = '42501';
   end if;
   perform 1 from provider.practitioner where id = p_practitioner_id for update;
-  select array_agg(c.id),
-         min(private.normalize_registration(c.number)) filter (where c.kind = 'registration')
-    into v_ids, v_number
+  select array_agg(c.id) into v_ids
   from provider.credential as c
   where c.practitioner_id = p_practitioner_id and c.verification_status = 'under_review';
   perform private.decide_credential_review_core(p_practitioner_id, p_decision, p_file_version, p_official_source,
@@ -967,8 +971,16 @@ begin
   end if;
   if p_decision = 'approve' then
     perform private.check_documents(v_ids, p_confirmed);
-    -- Two applications with the same number cannot be approved at the same moment.
-    perform pg_advisory_xact_lock(hashtextextended('registration:' || coalesce(v_number, ''), 0));
+    -- Two people with the same number cannot be approved at the same moment. Every number that is compared is
+    -- locked, always in the same order.
+    perform pg_advisory_xact_lock(hashtextextended('registration:' || n.number, 0))
+    from (
+      select distinct private.normalize_registration(c.number) as number
+      from provider.credential as c
+      where c.practitioner_id = p_practitioner_id and c.kind in ('registration', 'licence')
+        and private.normalize_registration(c.number) <> ''
+      order by 1
+    ) as n;
     if exists (select 1 from private.registration_matches(p_practitioner_id) as m where m.blocks) then
       raise exception 'DUPLICATE_REGISTRATION' using errcode = '22023';
     end if;

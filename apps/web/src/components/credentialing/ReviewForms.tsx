@@ -14,11 +14,33 @@ import {
   respondAffiliation,
   startReview,
   suspendPractitioner,
+  verifyProfession,
   withdrawAffiliation,
 } from '@/lib/credentialing/actions';
 import { type ApprovedRole, type PractitionerStatus, STAFF_ROLES } from '@/lib/credentialing/rules';
 
 import { ActionForm, SelectField, TextAreaField } from './parts';
+
+function ConfirmDocuments({ documents }: { documents: readonly ReviewDocument[] }) {
+  const t = useTranslations('credentialing');
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">{t('review.confirmTitle')}</legend>
+      {documents.map((d) => (
+        <label key={d.id} className="flex min-h-12 items-center gap-3">
+          <input
+            type="checkbox"
+            name="confirmed"
+            value={d.id}
+            required
+            className="h-5 w-5 shrink-0"
+          />
+          <span>{d.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 function RoleSelect() {
   const t = useTranslations('credentialing');
@@ -89,21 +111,7 @@ function DecisionForm({
       {decision === 'approve' ? (
         <>
           <p className="text-ink-600">{t('review.approveHint')}</p>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t('review.confirmTitle')}</legend>
-            {documents.map((d) => (
-              <label key={d.id} className="flex min-h-12 items-center gap-3">
-                <input
-                  type="checkbox"
-                  name="confirmed"
-                  value={d.id}
-                  required
-                  className="h-5 w-5 shrink-0"
-                />
-                <span>{d.label}</span>
-              </label>
-            ))}
-          </fieldset>
+          <ConfirmDocuments documents={documents} />
           <Field
             label={t('review.source')}
             hint={t('review.sourceHint')}
@@ -184,9 +192,17 @@ export function ReviewActions({
   canApprove,
   matches,
   approvedRoles,
+  verifiedProfession,
+  verifiedDocuments,
+  name,
 }: {
   /** Approved by the clinical lead. Empty = nobody can be activated. */
   approvedRoles: readonly ApprovedRole[];
+  /** Code of the latest recorded profession, or null. */
+  verifiedProfession: string | null;
+  verifiedDocuments: readonly ReviewDocument[];
+  /** Legal name, shown in the confirmation. */
+  name: string;
   /** False when another file with the same registration number blocks approval. */
   canApprove: boolean;
   matches: readonly string[];
@@ -219,29 +235,71 @@ export function ReviewActions({
     return <p className="text-ink-600">{t('review.noApprovedRoles')}</p>;
   }
   if (status === 'verified') {
+    const professions = [...new Map(approvedRoles.map((a) => [a.profession, a.label]))];
+    const roles = approvedRoles.filter((a) => a.profession === verifiedProfession);
+    const label = roles[0]?.label;
     return (
-      <ActionForm key={status} action={activatePractitioner} submitLabel={t('review.activate')}>
-        {hidden}
-        <p className="text-ink-600">{t('review.activateHint')}</p>
-        <SelectField
-          label={t('review.professionRole')}
-          name="professionRole"
-          defaultValue=""
-          required
-        >
-          <option value="" disabled>
-            {t('fields.choose')}
-          </option>
-          {approvedRoles.map((a) => (
-            <option key={`${a.profession}:${a.role}`} value={`${a.profession}:${a.role}`}>
-              {t('review.professionRoleOption', {
-                profession: a.label,
-                role: t(`roles.${a.role}`),
-              })}
+      <div className="space-y-8">
+        <ActionForm action={verifyProfession} submitLabel={t('profession.submit')} tone="secondary">
+          {hidden}
+          <p className="text-ink-600">{t('profession.hint')}</p>
+          <SelectField label={t('profession.label')} name="profession" defaultValue="" required>
+            <option value="" disabled>
+              {t('fields.choose')}
             </option>
-          ))}
-        </SelectField>
-      </ActionForm>
+            {professions.map(([code, text]) => (
+              <option key={code} value={code}>
+                {text}
+              </option>
+            ))}
+          </SelectField>
+          <Field
+            label={t('review.source')}
+            hint={t('review.sourceHint')}
+            name="professionSource"
+            minLength={3}
+            maxLength={300}
+            required
+          />
+          <ConfirmDocuments documents={verifiedDocuments} />
+        </ActionForm>
+        {label ? (
+          <ActionForm action={activatePractitioner} submitLabel={t('review.activate')}>
+            {hidden}
+            <p className="text-ink-600">{t('review.activateHint')}</p>
+            <SelectField
+              label={t('review.professionRole')}
+              name="professionRole"
+              defaultValue=""
+              required
+            >
+              <option value="" disabled>
+                {t('fields.choose')}
+              </option>
+              {roles.map((a) => (
+                <option key={a.role} value={`${a.profession}:${a.role}`}>
+                  {t('review.professionRoleOption', {
+                    profession: a.label,
+                    role: t(`roles.${a.role}`),
+                  })}
+                </option>
+              ))}
+            </SelectField>
+            <label className="flex min-h-12 items-center gap-3">
+              <input
+                type="checkbox"
+                name="confirm"
+                value="yes"
+                required
+                className="h-5 w-5 shrink-0"
+              />
+              <span>{t('profession.confirm', { name, profession: label })}</span>
+            </label>
+          </ActionForm>
+        ) : (
+          <p className="text-ink-600">{t('profession.needed')}</p>
+        )}
+      </div>
     );
   }
   if (status !== 'under_review' && status !== 'more_info_requested') {

@@ -40,6 +40,16 @@ function form(overrides: Record<string, string> = {}): FormData {
   return data;
 }
 
+describe('registration number', () => {
+  it.each([
+    ['N° 1234/A', true],
+    ['\uff11\uff12\uff13', true],
+    ['\u0410123', false],
+  ])('%s: accepted = %s', (number, accepted) => {
+    expect(parseApplication(form({ 'registration.number': number })) !== null).toBe(accepted);
+  });
+});
+
 describe('application form', () => {
   it('reads a complete application and builds the database payload', () => {
     const app = parseApplication(form());

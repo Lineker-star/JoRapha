@@ -243,6 +243,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
     matchReviews,
     professions,
     professionRoles,
+    professionHistory,
   ] = await Promise.all([
     provider
       .from('practitioner')
@@ -282,10 +283,16 @@ async function Review({ practitionerId }: { practitionerId: string }) {
       .select('profession_code, role_code')
       .eq('status', 'approved')
       .order('role_code'),
+    provider
+      .from('profession_verification')
+      .select('id, profession_code, official_source, reviewer_id, created_at')
+      .eq('practitioner_id', practitionerId)
+      .order('position', { ascending: false }),
   ]);
   // A decision must never be taken on a partly loaded file.
   if (
     practitioner.error ||
+    professionHistory.error ||
     identity.error ||
     credentials.error ||
     reviews.error ||
@@ -312,6 +319,13 @@ async function Review({ practitionerId }: { practitionerId: string }) {
     role: a.role_code,
     label: labels.get(a.profession_code) ?? a.profession_code,
   }));
+  const verifications = professionHistory.data as {
+    id: string;
+    profession_code: string;
+    official_source: string;
+    reviewer_id: string;
+    created_at: string;
+  }[];
   const row = practitioner.data as PractitionerRow | null;
   const person = (identity.data as ApplicantRow[])[0];
   if (!row || !person) return <p>{t('queue.notFound')}</p>;
@@ -468,6 +482,11 @@ async function Review({ practitionerId }: { practitionerId: string }) {
           <ReviewActions
             key={person.file_version}
             approvedRoles={approvedRoles}
+            verifiedProfession={verifications[0]?.profession_code ?? null}
+            verifiedDocuments={(credentials.data as CredentialRow[])
+              .filter((c) => c.verification_status === 'verified')
+              .map((c) => ({ id: c.id, label: credentialLabel(c) }))}
+            name={`${person.family_name} ${person.given_names}`}
             canApprove={!matches.some((m) => m.blocks)}
             matches={matches.map((m) => m.practitioner_id)}
             canActivate={confirmation === 'accepted' && person.facility_listed}
@@ -521,6 +540,29 @@ async function Review({ practitionerId }: { practitionerId: string }) {
                     {t('review.matchedFile', { number: i + 1 })}
                   </Link>
                 ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {verifications.length > 0 ? (
+        <div className="space-y-3">
+          <h3 className="text-lg font-semibold">{t('profession.history')}</h3>
+          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+            {verifications.map((v, i) => (
+              <li key={v.id} className="space-y-1 p-4 text-sm">
+                <p className="font-medium">
+                  {t(i === 0 ? 'profession.current' : 'profession.replaced', {
+                    profession: labels.get(v.profession_code) ?? v.profession_code,
+                    date: format.dateTime(new Date(v.created_at), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }),
+                  })}
+                </p>
+                <p>{t('review.sourceValue', { source: v.official_source })}</p>
+                <p className="text-ink-600">{t('review.reviewer', { id: v.reviewer_id })}</p>
               </li>
             ))}
           </ul>

@@ -91,7 +91,10 @@ export const applicationSchema = z.object({
   phone: z.string(),
   specialty: z.enum(SPECIALTIES),
   organizationId: z.guid(),
-  registration: credentialSchema,
+  // Same rule as the database: a letter from another alphabet can look like a Latin one and hide a match.
+  registration: credentialSchema.refine((c) =>
+    /^[a-z0-9]*$/i.test(c.number.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '')),
+  ),
   qualifications: z.array(credentialSchema).min(1).max(MAX_QUALIFICATIONS),
 });
 export type Application = z.infer<typeof applicationSchema>;
@@ -182,12 +185,15 @@ export interface ApprovedRole {
   label: string;
 }
 
+/** Code of provider.profession. */
+export const professionSchema = z.string().regex(/^[a-z][a-z0-9_]{1,49}$/);
+
 /** Reads "profession:role"; the database decides whether it is approved. */
 export function parseProfessionRole(value: unknown) {
   if (typeof value !== 'string') return null;
   const [profession, role, ...rest] = value.split(':');
   const known = STAFF_ROLES.find((r) => r === role);
-  return profession && known && rest.length === 0 && /^[a-z][a-z0-9_]{1,49}$/.test(profession)
+  return profession && known && rest.length === 0 && professionSchema.safeParse(profession).success
     ? { profession, role: known }
     : null;
 }
@@ -200,6 +206,7 @@ export type CredentialingError =
   | 'applicationExists'
   | 'facilityNotFound'
   | 'documentChanged'
+  | 'documentQuarantined'
   | 'accessSuspended'
   | 'infectedDocument'
   | 'roleNotApproved'
@@ -245,6 +252,8 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'practitionerNotActive';
     case 'STALE_FILE':
       return 'staleFile';
+    case 'DOCUMENT_QUARANTINED':
+      return 'documentQuarantined';
     case 'DOCUMENT_CHANGED':
       return 'documentChanged';
     case 'ACCESS_SUSPENDED':

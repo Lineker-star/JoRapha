@@ -369,7 +369,7 @@
       "reason": "Motif ou informations demandées (visible par le candidat)",
       "record": "Enregistrer la décision",
       "activate": "Activer le clinicien",
-      "activateHint": "Choisissez la profession que vous avez vérifiée auprès de la source officielle. Seules les fonctions approuvées pour cette profession sont proposées. L’activation donne l’accès clinicien dans la structure demandée.",
+      "activateHint": "Seuls les rôles approuvés pour la profession vérifiée sont proposés. L’activation donne l’accès clinicien dans la structure demandée.",
       "nothingToDo": "Aucune action possible pour cet état.",
       "history": "Historique",
       "reviewer": "Vérificateur : {id}",
@@ -396,7 +396,7 @@
       "duplicateNotice": "Même numéro d’inscription que {name} (statut enregistré : {status}).",
       "matchHistory": "Explications sur les numéros identiques (vérificateurs uniquement)",
       "matchedFile": "Ouvrir le dossier correspondant {number}",
-      "professionRole": "Profession vérifiée et fonction",
+      "professionRole": "Rôle",
       "professionRoleOption": "{profession} : {role}",
       "noApprovedRoles": "Activation impossible : le responsable clinique n’a pas encore approuvé les fonctions autorisées pour chaque profession."
     },
@@ -429,7 +429,8 @@
         "role_ended": "Une structure a mis fin à l’une de vos fonctions le {date}.",
         "practitioner_suspended": "Vos droits cliniques ont été suspendus le {date}.",
         "staff_activated": "Un clinicien confirmé par votre structure a été activé le {date}.",
-        "affiliation_withdrawn": "Une structure a retiré une invitation ou sa confirmation le {date}."
+        "affiliation_withdrawn": "Une structure a retiré une invitation ou sa confirmation le {date}.",
+        "document_quarantined": "Un document enregistré a été signalé comme infecté le {date}. Il ne peut plus être ouvert. Vérifiez le dossier."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier",
@@ -469,7 +470,8 @@
       "matchReasonRequired": "Donnez une explication d’au moins 10 caractères sur le numéro identique. Rien n’a été enregistré.",
       "roleNotApproved": "Cette fonction n’est pas approuvée pour la profession vérifiée de cette personne. Rien n’a été enregistré.",
       "infectedDocument": "L’analyse antivirus a détecté un problème dans ce fichier. Il n’a pas été accepté. Analysez votre appareil, puis envoyez un autre fichier.",
-      "scanUnavailable": "L’analyse antivirus est indisponible. Le fichier n’a pas été accepté. Réessayez plus tard."
+      "scanUnavailable": "L’analyse antivirus est indisponible. Le fichier n’a pas été accepté. Réessayez plus tard.",
+      "documentQuarantined": "Ce document a été signalé comme infecté après son enregistrement. Il ne peut plus être ouvert ni utilisé. Contactez l’équipe technique."
     },
     "facilityKinds": {
       "hospital": "hôpital",
@@ -534,6 +536,16 @@
       "hint": "Cette personne pourra envoyer jusqu’à 60 nouveaux fichiers lorsque les envois sont autorisés. Aucun fichier n’est supprimé, et la réinitialisation est enregistrée.",
       "reason": "Motif de la réinitialisation",
       "submit": "Réinitialiser"
+    },
+    "profession": {
+      "label": "Profession",
+      "submit": "Enregistrer la profession vérifiée",
+      "hint": "Ouvrez à nouveau chaque document et vérifiez la profession auprès de la source officielle. Si la profession ne figure pas dans la liste, n’en choisissez pas une autre et n’activez pas le compte. Vous pouvez corriger la profession jusqu’à l’activation. Chaque enregistrement est conservé.",
+      "needed": "Enregistrez d’abord la profession vérifiée. Vous pourrez ensuite activer le compte.",
+      "confirm": "Je confirme que {name} exerce cette profession vérifiée : {profession}.",
+      "history": "Profession vérifiée",
+      "current": "{profession} (enregistrée le {date})",
+      "replaced": "{profession} (enregistrée le {date}, puis remplacée)"
     }
   }
 }

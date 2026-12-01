@@ -45,7 +45,9 @@ function refuse(status: number, error: string): Response {
 function databaseError(error: { code?: string; message?: string }): Response {
   if (error.code === '42501') return refuse(403, 'FORBIDDEN');
   if (error.message === 'SCANNER_NOT_CONFIGURED') return refuse(503, error.message);
-  const known = ['DOCUMENT_MISSING', 'DOCUMENT_CHANGED'].find((code) => code === error.message);
+  const known = ['DOCUMENT_MISSING', 'DOCUMENT_CHANGED', 'DOCUMENT_QUARANTINED'].find(
+    (code) => code === error.message,
+  );
   return known ? refuse(409, known) : refuse(503, 'RETRY_LATER');
 }
 
@@ -88,7 +90,11 @@ Deno.serve(async (req) => {
       const allowed = await caller.schema('api').rpc('authorize_evidence_seal', { p_path: path });
       if (allowed.error) return databaseError(allowed.error);
 
-      const scanner = scannerConfig(Deno.env.get('SCANNER_URL'), Deno.env.get('SCANNER_TOKEN'));
+      const scannerUrl = Deno.env.get('SCANNER_URL');
+      const scannerToken = Deno.env.get('SCANNER_TOKEN');
+      const scanner = scannerConfig(scannerUrl, scannerToken);
+      // Wrong settings are never treated as "no scanner".
+      if (!scanner && (scannerUrl || scannerToken)) return refuse(503, 'SCANNER_NOT_CONFIGURED');
       if (!scanner && !maySkipScan(url, Deno.env.get('ALLOW_UNSCANNED_DOCUMENTS'))) {
         return refuse(503, 'SCANNER_NOT_CONFIGURED');
       }
@@ -119,11 +125,19 @@ Deno.serve(async (req) => {
         const result = await scanBytes(bytes, hash, scanner);
         if (result === 'failed') return refuse(503, 'SCAN_UNAVAILABLE');
         if (result === 'infected') {
-          // Not recorded. A copy sealed earlier is kept as evidence and needs a manual check: newer virus
-          // definitions may have found something in a document that was already reviewed.
+          // Not recorded. Newer virus definitions may find something in a document that was sealed earlier: that
+          // copy is kept as evidence but blocked, and reviewers are told. If the block cannot be recorded, the
+          // upload is kept too, and a retry finds the document again.
+          if (existing.data) {
+            const blocked = await service
+              .schema('api')
+              .rpc('quarantine_evidence', { p_path: path, p_sha256: hash });
+            if (blocked.error) {
+              console.error('credential-documents: a quarantine could not be recorded');
+              return refuse(503, 'RETRY_LATER');
+            }
+          }
           await service.storage.from(UPLOADS).remove([path]);
-          if (existing.data)
-            console.error('credential-documents: a sealed copy needs a manual check');
           return refuse(422, 'INFECTED_DOCUMENT');
         }
       }
