@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(79);
+select plan(81);
 
 -- Users: 1 verified nurse (the applicant) · 2 reviewer · 3 facility admin · 4 patient · 5 second reviewer who is also
 -- a verified practitioner. Professions are synthetic and exist only inside this test.
@@ -120,6 +120,14 @@ select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e300000
 reset role;
 insert into provider.evidence_view (credential_id, evidence_version, reviewer_id) values
   ('00000000-0000-4000-8000-e50000000001', repeat('a', 64), '00000000-0000-4000-8000-e10000000002');
+-- now() does not move in a test: the approval is moved after the view instead, then back.
+update provider.credential set verified_at = now() + interval '1 hour' where id = '00000000-0000-4000-8000-e50000000001';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', 'TAP register', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$, '22023',
+  'DOCUMENT_NOT_OPENED', 'a view from before the approval does not count');
+reset role;
+update provider.credential set verified_at = now() where id = '00000000-0000-4000-8000-e50000000001';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e10000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select throws_ok($$select api.verify_profession('00000000-0000-4000-8000-e30000000001', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-e30000000001')), 'tap_nurse', ' ', (select array_agg(id) from provider.credential where practitioner_id = '00000000-0000-4000-8000-e30000000001'))$$, '22023', null,
@@ -258,7 +266,15 @@ insert into provider.credential (id, practitioner_id, kind, issuer, number, veri
 values ('00000000-0000-4000-8000-e50000000006', '00000000-0000-4000-8000-e30000000005', 'qualification', 'TAP school', 'TAP', 'under_review', '00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64));
 set local role service_role;
 select lives_ok($$select api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000005.pdf', repeat('b', 64)), api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64)),
-  api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64))$$, 'quarantining a document again changes nothing');
+  api.quarantine_evidence('00000000-0000-4000-8000-e10000000005/eeeeeeee-0000-4000-8000-000000000006.pdf', repeat('c', 64))$$, 'two documents are quarantined, one of them twice');
+reset role;
+select ok((select count(*) = 1 from provider.evidence_quarantine where path like '%eeeeeeee-0000-4000-8000-000000000006.pdf')
+  and (select count(*) = 1 from audit.audit_event as e join provider.evidence_quarantine as q on q.id = e.entity_id
+       where e.reason = 'sealed_document_infected' and q.path like '%eeeeeeee-0000-4000-8000-000000000006.pdf')
+  and (select count(*) = 1 from notification.outbox where template_code = 'document_quarantined'
+         and recipient_user_id = '00000000-0000-4000-8000-e10000000002' and entity_id = '00000000-0000-4000-8000-e50000000006'),
+  'repeating it adds no record, audit event or notification');
+set local role service_role;
 select lives_ok($$select api.quarantine_evidence('00000000-0000-4000-8000-e10000000001/eeeeeeee-0000-4000-8000-000000000001.pdf', repeat('a', 64))$$,
   'the Edge Function quarantines a sealed document');
 select throws_ok($$select api.record_document_view('00000000-0000-4000-8000-e10000000002', '00000000-0000-4000-8000-e50000000001',

@@ -17,7 +17,7 @@ the date. We record these with the rule in the software.
 ## 1. Roles each profession may hold
 
 JoRapha has four roles: doctor, nurse, midwife and consultant. Before activation, a
-reviewer must open and confirm the verified documents, name an official source, and record the profession. Each record
+reviewer must open the verified documents again, confirm them, name an official source, and record the profession. Each record
 is kept. The software then allows only the roles you approved for that profession. This applies to activation, invitations
 from facilities and every other way of adding a role.
 
