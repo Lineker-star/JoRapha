@@ -33,7 +33,7 @@ const CHECKED = '2026-11-30T10:00:00.123Z';
 const SERVER_TIME = '2026-11-30T10:04:00.000Z';
 const NOW = Date.parse(SERVER_TIME);
 const DAY_MS = 86_400_000;
-const NONE: DirectoryRemovals = { version: 0, places: [] };
+const NONE: DirectoryRemovals = { places: [] };
 
 function facility(n: number, overrides: Partial<Facility> = {}): Facility {
   return {
@@ -179,8 +179,7 @@ describe('stored copy', () => {
 describe('safety removals', () => {
   const CHECK = '2026-11-01T08:00:00.000Z';
   const AFTER_CHECK = '2026-11-02T08:00:00.000Z';
-  const removal = (version: number, active = true, removed_at = AFTER_CHECK, n = 1) => ({
-    version,
+  const removal = (active = true, removed_at = AFTER_CHECK, n = 1) => ({
     places: [{ id: facility(n).id, removed_at, active }],
   });
   const withRemovals = (removals: DirectoryRemovals): StoredDirectory => ({
@@ -192,8 +191,8 @@ describe('safety removals', () => {
 
   it('hide a place at once and change nothing else', () => {
     const before = withRemovals(NONE);
-    const after = applyRemovals(before, removal(1));
-    expect(after).toEqual({ ...before, removals: removal(1) });
+    const after = applyRemovals(before, removal());
+    expect(after).toEqual({ ...before, removals: removal() });
     expect(shown(after)).toEqual([facility(2).id]);
     expect(usableFacilities(after, after.receivedAt).map((f) => f.id)).toEqual([facility(2).id]);
     // Still hidden after a restart, and on a phone with a wrong clock.
@@ -201,41 +200,71 @@ describe('safety removals', () => {
     expect(usableFacilities(after, 0).map((f) => f.id)).toEqual([facility(2).id]);
   });
 
-  it.each([null, {}, '<html>', { version: 1 }, { version: 1, places: [{ id: 'x' }] }])(
+  it.each([null, {}, '<html>', { places: null }, { places: [{ id: 'x' }] }])(
     'ignore an answer that is not valid (%j) and keep what is known',
     (value) => {
-      const known = withRemovals(removal(1));
+      const known = withRemovals(removal());
       expect(applyRemovals(known, value)).toBe(known);
       expect(applySnapshotRemovals(known, value)).toBe(known);
     },
   );
 
   it('keep hiding a restored place until its new entry arrives', () => {
-    const restored = applyRemovals(withRemovals(removal(1)), removal(2, false));
+    const restored = applyRemovals(withRemovals(removal()), removal(false));
     expect(shown(restored)).toEqual([facility(2).id]);
     const sameDate = { ...restored, facilities: [facility(1, { last_verified_at: AFTER_CHECK })] };
     expect(shown(sameDate)).toEqual([]);
     const checked = [facility(1, { last_verified_at: '2026-11-03T08:00:00.000Z' })];
     expect(shown({ ...restored, facilities: checked })).toEqual([facility(1).id]);
     // While the removal is active, even a newer check does not show it.
-    expect(shown({ ...restored, removals: removal(1), facilities: checked })).toEqual([]);
+    expect(shown({ ...restored, removals: removal(), facilities: checked })).toEqual([]);
   });
 
-  it('are never lost because of an older answer, which can still add some', () => {
-    const known = withRemovals(removal(5));
+  it('give the same result in any order, and are never lost', () => {
+    const LATER = '2026-11-05T08:00:00.000Z';
+    const answers = [
+      removal(),
+      removal(false),
+      removal(true, LATER),
+      removal(true, CHECK, 2),
+      NONE,
+    ];
+    const orders = (rest: DirectoryRemovals[]): DirectoryRemovals[][] =>
+      rest.length < 2
+        ? [rest]
+        : rest.flatMap((a, i) => orders(rest.filter((_, j) => j !== i)).map((o) => [a, ...o]));
+    const expected = {
+      places: [removal(true, LATER).places[0], removal(true, CHECK, 2).places[0]],
+    };
+    for (const order of orders(answers)) {
+      const end = order.reduce<StoredDirectory>(applyRemovals, withRemovals(NONE));
+      expect(end.removals).toEqual(expected);
+      // The same answers again change nothing.
+      expect(order.reduce<StoredDirectory>(applyRemovals, end)).toBe(end);
+    }
+  });
+
+  it('are kept when the server forgets them, until it clearly restores the place', () => {
+    const known = withRemovals(removal());
     expect(applyRemovals(known, NONE)).toBe(known);
-    expect(applyRemovals(known, removal(4, false))).toBe(known);
-    const added = applyRemovals(known, removal(4, true, AFTER_CHECK, 2));
-    expect(added.removals.version).toBe(5);
-    expect(shown(added)).toEqual([]);
-    const stricter = applyRemovals(withRemovals(removal(5, false, CHECK)), removal(4));
-    expect(stricter.removals.places).toEqual(removal(4).places);
-    // A newer answer replaces them.
-    expect(applyRemovals(known, { version: 6, places: [] }).removals.places).toEqual([]);
+    // A restore of an earlier removal does not end a later one.
+    expect(applyRemovals(known, removal(false, CHECK))).toBe(known);
+    expect(applyRemovals(known, removal(false)).removals).toEqual(removal(false));
+    // A late copy of the removal does not undo its restore.
+    const restored = withRemovals(removal(false));
+    expect(applyRemovals(restored, removal())).toBe(restored);
+    expect(
+      applyRemovals(restored, removal(true, '2026-11-05T08:00:00Z')).removals.places[0]?.active,
+    ).toBe(true);
+    // The same place twice in one answer: the order does not matter.
+    const twice = [...removal(false).places, ...removal().places];
+    expect(applyRemovals(withRemovals(NONE), { places: twice }).removals).toEqual(removal(false));
+    const first = applySnapshot(null, answer([], { removals: { places: twice.reverse() } }), NOW);
+    expect(first?.removals).toEqual(removal(false));
   });
 
   it('arrive with every snapshot, also when paused or unchanged', () => {
-    const paused = { generated_at: stored.confirmedAt, updates_paused: true, removals: removal(1) };
+    const paused = { generated_at: stored.confirmedAt, updates_paused: true, removals: removal() };
     for (const value of [
       answer([facility(1)], paused),
       answer([], { ...paused, unchanged: true, facilities: null }),
@@ -245,16 +274,16 @@ describe('safety removals', () => {
       expect(shown(next!)).toEqual([]);
     }
     expect(
-      shown(applySnapshot(null, answer([facility(1)], { removals: removal(1) }), NOW)!),
+      shown(applySnapshot(null, answer([facility(1)], { removals: removal() }), NOW)!),
     ).toEqual([]);
     expect(applySnapshot(null, answer([], { removals: undefined }), NOW)).toBeNull();
   });
 
   it('still count when the list itself is refused', () => {
-    const late = { generated_at: '2026-11-01T10:00:00Z', removals: removal(1) };
+    const late = { generated_at: '2026-11-01T10:00:00Z', removals: removal() };
     expect(applySnapshot(stored, answer([], late), NOW)).toBeNull();
     const after = applySnapshotRemovals(stored, answer([], late));
-    expect(after).toEqual({ ...stored, removals: removal(1) });
+    expect(after).toEqual({ ...stored, removals: removal() });
   });
 });
 

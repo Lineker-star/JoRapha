@@ -1,3 +1,4 @@
+import { withoutRemoved } from '@jorapha/domain';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,9 +13,8 @@ import {
 
 const V1 = '1'.repeat(32);
 const V2 = '2'.repeat(32);
-const NONE = { version: 0, places: [] };
+const NONE = { places: [] };
 const REMOVED = {
-  version: 1,
   places: [
     {
       id: '00000000-0000-4000-8000-000000000001',
@@ -55,12 +55,14 @@ const storedJson = (version: string, date: string) =>
 
 /** An in-memory file with switchable faults. */
 function setup(initial: string | null = null) {
-  const file = { json: initial, damaged: false };
-  const fault: { open?: Error; write?: Error; probe?: Error } = {};
+  const file = { json: initial, removals: null as string | null, damaged: false };
+  const fault: { open?: Error; write?: Error; small?: Error; remove?: Error; probe?: Error } = {};
   const clock = { now: 0 };
   const closed = vi.fn();
   const deleteFile = vi.fn(() => {
+    if (fault.remove) return Promise.reject(fault.remove);
     file.json = null;
+    file.removals = null;
     file.damaged = false;
     return Promise.resolve();
   });
@@ -68,7 +70,15 @@ function setup(initial: string | null = null) {
   const open = vi.fn((): Promise<Connection> => {
     if (fault.open) return Promise.reject(fault.open);
     return Promise.resolve({
-      read: () => (file.damaged ? Promise.reject(damage) : Promise.resolve(file.json)),
+      read: () =>
+        file.damaged
+          ? Promise.reject(damage)
+          : Promise.resolve({ list: file.json, removals: file.removals }),
+      writeRemovals: (json) => {
+        if (fault.small) return Promise.reject(fault.small);
+        file.removals = json;
+        return Promise.resolve();
+      },
       write: (json) => {
         if (fault.write) return Promise.reject(fault.write);
         if (file.damaged) return Promise.reject(damage);
@@ -134,26 +144,134 @@ describe('normal use', () => {
 });
 
 describe('safety removals', () => {
-  it('are shown and saved while the download is still waiting', async () => {
-    const s = setup(storedJson(V1, DAY1));
+  const ID = '00000000-0000-4000-8000-000000000001';
+  const place = {
+    id: ID,
+    name: 'Test Facility (synthetic)',
+    facility_type: 'hospital',
+    services: [],
+    address: null,
+    town: null,
+    region: null,
+    hours: null,
+    hours_updated_at: null,
+    hours_source: null,
+    phone: null,
+    last_verified_at: '2026-11-01T08:00:00.000Z',
+    last_verified_source: 'site_visit',
+    lat: 4.58,
+    lng: 13.68,
+  };
+  const withPlace = () =>
+    JSON.stringify({ ...(JSON.parse(storedJson(V1, DAY1)) as object), facilities: [place] });
+  /** What a phone shows after it is restarted without a connection. */
+  const afterRestart = async (file: { json: string | null; removals: string | null }) => {
+    const s = setup(file.json);
+    s.file.removals = file.removals;
+    const { directory } = await s.cache.read();
+    return directory ? withoutRemoved(directory).map((f) => f.id) : null;
+  };
+  const full507 = new Error('database or disk is full');
+
+  it('are shown and saved on their own while the download is still waiting', async () => {
+    const s = setup(withPlace());
+    const before = s.file.json;
     s.fetchRemovals.mockResolvedValue(REMOVED);
     s.fetchSnapshot.mockReturnValue(new Promise(() => undefined));
     const seen = vi.fn();
     s.cache.subscribe(seen);
     void s.cache.refresh();
-    await vi.waitFor(() => expect(s.file.json).toContain('"active":true'));
+    await vi.waitFor(() => expect(s.file.removals).toContain('"active":true'));
     expect(seen).toHaveBeenCalledWith(
       expect.objectContaining({
         directory: expect.objectContaining({ removals: REMOVED }) as object,
       }),
     );
-    expect((await s.cache.read()).directory).toMatchObject({ confirmedAt: DAY1, version: V1 });
+    expect(s.file.json).toBe(before); // the large list is not written again
+    expect(await afterRestart(s.file)).toEqual([]);
+  });
+
+  it('that could not be saved are saved later, with the same answer and a failed download', async () => {
+    const s = setup(withPlace());
+    Object.assign(s.fault, { small: full507, write: full507, remove: full507 });
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    s.fetchSnapshot.mockRejectedValue(new SnapshotError('server'));
+    expect(await s.cache.refresh()).toMatchObject({ saved: false });
+    expect((await s.cache.read()).directory?.removals).toEqual(REMOVED);
+    expect(await afterRestart(s.file)).toEqual([ID]); // not saved anywhere yet
+    s.fault = Object.assign(s.fault, { small: undefined, write: undefined, remove: undefined });
+    expect(await s.cache.checkRemovals()).toBeNull();
+    expect(await afterRestart(s.file)).toEqual([]);
+    expect((await s.cache.read()).saved).toBe(true);
+  });
+
+  it('are saved later even without any answer from the server', async () => {
+    const s = setup(withPlace());
+    Object.assign(s.fault, { small: full507, remove: full507 });
+    s.fetchRemovals.mockResolvedValueOnce(REMOVED);
+    await s.cache.checkRemovals();
+    s.fault = Object.assign(s.fault, { small: undefined, remove: undefined });
+    s.fetchRemovals.mockRejectedValue(new SnapshotError('offline'));
+    await s.cache.checkRemovals();
+    expect(await afterRestart(s.file)).toEqual([]);
+  });
+
+  it('that cannot be saved at all delete the saved list, which comes back when space does', async () => {
+    const s = setup(withPlace());
+    Object.assign(s.fault, { small: full507, write: full507 });
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    await s.cache.checkRemovals();
+    expect(s.deleteFile).toHaveBeenCalledTimes(1);
+    expect(await afterRestart(s.file)).toBeNull(); // no list, rather than the removed place
+    expect(await s.cache.read()).toMatchObject({ saved: false, directory: { version: V1 } });
+    s.fault = Object.assign(s.fault, { small: undefined, write: undefined });
+    await s.cache.checkRemovals();
+    expect(await afterRestart(s.file)).toEqual([]);
+    expect((await s.cache.read()).saved).toBe(true);
+  });
+
+  it('that arrive with a list are saved on their own when the list cannot be saved', async () => {
+    for (const answer of [
+      { ...full(V2, DAY2), count: 1, facilities: [place], removals: REMOVED },
+      { ...unchanged(V1, DAY2), removals: REMOVED },
+    ]) {
+      const s = setup(withPlace());
+      s.fault.write = full507;
+      s.fetchSnapshot.mockResolvedValue(answer);
+      expect(await s.cache.refresh()).toMatchObject({ updated: true, saved: false });
+      expect(s.deleteFile).not.toHaveBeenCalled();
+      expect(await afterRestart(s.file)).toEqual([]);
+    }
+  });
+
+  it('are saved at once when deleting the old list frees enough space', async () => {
+    const s = setup(withPlace());
+    Object.assign(s.fault, { small: full507, write: full507 });
+    s.deleteFile.mockImplementationOnce(() => {
+      s.file.json = null;
+      s.fault.write = undefined as unknown as Error;
+      return Promise.resolve();
+    });
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    await s.cache.checkRemovals();
+    expect(await afterRestart(s.file)).toEqual([]);
+    expect((JSON.parse(s.file.json ?? '') as { version: string }).version).toBe(V1);
+    expect((await s.cache.read()).saved).toBe(true);
+  });
+
+  it('never delete the list for a place that is not in it', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    Object.assign(s.fault, { small: full507, write: full507 });
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    await s.cache.checkRemovals();
+    expect(s.deleteFile).not.toHaveBeenCalled();
+    expect((await s.cache.read()).saved).toBe(false);
   });
 
   it.each(['offline', 'server', 'limited'] as const)(
     'stay when the download fails (%s)',
     async (reason) => {
-      const s = setup(storedJson(V1, DAY1));
+      const s = setup(withPlace());
       s.fetchRemovals.mockResolvedValue(REMOVED);
       s.fetchSnapshot.mockRejectedValue(new SnapshotError(reason));
       expect(await s.cache.refresh()).toMatchObject({
@@ -161,7 +279,7 @@ describe('safety removals', () => {
         failure: reason,
         directory: { confirmedAt: DAY1, removals: REMOVED },
       });
-      expect((await setup(s.file.json).cache.read()).directory?.removals).toEqual(REMOVED);
+      expect(await afterRestart(s.file)).toEqual([]);
     },
   );
 
@@ -169,12 +287,13 @@ describe('safety removals', () => {
     ['too many requests', () => Promise.reject(new SnapshotError('limited'))],
     ['a server problem', () => Promise.reject(new SnapshotError('server'))],
     ['an unusable answer', () => Promise.resolve('<html>')],
-  ])('%s does not stop the download, which contains them too', async (_name, fetchRemovals) => {
+  ])('%s is reported and does not stop the download', async (_name, fetchRemovals) => {
     const s = setup(storedJson(V1, DAY1));
     s.fetchRemovals.mockImplementation(fetchRemovals);
     s.fetchSnapshot.mockResolvedValue({ ...full(V2, DAY2), removals: REMOVED });
     expect(await s.cache.refresh()).toMatchObject({
       updated: true,
+      removalsFailed: true,
       directory: { version: V2, removals: REMOVED },
     });
   });
@@ -186,28 +305,115 @@ describe('safety removals', () => {
       updated: false,
       directory: { version: V2, confirmedAt: DAY2, removals: REMOVED },
     });
-    expect(s.file.json).toContain('"active":true');
+    expect(s.file.removals).toContain('"active":true');
   });
 
-  it('wait once for a time-out, not twice', async () => {
+  it('are asked for again after each download, with a new request', async () => {
+    for (const end of [
+      () => Promise.resolve(full(V2, DAY2)),
+      () => Promise.reject(new SnapshotError('server')),
+      () => Promise.resolve('<html>'),
+    ]) {
+      const s = setup(withPlace());
+      s.fetchSnapshot.mockImplementation(() => {
+        s.fetchRemovals.mockResolvedValue(REMOVED); // removed during the download
+        return end();
+      });
+      await s.cache.refresh();
+      await vi.waitFor(() => expect(s.file.removals).toContain('"active":true'));
+      expect(s.fetchRemovals).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('are also asked for after the first download', async () => {
+    const s = setup();
+    s.fetchRemovals.mockResolvedValue(REMOVED);
+    s.fetchSnapshot.mockResolvedValue(full(V1, DAY1));
+    await s.cache.refresh();
+    await vi.waitFor(() => expect(s.file.removals).toContain('"active":true'));
+    expect(s.fetchRemovals).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refresh does not trust an older request that found no connection', async () => {
+    const s = setup(storedJson(V1, DAY1));
+    let fail: (error: Error) => void = () => undefined;
+    s.fetchRemovals.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const old = s.cache.checkRemovals();
+    await vi.waitFor(() => expect(s.fetchRemovals).toHaveBeenCalledTimes(1));
+    s.fetchSnapshot.mockResolvedValue(full(V2, DAY2));
+    const refreshed = s.cache.refresh();
+    await new Promise((resolve) => setTimeout(resolve, 0)); // the refresh now shares the old request
+    fail(new SnapshotError('offline'));
+    expect(await old).toBe('offline');
+    expect(await refreshed).toMatchObject({ updated: true, directory: { version: V2 } });
+  });
+
+  it('a refresh without a connection waits for one time-out only', async () => {
     const s = setup(storedJson(V1, DAY1));
     s.fetchRemovals.mockRejectedValue(new SnapshotError('offline'));
-    expect(await s.cache.refresh()).toMatchObject({ failure: 'offline' });
+    expect(await s.cache.refresh()).toMatchObject({ failure: 'offline', removalsFailed: true });
+    expect(s.fetchRemovals).toHaveBeenCalledTimes(1);
     expect(s.fetchSnapshot).not.toHaveBeenCalled();
   });
 
-  it('that arrive during a download or a slow save are never lost', async () => {
-    const s = setup(storedJson(V1, DAY1));
+  it('that arrive before the download ends are not lost', async () => {
+    const s = setup(withPlace());
     let finish: (answer: unknown) => void = () => undefined;
     s.fetchSnapshot.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const refreshed = s.cache.refresh();
     await vi.waitFor(() => expect(s.fetchSnapshot).toHaveBeenCalled());
+    s.fetchRemovals.mockResolvedValueOnce(REMOVED);
+    await s.cache.checkRemovals(); // finished BEFORE the download
+    finish({ ...full(V2, DAY2), count: 1, facilities: [place] }); // made before the removal
+    expect((await refreshed).directory).toMatchObject({ version: V2, removals: REMOVED });
+    expect(await afterRestart(s.file)).toEqual([]);
+  });
+
+  it('that arrive during a slow save are saved after it, never overwritten by it', async () => {
+    const s = setup(withPlace());
+    const writes: { kind: string; json: string; done: () => void }[] = [];
+    const disk = { json: withPlace(), removals: null as string | null };
+    s.open.mockResolvedValue({
+      read: () => Promise.resolve({ list: disk.json, removals: disk.removals }),
+      write: (json) =>
+        new Promise((resolve) => {
+          const done = () => {
+            disk.json = json;
+            resolve();
+          };
+          writes.push({ kind: 'list', json, done });
+        }),
+      writeRemovals: (json) =>
+        new Promise((resolve) => {
+          const done = () => {
+            disk.removals = json;
+            resolve();
+          };
+          writes.push({ kind: 'removals', json, done });
+        }),
+      close: () => undefined,
+    });
+    s.fetchSnapshot.mockResolvedValue({ ...full(V2, DAY2), count: 1, facilities: [place] });
+    const refreshed = s.cache.refresh();
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    s.fetchSnapshot.mockRejectedValue(new SnapshotError('server'));
     s.fetchRemovals.mockResolvedValue(REMOVED);
-    const checked = s.cache.checkRemovals();
-    finish(full(V2, DAY2)); // made before the removal: its removals are older
-    await Promise.all([refreshed, checked]);
-    const restarted = (await setup(s.file.json).cache.read()).directory;
-    expect(restarted).toMatchObject({ version: V2, removals: REMOVED });
+    const seen = vi.fn();
+    s.cache.subscribe(seen);
+    const refusedLater = s.cache.checkRemovals();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(writes).toHaveLength(1); // one write at a time
+    // Finish every write, the newest first whenever several are waiting.
+    let next = 0;
+    const finishAll = setInterval(() => {
+      for (const w of writes.slice(next).reverse()) w.done();
+      next = writes.length;
+    }, 0);
+    await Promise.all([refreshed, refusedLater]);
+    await vi.waitFor(() => expect(disk.removals ?? '').toContain('"active":true'));
+    clearInterval(finishAll);
+    expect(await afterRestart(disk)).toEqual([]);
+    expect((JSON.parse(disk.json) as { version: string }).version).toBe(V2);
   });
 
   it('are not asked for again for a minute after "too many requests"', async () => {
@@ -216,14 +422,48 @@ describe('safety removals', () => {
     expect(await s.cache.checkRemovals()).toBe('limited');
     expect(await s.cache.checkRemovals()).toBe('limited');
     expect(s.fetchRemovals).toHaveBeenCalledTimes(1);
+    expect((await s.cache.read()).removalsFailed).toBe(true);
     s.clock.now = LIMITED_PAUSE_MS;
     expect(await s.cache.checkRemovals()).toBeNull();
+    expect((await s.cache.read()).removalsFailed).toBe(false);
   });
 
   it('are not needed without a list', async () => {
     const s = setup();
     expect(await s.cache.checkRemovals()).toBeNull();
     expect(s.fetchRemovals).not.toHaveBeenCalled();
+  });
+});
+
+describe('a file that cannot be opened at first', () => {
+  it('is not reported as "no saved list", and is shown as soon as it opens', async () => {
+    const s = setup(storedJson(V2, DAY2));
+    s.fault.open = new Error('keystore');
+    expect(await s.cache.read()).toMatchObject({ directory: null, unreadable: true });
+    delete s.fault.open;
+    const seen = vi.fn();
+    s.cache.subscribe(seen);
+    await s.cache.checkRemovals();
+    expect(seen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        unreadable: false,
+        directory: expect.objectContaining({ version: V2 }) as object,
+      }),
+    );
+  });
+
+  it('is never replaced by an older list', async () => {
+    const s = setup(storedJson(V2, DAY2));
+    s.fault.open = new Error('keystore');
+    s.fetchSnapshot.mockImplementation(() => {
+      delete s.fault.open; // it opens again during the download
+      return Promise.resolve(full(V1, DAY1));
+    });
+    expect(await s.cache.refresh()).toMatchObject({
+      updated: false,
+      directory: { version: V2, confirmedAt: DAY2 },
+    });
+    expect(s.file.json).toBe(storedJson(V2, DAY2));
   });
 });
 
@@ -324,10 +564,11 @@ describe('recovery', () => {
       return Promise.resolve({
         read: () =>
           id === 1
-            ? new Promise<string | null>((_resolve, reject) => {
+            ? new Promise<{ list: null; removals: null }>((_resolve, reject) => {
                 failRead.push(reject);
               })
-            : Promise.resolve(null),
+            : Promise.resolve({ list: null, removals: null }),
+        writeRemovals: () => Promise.resolve(),
         write: () =>
           id === 1
             ? Promise.reject(new Error('database is locked'))
@@ -388,9 +629,9 @@ describe('recovery', () => {
     s.fault.write = new Error('database is locked');
     s.fetchSnapshot.mockResolvedValue(full(V1, DAY1));
     await s.cache.refresh();
-    expect(s.closed).toHaveBeenCalledTimes(2);
-    // The first connection (used until it fails) and one fresh one; both are closed.
-    expect(s.open).toHaveBeenCalledTimes(2);
+    // The first connection (used until it fails), then a fresh one for each new attempt; all of them are closed.
+    await vi.waitFor(() => expect(s.closed.mock.calls.length).toBe(s.open.mock.calls.length));
+    expect(s.open.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('a failed opening works again later', async () => {

@@ -484,7 +484,8 @@
         "directory_held": "Une mise à jour de la liste des structures a été bloquée le {date}. Vérifiez-la.",
         "document_quarantined": "Un document enregistré a été signalé comme infecté le {date}. Il ne peut plus être ouvert. Vérifiez le dossier.",
         "directory_dropped": "Le nombre de structures de la liste a fortement baissé le {date}. Vérifiez la liste. Les mises à jour continuent.",
-        "directory_removal": "Une structure a été retirée de l’annuaire pour des raisons de sécurité, ou rétablie, le {date}. Vérifiez la liste."
+        "directory_removal": "Une structure a été retirée de l’annuaire pour des raisons de sécurité le {date}. Vérifiez-la.",
+        "directory_restored": "Une structure retirée pour des raisons de sécurité a été rétablie dans l’annuaire le {date}. Vérifiez-la."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier",
@@ -529,7 +530,7 @@
       "directoryChanged": "La liste a changé depuis l’ouverture de cette page. Actualisez la page.",
       "documentQuarantined": "Ce document a été signalé comme infecté après son enregistrement. Il ne peut plus être ouvert ni utilisé. Contactez l’équipe technique.",
       "unscannableDocument": "Ce fichier ne peut pas être analysé. Il est peut-être protégé par un mot de passe ou trop complexe. Retirez le mot de passe ou enregistrez une copie plus simple, puis envoyez cette version.",
-      "newCheckRequired": "La fiche de cette structure doit être vérifiée à nouveau après son retrait. Enregistrez cette vérification, puis réessayez."
+      "newCheckRequired": "Cette structure doit être vérifiée à nouveau après son retrait. Enregistrez cette vérification, puis réessayez. Si elle est encore refusée, prévenez l’équipe technique."
     },
     "facilityKinds": {
       "hospital": "hôpital",
@@ -683,21 +684,24 @@
       "refreshing": "Recherche d’une liste plus récente…",
       "savedCopy": "Mise à jour impossible. Voici la liste enregistrée, mise à jour pour la dernière fois le {{date}}.",
       "noCopy": "Aucune liste n’est enregistrée sur ce téléphone. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous.",
-      "notSaved": "La dernière mise à jour n’a pas pu être enregistrée. Hors connexion, vous verrez peut-être une liste plus ancienne, ou aucune.",
+      "notSaved": "La dernière mise à jour n’a pas pu être enregistrée. Hors connexion, vous verrez peut-être une liste plus ancienne, ou aucune. Libérez de l’espace sur votre téléphone, puis réessayez.",
       "near": "Moins de {{km}} km à vol d’oiseau (départ : {{from}})",
       "more": "Seules les {{count}} structures les plus proches sont affichées. Il y en a d’autres.",
       "unsavedCopy": "Mise à jour impossible. Voici la dernière liste reçue, mise à jour le {{date}}.",
       "noFacilities": "Aucune structure n’est disponible dans la liste pour le moment. Mettez la liste à jour plus tard.",
       "tooOld": "Cette liste date de plus de {{days}} jours : les structures sont donc masquées. Connectez-vous à Internet et mettez la liste à jour. Si vous avez récemment changé la date de votre téléphone, vérifiez-la aussi.",
       "tooOldPaused": "Cette liste date de plus de {{days}} jours : les structures sont donc masquées. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous.",
-      "paused": "JoRapha n’a pas pu mettre cette liste à jour depuis le {{date}}. Elle peut contenir des structures retirées depuis. Appelez avant de vous déplacer.",
+      "paused": "JoRapha n’a pas pu mettre cette liste à jour depuis le {{date}}.",
       "someHidden": "Certaines structures sont masquées, car leur fiche n’a pas été vérifiée récemment. Mettez la liste à jour. Si vous avez récemment changé la date de votre téléphone, vérifiez-la aussi.",
       "allHidden": "Toutes les structures de cette liste sont masquées, car leur fiche n’a pas été vérifiée récemment. Mettez la liste à jour. Si vous avez récemment changé la date de votre téléphone, vérifiez-la aussi.",
       "failures": {
         "limited": "Il y a trop de demandes en ce moment. Réessayez dans environ 5 minutes.",
         "offline": "Connexion impossible. Vérifiez votre connexion Internet, puis mettez la liste à jour.",
         "server": "La liste n’a pas pu être mise à jour pour le moment. Réessayez plus tard."
-      }
+      },
+      "pausedMayInclude": "Elle peut contenir des structures retirées depuis. Appelez avant de vous déplacer.",
+      "removalsFailed": "JoRapha n’a pas pu vérifier si une structure a été retirée pour des raisons de sécurité. L’application réessaiera tant que vous serez connecté à Internet. Appelez avant de vous déplacer.",
+      "unreadable": "La liste enregistrée sur ce téléphone n’a pas pu être ouverte. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Réessayez."
     },
     "sources": {
       "facility_declaration": "déclaration de la structure",
@@ -715,7 +719,8 @@
     },
     "tooManySearches": "La recherche est limitée pour le moment. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Patientez quelques minutes, puis réessayez.",
     "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier.",
-    "unavailable": "L’annuaire des structures est temporairement indisponible. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Veuillez réessayer plus tard."
+    "unavailable": "L’annuaire des structures est temporairement indisponible. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Veuillez réessayer plus tard.",
+    "expired": "Ces résultats ont été effacés, car ils dataient de plusieurs minutes. Relancez la recherche pour voir les structures actuelles."
   },
   "directoryAdmin": {
     "title": "Liste des structures pour les téléphones",
@@ -735,26 +740,56 @@
     "dropped": "Dernière forte baisse : de {from} à {to} structures, le {date}. La liste a quand même été publiée. Vérifiez que cette baisse était prévue.",
     "removals": {
       "title": "Retraits de sécurité",
-      "intro": "À utiliser quand une structure présente un danger ou ne doit plus être affichée. La recherche sur le site la masque aussitôt. Les téléphones la masquent à leur prochaine connexion avec l’annuaire ouvert, même si les mises à jour de la liste sont bloquées. Les téléphones qui restent hors connexion ne peuvent pas être prévenus. Chaque retrait est conservé, et les autres administrateurs sont prévenus.",
+      "intro": "À utiliser quand une structure présente un danger ou ne doit plus être affichée. Les nouvelles recherches sur le site la masquent aussitôt ; les résultats déjà affichés sont effacés en 10 minutes environ. Quand l’annuaire est ouvert, les téléphones connectés la masquent généralement en 10 minutes environ, ou en 2 minutes environ après le retour de la connexion, même si les mises à jour de la liste sont bloquées. Les téléphones qui restent hors connexion ne peuvent pas être prévenus. Chaque retrait concerne un seul lieu : vérifiez aussi les autres sites de l’organisation et les doublons. Chaque retrait est conservé, et les autres administrateurs sont prévenus.",
       "search": "Nom de la structure ou de l’organisation",
       "submit": "Rechercher",
-      "current": "Structures retirées, et structures encore sur les téléphones mais absentes des données actuelles",
+      "current": "Structures retirées, changements des 30 derniers jours, et structures de la liste publiée absentes des données actuelles",
       "results": "Résultats de la recherche",
-      "none": "Aucune structure dans ce cas.",
-      "noResult": "Aucune structure ne porte ce nom.",
+      "none": "Aucune structure dans ce cas. Certains téléphones ont peut-être encore des listes plus anciennes.",
+      "noResult": "Aucun résultat. Essayez une partie du nom, ou le nom de l’organisation.",
       "unavailable": "Les retraits n’ont pas pu être chargés. Actualisez la page.",
+      "publishedName": "Nom dans la liste publiée : {name}",
+      "otherKind": "Autre type",
+      "notGiven": "non renseigné",
+      "address": "Adresse : {address}",
+      "phone": "Téléphone : {phone}",
+      "position": "Position : {lat}, {lng}",
+      "noPosition": "Position : non renseignée",
+      "checked": "Dernière vérification de la fiche le {date}. Source : {source}. Vérifiée par : {by}",
+      "notChecked": "La fiche n’a pas de vérification valable.",
+      "id": "Identifiant se terminant par {id}",
       "listed": "Dans les données actuelles : oui",
       "notListed": "Dans les données actuelles : non",
       "onPhones": "Dans la liste publiée pour les téléphones : oui",
       "notOnPhones": "Dans la liste publiée pour les téléphones : non. Certains téléphones ont peut-être encore une liste plus ancienne.",
       "removed": "Retirée pour des raisons de sécurité le {date}",
-      "needsCheck": "Pour rétablir cette structure, enregistrez d’abord une nouvelle vérification de sa fiche.",
-      "remove": "Retirer pour des raisons de sécurité",
-      "restore": "Rétablir",
+      "history": "Historique",
+      "actions": {
+        "remove": "Retirée le {date} par {by}. Motif : {reason}",
+        "restore": "Rétablie le {date} par {by}. Motif : {reason}"
+      },
+      "steps": {
+        "remove": "Retirer pour des raisons de sécurité",
+        "check": "Enregistrer une nouvelle vérification",
+        "restore": "Rétablir"
+      },
+      "hints": {
+        "remove": "Ce retrait ne peut pas être annulé rapidement : pour rétablir la structure, sa fiche devra être vérifiée à nouveau. Les téléphones ne l’afficheront qu’après avoir reçu la nouvelle liste, ce qui peut prendre plus de temps si les mises à jour sont bloquées.",
+        "check": "Vérifiez chaque information affichée ci-dessus auprès d’une source autre que cette page. Si l’une d’elles est fausse, n’enregistrez pas la vérification : faites-la d’abord corriger. Enregistrer une vérification ne rétablit pas la structure.",
+        "restore": "Avant de décider, lisez ci-dessus le motif du retrait et les détails de la nouvelle vérification. Les téléphones n’afficheront la structure qu’après avoir reçu la nouvelle liste."
+      },
+      "confirm": {
+        "remove": "Je confirme que cette structure doit être masquée maintenant : {place}",
+        "check": "Je confirme avoir vérifié toutes ces informations : {place}",
+        "restore": "Je confirme que le motif du retrait est résolu et que cette structure peut être affichée à nouveau : {place}"
+      },
+      "description": "{name}, {organization}, {kind}. {address}. Téléphone : {phone}. Identifiant se terminant par {id}",
+      "source": "Méthode de vérification",
+      "choose": "Choisir…",
       "reason": "Motif (sans informations personnelles)",
-      "confirmRemove": "Je confirme que cette structure doit être masquée maintenant : {name}",
-      "confirmRestore": "Je confirme que cette structure peut être affichée à nouveau sans danger : {name}",
       "more": "{count, plural, one {# autre structure n’est pas affichée.} other {# autres structures ne sont pas affichées.}} Recherchez-les par leur nom."
-    }
+    },
+    "left": "{count, plural, one {# structure a quitté la liste publiée au cours des dernières 48 heures} other {# structures ont quitté la liste publiée au cours des dernières 48 heures}}",
+    "leftPlace": "{name} (identifiant se terminant par {id}), {date}"
   }
 }

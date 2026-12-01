@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
-import { unlockWithBiometrics, usesBiometrics, verifyPin } from '../lib/appLock';
+import { mustSignInAgain, unlockWithBiometrics, usesBiometrics, verifyPin } from '../lib/appLock';
 
 /** Shown at start-up and after a while in the background when the app lock is on. */
 export function LockScreen({
@@ -26,12 +26,47 @@ export function LockScreen({
   const [biometrics, setBiometrics] = useState(false);
 
   useEffect(() => {
-    void usesBiometrics(userId).then(async (enabled) => {
+    let open = true;
+    // Both belong to this account, from before the first wait.
+    const unlock = startUnlock();
+    const forceSignOut = startSignOut();
+    void (async () => {
+      // The limit was reached before the app was closed: no more attempts, only the sign-out.
+      if (await mustSignInAgain(userId)) return forceSignOut();
+      const enabled = await usesBiometrics(userId);
+      if (!open) return;
       setBiometrics(enabled);
-      const unlock = startUnlock();
-      if (enabled && (await unlockWithBiometrics(t('mobile.auth.lock.biometricPrompt')))) unlock();
+      if (!enabled) return;
+      const result = await unlockWithBiometrics(
+        userId,
+        t('mobile.auth.lock.biometricPrompt'),
+        () => open,
+      );
+      if (result === 'ok') unlock();
+      else if (result === 'too-many') forceSignOut();
+    })().catch(() => {
+      if (open) setError('unreadable'); // still locked
     });
-  }, [userId, startUnlock, t]);
+    return () => {
+      open = false;
+    };
+  }, [userId, startUnlock, startSignOut, t]);
+
+  async function askBiometrics() {
+    const unlock = startUnlock();
+    const forceSignOut = startSignOut();
+    try {
+      const result = await unlockWithBiometrics(
+        userId,
+        t('mobile.auth.lock.biometricPrompt'),
+        () => true,
+      );
+      if (result === 'ok') unlock();
+      else if (result === 'too-many') forceSignOut();
+    } catch {
+      setError('unreadable'); // still locked
+    }
+  }
 
   async function submit() {
     if (busy) return;
@@ -75,12 +110,7 @@ export function LockScreen({
         {biometrics ? (
           <SecondaryButton
             label={t('mobile.auth.lock.useBiometrics')}
-            onPress={() => {
-              const unlock = startUnlock();
-              void unlockWithBiometrics(t('mobile.auth.lock.biometricPrompt')).then(
-                (ok) => ok && unlock(),
-              );
-            }}
+            onPress={() => void askBiometrics()}
           />
         ) : null}
       </View>

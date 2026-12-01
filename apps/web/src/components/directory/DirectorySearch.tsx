@@ -22,6 +22,12 @@ import { buttonClass } from '@/components/credentialing/buttonClass';
 import { SelectField } from '@/components/credentialing/parts';
 import { type DirectoryResult, searchFacilities } from '@/lib/directory/actions';
 
+/**
+ * Results must not stay on screen for hours: a place can be removed for safety, and only a new search shows it.
+ * The search is never repeated by itself, because it can use the person's position.
+ */
+const RESULTS_MAX_AGE_MS = 10 * 60_000;
+
 /** Where distances start: a town centre, or the person's approximate position. */
 interface Origin {
   id: TownId | 'here';
@@ -141,6 +147,32 @@ export function DirectorySearch() {
   const [locationFailed, setLocationFailed] = useState(false);
   const [result, setResult] = useState<DirectoryResult | null>(null);
   const [origin, setOrigin] = useState<Origin>({ id: 'here', errorKm: ROUNDING_ERROR_KM });
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!result) return;
+    const shownAt = Date.now();
+    const expire = () => {
+      setResult(null);
+      setExpired(true);
+    };
+    // A clock that was moved back must not keep the results either.
+    const expireIfOld = () => {
+      const age = Date.now() - shownAt;
+      if (age < 0 || age >= RESULTS_MAX_AGE_MS) expire();
+    };
+    // Timers stop in a hidden, sleeping or restored page: the age is checked again when it comes back.
+    const timer = setTimeout(expire, RESULTS_MAX_AGE_MS);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) expire();
+    };
+    document.addEventListener('visibilitychange', expireIfOld);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expireIfOld);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [result]);
   // Only the latest search may show its answer.
   const attempt = useRef(0);
 
@@ -155,6 +187,7 @@ export function DirectorySearch() {
   async function search(id: Origin['id'], where: () => Promise<Start | null> | Start) {
     const current = ++attempt.current;
     setBusy(true);
+    setExpired(false);
     setResult(null);
     setLocationFailed(false);
     const position = await where();
@@ -273,6 +306,7 @@ export function DirectorySearch() {
       ) : null}
 
       {busy ? <FormMessage tone="info">{t('searching')}</FormMessage> : null}
+      {expired ? <FormMessage tone="info">{t('expired')}</FormMessage> : null}
       {locationFailed ? <FormMessage tone="error">{t('locationFailed')}</FormMessage> : null}
       {result && 'failed' in result ? (
         <FormMessage tone="error">{t('searchFailed')}</FormMessage>

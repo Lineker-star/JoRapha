@@ -1,3 +1,4 @@
+import { FACILITY_TYPES, SERVICE_TYPES } from '@jorapha/domain';
 import { z } from 'zod';
 
 const timestamp = z.iso.datetime({ offset: true });
@@ -14,19 +15,46 @@ export const directoryStatusSchema = z.object({
   drop_from: z.number().int().nullable(),
   drop_to: z.number().int().nullable(),
   dropped_at: timestamp.nullable(),
+  /** Places that left the list in the last 48 hours and are not back. */
+  left_places: z.array(z.object({ id: z.guid(), name: z.string(), left_at: timestamp })),
 });
 
-/** One row of api.directory_places. */
+export const CHECK_SOURCES = ['site_visit', 'phone_call', 'facility_declaration'] as const;
+
+/** One row of api.directory_places. details_version covers everything in details. */
 export const directoryPlaceSchema = z.object({
   location_id: z.guid(),
-  name: z.string(),
-  organization_name: z.string(),
-  town: z.string().nullable(),
+  details: z.object({
+    name: z.string(),
+    organization: z.string(),
+    // A place of another kind is never listed, but an admin can still find it.
+    kind: z.enum(FACILITY_TYPES).nullable().catch(null),
+    address: z.string().nullable(),
+    town: z.string().nullable(),
+    region: z.string().nullable(),
+    phone: z.string().nullable(),
+    lat: z.number().nullable(),
+    lng: z.number().nullable(),
+    services: z.array(z.enum(SERVICE_TYPES)),
+    checked_at: timestamp.nullable(),
+    check_source: z.enum(CHECK_SOURCES).nullable(),
+    checked_by: z.guid().nullable(),
+  }),
+  details_version: z.string().regex(/^[0-9a-f]{32}$/),
+  published_name: z.string().nullable(),
   listed: z.boolean(),
   on_phones: z.boolean(),
   removal_id: z.guid().nullable(),
   removed_at: timestamp.nullable(),
   can_restore: z.boolean(),
+  history: z.array(
+    z.object({
+      action: z.enum(['remove', 'restore']),
+      reason: z.string(),
+      acted_by: z.guid(),
+      acted_at: timestamp,
+    }),
+  ),
   total: z.number().int(),
 });
 export type DirectoryPlace = z.infer<typeof directoryPlaceSchema>;

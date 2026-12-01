@@ -484,7 +484,8 @@
         "directory_held": "An update to the facility list was stopped on {date}. Check it.",
         "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file.",
         "directory_dropped": "The number of listed facilities dropped sharply on {date}. Check the list. Updates are still running.",
-        "directory_removal": "A facility was removed from the directory for safety, or restored, on {date}. Check the list."
+        "directory_removal": "A facility was removed from the directory for safety on {date}. Check it.",
+        "directory_restored": "A facility removed for safety was restored to the directory on {date}. Check it."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
@@ -529,7 +530,7 @@
       "directoryChanged": "The list has changed since this page was opened. Refresh the page.",
       "documentQuarantined": "This document was found to be infected after it was saved. It can no longer be opened or used. Contact the technical team.",
       "unscannableDocument": "This file cannot be checked. It may be password-protected or too complex. Remove the password or save a simpler copy, then upload that version.",
-      "newCheckRequired": "This place needs a new check of its details, made after it was removed. Record the check, then try again."
+      "newCheckRequired": "This facility needs a new check, made after it was removed. Record the check, then try again. If it is refused again, tell the technical team."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -683,21 +684,24 @@
       "refreshing": "Checking for a newer list…",
       "savedCopy": "Could not update. This is the saved list, last updated on {{date}}.",
       "noCopy": "There is no saved list on this phone. This does not mean that there are no facilities near you.",
-      "notSaved": "The latest update could not be saved. Offline, you may see an older list or none.",
+      "notSaved": "The latest update could not be saved. Offline, you may see an older list or none. Free some space on your phone, then try again.",
       "near": "Less than {{km}} km in a straight line from {{from}}",
       "more": "Only the nearest {{count}} places are shown. There are more.",
       "unsavedCopy": "Could not update. This is the last list received, updated on {{date}}.",
       "noFacilities": "No facilities are available in the list right now. Update the list later.",
       "tooOld": "This list is more than {{days}} days old, so places are hidden. Connect to the internet and update the list. If you recently changed the date on your phone, check it too.",
       "tooOldPaused": "This list is more than {{days}} days old, so places are hidden. This does not mean that there are no facilities near you.",
-      "paused": "JoRapha has not been able to update this list since {{date}}. It may include places that have since been removed. Call before you travel.",
+      "paused": "JoRapha has not been able to update this list since {{date}}.",
       "someHidden": "Some places are hidden because their details have not been checked recently. Update the list. If you recently changed the date on your phone, check it too.",
       "allHidden": "All the places in this list are hidden because their details have not been checked recently. Update the list. If you recently changed the date on your phone, check it too.",
       "failures": {
         "limited": "There are too many requests right now. Try again in about 5 minutes.",
         "offline": "Could not connect. Check your internet connection, then update the list.",
         "server": "The list could not be updated right now. Try again later."
-      }
+      },
+      "pausedMayInclude": "It may include places that have since been removed. Call before you travel.",
+      "removalsFailed": "JoRapha could not check whether any place was removed for safety. It will keep trying while you are online. Call before you travel.",
+      "unreadable": "The list saved on this phone could not be opened. This does not mean that there are no facilities near you. Try again."
     },
     "sources": {
       "facility_declaration": "declared by the facility",
@@ -715,7 +719,8 @@
     },
     "tooManySearches": "Search is temporarily limited. This does not mean that there are no facilities near you. Wait a few minutes, then try again.",
     "hoursOld": "These hours may be out of date. Call to check them.",
-    "unavailable": "The facility directory is temporarily unavailable. This does not mean that there are no facilities near you. Please try again later."
+    "unavailable": "The facility directory is temporarily unavailable. This does not mean that there are no facilities near you. Please try again later.",
+    "expired": "These results were cleared because they were more than a few minutes old. Search again to see current facilities."
   },
   "directoryAdmin": {
     "title": "Facility list for phones",
@@ -735,26 +740,56 @@
     "dropped": "Last sharp drop: from {from} to {to} facilities, on {date}. The list was still published. Check that this was expected.",
     "removals": {
       "title": "Safety removals",
-      "intro": "Use this when a facility is unsafe or must no longer be shown. Web search hides it at once. Phones hide it the next time they connect while the directory is open, even when list updates are stopped. Phones that stay offline cannot be told. Every removal is kept, and the other admins are notified.",
+      "intro": "Use this when a facility is unsafe or must no longer be shown. New web searches hide it at once; results already open are cleared within about 10 minutes. With the directory open, connected phones usually hide it within about 10 minutes, or within about 2 minutes after they reconnect, even when list updates are stopped. Phones that stay offline cannot be told. Each removal covers one place: check the organization’s other sites and any duplicates too. Every removal is kept, and the other admins are notified.",
       "search": "Facility or organization name",
       "submit": "Find",
-      "current": "Removed facilities, and facilities still on phones but no longer in the current data",
+      "current": "Removed facilities, changes in the last 30 days, and facilities in the published list but no longer in the current data",
       "results": "Search results",
-      "none": "There are no such facilities.",
-      "noResult": "No facility has this name.",
+      "none": "There are no such facilities. Phones may still have older lists.",
+      "noResult": "No match. Try part of the name, or the name of the organization.",
       "unavailable": "Removals could not be loaded. Refresh the page.",
+      "publishedName": "Name in the published list: {name}",
+      "otherKind": "Other type",
+      "notGiven": "not given",
+      "address": "Address: {address}",
+      "phone": "Phone: {phone}",
+      "position": "Position: {lat}, {lng}",
+      "noPosition": "Position: not given",
+      "checked": "Details last checked on {date}. Source: {source}. Checked by: {by}",
+      "notChecked": "The details have no current check.",
+      "id": "ID ends in {id}",
       "listed": "In the current data: yes",
       "notListed": "In the current data: no",
       "onPhones": "In the list published for phones: yes",
       "notOnPhones": "In the list published for phones: no. Some phones may still have an older list.",
       "removed": "Removed for safety on {date}",
-      "needsCheck": "To restore this facility, first record a new check of its details.",
-      "remove": "Remove for safety",
-      "restore": "Restore",
+      "history": "History",
+      "actions": {
+        "remove": "Removed on {date} by {by}. Reason: {reason}",
+        "restore": "Restored on {date} by {by}. Reason: {reason}"
+      },
+      "steps": {
+        "remove": "Remove for safety",
+        "check": "Record a new check",
+        "restore": "Restore"
+      },
+      "hints": {
+        "remove": "This cannot be undone quickly: restoring the facility needs a new check of its details. Phones show it again only after they receive the new list, which can take longer while updates are stopped.",
+        "check": "Check every detail shown above, from outside this page. If one is wrong, do not record the check: have it corrected first. Recording a check does not restore the facility.",
+        "restore": "Read the removal reason and the details of the new check above before you decide. Phones show the facility again only after they receive the new list."
+      },
+      "confirm": {
+        "remove": "I confirm that this facility must be hidden now: {place}",
+        "check": "I confirm that I checked all these details: {place}",
+        "restore": "I confirm that the reason for removal has been resolved and this facility can be shown again: {place}"
+      },
+      "description": "{name}, {organization}, {kind}. {address}. Phone: {phone}. ID ends in {id}",
+      "source": "How it was checked",
+      "choose": "Choose…",
       "reason": "Reason (do not include personal details)",
-      "confirmRemove": "I confirm that this facility must be hidden now: {name}",
-      "confirmRestore": "I confirm that this facility is safe to show again: {name}",
       "more": "{count, plural, one {# more facility is not shown.} other {# more facilities are not shown.}} Search by name to find them."
-    }
+    },
+    "left": "{count, plural, one {# facility left the published list in the last 48 hours} other {# facilities left the published list in the last 48 hours}}",
+    "leftPlace": "{name} (ID ends in {id}), {date}"
   }
 }

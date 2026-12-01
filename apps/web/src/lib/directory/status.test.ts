@@ -16,6 +16,7 @@ const status: DirectoryStatus = {
   drop_from: null,
   drop_to: null,
   dropped_at: null,
+  left_places: [],
 };
 
 describe('directory status', () => {

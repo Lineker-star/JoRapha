@@ -14,9 +14,12 @@ import * as SecureStore from 'expo-secure-store';
  * - the flag is '1' (on), '0' (off, or being changed) or missing (never used). Android can answer "missing" for a
  *   damaged value: a missing flag with PIN data is an error, and the app stays locked;
  * - every read and change waits for the one before, so a late change never undoes a newer one;
- * - each account has its own lock: PIN, biometrics setting and wrong attempts. One person's lock never opens, blocks
- *   or changes another person's (owner decision, 2026-12-01);
- * - the wrong-attempt counter is raised BEFORE the PIN is compared, so killing the app mid-check still counts.
+ * - each account has its own lock: PIN, biometrics setting and wrong attempts. One person's PIN never opens, blocks
+ *   or changes another person's lock (owner decision, 2026-12-01);
+ * - the wrong-attempt counter is raised BEFORE the PIN is compared, so killing the app mid-check still counts;
+ * - the saved limit itself refuses every PIN, fingerprint and face, also after a restart and while a sign-out is slow
+ *   (offline): only signing in again ends it. A missing or damaged counter counts as the limit.
+ * Fingerprint and face belong to the PHONE: anyone enrolled on it can use them in every account that allows them.
  * The PIN is stretched with PBKDF2-SHA256 (100 000 iterations, random salt): a 4-6 digit PIN is weak, and people
  * may reuse their Mobile Money or SIM PIN. Only the derived hash is stored; the PIN is never stored or logged.
  */
@@ -142,10 +145,32 @@ export function disableLock(
     if (!(await allowed())) return false;
     // "Off" first: the lock is off whatever happens to the rest.
     await SecureStore.setItemAsync(keys.enabled, '0', options);
-    await SecureStore.deleteItemAsync(keys.secret, options);
-    await SecureStore.deleteItemAsync(keys.failed, options);
+    try {
+      await SecureStore.deleteItemAsync(keys.secret, options);
+      await SecureStore.deleteItemAsync(keys.failed, options);
+      // Last, and only without PIN data (otherwise it would look damaged): key names contain the account id.
+      await SecureStore.deleteItemAsync(keys.enabled, options);
+    } catch {
+      // Still off. The leftovers are replaced when the lock is turned on again.
+    }
     return true;
   });
+}
+
+/** A missing or damaged counter counts as the limit: it is always saved when the lock is turned on. */
+async function readFailedAttempts(userId: string): Promise<number> {
+  const raw = await SecureStore.getItemAsync(keysOf(userId).failed, options);
+  return raw !== null && /^\d{1,3}$/.test(raw) ? Number(raw) : MAX_PIN_ATTEMPTS;
+}
+
+/** True when only signing in again can help: the limit is reached, or the lock's data is not usable. */
+export function mustSignInAgain(userId: string): Promise<boolean> {
+  return inOrder(
+    async () =>
+      (await SecureStore.getItemAsync(keysOf(userId).enabled, options)) !== '1' ||
+      (await readSecret(userId)) === null ||
+      (await readFailedAttempts(userId)) >= MAX_PIN_ATTEMPTS,
+  );
 }
 
 export type PinResult = 'ok' | 'wrong' | 'too-many';
@@ -164,8 +189,10 @@ async function checkPin(userId: string, pin: string): Promise<PinResult> {
   if ((await SecureStore.getItemAsync(keys.enabled, options)) !== '1') return 'too-many';
   const secret = await readSecret(userId);
   if (!secret) return 'too-many'; // fail closed
-  const failedBefore = Number((await SecureStore.getItemAsync(keys.failed, options)) ?? '0');
-  const failed = Number.isFinite(failedBefore) ? failedBefore + 1 : MAX_PIN_ATTEMPTS;
+  const failedBefore = await readFailedAttempts(userId);
+  // Before the PIN is looked at: at the limit, not even the right one opens the app, and nothing resets the counter.
+  if (failedBefore >= MAX_PIN_ATTEMPTS) return 'too-many';
+  const failed = failedBefore + 1;
   // Count the attempt before checking it: killing the app now still counts it.
   await SecureStore.setItemAsync(keys.failed, String(failed), options);
   if ((await derive(pin, secret.salt, secret.iterations)) === secret.hash) {
@@ -175,12 +202,24 @@ async function checkPin(userId: string, pin: string): Promise<PinResult> {
   return failed >= MAX_PIN_ATTEMPTS ? 'too-many' : 'wrong';
 }
 
-/** Biometric unlock (strong biometrics only) through the system prompt; false if cancelled or unavailable. */
-export async function unlockWithBiometrics(promptMessage: string): Promise<boolean> {
+export type BiometricResult = 'ok' | 'cancelled' | 'too-many';
+
+/**
+ * Biometric unlock (strong biometrics only) through the system prompt. The same limit as for PINs, checked before
+ * and after the prompt. wanted is asked just before the prompt: no prompt for a screen that has closed.
+ */
+export async function unlockWithBiometrics(
+  userId: string,
+  promptMessage: string,
+  wanted: () => boolean,
+): Promise<BiometricResult> {
+  if (await mustSignInAgain(userId)) return 'too-many';
+  if (!wanted() || !(await usesBiometrics(userId)) || !wanted()) return 'cancelled';
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage,
     disableDeviceFallback: true,
     biometricsSecurityLevel: 'strong',
   });
-  return result.success;
+  if (!result.success) return 'cancelled';
+  return (await mustSignInAgain(userId)) ? 'too-many' : 'ok';
 }

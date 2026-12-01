@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(171);
+select plan(217);
 
 -- Fixtures sit in the Gulf of Guinea (0.00, 0.00), far from the seeded towns.
 select set_config('request.jwt.claims', '', true);
@@ -91,7 +91,9 @@ select is((select count(*)::int
   'no API role can read or change the published copy or the call counters');
 select ok(not has_any_column_privilege('authenticated', 'provider.directory_removal', 'insert, update')
   and not has_any_column_privilege('service_role', 'provider.directory_removal', 'select, insert, update')
-  and not has_table_privilege('anon', 'provider.directory_removal', 'select')
+  and not has_table_privilege('authenticated', 'provider.directory_removal', 'delete')
+  and not has_table_privilege('service_role', 'provider.directory_removal', 'delete')
+  and not has_any_column_privilege('anon', 'provider.directory_removal', 'select, insert, update')
   and not has_function_privilege('authenticated', 'private.add_directory_removal(uuid, text, timestamptz, text)', 'execute'),
   'removals are written only by the admin functions, not even by service code');
 select is(private.publish_directory(), 'published', 'the list is published');
@@ -243,6 +245,8 @@ select performs_ok($$select * from pg_temp.search(4.58, 13.68, 25)$$, 300,
   'the nearest-facility search answers within 300 ms');
 select performs_ok($$select * from pg_temp.search(1.2, 1.2, 25)$$, 300,
   'also where there are many places');
+select performs_ok($$select * from pg_temp.search(0, 0, 1, 'vaccination')$$, 300,
+  'and when nothing matches in a large list');
 
 -- ── Age limit: 180 days ─────────────────────────────────────────────────────────────────────────────
 update provider.location set last_verified_at = now() - interval '179 days',
@@ -298,23 +302,70 @@ select is((select peak_count from provider.directory_state), (select facility_co
   'the highest count is remembered');
 update provider.location set status = 'inactive' where name like 'TAP bulk 1___';
 select is(private.publish_directory(), 'published', 'a drop of about half is published');
-select ok((select drop_id is not null and drop_to = facility_count and drop_from > 1800 and peak_count = facility_count
+select ok((select drop_id is not null and drop_to = facility_count and drop_from > 1800
+  and peak_count = facility_count and previous_peak = facility_count
   and hold_id is null from provider.directory_state), 'and recorded');
 select is(private.publish_directory(), 'published', 'the next run has nothing new to report');
 select is((select count(*)::int from notification.outbox
   where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_dropped'), 1,
   'platform admins are alerted once');
 select is((select count(*)::int from audit.audit_event where reason like 'directory\_large\_drop:%'), 1, 'and it is audited');
-create temporary table tap_peak on commit drop as select facility_count as n from provider.directory_state;
+select ok((select jsonb_array_length(left_places) >= 1000
+    and (left_places -> 0) ?& array['id', 'name', 'left_at'] from provider.directory_state),
+  'with the places that left');
+create temporary table tap_drop (n integer) on commit drop;
+insert into tap_drop select facility_count from provider.directory_state;
 update provider.location set status = 'inactive' where name like 'TAP bulk 2_' or name like 'TAP bulk 3_';
 select private.publish_directory();
-select ok((select peak_count = (select n from tap_peak) and facility_count < peak_count
-  and drop_to = (select n from tap_peak) from provider.directory_state),
+select ok((select peak_count = (select n from tap_drop) and facility_count < peak_count
+  and drop_to = (select n from tap_drop) from provider.directory_state),
   'a smaller drop sends no alert, but is still compared with the highest count');
-update provider.directory_state set peak_at = now() - interval '25 hours';
+
+-- Exact limits. The state is set by hand, so only the numbers decide; "now" is what is listed.
+create function pg_temp.alerts(p_previous integer, p_peak integer, p_started interval, p_dropped interval, p_drop_to integer)
+returns boolean language plpgsql as $f$
+declare v_before uuid; v_after uuid;
+begin
+  update provider.directory_state set peak_count = p_peak, previous_peak = p_previous,
+    window_started_at = now() - p_started,
+    drop_id = case when p_dropped is null then null else gen_random_uuid() end,
+    drop_from = case when p_dropped is null then null else 0 end,
+    drop_to = case when p_dropped is null then null else p_drop_to end,
+    dropped_at = now() - p_dropped;
+  select drop_id into v_before from provider.directory_state;
+  perform private.publish_directory();
+  select drop_id into v_after from provider.directory_state;
+  return v_after is distinct from v_before;
+end $f$;
+truncate tap_drop;
+insert into tap_drop select facility_count from provider.directory_state;
+select ok(pg_temp.alerts(0, (select n * 2 from tap_drop), '1 hour', null, null), 'exactly half is a large drop');
+select ok(not pg_temp.alerts(0, (select n * 2 - 1 from tap_drop), '1 hour', null, null), 'less than half is not');
+select ok(pg_temp.alerts((select n * 2 from tap_drop), (select n from tap_drop), '1 hour', null, null),
+  'a higher count in the window before also counts');
+select ok(pg_temp.alerts(0, (select n * 2 from tap_drop), '50 hours', null, null), 'also after a long hold');
+select ok(not pg_temp.alerts(0, (select n * 2 from tap_drop), '1 hour', '2 hours', (select n from tap_drop)),
+  'the same drop is not reported again for 24 hours');
+select ok(pg_temp.alerts(0, (select n * 2 from tap_drop), '1 hour', '2 hours', (select n + 1 from tap_drop)),
+  'but a worse one is');
+select ok(pg_temp.alerts(0, (select n * 2 from tap_drop), '1 hour', '25 hours', (select n from tap_drop)),
+  'and after 24 hours it is reported again');
+-- A window that ends in the middle of a drop in steps keeps its peak.
+select ok(not pg_temp.alerts(0, (select n * 2 - 1 from tap_drop), '25 hours', null, null), 'the first step is small');
+select ok((select previous_peak = (select n * 2 - 1 from tap_drop) and peak_count = (select n from tap_drop)
+  from provider.directory_state), 'the new window keeps the peak of the one before');
+update provider.location set status = 'inactive' where name like 'TAP bulk 4_';
 select private.publish_directory();
-select is((select peak_count from provider.directory_state), (select facility_count from provider.directory_state),
-  'after 24 hours the comparison starts again');
+select ok((select drop_id is not null and drop_from = (select n * 2 - 1 from tap_drop) from provider.directory_state),
+  'so the second step is reported');
+update provider.directory_state set window_started_at = now() - interval '50 hours';
+select private.publish_directory();
+select ok((select previous_peak = facility_count and peak_count = facility_count from provider.directory_state),
+  'an old peak is forgotten');
+select is((select count(*)::int from notification.outbox
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_dropped'), 7,
+  'each report is one notification');
+update provider.directory_state set drop_id = null, drop_from = null, drop_to = null, dropped_at = null;
 
 -- ── Safety removals, during a hold ─────────────────────────────────────────────────────────────────────
 insert into auth.users (id, instance_id, aud, role, email) values
@@ -325,28 +376,48 @@ update provider.location set last_verified_at = now() - interval '1 hour', last_
 grant select on tap_version to anon;
 select is(private.publish_directory(), 'published', 'the place to remove is in the copy');
 select is((select count(*)::int from pg_temp.search(0, 0, 5)), 1, 'and in search');
+select set_config('tap.version', md5(private.directory_place_details('00000000-0000-4000-8000-a10000000001')::text), true);
 create temporary table tap_removal (id uuid) on commit drop;
 grant select, insert on tap_removal to authenticated;
 set local role anon;
 select is(api.directory_removals() -> 'places', '[]'::jsonb, 'nothing has been removed yet');
-select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$, '42501', null,
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$, '42501', null,
   'a visitor cannot remove a place');
-select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP reason')$$, '42501', null, 'or restore one');
-select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list places by status');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP reason')$$, '42501', null, 'or restore one');
+select throws_ok($select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$, '42501', null,
+  'or record a check');
+select throws_ok($select * from api.directory_places()$, '42501', null, 'or list places by status');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$, '42501', null,
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$, '42501', null,
   'nor can a user without the role');
-select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP reason')$$, '42501', null, 'who cannot restore one');
-select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list them');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP reason')$$, '42501', null, 'who cannot restore one');
+select throws_ok($select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$, '42501', null,
+  'or record a check');
+select throws_ok($select * from api.directory_places()$, '42501', null, 'or list them');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$, '42501', null,
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$, '42501', null,
   'an admin needs MFA to remove a place');
-select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP reason')$$, '42501', null, 'to restore one');
-select throws_ok($$select * from api.directory_places()$$, '42501', null, 'and to list them');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP reason')$$, '42501', null, 'to restore one');
+select throws_ok($select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$, '42501', null,
+  'or record a check');
+select throws_ok($select * from api.directory_places()$, '42501', null, 'and to list them');
+reset role;
+-- A facility admin with MFA, for their own facility.
+insert into auth.users (id, instance_id, aud, role, email) values
+  ('00000000-0000-4000-8000-a00000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.dir.4@jorapha.test');
+insert into identity.membership (user_account_id, role, organization_id, granted_by) values
+  ('00000000-0000-4000-8000-a00000000004', 'facility_admin', '00000000-0000-4000-8000-ae0000000001', '00000000-0000-4000-8000-a00000000002');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000004","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP own')$$, '42501', null,
+  'a facility admin cannot remove their own place');
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'any', 'TAP own')$$, '42501', null, 'or restore one');
+select throws_ok($$select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$$, '42501', null, 'or record a check');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list places by status');
 reset role;
 -- A hold: 2,001 places and more. The copy cannot change.
 insert into provider.location (organization_id, name, status, position, last_verified_at, last_verified_by,
@@ -360,18 +431,29 @@ update provider.directory_state set checked_at = now() - interval '1 hour';
 update tap_version set v = api.directory_snapshot() ->> 'version';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select is((select name from api.directory_places('tap NEAR') where on_phones and listed and removal_id is null), 'TAP near',
-  'an admin finds the place by name');
+select is((select details ->> 'name' from api.directory_places('  tàp’NEAR ') where on_phones and listed and removal_id is null), 'TAP near',
+  'an admin finds the place by name, whatever the accents and punctuation');
+select is((select details_version from api.directory_places('tap near')), current_setting('tap.version'),
+  'with the version of its details');
+select ok((select details ?& array['name', 'organization', 'kind', 'address', 'town', 'region', 'phone', 'lat', 'lng',
+    'services', 'checked_at', 'check_source', 'checked_by'] and published_name = 'TAP near' and history = '[]'::jsonb
+  from api.directory_places('tap near')), 'and what is needed to recognize it');
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'old', 'TAP unsafe')$$, '22023', 'DIRECTORY_CHANGED',
+  'details that changed since the page was opened are refused');
 select throws_ok($$select * from api.directory_places('x')$$, '22023', 'INVALID_SEARCH', 'with at least two letters');
-select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', ' ')$$, '22023', null,
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), ' ')$$, '22023', null,
   'a reason is required');
-select throws_ok($$select api.remove_directory_place(gen_random_uuid(), 'TAP unsafe')$$, '22023', 'DIRECTORY_CHANGED',
+select throws_ok($$select api.remove_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP unsafe')$$, '22023', 'DIRECTORY_CHANGED',
   'the place must exist');
-select lives_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP unsafe')$$,
+select lives_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$,
   'a platform admin with MFA removes a place during a hold');
-select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', 'TAP again')$$, '22023',
+select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP again')$$, '22023',
   'DIRECTORY_CHANGED', 'but not twice');
-insert into tap_removal select removal_id from api.directory_places() where name = 'TAP near' and on_phones and not listed;
+insert into tap_removal select removal_id from api.directory_places()
+  where details ->> 'name' = 'TAP near' and on_phones and not listed;
+select ok((select history -> 0 ->> 'reason' = 'TAP unsafe' and history -> 0 ->> 'action' = 'remove'
+    and history -> 0 ->> 'acted_by' = '00000000-0000-4000-8000-a00000000002' from api.directory_places('tap near')),
+  'with the reason and the admin');
 select isnt((select id from tap_removal), null, 'removed places are listed first, without a search');
 reset role;
 set local role anon;
@@ -396,7 +478,7 @@ select ok((select count(*) = 1 and bool_and(recipient_user_id = '00000000-0000-4
 select throws_ok($$update provider.directory_removal set reason = 'changed'$$, '42501', null, 'the record is append-only');
 set local role authenticated;
 select is((select reason from provider.directory_removal), 'TAP unsafe', 'platform admins read the reason');
-select throws_ok($$select api.restore_directory_place((select id from tap_removal), 'TAP fixed')$$, '22023',
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), current_setting('tap.version'), 'TAP fixed')$$, '22023',
   'NEW_CHECK_REQUIRED', 'a place needs a new check before it is restored');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
@@ -408,6 +490,21 @@ set local role authenticated;
 select is((select count(*)::int from provider.directory_removal), 0, 'and not other users');
 select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 0,
   'who cannot read a removed place through the table either');
+select is((select count(*)::int from provider.healthcare_service where location_id = '00000000-0000-4000-8000-a10000000001'), 0, 'or its services');
+select ok((select count(*) > 0 from provider.healthcare_service
+  where organization_id = '00000000-0000-4000-8000-ae0000000001' and location_id is null),
+  'but still the services of the whole organization');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 0,
+  'nor can a platform admin without MFA');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from provider.location where id = '00000000-0000-4000-8000-a10000000001')
+  + (select least(count(*), 1)::int from provider.healthcare_service where location_id = '00000000-0000-4000-8000-a10000000001'), 2,
+  'a platform admin with MFA reads both');
 reset role;
 insert into identity.membership (user_account_id, role, organization_id, granted_by) values
   ('00000000-0000-4000-8000-a00000000003', 'facility_admin', '00000000-0000-4000-8000-ae0000000001', '00000000-0000-4000-8000-a00000000002');
@@ -420,19 +517,42 @@ reset role;
 alter table provider.directory_removal disable trigger b_guard_immutable;
 update provider.directory_removal set removed_at = now() - interval '30 minutes';
 alter table provider.directory_removal enable trigger b_guard_immutable;
-update provider.location set last_verified_at = now(), last_verified_by = '00000000-0000-4000-8000-a00000000001',
-  last_verified_source = 'site_visit' where id = '00000000-0000-4000-8000-a10000000001';
+select set_config('tap.version', md5(private.directory_place_details('00000000-0000-4000-8000-a10000000001')::text), true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.record_directory_check((select id from tap_removal), current_setting('tap.version'), 'guess')$$,
+  '22023', null, 'a check needs a known source');
+select throws_ok($$select api.record_directory_check((select id from tap_removal), 'old', 'site_visit')$$,
+  '22023', 'DIRECTORY_CHANGED', 'and the details that are current');
+select throws_ok($$select api.record_directory_check(gen_random_uuid(), current_setting('tap.version'), 'site_visit')$$,
+  '22023', 'DIRECTORY_CHANGED', 'and a removal that is active');
+select lives_ok($$select api.record_directory_check((select id from tap_removal), current_setting('tap.version'), 'site_visit')$$,
+  'a platform admin with MFA records a new check');
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), current_setting('tap.version'), 'TAP fixed')$$,
+  '22023', 'DIRECTORY_CHANGED', 'a restore needs a page that shows the new check');
+reset role;
+select ok((select last_verified_at = now() and last_verified_by = '00000000-0000-4000-8000-a00000000002'
+    and last_verified_source = 'site_visit' from provider.location where id = '00000000-0000-4000-8000-a10000000001'), 'the check has its author and source');
+select is((select count(*)::int from audit.audit_event where reason = 'directory_check:site_visit' and entity_id = '00000000-0000-4000-8000-a10000000001'), 1,
+  'and is audited');
+select set_config('tap.version', md5(private.directory_place_details('00000000-0000-4000-8000-a10000000001')::text), true);
 select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'a new check alone does not bring it back');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select can_restore from api.directory_places('tap near')), true, 'the page shows that it can be restored');
-select throws_ok($$select api.restore_directory_place(gen_random_uuid(), 'TAP fixed')$$, '22023', 'DIRECTORY_CHANGED',
+select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP fixed')$$, '22023', 'DIRECTORY_CHANGED',
   'only the removal that was shown can be ended');
-select throws_ok($$select api.restore_directory_place((select id from tap_removal), ' ')$$, '22023', null,
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), current_setting('tap.version'), ' ')$$, '22023', null,
   'a reason is required');
-select lives_ok($$select api.restore_directory_place((select id from tap_removal), 'TAP fixed')$$,
+select lives_ok($$select api.restore_directory_place((select id from tap_removal), current_setting('tap.version'), 'TAP fixed')$$,
   'a platform admin with MFA restores it after a new check');
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), current_setting('tap.version'), 'TAP twice')$$,
+  '22023', 'DIRECTORY_CHANGED', 'the same removal cannot be ended twice');
+select ok((select removal_id is null and jsonb_array_length(history) = 2 from api.directory_places()
+  where location_id = '00000000-0000-4000-8000-a10000000001'), 'a recent restore stays on the default page, with its history');
 reset role;
+select is((select count(*)::int from notification.outbox where template_code = 'directory_restored'
+  and recipient_user_id = '00000000-0000-4000-8000-a00000000003'), 1, 'and has its own notification');
 select is((select count(*)::int from pg_temp.search(0, 0, 5)), 1, 'and it is back in search');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
@@ -443,9 +563,39 @@ select ok((select not (p ->> 'active')::boolean and p ->> 'removed_at' = private
   from jsonb_array_elements(api.directory_removals() -> 'places') as p),
   'phones still hide copies that were checked before the removal');
 select is((select count(*)::int from provider.directory_removal), 2, 'both records are kept');
-select is((api.directory_removals() ->> 'version')::bigint, (select max(sequence) from provider.directory_removal),
-  'and the version went up');
--- Removed again with an old check: a restore alone would not be enough to list it.
+-- A second removal, after a clock error: the current check and the published copy are dated ahead of the clock.
+alter table provider.location disable trigger d_guard_location_check;
+update provider.location set last_verified_at = now() + interval '1 hour' where id = '00000000-0000-4000-8000-a10000000001';
+alter table provider.location enable trigger d_guard_location_check;
+update provider.directory_state set facilities = (
+  select jsonb_agg(case when f.value ->> 'id' = '00000000-0000-4000-8000-a10000000001'
+    then f.value || jsonb_build_object('last_verified_at', private.iso_time(now() + interval '2 hours')) else f.value end)
+  from jsonb_array_elements(facilities) as f);
+select set_config('tap.version', md5(private.directory_place_details('00000000-0000-4000-8000-a10000000001')::text), true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe again')$$,
+  'a restored place can be removed again');
+select throws_ok($$select api.restore_directory_place((select id from tap_removal), current_setting('tap.version'), 'TAP old')$$,
+  '22023', 'DIRECTORY_CHANGED', 'the first removal cannot end the second one');
+select throws_ok($$select api.restore_directory_place((select removal_id from api.directory_places('tap near')),
+  current_setting('tap.version'), 'TAP clock')$$, '22023', 'NEW_CHECK_REQUIRED',
+  'a check dated ahead by a clock error is never a new check');
+select throws_ok($$select api.record_directory_check((select removal_id from api.directory_places('tap near')),
+  current_setting('tap.version'), 'site_visit')$$, '22023', 'NEW_CHECK_REQUIRED',
+  'and none can be recorded before the date of the removal');
+reset role;
+select ok((select r.removed_at > now() + interval '2 hours' - interval '1 millisecond' and r.active
+    and r.removed_at > (select min(x.removed_at) from provider.directory_removal as x)
+  from private.directory_removal_state() as r where r.location_id = '00000000-0000-4000-8000-a10000000001'),
+  'the removal is later than every known check and every earlier removal');
+select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'and the place is hidden');
+select throws_ok($$delete from provider.directory_removal$$, '42501', null, 'removals are never deleted');
+select is(private.directory_has_places(), exists (select 1 from private.directory_entries()),
+  'the light check agrees with the list');
+-- End of the second removal, for the tests below (there is no API to do this before its date).
+insert into provider.directory_removal (location_id, action, removed_at, reason, acted_by)
+values ('00000000-0000-4000-8000-a10000000001', 'restore', now() - interval '30 minutes', 'TAP fixture', '00000000-0000-4000-8000-a00000000002');
 update provider.location set last_verified_at = now() - interval '40 minutes' where id = '00000000-0000-4000-8000-a10000000001';
 select is((select count(*)::int from pg_temp.search(0, 0, 5)), 0, 'a check older than the removal never lists the place');
 update provider.location set status = 'inactive' where name like 'TAP extra%';
@@ -458,6 +608,8 @@ grant select on tap_count to anon;
 select is(api.nearby_facilities(0, 0, 1) ->> 'status', 'ok', 'no result nearby is a normal answer while others are listed');
 update provider.location set last_verified_at = null, last_verified_by = null, last_verified_source = null
 where last_verified_at is not null;
+select is(private.directory_has_places(), exists (select 1 from private.directory_entries()),
+  'the light check also agrees when nothing is listed');
 select is(api.nearby_facilities(0, 0, 5), '{"status": "unavailable", "facilities": []}'::jsonb,
   'a sudden empty directory is "unavailable" at once, before the next publication');
 delete from provider.directory_call_count;
@@ -519,7 +671,7 @@ select ok((select (s ->> 'count')::int = 0 and s -> 'facilities' = '[]'::jsonb
 select is(api.nearby_facilities(0, 0, 5), '{"status": "ok", "facilities": []}'::jsonb,
   'and after the confirmation, an empty search is a normal answer');
 select is((select count(*)::int from notification.outbox
-  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_dropped'), 1,
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_dropped'), 7,
   'a confirmed empty list sends no extra alert');
 select is((select count(*)::int from audit.audit_event where reason = 'empty_directory_confirmed'
   and actor_user_id = '00000000-0000-4000-8000-a00000000002'), 1, 'the confirmation is audited, without the free text');

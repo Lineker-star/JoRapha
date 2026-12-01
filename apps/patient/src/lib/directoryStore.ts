@@ -8,7 +8,7 @@ import {
   provesDamage,
   SnapshotError,
 } from './directoryCache';
-import { publicClient } from './publicClient';
+import { publicClient, removalsClient } from './publicClient';
 
 /**
  * Native side of the offline directory copy (Step 2.4): public reference data only, in its own SQLCipher database.
@@ -60,6 +60,9 @@ const cache = createDirectoryCache({
       await db.execute(
         'CREATE TABLE IF NOT EXISTS directory (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)',
       );
+      await db.execute(
+        'CREATE TABLE IF NOT EXISTS removals (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)',
+      );
       await requireEncryption(db); // a key error can appear only after the first real read
     } catch (error) {
       db.close();
@@ -67,13 +70,17 @@ const cache = createDirectoryCache({
     }
     return {
       async read() {
-        const { rows } = await db.execute('SELECT json FROM directory WHERE id = 1');
-        const json = rows[0]?.json;
-        return typeof json === 'string' ? json : null;
+        const text = (value: unknown) => (typeof value === 'string' ? value : null);
+        const list = await db.execute('SELECT json FROM directory WHERE id = 1');
+        const removals = await db.execute('SELECT json FROM removals WHERE id = 1');
+        return { list: text(list.rows[0]?.json), removals: text(removals.rows[0]?.json) };
       },
       // One statement: a crash leaves either the old or the new list, never a mix.
       async write(json) {
         await db.execute('INSERT OR REPLACE INTO directory (id, json) VALUES (1, ?)', [json]);
+      },
+      async writeRemovals(json) {
+        await db.execute('INSERT OR REPLACE INTO removals (id, json) VALUES (1, ?)', [json]);
       },
       close: () => db.close(),
     };
@@ -108,7 +115,7 @@ const cache = createDirectoryCache({
   },
 
   async fetchRemovals() {
-    const { data, error, status } = await publicClient.schema('api').rpc('directory_removals');
+    const { data, error, status } = await removalsClient.schema('api').rpc('directory_removals');
     if (error) throw requestFailed(error.code, status);
     return data as unknown;
   },

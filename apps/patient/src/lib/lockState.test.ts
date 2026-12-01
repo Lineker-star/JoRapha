@@ -57,11 +57,17 @@ describe('app lock rules', () => {
     const state = signedIn(true);
     state.decide(false);
     expect(state.snapshot().locked).toBe(true);
-    const fresh = createLockState();
-    fresh.changeUser('a');
-    fresh.relock();
-    fresh.decide(false);
-    expect(fresh.snapshot().locked).toBe(true);
+  });
+
+  it('does not lock an account before its own setting is known, but ends what was started', () => {
+    const state = createLockState();
+    state.changeUser('b');
+    const request = state.startRequest();
+    state.relock();
+    expect(state.snapshot().locked).toBeNull();
+    state.decide(false);
+    expect(state.snapshot().locked).toBe(false);
+    expect(request()).toBe(false);
   });
 
   it('has nothing to lock when signed out, so a leftover lock setting blocks nothing', () => {

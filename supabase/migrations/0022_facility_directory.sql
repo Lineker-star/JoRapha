@@ -20,6 +20,7 @@
 --    leaves search at once. api.directory_removals and every snapshot carry the removals separately from the
 --    published copy, so they reach phones during a hold too. See provider.directory_removal.
 -- 5. While the directory is suddenly empty and no admin has confirmed it, search answers "unavailable", never "none".
+--    A removed place is checked again with api.record_directory_check, and restored with api.restore_directory_place.
 -- 6. The public functions limit calls per network address, without storing positions or addresses.
 --
 -- PUBLIC REFERENCE DATA: three functions are granted to anon, because anyone may look for a facility without an
@@ -170,11 +171,13 @@ grant select (id, organization_id, name, address_text, region, department, distr
 -- publishing, and nothing is removed automatically: an accidental empty list must not become a removal of everything.
 create table if not exists provider.directory_removal (
   id uuid primary key default gen_random_uuid(),
-  -- Also the version of the list of removals: rows are added one at a time (see api.remove_directory_place).
+  -- Order of the rows: they are added one at a time (see api.remove_directory_place).
   sequence bigint generated always as identity,
   location_id uuid not null references provider.location (id),
   action text not null check (action in ('remove', 'restore')),
-  -- When the place was last removed. A restore repeats the date of the removal that it ends.
+  -- When the place was last removed: later than every earlier removal and every known check of the place, even after
+  -- a clock error. A restore repeats the date of the removal that it ends. So phones can combine answers in any order
+  -- (late ones, or from a restored database): the latest date wins, and for the same date the restore wins.
   removed_at timestamptz not null,
   reason text not null check (char_length(reason) between 3 and 500),
   acted_by uuid not null references identity.user_account (id),
@@ -200,13 +203,13 @@ create policy directory_removal_select on provider.directory_removal
 
 -- The latest state of each place that was ever removed.
 create or replace function private.directory_removal_state()
-returns table (location_id uuid, removal_id uuid, removed_at timestamptz, active boolean)
+returns table (location_id uuid, removal_id uuid, removed_at timestamptz, active boolean, acted_at timestamptz)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select distinct on (r.location_id) r.location_id, r.id, r.removed_at, r.action = 'remove'
+  select distinct on (r.location_id) r.location_id, r.id, r.removed_at, r.action = 'remove', r.created_at
   from provider.directory_removal as r
   order by r.location_id, r.sequence desc;
 $$;
@@ -235,6 +238,30 @@ create policy location_select on provider.location
   using (
     (status = 'active' and private.org_listed(organization_id)
       and not private.place_hidden_for_safety(id, last_verified_at))
+    or identity.in_org(organization_id)
+    or ((select identity.has_role('platform_admin')) and (select identity.aal2()))
+  );
+
+-- Nor its services. Services of the whole organization stay visible: its other places may be safe.
+create or replace function private.service_hidden_for_safety(p_location_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select private.place_hidden_for_safety(l.id, l.last_verified_at)
+    from provider.location as l where l.id = p_location_id), false);
+$$;
+revoke execute on function private.service_hidden_for_safety(uuid) from public, anon;
+grant execute on function private.service_hidden_for_safety(uuid) to authenticated;
+drop policy if exists healthcare_service_select on provider.healthcare_service;
+create policy healthcare_service_select on provider.healthcare_service
+  for select to authenticated
+  using (
+    (status = 'active' and private.org_listed(organization_id)
+      and not private.service_hidden_for_safety(location_id))
     or identity.in_org(organization_id)
     or ((select identity.has_role('platform_admin')) and (select identity.aal2()))
   );
@@ -269,6 +296,25 @@ as $$
       where r.location_id = l.id and (r.active or l.last_verified_at <= r.removed_at));
 $$;
 revoke execute on function private.directory_entries(uuid[]) from public, anon, authenticated;
+
+-- Is any place listed? The same conditions as directory_entries (tested), without building the list.
+create or replace function private.directory_has_places()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from provider.location as l
+    join provider.organization as o on o.id = l.organization_id
+    where l.status = 'active' and l.last_verified_at > now() - interval '180 days' and l.position is not null
+      and o.status = 'active' and o.verification_status = 'verified'
+      and o.kind in ('hospital', 'health_centre', 'clinic', 'laboratory', 'pharmacy')
+      and not private.place_hidden_for_safety(l.id, l.last_verified_at));
+$$;
+revoke execute on function private.directory_has_places() from public, anon, authenticated;
 
 -- ── Call limits, without positions or addresses ─────────────────────────────────────────────────────
 -- A caller is counted under an HMAC of its network address with a random salt. Each 5-minute window has its own salt,
@@ -426,7 +472,7 @@ begin
   ) as f;
   if v_facilities = '[]'::jsonb
      and exists (select 1 from provider.directory_state as s where s.facility_count > 0)
-     and not exists (select 1 from private.directory_entries()) then
+     and not private.directory_has_places() then
     v_status := 'unavailable';
   end if;
   perform private.directory_call('search', true);
@@ -466,9 +512,13 @@ create table if not exists provider.directory_state (
   held_at timestamptz,
   -- Moves at every run, also during a hold, but not after DIRECTORY_CLOCK_ERROR: shows whether the job still works.
   last_attempt_at timestamptz,
-  -- Large drops: compared with the highest count of about the last 24 hours, so a drop in steps is seen too.
+  -- Large drops: compared with the highest count of this 24-hour window and the one before (24 to 48 hours), so a
+  -- drop in steps is seen too, also when a window ends in the middle of it.
   peak_count integer not null default 0,
-  peak_at timestamptz,
+  previous_peak integer not null default 0,
+  window_started_at timestamptz,
+  -- Places that left the list in the last 48 hours and are not back: [{ id, name, left_at }].
+  left_places jsonb not null default '[]'::jsonb,
   drop_id uuid,
   drop_from integer,
   drop_to integer,
@@ -489,7 +539,7 @@ create table if not exists provider.directory_state (
 comment on table provider.directory_state is
   'The published directory copy (public fields only) and any hold. Read through api functions only.';
 select private.add_row_triggers('provider.directory_state', array['version', 'facilities', 'facility_count',
-  'checked_at', 'hold_id', 'hold_reason', 'hold_count', 'held_at', 'last_attempt_at', 'peak_count', 'peak_at',
+  'checked_at', 'hold_id', 'hold_reason', 'hold_count', 'held_at', 'last_attempt_at', 'peak_count', 'previous_peak', 'window_started_at', 'left_places',
   'drop_id', 'drop_from', 'drop_to', 'dropped_at']);
 alter table provider.directory_state enable row level security;
 alter table provider.directory_state force row level security;
@@ -523,7 +573,7 @@ alter table notification.outbox drop constraint if exists outbox_template_code_c
 alter table notification.outbox add constraint outbox_template_code_check check (template_code in (
   'credential_expiring', 'credential_expired', 'verification_decision', 'practitioner_activated',
   'affiliation_requested', 'affiliation_decided', 'affiliation_withdrawn', 'role_ended', 'practitioner_suspended',
-  'staff_activated', 'document_quarantined', 'directory_held', 'directory_dropped', 'directory_removal'));
+  'staff_activated', 'document_quarantined', 'directory_held', 'directory_dropped', 'directory_removal', 'directory_restored'));
 alter table notification.outbox drop constraint if exists outbox_entity_table_check;
 alter table notification.outbox add constraint outbox_entity_table_check check (entity_table in (
   'provider.credential', 'provider.practitioner', 'provider.verification_review', 'provider.affiliation',
@@ -534,7 +584,8 @@ alter table notification.outbox add constraint outbox_entity_table_check check (
 --   empty:    no place left after a list that had some. Only api.confirm_empty_directory allows it.
 -- The hold ends by itself once the live list is acceptable again. Platform admins are notified about each new hold,
 -- and once a day while it lasts.
--- A large drop (at least half of the places, and at least 5) is published, with one notice: never blocked.
+-- A large drop (at least half of the places, and at least 5) is published, with one notice: never blocked. For 24
+-- hours, only a worse drop sends another one, so a count that goes up and down does not bury other notices.
 -- version = hash of the format and content, always in UTC: same data, same version.
 create or replace function private.publish_directory(p_allow_empty boolean default false)
 returns text
@@ -550,6 +601,8 @@ declare
   v_version text;
   v_hold text;
   v_now timestamptz;
+  v_peak integer;
+  v_alert boolean;
 begin
   -- Locked first: the list is then read after any other run has finished. Every update below has a WHERE clause:
   -- API sessions on hosted projects refuse updates without one (safeupdate).
@@ -600,7 +653,21 @@ begin
   v_version := md5('1|' || v_facilities::text);
   if v_version is distinct from v_state.version then
     update provider.directory_state
-       set version = v_version, facilities = v_facilities, facility_count = v_count, checked_at = v_now,
+       set left_places = (
+             select coalesce(jsonb_agg(x.place order by x.place ->> 'left_at' desc, x.place ->> 'id'), '[]'::jsonb)
+             from (
+               select p.value as place from jsonb_array_elements(v_state.left_places) as p
+               where (p.value ->> 'left_at')::timestamptz > v_now - interval '48 hours'
+                 and not exists (select 1 from jsonb_array_elements(v_state.facilities) as c
+                                 where c.value ->> 'id' = p.value ->> 'id')
+               union all
+               select jsonb_build_object('id', c.value ->> 'id', 'name', c.value ->> 'name',
+                 'left_at', private.iso_time(v_now))
+               from jsonb_array_elements(v_state.facilities) as c
+             ) as x
+             where not exists (select 1 from jsonb_array_elements(v_facilities) as n
+                               where n.value ->> 'id' = x.place ->> 'id')),
+           version = v_version, facilities = v_facilities, facility_count = v_count, checked_at = v_now,
            hold_id = null, hold_reason = null, hold_count = null, held_at = null
      where id = v_state.id;
   else
@@ -610,20 +677,31 @@ begin
      where id = v_state.id;
   end if;
 
-  if v_count = 0 or v_count >= v_state.peak_count or v_state.peak_at < v_now - interval '24 hours' then
-    -- Empty: an admin has just confirmed it, so there is nothing to add.
-    if v_count <> v_state.peak_count or v_state.peak_at is null or v_count > 0 then
-      update provider.directory_state set peak_count = v_count, peak_at = v_now where id = v_state.id;
-    end if;
+  v_peak := greatest(v_state.peak_count, v_state.previous_peak);
+  v_alert := v_count > 0 and v_count * 2 <= v_peak and v_peak - v_count >= 5
+    and (v_state.dropped_at is null or v_state.dropped_at < v_now - interval '24 hours'
+         or v_count < v_state.drop_to);
+  if v_count = 0 or v_alert then
+    -- Reported, or an empty list that an admin has just confirmed: the comparison starts again from here.
+    update provider.directory_state
+       set peak_count = v_count, previous_peak = v_count, window_started_at = v_now
+     where id = v_state.id;
+  elsif v_state.window_started_at is null or v_state.window_started_at < v_now - interval '24 hours' then
+    update provider.directory_state
+       set previous_peak = case when v_state.window_started_at > v_now - interval '48 hours'
+             then v_state.peak_count else v_count end,
+           peak_count = v_count, window_started_at = v_now
+     where id = v_state.id;
+  elsif v_count > v_state.peak_count then
+    update provider.directory_state set peak_count = v_count where id = v_state.id;
   end if;
-  if v_count > 0 and v_count * 2 <= v_state.peak_count and v_state.peak_count - v_count >= 5 then
+  if v_alert then
     v_state.drop_id := gen_random_uuid();
     update provider.directory_state
-       set drop_id = v_state.drop_id, drop_from = v_state.peak_count, drop_to = v_count, dropped_at = v_now,
-           peak_count = v_count, peak_at = v_now
+       set drop_id = v_state.drop_id, drop_from = v_peak, drop_to = v_count, dropped_at = v_now
      where id = v_state.id;
     perform private.log_event('amend', 'provider', 'directory_state', v_state.id,
-      p_reason => format('directory_large_drop:%s>%s', v_state.peak_count, v_count));
+      p_reason => format('directory_large_drop:%s>%s', v_peak, v_count));
     perform private.notify(a.id, 'directory_dropped', 'provider.directory_state', v_state.drop_id, current_date)
     from private.credential_admin_ids() as a (id);
   end if;
@@ -632,8 +710,8 @@ end;
 $$;
 revoke execute on function private.publish_directory(boolean) from public, anon, authenticated;
 
--- For phones. version: rows only increase it. Restored places stay in it (active = false) until every copy that was
--- checked before the removal is hidden by its age. Never a reason or an admin.
+-- For phones. Every place that was ever removed: restored ones stay in it (active = false), because phones hide the
+-- copies that were checked before the removal. Never a reason or an admin.
 create or replace function private.directory_removal_list()
 returns jsonb
 language sql
@@ -642,12 +720,10 @@ security definer
 set search_path = ''
 as $$
   select jsonb_build_object(
-    'version', coalesce((select max(r.sequence) from provider.directory_removal as r), 0),
     'places', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', s.location_id, 'removed_at', private.iso_time(s.removed_at), 'active', s.active) order by s.location_id)
-      from private.directory_removal_state() as s
-      where s.active or s.removed_at > now() - interval '181 days'), '[]'::jsonb));
+      from private.directory_removal_state() as s), '[]'::jsonb));
 $$;
 revoke execute on function private.directory_removal_list() from public, anon, authenticated;
 
@@ -715,7 +791,8 @@ grant execute on function api.directory_snapshot(text) to anon, authenticated;
 -- ── Platform admin (MFA): state of the copy, and confirming an empty list ───────────────────────────
 create or replace function api.directory_status()
 returns table (facility_count integer, checked_at timestamptz, hold_id uuid, hold_reason text, hold_count integer,
-  held_at timestamptz, last_attempt_at timestamptz, drop_from integer, drop_to integer, dropped_at timestamptz)
+  held_at timestamptz, last_attempt_at timestamptz, drop_from integer, drop_to integer, dropped_at timestamptz,
+  left_places jsonb)
 language plpgsql
 stable
 security definer
@@ -727,7 +804,9 @@ begin
   end if;
   return query
     select s.facility_count, s.checked_at, s.hold_id, s.hold_reason, s.hold_count, s.held_at,
-      s.last_attempt_at, s.drop_from, s.drop_to, s.dropped_at
+      s.last_attempt_at, s.drop_from, s.drop_to, s.dropped_at,
+      (select coalesce(jsonb_agg(p.value), '[]'::jsonb) from jsonb_array_elements(s.left_places) as p
+       where (p.value ->> 'left_at')::timestamptz > clock_timestamp() - interval '48 hours')
     from provider.directory_state as s;
 end;
 $$;
@@ -773,23 +852,62 @@ $$;
 revoke execute on function api.confirm_empty_directory(uuid, text) from public, anon;
 grant execute on function api.confirm_empty_directory(uuid, text) to authenticated;
 
+-- Names without accents, apostrophes or punctuation, so "hopital" finds "Hôpital" and any apostrophe matches.
+create or replace function private.search_text(p_text text)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select trim(regexp_replace(
+    regexp_replace(normalize(lower(coalesce(p_text, '')), nfkd), '[\u0300-\u036f]', '', 'g'),
+    '[^[:alnum:]]+', ' ', 'g'));
+$$;
+revoke execute on function private.search_text(text) from public, anon, authenticated;
+
+-- What an admin sees of a place, as one value: a decision about details that have changed since is refused.
+create or replace function private.directory_place_details(p_location_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'name', l.name, 'organization', o.name, 'kind', o.kind, 'address', l.address_text, 'town', l.district,
+    'region', l.region, 'phone', coalesce(l.phone, o.phone),
+    'lat', round(extensions.st_y(l.position::extensions.geometry)::numeric, 5),
+    'lng', round(extensions.st_x(l.position::extensions.geometry)::numeric, 5),
+    'services', coalesce((
+      select jsonb_agg(distinct s.category order by s.category) from provider.healthcare_service as s
+      where s.organization_id = o.id and s.status = 'active' and (s.location_id is null or s.location_id = l.id)
+    ), '[]'::jsonb),
+    'checked_at', private.iso_time(l.last_verified_at), 'check_source', l.last_verified_source,
+    'checked_by', l.last_verified_by)
+  from provider.location as l
+  join provider.organization as o on o.id = l.organization_id
+  where l.id = p_location_id;
+$$;
+revoke execute on function private.directory_place_details(uuid) from public, anon, authenticated;
+
 -- Places by name (the current name, or the one on phones), whatever their status: a place that has already left the
--- current data can still be on phones. Without a name: removed places, then places that are only on phones.
+-- current data can still be on phones. Without a name: removed places, places removed or restored in the last 30
+-- days, and places that are only in the published copy. history: every removal and restore, newest first.
 create or replace function api.directory_places(p_name text default null)
-returns table (location_id uuid, name text, organization_name text, town text, listed boolean, on_phones boolean,
-  removal_id uuid, removed_at timestamptz, can_restore boolean, total bigint)
+returns table (location_id uuid, details jsonb, details_version text, published_name text, listed boolean,
+  on_phones boolean, removal_id uuid, removed_at timestamptz, can_restore boolean, history jsonb, total bigint)
 language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
 declare
-  v_name text := lower(nullif(trim(coalesce(p_name, '')), ''));
+  v_name text := private.search_text(p_name);
 begin
   if not private.is_credential_reviewer() then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  if v_name is not null and char_length(v_name) not between 2 and 100 then
+  if p_name is not null and char_length(v_name) not between 2 and 100 then
     raise exception 'INVALID_SEARCH' using errcode = '22023';
   end if;
   return query
@@ -799,31 +917,42 @@ begin
     ), live as (
       select e.id as place_id from private.directory_entries() as e
     ), found as (
-      select l.id as place_id, l.name as place_name, c.copy_name, o.name as org_name, l.district,
+      select l.id as place_id, l.name as place_name, c.copy_name, o.name as org_name,
         v.place_id is not null as is_live, c.place_id is not null as in_copy,
-        r.removal_id as rid, r.removed_at as rat, r.active,
+        r.removal_id as rid, r.removed_at as rat, coalesce(r.active, false) as is_removed, r.acted_at as acted,
         l.last_verified_at > r.removed_at as rechecked
       from provider.location as l
       join provider.organization as o on o.id = l.organization_id
       left join copy as c on c.place_id = l.id
       left join live as v on v.place_id = l.id
       left join private.directory_removal_state() as r on r.location_id = l.id
+    ), matching as (
+      select f.*, count(*) over () as found_total
+      from found as f
+      where case when p_name is null
+        then f.is_removed or coalesce(f.acted > now() - interval '30 days', false) or (f.in_copy and not f.is_live)
+        else strpos(private.search_text(f.place_name), v_name) > 0
+          or strpos(private.search_text(f.copy_name), v_name) > 0
+          or strpos(private.search_text(f.org_name), v_name) > 0 end
+      order by f.is_removed desc, f.acted desc nulls last, f.place_name, f.place_id
+      limit 50
     )
-    select f.place_id, f.place_name, f.org_name, f.district, f.is_live, f.in_copy,
-      case when f.active then f.rid end, case when f.active then f.rat end,
-      coalesce(f.active and f.rechecked, false), count(*) over ()
-    from found as f
-    where case when v_name is null then coalesce(f.active, false) or (f.in_copy and not f.is_live)
-      else strpos(lower(f.place_name), v_name) > 0 or strpos(lower(coalesce(f.copy_name, '')), v_name) > 0
-        or strpos(lower(f.org_name), v_name) > 0 end
-    order by coalesce(f.active, false) desc, f.place_name, f.place_id
-    limit 50;
+    select m.place_id, d.value, md5(d.value::text), m.copy_name, m.is_live, m.in_copy,
+      case when m.is_removed then m.rid end, case when m.is_removed then m.rat end,
+      coalesce(m.is_removed and m.rechecked, false),
+      (select coalesce(jsonb_agg(jsonb_build_object('action', h.action, 'reason', h.reason, 'acted_by', h.acted_by,
+         'acted_at', private.iso_time(h.created_at)) order by h.sequence desc), '[]'::jsonb)
+       from provider.directory_removal as h where h.location_id = m.place_id),
+      m.found_total
+    from matching as m
+    cross join lateral (select private.directory_place_details(m.place_id) as value) as d
+    order by m.is_removed desc, m.acted desc nulls last, m.place_name, m.place_id;
 end;
 $$;
 revoke execute on function api.directory_places(text) from public, anon;
 grant execute on function api.directory_places(text) to authenticated;
 
--- Shared by the two functions below. One at a time, so the version only goes up. It does not publish: a hold or a
+-- Shared by the two functions below, which run one at a time. It does not publish: a hold or a
 -- publishing error must never stop a removal. The reason stays out of the permanent audit log.
 create or replace function private.add_directory_removal(
   p_location_id uuid, p_action text, p_removed_at timestamptz, p_reason text
@@ -842,7 +971,8 @@ begin
   perform private.log_event(case when p_action = 'remove' then 'revoke' else 'grant' end, 'provider', 'location',
     p_location_id, p_reason => 'directory_safety_' || p_action, p_actor_role => 'platform_admin');
   -- The other admins can check it.
-  perform private.notify(a.id, 'directory_removal', 'provider.directory_removal', v_id, current_date)
+  perform private.notify(a.id, case when p_action = 'remove' then 'directory_removal' else 'directory_restored' end,
+    'provider.directory_removal', v_id, current_date)
   from private.credential_admin_ids() as a (id)
   where a.id <> auth.uid();
 end;
@@ -850,7 +980,7 @@ $$;
 revoke execute on function private.add_directory_removal(uuid, text, timestamptz, text)
   from public, anon, authenticated;
 
-create or replace function api.remove_directory_place(p_location_id uuid, p_reason text)
+create or replace function api.remove_directory_place(p_location_id uuid, p_details_version text, p_reason text)
 returns void
 language plpgsql
 security definer
@@ -858,6 +988,7 @@ set search_path = ''
 as $$
 declare
   v_reason text := nullif(trim(coalesce(p_reason, '')), '');
+  v_removed_at timestamptz;
 begin
   if not private.is_credential_reviewer() then
     raise exception 'not allowed' using errcode = '42501';
@@ -866,19 +997,75 @@ begin
     raise exception 'a reason is required' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('directory_removal', 0));
-  if not exists (select 1 from provider.location as l where l.id = p_location_id)
+  if p_details_version is null
+     or p_details_version is distinct from md5(private.directory_place_details(p_location_id)::text)
      or exists (select 1 from private.directory_removal_state() as r where r.location_id = p_location_id and r.active) then
     raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
   end if;
-  -- After the lock: every check made before the removal is older than it.
-  perform private.add_directory_removal(p_location_id, 'remove', clock_timestamp(), left(v_reason, 500));
+  -- After the lock, and later than every check and removal that is known: the server's clock may once have been ahead.
+  -- The published copy is read without a lock, so a removal never waits for publishing. Not covered: a check dated in
+  -- the future that was published, replaced before this removal, and is still on an offline phone.
+  select greatest(
+      clock_timestamp(),
+      l.last_verified_at,
+      (select max((f.value ->> 'last_verified_at')::timestamptz) + interval '1 millisecond'
+       from provider.directory_state as s, jsonb_array_elements(s.facilities) as f
+       where f.value ->> 'id' = p_location_id::text),
+      (select max(r.removed_at) + interval '1 millisecond' from provider.directory_removal as r
+       where r.location_id = p_location_id))
+    into strict v_removed_at
+  from provider.location as l where l.id = p_location_id;
+  perform private.add_directory_removal(p_location_id, 'remove', v_removed_at, left(v_reason, 500));
 end;
 $$;
-revoke execute on function api.remove_directory_place(uuid, text) from public, anon;
-grant execute on function api.remove_directory_place(uuid, text) to authenticated;
+revoke execute on function api.remove_directory_place(uuid, text, text) from public, anon;
+grant execute on function api.remove_directory_place(uuid, text, text) to authenticated;
 
--- Only the removal that the admin was shown, and only after a new check of the place.
-create or replace function api.restore_directory_place(p_removal_id uuid, p_reason text)
+-- Records that a removed place was checked again: only for the removal and the details that the admin was shown. It
+-- changes no detail (a wrong one must be corrected first) and does not restore the place.
+create or replace function api.record_directory_check(p_removal_id uuid, p_details_version text, p_source text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_place uuid;
+  v_removed_at timestamptz;
+begin
+  if not private.is_credential_reviewer() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if p_source is null or p_source not in ('facility_declaration', 'phone_call', 'site_visit') then
+    raise exception 'a source is required' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('directory_removal', 0));
+  select r.location_id, r.removed_at into v_place, v_removed_at
+  from private.directory_removal_state() as r where r.removal_id = p_removal_id and r.active;
+  if v_place is null then
+    raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
+  end if;
+  perform 1 from provider.location as l where l.id = v_place for update;
+  if p_details_version is null
+     or p_details_version is distinct from md5(private.directory_place_details(v_place)::text) then
+    raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
+  end if;
+  if now() <= v_removed_at then
+    -- Only after a clock error: the removal is dated in the future.
+    raise exception 'NEW_CHECK_REQUIRED' using errcode = '22023';
+  end if;
+  update provider.location
+     set last_verified_at = now(), last_verified_by = auth.uid(), last_verified_source = p_source
+   where id = v_place;
+  perform private.log_event('amend', 'provider', 'location', v_place,
+    p_reason => 'directory_check:' || p_source, p_actor_role => 'platform_admin');
+end;
+$$;
+revoke execute on function api.record_directory_check(uuid, text, text) from public, anon;
+grant execute on function api.record_directory_check(uuid, text, text) to authenticated;
+
+-- Only the removal and the details (with the new check) that the admin was shown.
+create or replace function api.restore_directory_place(p_removal_id uuid, p_details_version text, p_reason text)
 returns void
 language plpgsql
 security definer
@@ -901,14 +1088,19 @@ begin
   if v_place is null then
     raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
   end if;
+  perform 1 from provider.location as l where l.id = v_place for update;
+  if p_details_version is null
+     or p_details_version is distinct from md5(private.directory_place_details(v_place)::text) then
+    raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
+  end if;
   if not exists (select 1 from provider.location as l where l.id = v_place and l.last_verified_at > v_removed_at) then
     raise exception 'NEW_CHECK_REQUIRED' using errcode = '22023';
   end if;
   perform private.add_directory_removal(v_place, 'restore', v_removed_at, left(v_reason, 500));
 end;
 $$;
-revoke execute on function api.restore_directory_place(uuid, text) from public, anon;
-grant execute on function api.restore_directory_place(uuid, text) to authenticated;
+revoke execute on function api.restore_directory_place(uuid, text, text) from public, anon;
+grant execute on function api.restore_directory_place(uuid, text, text) to authenticated;
 
 select private.delete_old_directory_calls();
 select private.publish_directory();

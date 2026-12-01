@@ -41,8 +41,10 @@ export function createLockState() {
 
     relock(): void {
       if (!userId) return;
-      locked = true;
       generation++;
+      // Not decided yet (another account's setting may still be in use): the decision comes from this account's own
+      // setting, and nothing is shown until then.
+      if (locked !== null) locked = true;
     },
 
     startUnlock(): () => boolean {

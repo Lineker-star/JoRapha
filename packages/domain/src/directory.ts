@@ -93,7 +93,6 @@ const versionSchema = z.string().regex(/^[0-9a-f]{32}$/);
  * While active, it hides every copy.
  */
 const removalsSchema = z.object({
-  version: z.number().int().min(0),
   places: z.array(z.object({ id: z.guid(), removed_at: timestamp, active: z.boolean() })),
 });
 export type DirectoryRemovals = z.infer<typeof removalsSchema>;
@@ -153,18 +152,32 @@ export function parseStoredDirectory(json: string): StoredDirectory | null {
 }
 
 /**
- * The newer removals win. Older ones (a late answer, or a restored database) can only add: for each place, the
- * stricter of the two is kept, so a removal is never lost.
+ * For each place, the latest removal wins. For the same removal, its restore wins. Each removal is dated later than
+ * the one before, so the result is the same in any order: late answers, incomplete answers and a restored database
+ * never lose a removal. Nothing is ever forgotten: only an explicit restore shows a place again.
  */
-function mergeRemovals(current: DirectoryRemovals, next: DirectoryRemovals): DirectoryRemovals {
-  if (next.version >= current.version) return next;
-  const places = new Map(current.places.map((p) => [p.id, p]));
-  for (const p of next.places) {
-    const known = places.get(p.id);
-    const later = known && Date.parse(known.removed_at) >= Date.parse(p.removed_at) ? known : p;
-    places.set(p.id, { ...later, active: p.active || (known?.active ?? false) });
+function mergeRemovals(...lists: DirectoryRemovals[]): DirectoryRemovals {
+  const places = new Map<string, DirectoryRemovals['places'][number]>();
+  for (const next of lists.flatMap((l) => l.places)) {
+    const known = places.get(next.id);
+    const difference = known ? Date.parse(next.removed_at) - Date.parse(known.removed_at) : 1;
+    if (difference > 0 || (difference === 0 && !next.active)) places.set(next.id, next);
   }
-  return { version: current.version, places: [...places.values()] };
+  return { places: [...places.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
+}
+
+/** Whether an answer is a valid list of removals. Anything else means that the check failed. */
+export function isRemovals(answer: unknown): boolean {
+  return removalsSchema.safeParse(answer).success;
+}
+
+/** The removals saved on their own (smaller than the list, so they can be saved when it cannot). */
+export function parseStoredRemovals(json: string): unknown {
+  try {
+    return JSON.parse(json) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -209,7 +222,7 @@ export function applySnapshot(
       serverTime: server_time,
       receivedAt: nowMs,
       updatesPaused: updates_paused,
-      removals: current ? mergeRemovals(current.removals, removals) : removals,
+      removals: current ? mergeRemovals(current.removals, removals) : mergeRemovals(removals),
       facilities,
     };
   }

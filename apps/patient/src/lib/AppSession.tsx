@@ -38,6 +38,8 @@ interface AppSession {
   startSignOut: () => () => void;
   applyLockSetting: (enabled: boolean) => void;
   signOut: () => void;
+  /** Wait for this before a new sign-in: a slow sign-out removes whichever session is stored when it runs. */
+  waitForSignOut: () => Promise<void>;
   /** An e-mail sign-in link did not work. Cleared when the person acts or signs in. */
   linkFailed: boolean;
   /** Number of failed links: each one closes the directory, so that the message is seen. */
@@ -75,6 +77,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
    * for again only when the same person signs in.
    */
   const signingOut = useRef<string | null>(null);
+  const signOutDone = useRef<Promise<void>>(Promise.resolve());
   const backgroundedAt = useRef<number | null>(null);
   // Cached "lock on" so the re-lock decision is synchronous when the app comes back (no flash of data).
   const lockEnabled = useRef(false);
@@ -190,14 +193,19 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     const id = state.snapshot().userId ?? null;
     signingOut.current = id;
-    void supabase.auth
+    const done = supabase.auth
       .signOut({ scope: 'local' })
-      .catch(() => undefined)
-      .finally(() => {
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(() => {
         // A later sign-out of another account is not this one's to clear.
         if (signingOut.current === id) signingOut.current = null;
       });
+    signOutDone.current = Promise.all([signOutDone.current, done]).then(() => undefined);
   }, [state]);
+  const waitForSignOut = useCallback(() => signOutDone.current, []);
 
   const retryLock = useCallback(() => {
     setUnreadableFor(null); // shows the spinner until the new answer
@@ -246,6 +254,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       startSignOut,
       applyLockSetting,
       signOut,
+      waitForSignOut,
       linkFailed: link.failed,
       linkFailures: link.failures,
       reportLinkFailure,
@@ -263,6 +272,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       startSignOut,
       applyLockSetting,
       signOut,
+      waitForSignOut,
       reportLinkFailure,
       clearLinkFailure,
     ],
