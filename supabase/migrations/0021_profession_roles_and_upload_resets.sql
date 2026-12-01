@@ -401,6 +401,16 @@ begin
   where c.practitioner_id = p_practitioner_id and c.verification_status = 'verified';
   perform private.check_not_quarantined(p_practitioner_id);
   perform private.check_documents(v_ids, p_confirmed);
+  -- Opened again for this step: a view from the approval does not count.
+  if exists (
+    select 1 from provider.credential as c
+    where c.id = any (v_ids) and not exists (
+      select 1 from provider.evidence_view as v
+      where v.credential_id = c.id and v.reviewer_id = auth.uid() and v.evidence_version = c.evidence_version
+        and v.created_at >= c.verified_at)
+  ) then
+    raise exception 'DOCUMENT_NOT_OPENED' using errcode = '22023';
+  end if;
   insert into provider.profession_verification
     (practitioner_id, profession_code, official_source, credential_ids, reviewer_id)
   values (p_practitioner_id, p_profession_code, v_source, v_ids, auth.uid());

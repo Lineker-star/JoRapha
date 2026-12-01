@@ -169,6 +169,11 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await reviewer.getByLabel(c.review!.source!).fill('Test register (synthetic)');
   for (const box of await reviewer.locator('input[name="confirmed"]').all()) await box.check();
   await reviewer.getByRole('button', { name: c.profession!.submit! }).click();
+  // The documents opened for the approval must be opened again.
+  await expect(reviewer.getByText(c.errors!.documentNotOpened!)).toBeVisible();
+  for (const button of await buttons.all()) await button.click();
+  await expect(links).toHaveCount(2);
+  await reviewer.getByRole('button', { name: c.profession!.submit! }).click();
   // Only roles approved for that profession (synthetic here) are offered: no nurse as a doctor.
   const pairs = reviewer.getByLabel(c.review!.professionRole!);
   await expect(pairs.locator('option[value="test_nurse:doctor"]')).toHaveCount(0);
