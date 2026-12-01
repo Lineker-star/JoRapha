@@ -11,7 +11,8 @@
 --    happen then is a question for governance (docs/governance/decisions-needed.md).
 -- 2. A reviewer can reset someone's limit of 60 uploads, with a reason. Every reset is kept and audited.
 -- 3. A sealed document that a later scan finds infected can no longer be opened or used for any decision. The file
---    is kept, and reviewers are told which credential uses it.
+--    is kept, and reviewers are told which credential uses it. A sealed document is scanned again only when its owner
+--    retries sealing it: this is not continuous monitoring.
 -- Tested by supabase/tests/0011.
 
 -- ── 1. Approved professions and roles ──────────────────────────────────────────────────────────────
@@ -160,11 +161,13 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' then
-    -- Ending, suspending or shortening a role never needs an approval. Moving or extending one does.
+    -- Ending, suspending or shortening a role never needs an approval. Moving or extending one does. Ending a role
+    -- whose end date has passed writes a later date, which gives nothing: an ended role can never be reopened.
     if new.role_code = old.role_code and new.practitioner_id = old.practitioner_id
        and new.organization_id = old.organization_id and new.location_id is not distinct from old.location_id
-       and new.valid_from >= old.valid_from
-       and coalesce(new.valid_to, 'infinity'::timestamptz) <= coalesce(old.valid_to, 'infinity'::timestamptz) then
+       and (new.status = 'ended' or (
+         new.valid_from >= old.valid_from
+         and coalesce(new.valid_to, 'infinity'::timestamptz) <= coalesce(old.valid_to, 'infinity'::timestamptz))) then
       return new;
     end if;
   end if;
@@ -177,6 +180,22 @@ $$;
 revoke execute on function private.guard_role_approved() from public, anon, authenticated;
 create or replace trigger d_role_approved before insert or update on provider.practitioner_role
   for each row execute function private.guard_role_approved();
+
+-- Verified credentials, professions and roles belong to one person: the record can never be given to another.
+-- A wrong link needs its own governed correction.
+create or replace function private.guard_practitioner_person()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'PRACTITIONER_PERSON_FIXED' using errcode = '42501';
+end;
+$$;
+revoke execute on function private.guard_practitioner_person() from public, anon, authenticated;
+create or replace trigger d_person_fixed before update on provider.practitioner
+  for each row when (new.person_id is distinct from old.person_id)
+  execute function private.guard_practitioner_person();
 
 create or replace function private.guard_active_profession()
 returns trigger
@@ -260,6 +279,32 @@ end;
 $$;
 revoke execute on function api.quarantine_evidence(text, text) from public, anon, authenticated;
 grant execute on function api.quarantine_evidence(text, text) to service_role;
+
+-- Redefined (0019): a later clean scan does not release a quarantined document. Releasing one needs a governance rule.
+create or replace function api.record_sealed_evidence(
+  p_user_account_id uuid, p_path text, p_sha256 text, p_size_bytes integer, p_mime_type text, p_scan_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if private.document_quarantined(p_path) then
+    raise exception 'DOCUMENT_QUARANTINED' using errcode = '22023';
+  end if;
+  insert into provider.evidence_file (user_account_id, path, sha256, size_bytes, mime_type, scan_status, created_by)
+  values (p_user_account_id, p_path, p_sha256, p_size_bytes, p_mime_type, p_scan_status, p_user_account_id)
+  on conflict (path) do nothing;
+  if not exists (select 1 from provider.evidence_file as f
+                 where f.path = p_path and f.sha256 = p_sha256 and f.user_account_id = p_user_account_id) then
+    raise exception 'DOCUMENT_CHANGED' using errcode = '22023';
+  end if;
+end;
+$$;
+revoke execute on function api.record_sealed_evidence(uuid, text, text, integer, text, text)
+  from public, anon, authenticated;
+grant execute on function api.record_sealed_evidence(uuid, text, text, integer, text, text) to service_role;
 
 -- The view is recorded before a link is handed over: no record, no link.
 create or replace function private.guard_quarantined_view()

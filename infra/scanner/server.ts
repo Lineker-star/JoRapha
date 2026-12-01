@@ -43,13 +43,22 @@ async function ready(): Promise<boolean> {
   return definitionsAreRecent(await ask([Buffer.from('zVERSION\0')]), Date.now());
 }
 
-/** For /health only, which needs no token: one check at a time, reused for 10 seconds. Scans always check again. */
-let health: { at: number; result: Promise<boolean> } | null = null;
+/**
+ * For /health only, which needs no token: one check at a time, reused for 10 seconds after it finishes. Uses a clock
+ * that cannot move back. Scans always check again.
+ */
+let checking: Promise<boolean> | null = null;
+let lastHealth = { at: -Infinity, ok: false };
 function cachedHealth(): Promise<boolean> {
-  if (!health || Date.now() - health.at > 10_000) {
-    health = { at: Date.now(), result: ready().catch(() => false) };
-  }
-  return health.result;
+  if (performance.now() - lastHealth.at < 10_000) return Promise.resolve(lastHealth.ok);
+  checking ??= ready()
+    .catch(() => false)
+    .then((ok) => {
+      lastHealth = { at: performance.now(), ok };
+      checking = null;
+      return ok;
+    });
+  return checking;
 }
 
 /** The request body, or null when it is larger than allowed. */

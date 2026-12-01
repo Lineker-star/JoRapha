@@ -91,9 +91,9 @@ export const applicationSchema = z.object({
   phone: z.string(),
   specialty: z.enum(SPECIALTIES),
   organizationId: z.guid(),
-  // Same rule as the database: a letter from another alphabet can look like a Latin one and hide a match.
+  // Same rule as the database: other letters and symbols can look like Latin letters and hide a match.
   registration: credentialSchema.refine((c) =>
-    /^[a-z0-9]*$/i.test(c.number.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '')),
+    /^[A-Za-z0-9 ./,:;#()_°'–—‐-]*$/.test(c.number.normalize('NFKC')),
   ),
   qualifications: z.array(credentialSchema).min(1).max(MAX_QUALIFICATIONS),
 });
@@ -209,6 +209,7 @@ export type CredentialingError =
   | 'documentQuarantined'
   | 'accessSuspended'
   | 'infectedDocument'
+  | 'unscannableDocument'
   | 'roleNotApproved'
   | 'scanUnavailable'
   | 'accountNotActive'
@@ -260,6 +261,8 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'accessSuspended';
     case 'ROLE_NOT_APPROVED':
       return 'roleNotApproved';
+    case 'UNSCANNABLE_DOCUMENT':
+      return 'unscannableDocument';
     case 'INFECTED_DOCUMENT':
       return 'infectedDocument';
     case 'SCAN_UNAVAILABLE':

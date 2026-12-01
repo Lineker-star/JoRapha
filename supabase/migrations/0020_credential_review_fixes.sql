@@ -831,12 +831,12 @@ as $$
   select lower(regexp_replace(normalize(coalesce(p_text, ''), nfkc), '[^[:alnum:]]', '', 'g'));
 $$;
 revoke execute on function private.normalize_registration(text) from public, anon, authenticated;
--- Letters from other alphabets can look like Latin ones and would hide a match. Written out, because service_role
--- may not execute the function above.
+-- Letters and symbols that look like Latin ones would hide a match. Only ASCII letters, digits and these separators,
+-- checked before anything is removed. Written out, because service_role may not execute the function above.
 alter table provider.credential drop constraint if exists credential_number_plain;
 alter table provider.credential add constraint credential_number_plain check (
   kind not in ('registration', 'licence') or number is null
-  or lower(regexp_replace(normalize(number, nfkc), '[^[:alnum:]]', '', 'g')) ~ '^[a-z0-9]*$');
+  or normalize(number, nfkc) ~ '^[A-Za-z0-9 ./,:;#()_°''–—‐-]*$');
 
 create or replace function private.guard_renewal_identity()
 returns trigger

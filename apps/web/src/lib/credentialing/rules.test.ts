@@ -45,6 +45,8 @@ describe('registration number', () => {
     ['N° 1234/A', true],
     ['\uff11\uff12\uff13', true],
     ['\u0410123', false],
+    ['AB\u222812', false],
+    ['1\u25CB23', false],
   ])('%s: accepted = %s', (number, accepted) => {
     expect(parseApplication(form({ 'registration.number': number })) !== null).toBe(accepted);
   });

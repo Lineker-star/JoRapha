@@ -36,6 +36,9 @@ describe('scanning (Edge Function)', () => {
     expect(
       await scanBytes(bytes, SHA, config, answering({ status: 'infected', sha256: SHA })),
     ).toBe('infected');
+    expect(
+      await scanBytes(bytes, SHA, config, answering({ status: 'unscannable', sha256: SHA })),
+    ).toBe('unscannable');
   });
 
   it.each([
@@ -63,13 +66,14 @@ describe('clamd protocol (scanner service)', () => {
   it('reads only exact answers', () => {
     expect(parseScanReply('stream: OK\0')).toBe('clean');
     expect(parseScanReply('stream: Eicar-Test-Signature FOUND\0')).toBe('infected');
+    for (const name of ['Limits.Exceeded.MaxFileSize', 'Encrypted.PDF']) {
+      expect(parseScanReply(`stream: Heuristics.${name} FOUND\0`)).toBe('unscannable');
+    }
     for (const reply of [
       '',
       'INSTREAM size limit exceeded. ERROR',
       'stream: OK FOUND maybe',
       'stream: Can not read ERROR',
-      'stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND',
-      'stream: Heuristics.Encrypted.PDF FOUND',
       'other: OK',
     ]) {
       expect(parseScanReply(reply), reply).toBeNull();

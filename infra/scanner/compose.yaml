@@ -14,7 +14,19 @@ services:
   clamav:
     <<: *hardening
     image: ${CLAMAV_IMAGE:?pin an official clamav image by digest}
-    entrypoint: ['clamd', '--foreground', '--config-file=/etc/scanner/clamd.conf']
+    # clamd starts with whatever definitions it finds, and VERSION shows only the date of "daily". So every start,
+    # including a restart, needs all three files. Until then it stops, and scans are refused.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for db in main daily bytecode; do
+          if [ ! -s "/var/lib/clamav/$$db.cvd" ] && [ ! -s "/var/lib/clamav/$$db.cld" ]; then
+            echo "definitions missing: $$db" >&2
+            exit 1
+          fi
+        done
+        exec clamd --foreground --config-file=/etc/scanner/clamd.conf
     user: ${CLAMAV_USER:?numeric uid:gid of the clamav user in that image}
     read_only: true
     cap_drop: [ALL]
@@ -26,7 +38,7 @@ services:
     volumes:
       - ./clamd.conf:/etc/scanner/clamd.conf:ro
       - definitions:/var/lib/clamav:ro
-    # clamd's port is not published. It restarts until the first definitions have been downloaded.
+    # clamd's port is not published. It restarts until all the first definitions have been downloaded.
     networks: [scan]
     depends_on: [updates]
 
@@ -49,6 +61,9 @@ services:
 
   scanner:
     <<: *hardening
+    # Document data passes through here: equal limits mean no swap.
+    mem_limit: 512m
+    memswap_limit: 512m
     image: ${NODE_IMAGE:?pin a Node 24 image by digest}
     command: ['node', '/app/server.ts']
     user: '1000:1000'
@@ -65,6 +80,9 @@ services:
 
   caddy:
     <<: *hardening
+    # Document data passes through here: equal limits mean no swap.
+    mem_limit: 512m
+    memswap_limit: 512m
     image: ${CADDY_IMAGE:?pin an official caddy image by digest}
     environment:
       SCANNER_HOST: ${SCANNER_HOST:?public host name of this server}

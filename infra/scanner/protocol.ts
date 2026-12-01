@@ -20,13 +20,13 @@ export function instreamFrames(bytes: Uint8Array, chunkSize = 64 * 1024): Uint8A
 
 /**
  * Only the exact "stream: OK" means clean, and only "... FOUND" means infected. Anything else (an error, a size
- * limit, an empty answer) is neither: the file must be refused for now. So is a file that could not be scanned
- * completely (too large once unpacked, or encrypted): it is refused, but nobody is told that it is infected.
+ * limit, an empty answer) is neither: the file must be refused for now. "unscannable" is a file that can never be
+ * scanned completely (too large once unpacked, or encrypted): refused, but nobody is told that it is infected.
  */
-export function parseScanReply(reply: string): 'clean' | 'infected' | null {
+export function parseScanReply(reply: string): 'clean' | 'infected' | 'unscannable' | null {
   const text = reply.replace(/\0/g, '').trim();
   if (text === 'stream: OK') return 'clean';
-  if (/^stream: Heuristics\.(Limits|Encrypted)\./.test(text)) return null;
+  if (/^stream: Heuristics\.(Limits|Encrypted)\..+ FOUND$/.test(text)) return 'unscannable';
   return /^stream: .+ FOUND$/.test(text) ? 'infected' : null;
 }
 
