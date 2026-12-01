@@ -32,6 +32,7 @@ export default function HomeScreen() {
   // "Signed in" comes from the session stored on the phone (works offline); SIGNED_OUT clears it.
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [locked, setLockedState] = useState<boolean | null>(null);
+  const [showDirectory, setShowDirectory] = useState(false);
   // Same value, readable at once: React may unmount the screen a little after the lock decision, and nothing may
   // start in between. Locked until decided.
   const lockedNow = useRef(true);
@@ -39,33 +40,43 @@ export default function HomeScreen() {
     lockedNow.current = value;
     setLockedState(value);
   }, []);
+  // The account on screen, readable at once like lockedNow (undefined = not known yet).
+  const userNow = useRef<string | null | undefined>(undefined);
+  // Signed out, only the public directory can be open, and there is nothing to lock.
   const isUnlocked = useCallback(
-    () => !lockedNow.current && AppState.currentState === 'active',
+    () => AppState.currentState === 'active' && (userNow.current === null || !lockedNow.current),
     [],
   );
+  // A lock decision is never carried over from one account to the next, or past a sign-out: locked until the app
+  // lock has been checked again. The directory closes too, with any location request in progress.
+  const changeUser = useCallback((id: string | null) => {
+    if (id === userNow.current) return;
+    userNow.current = id;
+    lockedNow.current = true;
+    setLockedState(null);
+    setShowDirectory(false);
+    setUserId(id);
+  }, []);
   const authEventSeen = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
   // Cached "lock on" so the re-lock decision is synchronous when the app comes back (no flash of data).
   const lockEnabled = useRef(false);
   // Covers the screen while the app is not in the foreground and the lock is on (app switcher, calls…).
   const [covered, setCovered] = useState(false);
-  const [showDirectory, setShowDirectory] = useState(false);
 
   useEffect(() => {
     void readStoredUserId().then((id) => {
-      if (!authEventSeen.current) setUserId(id);
+      if (!authEventSeen.current) changeUser(id);
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
-      if (event === 'SIGNED_OUT') {
-        setUserId(null);
-        setShowDirectory(false);
-      } else if (session) setUserId(session.user.id);
+      if (event === 'SIGNED_OUT') changeUser(null);
+      else if (session) changeUser(session.user.id);
       // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
       if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [changeUser]);
 
   const applyLockSetting = useCallback((enabled: boolean) => {
     lockEnabled.current = enabled;
@@ -87,10 +98,16 @@ export default function HomeScreen() {
   // Cold start: lock if the app lock is on.
   useEffect(() => {
     if (!userId) return;
+    // An answer that arrives after a sign-out or an account change is ignored.
+    let current = true;
     void isLockEnabled().then((enabled) => {
+      if (!current || userNow.current !== userId) return;
       applyLockSetting(enabled);
       setLocked(shouldLock(enabled, null, Date.now()));
     });
+    return () => {
+      current = false;
+    };
   }, [userId, applyLockSetting, setLocked]);
 
   // Coming back after a while in the background: lock again, synchronously, before anything is shown.
@@ -129,7 +146,13 @@ export default function HomeScreen() {
       </View>
     );
   }
-  if (!userId) return <SignInScreen linkError={linkError === '1'} />;
+  if (!userId) {
+    return showDirectory ? (
+      <DirectoryScreen onBack={() => setShowDirectory(false)} isUnlocked={isUnlocked} />
+    ) : (
+      <SignInScreen linkError={linkError === '1'} onOpenDirectory={() => setShowDirectory(true)} />
+    );
+  }
   if (locked) return <LockScreen onUnlocked={unlock} onTooManyAttempts={signOut} />;
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   const content = showDirectory ? (

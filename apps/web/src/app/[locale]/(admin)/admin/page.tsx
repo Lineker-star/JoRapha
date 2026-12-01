@@ -8,15 +8,18 @@ import { getAuthState } from '@/lib/auth/session';
 
 export default async function AdminAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
-  const t = await getTranslations('credentialing');
+  const t = await getTranslations();
   const { roles } = await getAuthState();
   return (
     <>
       <Notices />
       {roles.includes('platform_admin') ? (
-        <div className="mx-auto max-w-5xl px-4 pt-8">
+        <div className="mx-auto flex max-w-5xl flex-wrap gap-6 px-4 pt-8">
           <Link href="/admin/verification" className="font-medium text-brand-700 hover:underline">
-            {t('queue.title')}
+            {t('credentialing.queue.title')}
+          </Link>
+          <Link href="/admin/directory" className="font-medium text-brand-700 hover:underline">
+            {t('directoryAdmin.title')}
           </Link>
         </div>
       ) : null}

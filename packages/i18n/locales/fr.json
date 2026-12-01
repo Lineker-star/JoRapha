@@ -477,11 +477,13 @@
         "role_ended": "Une structure a mis fin à l’une de vos fonctions le {date}.",
         "practitioner_suspended": "Vos droits cliniques ont été suspendus le {date}.",
         "staff_activated": "Un clinicien confirmé par votre structure a été activé le {date}.",
-        "affiliation_withdrawn": "Une structure a retiré une invitation ou sa confirmation le {date}."
+        "affiliation_withdrawn": "Une structure a retiré une invitation ou sa confirmation le {date}.",
+        "directory_held": "Une mise à jour de la liste des structures a été bloquée le {date}. Vérifiez-la."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier",
-      "more": "{count, plural, one {# autre notification non lue} other {# autres notifications non lues}}. Marquez celles-ci comme lues pour voir les suivantes."
+      "more": "{count, plural, one {# autre notification non lue} other {# autres notifications non lues}}. Marquez celles-ci comme lues pour voir les suivantes.",
+      "openDirectory": "Vérifier la liste"
     },
     "errors": {
       "applicationExists": "Vous avez déjà déposé une candidature.",
@@ -517,7 +519,8 @@
       "matchReasonRequired": "Donnez une explication d’au moins 10 caractères sur le numéro identique. Rien n’a été enregistré.",
       "roleNotApproved": "Cette fonction n’est pas approuvée pour la profession vérifiée de cette personne. Rien n’a été enregistré.",
       "infectedDocument": "L’analyse antivirus a détecté un problème dans ce fichier. Il n’a pas été accepté. Analysez votre appareil, puis envoyez un autre fichier.",
-      "scanUnavailable": "L’analyse antivirus est indisponible. Le fichier n’a pas été accepté. Réessayez plus tard."
+      "scanUnavailable": "L’analyse antivirus est indisponible. Le fichier n’a pas été accepté. Réessayez plus tard.",
+      "directoryChanged": "La liste a changé depuis l’ouverture de cette page. Actualisez la page."
     },
     "facilityKinds": {
       "hospital": "hôpital",
@@ -665,7 +668,8 @@
       "near": "Moins de {{km}} km à vol d’oiseau (départ : {{from}})",
       "more": "Seules les {{count}} structures les plus proches sont affichées. Il y en a d’autres.",
       "unsavedCopy": "Mise à jour impossible. Voici la dernière liste reçue, mise à jour le {{date}}.",
-      "noFacilities": "Aucune structure n’est disponible dans la liste pour le moment. Mettez la liste à jour plus tard."
+      "noFacilities": "Aucune structure n’est disponible dans la liste pour le moment. Mettez la liste à jour plus tard.",
+      "tooOld": "Cette liste date de plus de {{days}} jours : les structures sont donc masquées. Connectez-vous à Internet et mettez la liste à jour. Vérifiez aussi la date de votre téléphone."
     },
     "sources": {
       "facility_declaration": "déclaration de la structure",
@@ -680,6 +684,24 @@
       "bertoua": "centre de Bertoua",
       "batouri": "centre de Batouri",
       "abong_mbang": "centre d’Abong-Mbang"
-    }
+    },
+    "tooManySearches": "Trop de recherches ont été faites depuis ce réseau. Patientez quelques minutes, puis réessayez.",
+    "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier."
+  },
+  "directoryAdmin": {
+    "title": "Liste des structures pour les téléphones",
+    "intro": "Les téléphones téléchargent cette liste pour l’utiliser hors connexion. Elle est mise à jour automatiquement toutes les 5 minutes.",
+    "published": "Liste publiée : {count, plural, one {# structure} other {# structures}}. Dernière vérification : {date}.",
+    "neverPublished": "La liste n’a jamais été publiée.",
+    "late": "La liste n’a pas été mise à jour depuis plus de 30 minutes. Prévenez l’équipe technique : la mise à jour automatique est peut-être arrêtée.",
+    "unavailable": "L’état de la liste n’a pas pu être chargé. Actualisez la page.",
+    "holds": {
+      "empty": "Mises à jour bloquées le {date} : la nouvelle liste est vide.",
+      "too_many": "Mises à jour bloquées le {date} : la nouvelle liste contient {count} structures, et la limite est de 2 000. Cette limite ne peut pas être contournée. Prévenez l’équipe technique."
+    },
+    "whileHeld": "En attendant, les téléphones gardent la liste précédente et son ancienne date, y compris les structures retirées depuis. Les recherches sur le site utilisent toujours les données actuelles. Les mises à jour reprennent automatiquement dès que la nouvelle liste est acceptable.",
+    "confirmHint": "Confirmez seulement si aucune structure ne doit figurer dans la liste. Les téléphones mis à jour indiqueront alors qu’aucune structure n’est disponible.",
+    "reason": "Motif",
+    "confirm": "Publier la liste vide"
   }
 }

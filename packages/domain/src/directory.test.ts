@@ -6,12 +6,18 @@ import {
   distanceKm,
   distanceLabel,
   type Facility,
+  HIDE_AFTER_DAYS,
+  HOURS_MAX_AGE_DAYS,
+  hoursAreOld,
   isStale,
+  isTooOld,
   nearestFacilities,
   parseStoredDirectory,
+  PLACE_MAX_AGE_DAYS,
   STALE_AFTER_DAYS,
   type StoredDirectory,
   TOWNS,
+  usableFacilities,
   usablePosition,
 } from './directory';
 
@@ -132,6 +138,43 @@ describe('stored copy', () => {
     expect(isStale(daysAgo(-0.9), now)).toBe(false);
     expect(isStale(daysAgo(-1), now)).toBe(true);
     expect(isStale('not a date', now)).toBe(true);
+  });
+});
+
+describe('age limits', () => {
+  const now = Date.parse('2026-11-30T10:00:00Z');
+  const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+  const copy = (confirmed: number, ...checked: number[]): StoredDirectory => ({
+    version: V1,
+    generatedAt: daysAgo(confirmed),
+    confirmedAt: daysAgo(confirmed),
+    facilities: checked.map((d, i) => facility(i + 1, { last_verified_at: daysAgo(d) })),
+  });
+
+  it('hides a saved list after 60 days', () => {
+    expect(isTooOld(daysAgo(HIDE_AFTER_DAYS - 0.1), now)).toBe(false);
+    expect(isTooOld(daysAgo(HIDE_AFTER_DAYS), now)).toBe(true);
+    expect(isTooOld('not a date', now)).toBe(true);
+    expect(usableFacilities(copy(HIDE_AFTER_DAYS - 0.1, 70), now)).toHaveLength(1);
+    expect(usableFacilities(copy(HIDE_AFTER_DAYS, 70), now)).toEqual([]);
+  });
+
+  it('hides a place once its own check is 180 days old, also offline', () => {
+    const directory = copy(30, PLACE_MAX_AGE_DAYS - 0.1, PLACE_MAX_AGE_DAYS);
+    expect(usableFacilities(directory, now).map((f) => f.id)).toEqual([facility(1).id]);
+  });
+
+  it('does not hide places on a phone with a slow clock, nor keep old ones', () => {
+    const directory = copy(0, 1, PLACE_MAX_AGE_DAYS);
+    const slow = Date.parse('2020-01-01T00:00:00Z');
+    expect(isStale(directory.confirmedAt, slow)).toBe(true);
+    expect(usableFacilities(directory, slow).map((f) => f.id)).toEqual([facility(1).id]);
+  });
+
+  it('marks hours as out of date after 90 days', () => {
+    expect(hoursAreOld(daysAgo(HOURS_MAX_AGE_DAYS - 0.1), now)).toBe(false);
+    expect(hoursAreOld(daysAgo(HOURS_MAX_AGE_DAYS), now)).toBe(true);
+    expect(hoursAreOld('not a date', now)).toBe(true);
   });
 });
 

@@ -3,6 +3,7 @@
 import {
   DAYS,
   distanceLabel,
+  hoursAreOld,
   type ListedFacility,
   MAX_RESULTS,
   ROUNDING_ERROR_KM,
@@ -46,7 +47,15 @@ function approximatePosition(): Promise<Start | null> {
   });
 }
 
-function FacilityCard({ facility, origin }: { facility: ListedFacility; origin: Origin }) {
+function FacilityCard({
+  facility,
+  origin,
+  now,
+}: {
+  facility: ListedFacility;
+  origin: Origin;
+  now: number;
+}) {
   const t = useTranslations('directory');
   const format = useFormatter();
   const day = (value: string) => format.dateTime(new Date(value), { dateStyle: 'medium' });
@@ -85,7 +94,12 @@ function FacilityCard({ facility, origin }: { facility: ListedFacility; origin: 
         <p className="text-ink-600">{t('hoursUnavailable')}</p>
       ) : hours && facility.hours_updated_at && facility.hours_source ? (
         <details>
-          <summary className="min-h-12 cursor-pointer py-3 font-medium">{t('hours')}</summary>
+          <summary className="min-h-12 cursor-pointer py-3 font-medium">
+            {t('hours')}
+            {hoursAreOld(facility.hours_updated_at, now) ? (
+              <span className="block text-sm font-normal text-amber-900">{t('hoursOld')}</span>
+            ) : null}
+          </summary>
           <dl className="grid grid-cols-2 gap-1 text-sm">
             {DAYS.map((d) => (
               <div key={d} className="contents">
@@ -127,6 +141,8 @@ export function DirectorySearch() {
   const [locationFailed, setLocationFailed] = useState(false);
   const [result, setResult] = useState<DirectoryResult | null>(null);
   const [origin, setOrigin] = useState<Origin>({ id: 'here', errorKm: ROUNDING_ERROR_KM });
+  // When the results arrived, to tell how old the hours are.
+  const [now, setNow] = useState(0);
   // Only the latest search may show its answer.
   const attempt = useRef(0);
 
@@ -162,6 +178,7 @@ export function DirectorySearch() {
     setBusy(false);
     setLocationFailed(!position);
     if (position) setOrigin({ id, errorKm: position.errorKm });
+    setNow(Date.now());
     setResult(answer);
   }
 
@@ -263,6 +280,9 @@ export function DirectorySearch() {
       {result && 'failed' in result ? (
         <FormMessage tone="error">{t('searchFailed')}</FormMessage>
       ) : null}
+      {result && 'limited' in result ? (
+        <FormMessage tone="error">{t('tooManySearches')}</FormMessage>
+      ) : null}
       {result && 'facilities' in result ? (
         <>
           <FormMessage tone="info">{t('callFirst')}</FormMessage>
@@ -276,7 +296,7 @@ export function DirectorySearch() {
           ) : (
             <ul className="space-y-4">
               {result.facilities.slice(0, MAX_RESULTS).map((f) => (
-                <FacilityCard key={f.id} facility={f} origin={origin} />
+                <FacilityCard key={f.id} facility={f} origin={origin} now={now} />
               ))}
             </ul>
           )}

@@ -84,7 +84,7 @@ test('a signed-out visitor sees how to apply, and cannot open the queue or the s
 }) => {
   await page.goto('/fr/apply');
   await expect(page.getByRole('link', { name: c.apply!.signIn! })).toBeVisible();
-  for (const path of ['admin/verification', 'facility/staff']) {
+  for (const path of ['admin/verification', 'admin/directory', 'facility/staff']) {
     await page.goto(`/fr/${path}`);
     await expect(page).toHaveURL(/\/fr\/sign-in/);
   }
@@ -96,8 +96,10 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   const next = doctor.getByRole('button', { name: c.wizard!.next!, exact: true });
 
   // An applicant has no reviewer role: the queue stays closed even with MFA.
-  await doctor.goto('/fr/admin/verification');
-  await expect(doctor).toHaveURL(/\/fr\/no-access$/);
+  for (const path of ['verification', 'directory']) {
+    await doctor.goto(`/fr/admin/${path}`);
+    await expect(doctor).toHaveURL(/\/fr\/no-access$/);
+  }
   await doctor.goto('/fr/apply');
 
   await doctor.getByLabel(c.fields!.familyName!, { exact: true }).fill('Applicant');

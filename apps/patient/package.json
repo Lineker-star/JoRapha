@@ -8,6 +8,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "export": "expo export --platform android --platform ios --output-dir dist",
+    "eas-build-post-install": "node ../../scripts/check-release-content.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --fsModuleCachePath ./node_modules/.vitest-cache"

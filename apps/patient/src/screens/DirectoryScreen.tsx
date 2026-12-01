@@ -1,10 +1,14 @@
 import {
   DAYS,
   distanceLabel,
+  HIDE_AFTER_DAYS,
+  hoursAreOld,
   isStale,
+  isTooOld,
   type ListedFacility,
   MAX_RESULTS,
   nearestFacilities,
+  referenceTime,
   ROUNDING_ERROR_KM,
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
@@ -13,8 +17,10 @@ import {
   type StoredDirectory,
   type TownId,
   TOWNS,
+  usableFacilities,
   usablePosition,
 } from '@jorapha/domain';
+import { emergencyNotice, resolveLocale } from '@jorapha/i18n';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +42,8 @@ import { readDirectory, refreshDirectory } from '../lib/directoryStore';
 type Place = Start & { id: TownId | 'here' };
 
 const LOCATION_TIMEOUT_MS = 20_000;
+/** How often the ages are checked again while the screen stays open. */
+const AGE_CHECK_MS = 10 * 60_000;
 
 /** Resolves once the app is in the foreground (the permission prompt puts it in the background). */
 function whenActive(): Promise<void> {
@@ -87,11 +95,13 @@ function FacilityRow({
   from,
   errorKm,
   day,
+  now,
 }: {
   facility: ListedFacility;
   from: string;
   errorKm: number;
   day: (value: string) => string;
+  now: number;
 }) {
   const { t } = useTranslation();
   const [showHours, setShowHours] = useState(false);
@@ -135,6 +145,9 @@ function FacilityRow({
             label={t('directory.hours')}
             onPress={() => setShowHours((open) => !open)}
           />
+          {hoursAreOld(hoursUpdatedAt, now) ? (
+            <Text className="text-sm text-amber-900">{t('directory.hoursOld')}</Text>
+          ) : null}
           {showHours ? (
             <View className="gap-1">
               {DAYS.map((d) => (
@@ -221,8 +234,10 @@ export function DirectoryScreen({
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') setNow(Date.now());
     });
+    const timer = setInterval(() => setNow(Date.now()), AGE_CHECK_MS);
     return () => {
       active = false;
+      clearInterval(timer);
       subscription.remove();
     };
   }, [refresh]);
@@ -277,9 +292,13 @@ export function DirectoryScreen({
     setPlace(here && { id: 'here', ...here });
   }
 
+  const facilities = useMemo(
+    () => (directory ? usableFacilities(directory, now) : []),
+    [directory, now],
+  );
   const results = useMemo(
-    () => (directory && place ? nearestFacilities(directory.facilities, place, service) : []),
-    [directory, place, service],
+    () => (place ? nearestFacilities(facilities, place, service) : []),
+    [facilities, place, service],
   );
   const day = useCallback(
     (value: string) =>
@@ -298,7 +317,9 @@ export function DirectoryScreen({
     });
   const from =
     !place || place.id === 'here' ? t('directory.fromHere') : t(`directory.fromTowns.${place.id}`);
-  const hasPlaces = directory !== null && directory.facilities.length > 0;
+  const hasPlaces = facilities.length > 0;
+  const tooOld = directory !== null && isTooOld(directory.confirmedAt, now);
+  const notice = emergencyNotice(resolveLocale(i18n.language));
 
   const header = (
     <View className="gap-4 pb-4">
@@ -306,6 +327,13 @@ export function DirectoryScreen({
       <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
         {t('directory.title')}
       </Text>
+
+      {/* Approved text only, exactly as written (packages/i18n/content/README.md). Also works offline. */}
+      {notice ? (
+        <View className="rounded-2xl border-2 border-red-700 bg-red-50 p-4">
+          <Text className="text-base font-medium text-red-900">{notice}</Text>
+        </View>
+      ) : null}
 
       {directory ? (
         <View className="gap-1">
@@ -322,7 +350,10 @@ export function DirectoryScreen({
           </Text>
         </View>
       ) : null}
-      {directory && isStale(directory.confirmedAt, now) ? (
+      {tooOld ? (
+        <Message tone="error">{t('directory.mobile.tooOld', { days: HIDE_AFTER_DAYS })}</Message>
+      ) : null}
+      {directory && !tooOld && isStale(directory.confirmedAt, now) ? (
         <Message tone="error">{t('directory.mobile.stale')}</Message>
       ) : null}
       {state === 'refreshing' ? (
@@ -344,7 +375,7 @@ export function DirectoryScreen({
         <SecondaryButton label={t('directory.mobile.refresh')} onPress={() => void refresh()} />
       ) : null}
 
-      {directory && !hasPlaces ? (
+      {directory && !tooOld && !hasPlaces ? (
         <Message tone="info">{t('directory.mobile.noFacilities')}</Message>
       ) : null}
       {hasPlaces ? (
@@ -421,6 +452,7 @@ export function DirectoryScreen({
             from={from}
             errorKm={place?.errorKm ?? ROUNDING_ERROR_KM}
             day={day}
+            now={directory ? referenceTime(directory.confirmedAt, now) : now}
           />
         )}
         ListHeaderComponent={header}

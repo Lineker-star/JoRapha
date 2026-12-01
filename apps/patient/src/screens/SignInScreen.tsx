@@ -14,7 +14,14 @@ type ErrorKey = 'invalidPhone' | 'invalidEmail' | 'invalidCode' | 'tryAgain' | '
  * Patient sign-in (Step 2.1): SMS code to a Cameroon number, or an e-mail link that opens the app
  * (jorapha-patient://auth/callback). Answers never reveal whether an account exists.
  */
-export function SignInScreen({ linkError }: { linkError: boolean }) {
+export function SignInScreen({
+  linkError,
+  onOpenDirectory,
+}: {
+  linkError: boolean;
+  /** The public facility directory, without an account and offline (owner decision, 2026-12-01). */
+  onOpenDirectory: () => void;
+}) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
   const [phoneInput, setPhoneInput] = useState('');
@@ -157,6 +164,8 @@ export function SignInScreen({ linkError }: { linkError: boolean }) {
         ) : null}
 
         {error ? <Message tone="error">{t(`mobile.auth.errors.${error}`)}</Message> : null}
+
+        <SecondaryButton label={t('directory.title')} onPress={onOpenDirectory} />
       </ScrollView>
     </SafeAreaView>
   );

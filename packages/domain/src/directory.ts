@@ -127,7 +127,8 @@ export function parseStoredDirectory(json: string): StoredDirectory | null {
 /**
  * Applies a server answer to the stored copy. Returns the copy to keep, or null when the answer is incomplete,
  * invalid, about another version or OLDER than the copy (a late answer): the caller then keeps what it has, with its
- * old date. A valid empty list is accepted, so withdrawn facilities do not stay listed (owner decision pending).
+ * old date. A valid empty list is accepted, so withdrawn facilities do not stay listed.
+ * The server publishes a sudden empty list only after a platform admin has confirmed it.
  */
 export function applySnapshot(
   current: StoredDirectory | null,
@@ -153,15 +154,45 @@ export function applySnapshot(
   return null;
 }
 
+/** Age limits (owner decisions, 2026-12-01). The 180-day limit is also in private.directory_entries. */
 export const STALE_AFTER_DAYS = 14;
+export const HIDE_AFTER_DAYS = 60;
+export const PLACE_MAX_AGE_DAYS = 180;
+export const HOURS_MAX_AGE_DAYS = 90;
+
+const ageInDays = (date: string, nowMs: number) => (nowMs - Date.parse(date)) / 86_400_000;
 
 /**
  * Old copy, or dated more than a day ahead of the phone's clock. A clock that is only slow cannot be detected
- * offline, so the date itself is always shown too. The limit is provisional (owner decision pending).
+ * offline, so the date itself is always shown too.
  */
 export function isStale(confirmedAt: string, nowMs: number): boolean {
-  const age = nowMs - Date.parse(confirmedAt);
-  return !(age > -86_400_000 && age < STALE_AFTER_DAYS * 86_400_000);
+  const age = ageInDays(confirmedAt, nowMs);
+  return !(age > -1 && age < STALE_AFTER_DAYS);
+}
+
+/** Too old to show any place. A slow clock (a copy "from the future") does not hide the list. */
+export function isTooOld(confirmedAt: string, nowMs: number): boolean {
+  return !(ageInDays(confirmedAt, nowMs) < HIDE_AFTER_DAYS);
+}
+
+/** The best time known offline: it cannot be earlier than the server's last confirmation, even if the clock is slow. */
+export function referenceTime(confirmedAt: string, nowMs: number): number {
+  return Math.max(nowMs, Date.parse(confirmedAt));
+}
+
+/** The hours must be marked as out of date. */
+export function hoursAreOld(updatedAt: string, nowMs: number): boolean {
+  return !(ageInDays(updatedAt, nowMs) < HOURS_MAX_AGE_DAYS);
+}
+
+/** The places that may be shown: places get too old while the phone is offline, not only on the server. */
+export function usableFacilities(directory: StoredDirectory, nowMs: number): Facility[] {
+  if (isTooOld(directory.confirmedAt, nowMs)) return [];
+  const reference = referenceTime(directory.confirmedAt, nowMs);
+  return directory.facilities.filter(
+    (f) => ageInDays(f.last_verified_at, reference) < PLACE_MAX_AGE_DAYS,
+  );
 }
 
 export interface Position {

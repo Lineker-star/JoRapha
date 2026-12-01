@@ -477,11 +477,13 @@
         "role_ended": "A facility ended one of your roles on {date}.",
         "practitioner_suspended": "Your clinical permissions were suspended on {date}.",
         "staff_activated": "A clinician your facility confirmed was activated on {date}.",
-        "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}."
+        "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}.",
+        "directory_held": "An update to the facility list was stopped on {date}. Check it."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
-      "more": "{count, plural, one {# more unread notification} other {# more unread notifications}}. Mark these as read to see more."
+      "more": "{count, plural, one {# more unread notification} other {# more unread notifications}}. Mark these as read to see more.",
+      "openDirectory": "Check the list"
     },
     "errors": {
       "applicationExists": "You have already applied.",
@@ -517,7 +519,8 @@
       "matchReasonRequired": "Explain the matching number in at least 10 characters. Nothing was saved.",
       "roleNotApproved": "This role is not approved for this person’s verified profession. Nothing was saved.",
       "infectedDocument": "The malware scan found a problem with this file, so it was not accepted. Scan your device, then upload a different file.",
-      "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later."
+      "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later.",
+      "directoryChanged": "The list has changed since this page was opened. Refresh the page."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -665,7 +668,8 @@
       "near": "Less than {{km}} km in a straight line from {{from}}",
       "more": "Only the nearest {{count}} places are shown. There are more.",
       "unsavedCopy": "Could not update. This is the last list received, updated on {{date}}.",
-      "noFacilities": "No facilities are available in the list right now. Update the list later."
+      "noFacilities": "No facilities are available in the list right now. Update the list later.",
+      "tooOld": "This list is more than {{days}} days old, so places are hidden. Connect to the internet and update the list. Also check the date on your phone."
     },
     "sources": {
       "facility_declaration": "declared by the facility",
@@ -680,6 +684,24 @@
       "bertoua": "the centre of Bertoua",
       "batouri": "the centre of Batouri",
       "abong_mbang": "the centre of Abong-Mbang"
-    }
+    },
+    "tooManySearches": "There have been too many searches from this network. Wait a few minutes, then try again.",
+    "hoursOld": "These hours may be out of date. Call to check them."
+  },
+  "directoryAdmin": {
+    "title": "Facility list for phones",
+    "intro": "Phones download this list to use offline. It is updated automatically every 5 minutes.",
+    "published": "Published: {count, plural, one {# facility} other {# facilities}}. Last checked: {date}.",
+    "neverPublished": "The list has never been published.",
+    "late": "The list has not been updated for more than 30 minutes. Tell the technical team: the automatic update may have stopped.",
+    "unavailable": "The status of the list could not be loaded. Refresh the page.",
+    "holds": {
+      "empty": "Updates stopped on {date}: the new list is empty.",
+      "too_many": "Updates stopped on {date}: the new list has {count} facilities, and the limit is 2,000. The limit cannot be overridden. Tell the technical team."
+    },
+    "whileHeld": "Until this is resolved, phones keep the previous list and its old date, including any facilities removed since. Web searches always use the current data. Updates restart automatically once the new list is acceptable.",
+    "confirmHint": "Confirm only if no facility should be listed. Phones that update will then show that no facilities are available.",
+    "reason": "Reason",
+    "confirm": "Publish the empty list"
   }
 }

@@ -1,10 +1,10 @@
--- pgTAP: facility directory (migration 0021, Step 2.4).
+-- pgTAP: facility directory (migration 0022, Step 2.4).
 -- Run with: pnpm supabase test db   (needs the local stack: pnpm supabase start)
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(93);
 
 -- Fixtures sit in the Gulf of Guinea (0.00, 0.00), far from the seeded towns.
 select set_config('request.jwt.claims', '', true);
@@ -63,6 +63,16 @@ select ok(not has_schema_privilege('anon', 'provider', 'usage'), 'anon cannot re
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'nor the private schema');
 select ok(not has_function_privilege('authenticated', 'private.directory_entries(uuid[])', 'execute'),
   'the base query is not callable by clients');
+
+select ok(not has_function_privilege('authenticated', 'private.publish_directory(boolean)', 'execute'),
+  'nor is publishing');
+select is((select count(*)::int
+  from unnest(array['anon', 'authenticated', 'service_role']) as r,
+    unnest(array['provider.directory_state', 'provider.directory_call_salt', 'provider.directory_call_count']) as t
+  where has_table_privilege(r, t, 'select') or has_table_privilege(r, t, 'insert')
+     or has_table_privilege(r, t, 'update') or has_table_privilege(r, t, 'delete')), 0,
+  'no API role can read or change the published copy or the call counters');
+select is(private.publish_directory(), 'published', 'the list is published');
 
 set local role anon;
 select throws_ok($$select 1 from provider.location$$, '42501', null, 'anon reads no location row directly');
@@ -126,7 +136,15 @@ select is(api.directory_snapshot() ->> 'version', (select v from tap_version),
 set local timezone = 'UTC';
 update provider.location set phone = '+237000000103', last_verified_at = now() - interval '1 day'
 where id = '00000000-0000-4000-8000-a10000000001';
+select is(api.directory_snapshot() ->> 'version', (select v from tap_version), 'phones get the published copy');
+select private.publish_directory();
 select isnt(api.directory_snapshot() ->> 'version', (select v from tap_version), 'a change gives a new version');
+set local timezone = 'Africa/Douala';
+update tap_version set v = api.directory_snapshot() ->> 'version';
+select private.publish_directory();
+select is(api.directory_snapshot() ->> 'version', (select v from tap_version),
+  'publishing in another time zone gives the same version');
+set local timezone = 'UTC';
 
 -- ── A change that was not checked unlists the place ──────────────────────────────────────────────
 update provider.location set phone = '+237000000104' where id = '00000000-0000-4000-8000-a10000000001';
@@ -203,8 +221,133 @@ select performs_ok($$select * from api.nearby_facilities(4.58, 13.68, 25)$$, 300
   'the nearest-facility search answers within 300 ms');
 select performs_ok($$select * from api.nearby_facilities(1.2, 1.2, 25)$$, 300,
   'also where there are many places');
-select performs_ok($$select api.directory_snapshot()$$, 2000,
-  'a list of 2,000 places (a test size, not a limit) is built within 2 s');
+
+-- ── Age limit: 180 days ─────────────────────────────────────────────────────────────────────────────
+update provider.location set last_verified_at = now() - interval '179 days',
+  last_verified_by = '00000000-0000-4000-8000-a00000000001', last_verified_source = 'site_visit' where id = '00000000-0000-4000-8000-a10000000002';
+select is((select count(*)::int from private.directory_entries(array['00000000-0000-4000-8000-a10000000002'::uuid])), 1,
+  'a place checked 179 days ago is listed');
+update provider.location set last_verified_at = now() - interval '180 days',
+  last_verified_by = '00000000-0000-4000-8000-a00000000001', last_verified_source = 'site_visit' where id = '00000000-0000-4000-8000-a10000000002';
+select is((select count(*)::int from private.directory_entries(array['00000000-0000-4000-8000-a10000000002'::uuid])), 0,
+  'a place checked 180 days ago is not');
+
+-- ── Holds. checked_at is moved back first: now() does not change during a test. ───────────────────────
+update provider.directory_state set checked_at = now() - interval '1 hour';
+update tap_version set v = api.directory_snapshot() ->> 'version';
+insert into auth.users (id, instance_id, aud, role, email) values
+  ('00000000-0000-4000-8000-a00000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.dir.2@jorapha.test');
+insert into identity.membership (user_account_id, role) values ('00000000-0000-4000-8000-a00000000002', 'platform_admin');
+insert into provider.location (organization_id, name, status, position, last_verified_at, last_verified_by,
+  last_verified_source)
+values ('00000000-0000-4000-8000-ae0000000001', 'TAP bulk 2001', 'active',
+  extensions.st_setsrid(extensions.st_makepoint(1, 1), 4326)::extensions.geography,
+  now(), '00000000-0000-4000-8000-a00000000001', 'site_visit');
+select is(private.publish_directory(), 'too_many', 'more than 2,000 places are refused, not cut short');
+select ok((select (s ->> 'version') = (select v from tap_version)
+    and (s ->> 'generated_at')::timestamptz = now() - interval '1 hour'
+  from api.directory_snapshot() as s), 'phones keep the old list, with its old date');
+select private.publish_directory();
+select is((select count(*)::int from notification.outbox
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_held'), 1,
+  'a platform admin is notified once a day');
+select is((select count(*)::int from audit.audit_event where reason = 'directory_held:too_many'), 1,
+  'the hold is audited once');
+
+update provider.location set status = 'inactive' where name like 'TAP bulk 1__';
+select performs_ok($$select private.publish_directory()$$, 2000, 'a list of almost 2,000 places is published within 2 s');
+select ok((select hold_id is null and hold_reason is null and checked_at = now() and facility_count > 1800
+  from provider.directory_state), 'the hold ends by itself once the list is acceptable');
+select performs_ok($$select api.directory_snapshot()$$, 500, 'and downloading the copy is fast');
+
+update provider.directory_state set checked_at = now() - interval '1 hour';
+update tap_version set v = api.directory_snapshot() ->> 'version';
+update provider.location set last_verified_at = null, last_verified_by = null, last_verified_source = null
+where last_verified_at is not null;
+select is(private.publish_directory(), 'empty', 'a sudden empty list is refused');
+select ok((select (s ->> 'version') = (select v from tap_version) and (s ->> 'count')::int > 1800
+    and (s ->> 'generated_at')::timestamptz = now() - interval '1 hour'
+  from api.directory_snapshot() as s), 'phones keep the old list, with its old date');
+select is((select count(*)::int from notification.outbox
+  where recipient_user_id = '00000000-0000-4000-8000-a00000000002' and template_code = 'directory_held'), 2,
+  'a new hold sends a new notification, even on the same day');
+create temporary table tap_hold on commit drop as select hold_id as id from provider.directory_state;
+grant select on tap_hold to authenticated, anon;
+
+set local role anon;
+select throws_ok($$select * from api.directory_status()$$, '42501', null, 'a visitor cannot see the hold');
+select throws_ok($$select api.confirm_empty_directory((select id from tap_hold), 'TAP reason')$$, '42501', null,
+  'or confirm an empty list');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select * from api.directory_status()$$, '42501', null, 'nor can a user without the role');
+select throws_ok($$select api.confirm_empty_directory((select id from tap_hold), 'TAP reason')$$, '42501', null,
+  'who cannot confirm it either');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1","app_roles":["platform_admin"]}', true);
+set local role authenticated;
+select throws_ok($$select * from api.directory_status()$$, '42501', null, 'an admin without MFA cannot see it');
+select throws_ok($$select api.confirm_empty_directory((select id from tap_hold), 'TAP reason')$$, '42501', null,
+  'or confirm it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal2","app_roles":["platform_admin"]}', true);
+set local role authenticated;
+select is((select hold_reason from api.directory_status()), 'empty', 'a platform admin with MFA sees the hold');
+select throws_ok($$select api.confirm_empty_directory((select id from tap_hold), ' ')$$, '22023', null,
+  'a reason is required');
+select throws_ok($$select api.confirm_empty_directory(gen_random_uuid(), 'TAP reason')$$, '22023', 'DIRECTORY_CHANGED',
+  'only the hold that was shown can be confirmed');
+reset role;
+update provider.location set last_verified_at = now(), last_verified_by = '00000000-0000-4000-8000-a00000000001',
+  last_verified_source = 'phone_call' where id = '00000000-0000-4000-8000-a10000000001';
+set local role authenticated;
+select throws_ok($$select api.confirm_empty_directory((select id from tap_hold), 'TAP reason')$$, '22023',
+  'DIRECTORY_CHANGED', 'not when a place is listed again');
+reset role;
+update provider.location set last_verified_at = null, last_verified_by = null, last_verified_source = null
+where id = '00000000-0000-4000-8000-a10000000001';
+set local role authenticated;
+select lives_ok($$select api.confirm_empty_directory((select id from tap_hold), 'TAP reason')$$,
+  'a platform admin with MFA confirms the empty list');
+reset role;
+select ok((select (s ->> 'count')::int = 0 and s -> 'facilities' = '[]'::jsonb
+    and (s ->> 'generated_at')::timestamptz = now()
+  from api.directory_snapshot() as s), 'phones now get the empty list');
+select is((select count(*)::int from audit.audit_event where reason = 'empty_directory_confirmed: TAP reason'
+  and actor_user_id = '00000000-0000-4000-8000-a00000000002'), 1, 'the confirmation is audited');
+select is(private.publish_directory(), 'published', 'and it stays published');
+
+-- ── Call limits ─────────────────────────────────────────────────────────────────────────────────────
+select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.7"}', true);
+delete from provider.directory_call_count;
+select api.directory_snapshot();
+update provider.directory_call_count set calls = 600;
+select throws_ok($$select api.directory_snapshot()$$, 'PT429', 'RATE_LIMITED', 'the 601st call is refused');
+select lives_ok($$select * from api.nearby_facilities(0, 0, 5)$$, 'searches have their own limit');
+select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.8"}', true);
+select lives_ok($$select api.directory_snapshot()$$, 'another address is not affected');
+select ok(not exists (select 1 from provider.directory_call_count as c
+    where position(convert_to('203.0.113', 'UTF8') in c.caller) > 0 or octet_length(c.caller) <> 32),
+  'addresses are stored only as a salted hash');
+delete from provider.directory_call_count;
+select set_config('request.headers', '{"cf-connecting-ip":"2001:db8::1"}', true);
+select api.directory_snapshot();
+select set_config('request.headers', '{"cf-connecting-ip":"2001:db8::ffff"}', true);
+select api.directory_snapshot();
+select is((select array_agg(calls) from provider.directory_call_count), array[2], 'one IPv6 /64 network is one caller');
+delete from provider.directory_call_count;
+select set_config('request.headers', '{"cf-connecting-ip":"not an address"}', true);
+select api.directory_snapshot();
+update provider.directory_call_count set calls = 600;
+select lives_ok($$select api.directory_snapshot()$$, 'calls without a valid address share a higher limit');
+update provider.directory_call_count set calls = 6000;
+select throws_ok($$select api.directory_snapshot()$$, 'PT429', 'RATE_LIMITED', 'but they are limited too');
+update provider.directory_call_count set window_start = now() - interval '11 minutes';
+update provider.directory_call_salt set window_start = now() - interval '11 minutes';
+select private.delete_old_directory_calls();
+select is((select count(*)::int from provider.directory_call_count)
+  + (select count(*)::int from provider.directory_call_salt), 0, 'old counters and salts are deleted');
 
 select * from finish();
 rollback;

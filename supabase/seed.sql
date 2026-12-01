@@ -163,3 +163,6 @@ values
    extensions.st_setsrid(extensions.st_makepoint(13.1667, 3.9833), 4326)::extensions.geography, 'town centre (synthetic)',
    '{"mon":"07:30-15:30","tue":"07:30-15:30","wed":"07:30-15:30","thu":"07:30-15:30","fri":"07:30-15:30","sat":null,"sun":null}'::jsonb, now() - interval '7 days', 'facility_declaration', now() - interval '30 days', '00000000-0000-4000-8000-000000000051', 'phone_call')
 on conflict (id) do nothing;
+
+-- The phones' copy is normally refreshed every 5 minutes.
+select private.publish_directory();

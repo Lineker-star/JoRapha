@@ -1,0 +1,514 @@
+-- 0022_facility_directory: Step 2.4 — patients find verified facilities near them (BR-001, RULE-08).
+-- List only; the map waits for a tile provider.
+--
+-- 1. Each location has its own directory check: date, author and source (RULE-08). Without one it is not in the
+--    directory functions: the organization's licence check says nothing about an address or a phone number. (Signed-in
+--    users can still read active locations of listed organizations through the table.) Opening hours have their own
+--    date and source. Changing a checked detail, the inherited phone or a service clears the check; new hours need
+--    a new date; future dates are refused. A place checked 180 days ago or more is not in the directory (owner
+--    decision, 2026-12-01). Clients mark hours of 90 days or more as out of date.
+-- 2. api.nearby_facilities: PostGIS search, nearest first. The position is rounded to 0.01 degree (about 1 km) on the
+--    server too and is never stored. Our clients use POST. GET and HEAD are refused, but a gateway may already
+--    have logged the URL of such a request: clients must use POST.
+-- 3. api.directory_snapshot: a published copy of the whole public directory with a content version, for the phone's
+--    offline copy (owner decision, 2026-11-27). PowerSync's access does not change. The copy is refreshed every 5
+--    minutes. It is put on hold, and platform admins are told, when the list has more than 2,000 places or is
+--    suddenly empty; an admin can confirm an empty list (owner decisions, 2026-12-01).
+-- 4. Both functions limit calls per network address, without storing positions or addresses.
+--
+-- PUBLIC REFERENCE DATA: both functions are granted to anon, because anyone may look for a facility without an
+-- account. anon gets USAGE on schema api but EXECUTE on these two functions only (tested). They return directory
+-- fields only: no licence, e-mail, staff, account ids or prices.
+-- Tested by supabase/tests/0012_facility_directory.test.sql.
+
+alter table provider.location add column if not exists phone text check (phone ~ '^\+[1-9][0-9]{6,14}$');
+alter table provider.location add column if not exists last_verified_at timestamptz;
+alter table provider.location add column if not exists last_verified_by uuid references identity.user_account (id);
+alter table provider.location add column if not exists last_verified_source text
+  check (last_verified_source in ('facility_declaration', 'phone_call', 'site_visit'));
+alter table provider.location add column if not exists opening_hours_source text
+  check (opening_hours_source in ('facility_declaration', 'phone_call', 'site_visit'));
+alter table provider.location drop constraint if exists location_verification_recorded;
+alter table provider.location add constraint location_verification_recorded check (
+  (last_verified_at is null) = (last_verified_by is null)
+  and (last_verified_at is null) = (last_verified_source is null));
+alter table provider.location drop constraint if exists location_hours_sourced;
+alter table provider.location add constraint location_hours_sourced check (
+  opening_hours is null or opening_hours_source is not null);
+
+-- Hours: an object of mon..sun, each a short text or null (closed).
+create or replace function private.valid_opening_hours(p_hours jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when jsonb_typeof(p_hours) = 'object' then not exists (
+    select 1 from jsonb_each(p_hours) as d
+    where d.key not in ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
+       or jsonb_typeof(d.value) not in ('string', 'null')
+       or char_length(d.value #>> '{}') not between 1 and 50
+  ) else false end;
+$$;
+revoke execute on function private.valid_opening_hours(jsonb) from public, anon, authenticated;
+grant execute on function private.valid_opening_hours(jsonb) to service_role;
+alter table provider.location drop constraint if exists location_hours_format;
+alter table provider.location add constraint location_hours_format check (
+  opening_hours is null or private.valid_opening_hours(opening_hours));
+
+-- Known service codes only, so a filter or a label never hides or misnames one.
+alter table provider.healthcare_service drop constraint if exists healthcare_service_category_known;
+alter table provider.healthcare_service add constraint healthcare_service_category_known check (
+  category in ('general_consultation', 'maternity', 'vaccination', 'laboratory', 'pharmacy', 'other'));
+
+create or replace function private.guard_location_check()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.last_verified_at > now() or new.opening_hours_updated_at > now() then
+    raise exception 'FUTURE_DATE' using errcode = '22023';
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.opening_hours is not null
+       and (new.opening_hours is distinct from old.opening_hours
+            or new.opening_hours_source is distinct from old.opening_hours_source)
+       and new.opening_hours_updated_at <= old.opening_hours_updated_at then
+      raise exception 'HOURS_DATE_REQUIRED' using errcode = '22023';
+    end if;
+    -- A changed detail was not part of the old check, unless the same write records a newer one.
+    if new.last_verified_at <= old.last_verified_at and (
+      new.organization_id is distinct from old.organization_id or new.name is distinct from old.name
+      or new.address_text is distinct from old.address_text or new.region is distinct from old.region
+      or new.department is distinct from old.department or new.district is distinct from old.district
+      or new.phone is distinct from old.phone
+      or extensions.st_astext(new.position) is distinct from extensions.st_astext(old.position)
+    ) then
+      new.last_verified_at := null;
+      new.last_verified_by := null;
+      new.last_verified_source := null;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.guard_location_check() from public, anon, authenticated;
+create or replace trigger d_guard_location_check before insert or update on provider.location
+  for each row execute function private.guard_location_check();
+
+-- The facility type and the inherited phone are shown with the place.
+create or replace function private.clear_checks_on_organization_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update provider.location as l
+     set last_verified_at = null, last_verified_by = null, last_verified_source = null
+   where l.organization_id = new.id and l.last_verified_at is not null
+     and (new.kind is distinct from old.kind or l.phone is null);
+  return null;
+end;
+$$;
+revoke execute on function private.clear_checks_on_organization_change() from public, anon, authenticated;
+create or replace trigger e_clear_location_checks after update on provider.organization
+  for each row when (new.kind is distinct from old.kind or new.phone is distinct from old.phone)
+  execute function private.clear_checks_on_organization_change();
+
+-- So are the services, of one place or of the whole organization.
+create or replace function private.clear_checks_on_service_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- "update of" also fires when a column is written with the same value.
+  if tg_op = 'UPDATE' then
+    if new.organization_id = old.organization_id and new.location_id is not distinct from old.location_id
+       and new.category = old.category and new.status = old.status then
+      return null;
+    end if;
+  end if;
+  update provider.location as l
+     set last_verified_at = null, last_verified_by = null, last_verified_source = null
+   where l.last_verified_at is not null and (
+     (l.organization_id = new.organization_id and (new.location_id is null or l.id = new.location_id))
+     or (tg_op = 'UPDATE' and l.organization_id = old.organization_id
+         and (old.location_id is null or l.id = old.location_id)));
+  return null;
+end;
+$$;
+revoke execute on function private.clear_checks_on_service_change() from public, anon, authenticated;
+create or replace trigger e_clear_location_checks
+  after insert or update of organization_id, location_id, category, status on provider.healthcare_service
+  for each row execute function private.clear_checks_on_service_change();
+
+comment on column provider.location.last_verified_at is
+  'When the address, phone, services and position of this place were last checked. Null = not listed.';
+
+-- Listed locations are readable by every signed-in user: never the account ids.
+revoke select on provider.location from authenticated;
+grant select (id, organization_id, name, address_text, region, department, district, position, position_source,
+  opening_hours, opening_hours_updated_at, opening_hours_source, phone, last_verified_at, last_verified_source,
+  status, created_at, updated_at, row_version)
+  on provider.location to authenticated;
+
+-- Only active places with a recent check and a position, of active and verified care organizations. p_ids limits the work
+-- to places already found by position (null = all).
+create or replace function private.directory_entries(p_ids uuid[] default null)
+returns table (id uuid, name text, facility_type text, services jsonb, address text, town text, region text,
+  hours jsonb, hours_updated_at timestamptz, hours_source text, phone text, last_verified_at timestamptz,
+  last_verified_source text, pos extensions.geography)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.id, l.name, o.kind,
+    coalesce((
+      select jsonb_agg(distinct s.category order by s.category)
+      from provider.healthcare_service as s
+      where s.organization_id = o.id and s.status = 'active' and (s.location_id is null or s.location_id = l.id)
+    ), '[]'::jsonb),
+    l.address_text, l.district, l.region, l.opening_hours, l.opening_hours_updated_at,
+    l.opening_hours_source, coalesce(l.phone, o.phone), l.last_verified_at, l.last_verified_source, l.position
+  from provider.location as l
+  join provider.organization as o on o.id = l.organization_id
+  where (p_ids is null or l.id = any (p_ids))
+    and l.status = 'active' and l.last_verified_at > now() - interval '180 days' and l.position is not null
+    and o.status = 'active' and o.verification_status = 'verified'
+    and o.kind in ('hospital', 'health_centre', 'clinic', 'laboratory', 'pharmacy');
+$$;
+revoke execute on function private.directory_entries(uuid[]) from public, anon, authenticated;
+
+-- ── Call limits, without positions or addresses ─────────────────────────────────────────────────────
+-- A caller is counted under an HMAC of its network address with a random salt. Each 5-minute window has its own salt,
+-- and both are deleted within about 15 minutes, so calls cannot be linked over time. UNLOGGED: never in the WAL, so
+-- never in backups. Positions, services and account ids are never stored. No API role can read these tables.
+-- These are short-lived counters, not records: they have no standard columns, and their rows are deleted.
+create unlogged table if not exists provider.directory_call_salt (
+  window_start timestamptz primary key,
+  salt bytea not null
+);
+create unlogged table if not exists provider.directory_call_count (
+  window_start timestamptz not null,
+  caller bytea not null,
+  calls integer not null,
+  primary key (window_start, caller)
+);
+alter table provider.directory_call_salt enable row level security;
+alter table provider.directory_call_salt force row level security;
+alter table provider.directory_call_count enable row level security;
+alter table provider.directory_call_count force row level security;
+revoke all on provider.directory_call_salt, provider.directory_call_count
+  from public, anon, authenticated, service_role;
+
+-- 600 calls per network address, function and 5 minutes: mobile networks share one address between many phones, and
+-- every web search comes from the web server. Cloudflare sets cf-connecting-ip on hosted projects and overwrites what
+-- a client sends (check this on staging before launch). An IPv6 caller is its /64 network. Calls without a valid
+-- address share a limit ten times higher, so a missing header cannot easily stop the directory for everyone.
+-- Raises PT429, which PostgREST turns into HTTP 429.
+create or replace function private.count_directory_call(p_function text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_window timestamptz := date_bin('5 minutes', now(), '2000-01-01 00:00:00+00'::timestamptz);
+  v_ip text := nullif(current_setting('request.headers', true), '')::jsonb ->> 'cf-connecting-ip';
+  v_caller text := 'unknown';
+  v_salt bytea;
+  v_calls integer;
+begin
+  if v_ip is not null and pg_input_is_valid(v_ip, 'inet') then
+    v_caller := case when family(v_ip::inet) = 6
+      then network(set_masklen(v_ip::inet, 64))::text else host(v_ip::inet) end;
+  end if;
+  insert into provider.directory_call_salt (window_start, salt)
+  values (v_window, extensions.gen_random_bytes(32))
+  on conflict (window_start) do nothing;
+  select s.salt into strict v_salt from provider.directory_call_salt as s where s.window_start = v_window;
+  insert into provider.directory_call_count as c (window_start, caller, calls)
+  values (v_window, extensions.hmac(convert_to(p_function || '|' || v_caller, 'UTF8'), v_salt, 'sha256'), 1)
+  on conflict (window_start, caller) do update set calls = c.calls + 1
+  returning c.calls into v_calls;
+  if v_calls > case when v_caller = 'unknown' then 6000 else 600 end then
+    raise exception 'RATE_LIMITED' using errcode = 'PT429';
+  end if;
+end;
+$$;
+revoke execute on function private.count_directory_call(text) from public, anon, authenticated;
+
+create or replace function private.delete_old_directory_calls()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from provider.directory_call_count where window_start < now() - interval '10 minutes';
+  delete from provider.directory_call_salt where window_start < now() - interval '10 minutes';
+$$;
+revoke execute on function private.delete_old_directory_calls() from public, anon, authenticated;
+select cron.schedule('directory-call-cleanup', '*/5 * * * *', $$select private.delete_old_directory_calls()$$);
+
+-- ── Search (always live) ────────────────────────────────────────────────────────────────────────────
+-- VOLATILE because it counts the call: PostgREST runs STABLE functions in a read-only transaction.
+create or replace function api.nearby_facilities(
+  lat double precision, lng double precision, radius_km double precision default 25, service_type text default null
+)
+returns table (id uuid, name text, facility_type text, services jsonb, address text, town text, region text,
+  hours jsonb, hours_updated_at timestamptz, hours_source text, phone text, last_verified_at timestamptz,
+  last_verified_source text, distance_km double precision)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_here extensions.geography;
+  v_ids uuid[];
+begin
+  if current_setting('request.method', true) in ('GET', 'HEAD') then
+    raise exception 'USE_POST' using errcode = '22023';
+  end if;
+  if lat is null or lng is null or radius_km is null or not (lat between -90 and 90)
+     or not (lng between -180 and 180) or not (radius_km > 0 and radius_km <= 200)
+     or char_length(service_type) > 100 then
+    raise exception 'INVALID_SEARCH' using errcode = '22023';
+  end if;
+  perform private.count_directory_call('search');
+  v_here := extensions.st_setsrid(
+    extensions.st_makepoint(round(lng::numeric, 2)::double precision, round(lat::numeric, 2)::double precision),
+    4326)::extensions.geography;
+  -- The position index finds the places first; details are built only for those.
+  select coalesce(array_agg(l.id), '{}') into v_ids
+  from provider.location as l
+  where extensions.st_dwithin(l.position, v_here, radius_km * 1000);
+  return query
+    select e.id, e.name, e.facility_type, e.services, e.address, e.town, e.region, e.hours, e.hours_updated_at,
+      e.hours_source, e.phone, e.last_verified_at, e.last_verified_source,
+      round((extensions.st_distance(e.pos, v_here) / 1000)::numeric, 1)::double precision
+    from private.directory_entries(v_ids) as e
+    where service_type is null or e.services @> to_jsonb(service_type)
+    order by extensions.st_distance(e.pos, v_here), e.name, e.id
+    limit 51; -- 50 to show, and one to know that there are more
+end;
+$$;
+revoke execute on function api.nearby_facilities(double precision, double precision, double precision, text)
+  from public;
+grant execute on function api.nearby_facilities(double precision, double precision, double precision, text)
+  to anon, authenticated;
+
+-- ── Published copy for phones ───────────────────────────────────────────────────────────────────────
+-- One row. While a hold is on, the copy AND checked_at stay as they were: phones keep showing the honest, older date,
+-- warn after 14 days and hide the list after 60.
+create table if not exists provider.directory_state (
+  id uuid primary key default gen_random_uuid(),
+  singleton boolean not null default true unique check (singleton),
+  version text,
+  facilities jsonb not null default '[]'::jsonb,
+  facility_count integer not null default 0 check (facility_count between 0 and 2000),
+  -- When the copy was last confirmed to match the live directory. Null = never published.
+  checked_at timestamptz,
+  hold_id uuid,
+  hold_reason text check (hold_reason in ('empty', 'too_many')),
+  hold_count integer,
+  held_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1,
+  constraint directory_state_published check ((version is null) = (checked_at is null)),
+  constraint directory_state_hold check (
+    (hold_id is null) = (hold_reason is null) and (hold_id is null) = (hold_count is null)
+    and (hold_id is null) = (held_at is null))
+);
+comment on table provider.directory_state is
+  'The published directory copy (public fields only) and any hold. Read through api functions only.';
+select private.add_row_triggers('provider.directory_state', array['version', 'facilities', 'facility_count',
+  'checked_at', 'hold_id', 'hold_reason', 'hold_count', 'held_at']);
+alter table provider.directory_state enable row level security;
+alter table provider.directory_state force row level security;
+revoke all on provider.directory_state from public, anon, authenticated, service_role;
+insert into provider.directory_state (singleton) values (true) on conflict (singleton) do nothing;
+
+alter table notification.outbox drop constraint if exists outbox_template_code_check;
+alter table notification.outbox add constraint outbox_template_code_check check (template_code in (
+  'credential_expiring', 'credential_expired', 'verification_decision', 'practitioner_activated',
+  'affiliation_requested', 'affiliation_decided', 'affiliation_withdrawn', 'role_ended', 'practitioner_suspended',
+  'staff_activated', 'directory_held'));
+alter table notification.outbox drop constraint if exists outbox_entity_table_check;
+alter table notification.outbox add constraint outbox_entity_table_check check (entity_table in (
+  'provider.credential', 'provider.practitioner', 'provider.verification_review', 'provider.affiliation',
+  'provider.practitioner_role', 'provider.directory_state'));
+
+-- Publishes the live directory. Returns 'published', or why it is on hold:
+--   too_many: more than 2,000 places. Never cut short, and nobody can override it.
+--   empty:    no place left after a list that had some. Only api.confirm_empty_directory allows it.
+-- The hold ends by itself once the live list is acceptable again. Platform admins are notified about each new hold,
+-- and once a day while it lasts. version = hash of the format and content, always in UTC: same data, same version.
+create or replace function private.publish_directory(p_allow_empty boolean default false)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+set timezone = 'UTC'
+as $$
+declare
+  v_state provider.directory_state;
+  v_facilities jsonb;
+  v_count integer;
+  v_version text;
+  v_hold text;
+begin
+  -- Locked first: the list is then read after any other run has finished. Every update below has a WHERE clause:
+  -- API sessions on hosted projects refuse updates without one (safeupdate).
+  select * into strict v_state from provider.directory_state for update;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', e.id, 'name', e.name, 'facility_type', e.facility_type, 'services', e.services,
+      'address', e.address, 'town', e.town, 'region', e.region, 'hours', e.hours,
+      'hours_updated_at', e.hours_updated_at, 'hours_source', e.hours_source, 'phone', e.phone,
+      'last_verified_at', e.last_verified_at, 'last_verified_source', e.last_verified_source,
+      'lat', round(extensions.st_y(e.pos::extensions.geometry)::numeric, 5),
+      'lng', round(extensions.st_x(e.pos::extensions.geometry)::numeric, 5)
+    ) order by e.id), '[]'::jsonb)
+  into v_facilities
+  from private.directory_entries() as e;
+  v_count := jsonb_array_length(v_facilities);
+
+  if v_count > 2000 then
+    v_hold := 'too_many';
+  elsif v_count = 0 and v_state.facility_count > 0 and not p_allow_empty then
+    v_hold := 'empty';
+  end if;
+
+  if v_hold is not null then
+    if v_state.hold_reason is distinct from v_hold then
+      v_state.hold_id := gen_random_uuid();
+      update provider.directory_state
+         set hold_id = v_state.hold_id, hold_reason = v_hold, hold_count = v_count, held_at = now()
+       where id = v_state.id;
+      perform private.log_event('denied', 'provider', 'directory_state', v_state.id,
+        p_reason => 'directory_held:' || v_hold, p_outcome => 'denied');
+    elsif v_state.hold_count <> v_count then
+      update provider.directory_state set hold_count = v_count where id = v_state.id;
+    end if;
+    perform private.notify(a.id, 'directory_held', 'provider.directory_state', v_state.hold_id, current_date)
+    from private.credential_admin_ids() as a (id);
+    return v_hold;
+  end if;
+
+  v_version := md5('1|' || v_facilities::text);
+  if v_version is distinct from v_state.version then
+    update provider.directory_state
+       set version = v_version, facilities = v_facilities, facility_count = v_count, checked_at = now(),
+           hold_id = null, hold_reason = null, hold_count = null, held_at = null
+     where id = v_state.id;
+  else
+    -- The unchanged list is not written again.
+    update provider.directory_state
+       set checked_at = now(), hold_id = null, hold_reason = null, hold_count = null, held_at = null
+     where id = v_state.id;
+  end if;
+  return 'published';
+end;
+$$;
+revoke execute on function private.publish_directory(boolean) from public, anon, authenticated;
+
+-- A phone that already has this version gets only the confirmation, so it can show when the list was last checked
+-- without downloading it again. generated_at = checked_at, never the time of the call.
+create or replace function api.directory_snapshot(known_version text default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+set timezone = 'UTC'
+as $$
+declare
+  v_answer jsonb;
+begin
+  perform private.count_directory_call('snapshot');
+  select jsonb_build_object(
+    'schema', 1,
+    'version', s.version,
+    'generated_at', s.checked_at,
+    'count', s.facility_count,
+    'unchanged', coalesce(known_version = s.version, false),
+    'facilities', case when known_version = s.version then null else s.facilities end)
+  into v_answer
+  from provider.directory_state as s
+  where s.checked_at is not null;
+  if v_answer is null then
+    raise exception 'DIRECTORY_NOT_PUBLISHED' using errcode = '55000';
+  end if;
+  return v_answer;
+end;
+$$;
+revoke execute on function api.directory_snapshot(text) from public;
+grant execute on function api.directory_snapshot(text) to anon, authenticated;
+
+-- ── Platform admin (MFA): state of the copy, and confirming an empty list ───────────────────────────
+create or replace function api.directory_status()
+returns table (facility_count integer, checked_at timestamptz, hold_id uuid, hold_reason text, hold_count integer,
+  held_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.is_credential_reviewer() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return query
+    select s.facility_count, s.checked_at, s.hold_id, s.hold_reason, s.hold_count, s.held_at
+    from provider.directory_state as s;
+end;
+$$;
+revoke execute on function api.directory_status() from public, anon;
+grant execute on function api.directory_status() to authenticated;
+
+-- Only for the hold the admin was shown, and only if the live list is still empty now.
+create or replace function api.confirm_empty_directory(p_hold_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_state provider.directory_state;
+  v_reason text := nullif(trim(coalesce(p_reason, '')), '');
+begin
+  if not private.is_credential_reviewer() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if v_reason is null or char_length(v_reason) < 3 then
+    raise exception 'a reason is required' using errcode = '22023';
+  end if;
+  select * into strict v_state from provider.directory_state for update;
+  if p_hold_id is null or v_state.hold_id is distinct from p_hold_id or v_state.hold_reason <> 'empty'
+     or exists (select 1 from private.directory_entries()) then
+    raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
+  end if;
+  -- A place listed since that check would be published normally: the copy always matches the live list.
+  if private.publish_directory(true) <> 'published' then
+    raise exception 'DIRECTORY_CHANGED' using errcode = '22023';
+  end if;
+  perform private.log_event('amend', 'provider', 'directory_state', v_state.id,
+    p_reason => 'empty_directory_confirmed: ' || left(v_reason, 500), p_actor_role => 'platform_admin');
+end;
+$$;
+revoke execute on function api.confirm_empty_directory(uuid, text) from public, anon;
+grant execute on function api.confirm_empty_directory(uuid, text) to authenticated;
+
+select private.publish_directory();
+select cron.schedule('publish-directory', '*/5 * * * *', $$select private.publish_directory()$$);
+
+grant usage on schema api to anon;
