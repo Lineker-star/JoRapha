@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(119);
+select plan(122);
 
 -- Users: 1 active doctor · 2 reviewer · 3 facility admin · 4 patient · 5 applicant (same registration as 1)
 --        6 second facility admin · 7 verified practitioner waiting for activation · 8 the real holder of 5's number.
@@ -360,6 +360,20 @@ select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-
   '22023', 'DUPLICATE_REGISTRATION', 'and no explanation gets around that');
 reset role;
 update provider.credential set number = 'UNRELATED-7' where id = '00000000-0000-4000-8000-b30000000010';
+-- An active clinician who holds the number as verified, with the council written differently.
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status, verified_at, expires_on) values
+  ('00000000-0000-4000-8000-b3000000000e', '00000000-0000-4000-8000-b20000000001', 'licence', 'C. X. (full name of the council)', 'HOLD-1', 'verified', now(), current_date + 100);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000008') where practitioner_id = '00000000-0000-4000-8000-b20000000001'), true,
+  'a verified holder blocks however the council is spelled');
+select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000008', 'approve',
+  (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000008')), 'TAP register', current_date + 300, null,
+  array['00000000-0000-4000-8000-b30000000008'::uuid], array['00000000-0000-4000-8000-b20000000005'::uuid, '00000000-0000-4000-8000-b20000000001'::uuid],
+  'a long enough explanation')$$, '22023', 'DUPLICATE_REGISTRATION',
+  'and no explanation gets around a verified holder');
+reset role;
+update provider.credential set number = 'UNRELATED-1' where id = '00000000-0000-4000-8000-b3000000000e';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select lives_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b20000000008', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b20000000008')), 'TAP register',
@@ -466,8 +480,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b000000
 set local role authenticated;
 select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b20000000007') where practitioner_id = '00000000-0000-4000-8000-b2000000000a'), true,
   'an open claim blocks the holder');
-select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b2000000000a') where practitioner_id = '00000000-0000-4000-8000-b20000000009'), false,
-  'a current holder at another council only warns');
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b2000000000a') where practitioner_id = '00000000-0000-4000-8000-b20000000009'), true,
+  'a current verified holder at another council blocks');
 select lives_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'request_info', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b2000000000a')), null, null,
   'Please send your certificate')$$, 'the reviewer asks for information');
 select throws_ok($$select api.decide_credential_review('00000000-0000-4000-8000-b2000000000a', 'approve', (select file_version from api.get_applicant_identity('00000000-0000-4000-8000-b2000000000a')), 'TAP register',
@@ -488,6 +502,15 @@ select is((select blocks from api.registration_matches('00000000-0000-4000-8000-
   'and the holder is no longer blocked');
 reset role;
 select is((select verification_status from provider.credential where id = '00000000-0000-4000-8000-b3000000000c'), 'rejected', 'the claim is closed');
+-- Live expiry on its own: the matching claim was refused, and only the holder's other registration expires.
+update provider.credential set number = 'NINE-9' where id = '00000000-0000-4000-8000-b3000000000b';
+insert into provider.credential (id, practitioner_id, kind, issuer, number, verification_status) values
+  ('00000000-0000-4000-8000-b3000000000d', '00000000-0000-4000-8000-b20000000009', 'registration', 'Council Nine', 'WAIT-1', 'rejected');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select blocks from api.registration_matches('00000000-0000-4000-8000-b2000000000a') where practitioner_id = '00000000-0000-4000-8000-b20000000009'), false,
+  'before the expiry, the refused claim alone only warns');
+reset role;
 update provider.credential set expires_on = current_date - 1, issued_on = null where id = '00000000-0000-4000-8000-b3000000000b';
 select is((select status from provider.practitioner where id = '00000000-0000-4000-8000-b20000000009'), 'active', 'before the daily job runs');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-b00000000002","role":"authenticated","aal":"aal2"}', true);

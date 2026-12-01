@@ -11,11 +11,15 @@
 --    replaced, by anyone, until clinical governance defines reinstatement. A facility can withdraw its confirmation
 --    until activation.
 -- 3. A renewal keeps the same council and registration number.
--- 4. A registration number used elsewhere blocks approval when the other claim is open or was ever verified (same
---    council), or when its holder is suspended or expired (any council). Any other match, such as a refused claim,
---    needs the reviewer's written explanation (a different registration, or an invalid claim), so a refused
---    impostor cannot block the real holder. Expiry is checked live. Councils are free text for now: a verified
---    holder whose council is spelled differently only warns, until governance provides a list of council codes.
+-- 4. A registration number used elsewhere blocks approval when:
+--    - someone holds it as a verified registration or licence, whatever the council is called;
+--    - its holder is suspended or expired (checked live), whatever the council is called;
+--    - the other claim, at the same council, is open or was ever verified.
+--    Any other match, such as a refused claim, needs the reviewer's written explanation (a different registration, or
+--    an invalid claim), so a refused impostor cannot block the real holder.
+--    Councils are free text, so a different spelling must not get around a verified holder. This also stops genuine
+--    holders of the same number at two councils: those cases wait for clinical governance and a list of council
+--    codes (safe default, 2026-12-01).
 -- 5. Own rows of evidence history and affiliations need MFA. Ended roles cannot be reopened.
 -- 6. Truthful screens: current workplaces, staff with live eligibility, sent invitations, unread notices.
 -- Tested by supabase/tests/0008, 0009 and 0010.
@@ -888,8 +892,9 @@ set search_path = ''
 as $$
   select pr.id, pr.display_name, pr.status,
     pr.status in ('suspended', 'expired') or private.practitioner_licence_expired(pr.id) or bool_or(
-      private.normalize_registration(o.issuer) = private.normalize_registration(c.issuer)
-      and (o.verified_at is not null or o.verification_status in ('submitted', 'under_review')))
+      o.verification_status = 'verified'
+      or (private.normalize_registration(o.issuer) = private.normalize_registration(c.issuer)
+          and (o.verified_at is not null or o.verification_status in ('submitted', 'under_review'))))
   from provider.credential as c
   join provider.credential as o on o.practitioner_id <> c.practitioner_id
     and o.kind in ('registration', 'licence')
