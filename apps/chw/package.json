@@ -16,7 +16,7 @@
     "@jorapha/i18n": "workspace:*",
     "@jorapha/sync": "workspace:*",
     "@jorapha/ui": "workspace:*",
-    "@op-engineering/op-sqlite": "18.2.5",
+    "@op-engineering/op-sqlite": "19.0.6",
     "@powersync/react-native": "2.4.1",
     "@supabase/supabase-js": "2.119.1",
     "expo": "58.0.26",
