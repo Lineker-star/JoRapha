@@ -11,3 +11,24 @@ only in minimatch 11, a major version we cannot force under Expo SDK 58. It runs
 own config globs, never on user input. Revisit when Expo ships a fixed @expo/fingerprint.
 Accepted 2026-11-24 (Step 0.3).
 """
+
+[[IgnoredVulns]]
+id = "GHSA-ghv9-86vm-4v8m"
+ignoreUntil = 2026-12-07T00:00:00Z
+reason = """
+cross-spawn 7.0.6: command injection on Windows when spawning batch files (CVSS 9.2). Pulled in only by
+Expo and React Native developer tooling (@expo/spawn-async, @react-native/debugger-shell), never by the
+apps users run. The fix (7.1.x) was published 2026-11-28 and is blocked by minimumReleaseAge (7 days)
+until about 2026-12-06; then add an override to 7.1.x and remove this entry.
+Accepted by the product owner 2026-12-02.
+"""
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = """
+minimatch 10.2.6: minimatch.escape() output can match more or less than the literal input (CVSS 5.4).
+Same path and reasoning as GHSA-g3hv-75wg-m249 above: only @expo/fingerprint (build tooling) uses it,
+on our own config globs; the fix is only in minimatch 11, which Expo SDK 58 does not support.
+Revisit when Expo ships a fixed @expo/fingerprint. Accepted by the product owner 2026-12-02.
+"""
