@@ -5,10 +5,13 @@ import type { NextRequest } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 
 import { routing } from './i18n/routing';
+import { PATH_HEADER } from './lib/access';
 
 const intl = createMiddleware(routing);
 
 export default async function proxy(request: NextRequest) {
+  // The page being opened, for requireArea (checked again there). Never trusted from the client.
+  request.headers.set(PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
   const response = intl(request);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

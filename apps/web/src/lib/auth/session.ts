@@ -1,9 +1,10 @@
 import 'server-only';
 
 import type { Locale } from '@jorapha/i18n';
+import { headers } from 'next/headers';
 
 import { redirect } from '@/i18n/navigation';
-import { decideAccess, rolesFromClaims, type Role } from '@/lib/access';
+import { decideAccess, PATH_HEADER, returnPath, rolesFromClaims, type Role } from '@/lib/access';
 import type { AreaId } from '@/lib/areas';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -34,7 +35,8 @@ export async function getAuthState(): Promise<AuthState> {
 export async function requireArea(area: AreaId, locale: Locale): Promise<AuthState> {
   const state = await getAuthState();
   const decision = decideAccess({ ...state, area });
-  const next = encodeURIComponent(`/${locale}/${area}`);
+  // Back to the page that was opened (set by the proxy), but only within this area; else the area's home.
+  const next = encodeURIComponent(returnPath((await headers()).get(PATH_HEADER), locale, area));
   if (decision === 'sign-in') redirect({ href: `/sign-in?next=${next}`, locale });
   if (decision === 'mfa') redirect({ href: `/mfa?next=${next}`, locale });
   if (decision === 'forbidden') redirect({ href: '/no-access', locale });

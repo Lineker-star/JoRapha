@@ -25,3 +25,8 @@ minimumReleaseAge: 10080 # minutes = 7 days before a new release can be installe
 trustPolicy: no-downgrade # refuse a version whose publish provenance is weaker than earlier ones
 trustPolicyIgnoreAfter: 43200 # check versions published in the last 30 days (where takeovers happen); older ones predate the policy
 blockExoticSubdeps: true # transitive deps only from the registry, never git/tarball URLs
+
+# Security fixes for indirect dependencies (osv-scanner). Remove an entry once the parent ships the fix.
+overrides:
+  'node-forge@<1.4.4': 1.4.4 # GHSA-w73w-hhm4-q25p
+  'terser@<5.51.3': 5.51.4 # GHSA-6jpm-p5cq-9q44
