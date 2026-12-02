@@ -1487,7 +1487,7 @@ begin
         'kind', rp.request_kind, 'relationship', rp.relationship, 'status', rp.verification_status,
         'effective', rp.verification_status = 'verified' and (rp.valid_to is null or rp.valid_to > now())
           and private.caregiver_link_effective(rp.id),
-        'can_consent', private.consent_authority(rp.patient_id, rp.id) = 'caregiver',
+        'can_consent', coalesce(private.consent_authority(rp.patient_id, rp.id) = 'caregiver', false),
         'valid_to', rp.valid_to, 'scopes', rp.authority_scope, 'requested_at', rp.created_at,
         'name', case when (rp.request_kind = 'guardian' and rp.created_by = auth.uid())
                        or private.is_caregiver_of(rp.patient_id, 'view_record')
