@@ -180,7 +180,12 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await expect(pairs.locator('option[value="test_nurse:doctor"]')).toHaveCount(0);
   await expect(pairs.locator('option[value^="test_nurse:"]')).toHaveCount(0);
   await pairs.selectOption('test_doctor:doctor');
-  await reviewer.getByRole('checkbox', { name: /Applicant Test 001/ }).check();
+  // The activation form's own confirmation: the suspension form also names the applicant.
+  await reviewer
+    .locator('form')
+    .filter({ has: reviewer.getByRole('button', { name: c.review!.activate! }) })
+    .getByRole('checkbox', { name: /Applicant Test 001/ })
+    .check();
 
   await reviewer.getByRole('button', { name: c.review!.activate! }).click();
   await expect(reviewer.getByText(c.status!.active!, { exact: true })).toBeVisible();
