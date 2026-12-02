@@ -70,8 +70,13 @@ insert into provider.practitioner_role (id, practitioner_id, organization_id, ro
 
 -- ── Registration is closed by default ───────────────────────────────────────────────────────────
 
-select is((select registration_enabled from patient.registration_policy), false, 'registration is closed by default');
-select is((select adult_age from patient.registration_policy), null, 'no adult age until counsel sets one');
+select is((select column_default from information_schema.columns where table_schema = 'patient'
+  and table_name = 'registration_policy' and column_name = 'registration_enabled'), 'false', 'registration is closed by default');
+select is((select column_default from information_schema.columns where table_schema = 'patient'
+  and table_name = 'registration_policy' and column_name = 'adult_age'), null, 'no adult age until counsel sets one');
+-- As on a hosted project (seed.sql opens it on the local stack).
+update patient.registration_policy set registration_enabled = false, assisted_enrolment_enabled = false, adult_age = null,
+  privacy_notice_version = null, synthetic = false where singleton;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;

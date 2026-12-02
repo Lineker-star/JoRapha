@@ -23,6 +23,13 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
           </Link>
         </div>
       ) : null}
+      {roles.includes('records_reviewer') ? (
+        <div className="mx-auto flex max-w-5xl flex-wrap gap-6 px-4 pt-8">
+          <Link href="/admin/records" className="font-medium text-brand-700 hover:underline">
+            {t('records.title')}
+          </Link>
+        </div>
+      ) : null}
       <AreaPlaceholder area="admin" />
     </>
   );

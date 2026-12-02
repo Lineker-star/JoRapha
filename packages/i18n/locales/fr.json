@@ -36,6 +36,9 @@
       "title": "Console d'administration",
       "description": "Configurer la plateforme, les utilisateurs et les politiques.",
       "imageAlt": "Soignant surveillant des écrans médicaux"
+    },
+    "records": {
+      "title": "Vérification des dossiers"
     }
   },
   "mobile": {
@@ -488,7 +491,10 @@
         "document_quarantined": "Un document enregistré a été signalé comme infecté le {date}. Il ne peut plus être ouvert. Vérifiez le dossier.",
         "directory_dropped": "Le nombre de structures de la liste a fortement baissé le {date}. Vérifiez la liste. Les mises à jour continuent.",
         "directory_removal": "Une structure a été retirée de l’annuaire pour des raisons de sécurité le {date}. Vérifiez-la.",
-        "directory_restored": "Une structure retirée pour des raisons de sécurité a été rétablie dans l’annuaire le {date}. Vérifiez-la."
+        "directory_restored": "Une structure retirée pour des raisons de sécurité a été rétablie dans l’annuaire le {date}. Vérifiez-la.",
+        "caregiver_requested": "Une personne a demandé le {date} à vous aider avec votre dossier. Ouvrez votre dossier pour répondre.",
+        "caregiver_decided": "Une demande pour aider une personne a reçu une réponse ou a pris fin le {date}.",
+        "identity_correction_decided": "Une correction de vos informations a été décidée le {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier",
@@ -794,5 +800,254 @@
     },
     "left": "{count, plural, one {# structure a quitté la liste publiée au cours des dernières 48 heures} other {# structures ont quitté la liste publiée au cours des dernières 48 heures}}",
     "leftPlace": "{name} (identifiant se terminant par {id}), {date}"
+  },
+  "registration": {
+    "title": "Mon dossier patient",
+    "synthetic": "Réglages de test : ces règles ne sont pas approuvées pour un usage réel.",
+    "closed": "L'inscription n'est pas encore ouverte. Elle ouvrira quand la notice de confidentialité et les règles d'âge seront approuvées.",
+    "saved": "Enregistré.",
+    "register": {
+      "title": "Créer mon dossier patient",
+      "intro": "Votre dossier vous permet de prendre rendez-vous et de le partager avec les soignants qui vous suivent.",
+      "notProof": "L'inscription ne prouve pas votre identité. Une structure pourra vous demander un document plus tard.",
+      "accept": "J'ai lu la notice de confidentialité (version {version}).",
+      "readNotice": "Lire la notice de confidentialité",
+      "submit": "Créer mon dossier"
+    },
+    "fields": {
+      "familyName": "Nom",
+      "givenNames": "Prénoms",
+      "birthDate": "Date de naissance",
+      "birthPrecision": "Cette date est-elle sûre ?",
+      "phone": "Téléphone (Cameroun)",
+      "phoneHint": "Facultatif. Un téléphone de la famille convient.",
+      "village": "Village ou quartier",
+      "district": "Arrondissement",
+      "region": "Région",
+      "language": "Langue",
+      "sex": "Sexe",
+      "relationship": "Lien",
+      "reason": "Motif",
+      "name": "Nom",
+      "choose": "Choisir…"
+    },
+    "precision": {
+      "exact": "Date exacte",
+      "year_month": "Mois et année seulement",
+      "year": "Année seulement",
+      "estimated": "Estimée",
+      "unknown": "Inconnue"
+    },
+    "sex": {
+      "female": "Féminin",
+      "male": "Masculin",
+      "other": "Autre",
+      "unknown": "Non précisé"
+    },
+    "relationship": {
+      "parent": "Parent",
+      "legal_guardian": "Tuteur légal",
+      "spouse": "Conjoint",
+      "child": "Fils ou fille",
+      "sibling": "Frère ou sœur",
+      "other": "Autre"
+    },
+    "scope": {
+      "view_record": "Voir le dossier",
+      "view_results": "Voir les résultats",
+      "book_appointments": "Prendre des rendez-vous",
+      "manage_profile": "Modifier les coordonnées",
+      "give_consent": "Donner un consentement",
+      "receive_notifications": "Recevoir les notifications"
+    },
+    "profile": {
+      "joraphaId": "Identifiant JoRapha : {id}",
+      "joraphaIdHint": "Donnez-le à une structure ou à un proche pour retrouver votre dossier. Le connaître ne donne accès à rien.",
+      "details": "Mes informations",
+      "born": "Né(e) le : {date}",
+      "bornUnknown": "Date de naissance : inconnue",
+      "contact": "Coordonnées",
+      "saveContact": "Enregistrer mes coordonnées",
+      "correction": "Corriger mon nom, ma date de naissance ou mon sexe",
+      "correctionHint": "Un vérificateur des dossiers contrôle chaque correction avant de l'appliquer. Remplissez seulement ce qui est faux.",
+      "correctionPending": "Une correction attend la vérification.",
+      "correctionDone": "Votre dernière correction a été {status}.",
+      "correctionStatus": {
+        "applied": "appliquée",
+        "rejected": "refusée"
+      },
+      "askCorrection": "Demander cette correction"
+    },
+    "consent": {
+      "title": "Partage avec les soignants",
+      "legalReview": "Texte en attente de relecture juridique.",
+      "explain": "Quand le partage est activé, les soignants qui vous suivent dans une structure peuvent voir votre dossier. Sinon, seul un accès d'urgence peut l'ouvrir : il est enregistré et contrôlé.",
+      "on": "Le partage est activé depuis le {date}.",
+      "off": "Le partage est désactivé.",
+      "give": "Partager mon dossier avec les soignants qui me suivent",
+      "withdraw": "Arrêter le partage",
+      "withdrawHint": "Les soignants ne voient plus votre dossier immédiatement. Ce qu’ils ont déjà écrit est conservé."
+    },
+    "contacts": {
+      "title": "Personnes à prévenir en cas d'urgence",
+      "hint": "Une personne à appeler. Une personne à prévenir ne peut pas voir votre dossier.",
+      "none": "Aucune personne à prévenir pour l'instant.",
+      "add": "Ajouter cette personne",
+      "remove": "Retirer"
+    },
+    "access": {
+      "title": "Qui peut voir mon dossier",
+      "none": "Personne d’autre ne peut voir votre dossier.",
+      "requested": "{name} demande à : {scopes}.",
+      "granted": "{name} peut : {scopes}, jusqu'au {date}.",
+      "months": "Pour combien de temps ?",
+      "monthsOption": "{count, plural, one {# mois} other {# mois}}",
+      "approve": "Autoriser",
+      "decline": "Refuser",
+      "end": "Mettre fin à cet accès",
+      "endHint": "Vous pouvez y mettre fin à tout moment."
+    },
+    "caregiver": {
+      "title": "Personnes que j'aide",
+      "none": "Vous n'aidez personne pour l'instant.",
+      "pendingChild": "{name} : en attente de la vérification de votre justificatif.",
+      "pendingAdult": "Demande envoyée le {date}. Si les informations correspondent, la personne décide.",
+      "active": "{name} : vous pouvez {scopes} jusqu'au {date}.",
+      "blocked": "{name} : accès impossible pour le moment.",
+      "ended": "Accès terminé ou refusé.",
+      "open": "Ouvrir le dossier",
+      "addChild": "Ajouter mon enfant",
+      "addChildHint": "Un vérificateur des dossiers doit contrôler votre justificatif de parenté ou de tutelle avant que vous puissiez voir le dossier. L'accès prend fin à la majorité de l'enfant.",
+      "submitChild": "Ajouter l'enfant",
+      "askAdult": "Demander un accès à un adulte",
+      "askAdultHint": "La personne doit accepter depuis son propre compte. Il vous faut son identifiant JoRapha et son nom. Aucun autre adulte ne peut accepter à sa place.",
+      "joraphaId": "Son identifiant JoRapha",
+      "familyName": "Son nom",
+      "scopes": "Ce que vous demandez",
+      "submitAdult": "Envoyer la demande",
+      "sent": "Demande envoyée. Si les informations correspondent à une personne qui a un compte, elle sera consultée."
+    },
+    "record": {
+      "title": "Dossier patient",
+      "unavailable": "Ce dossier ne vous est pas accessible.",
+      "back": "Retour à mon dossier",
+      "details": "Informations"
+    },
+    "errors": {
+      "registrationClosed": "L'inscription n'est pas encore ouverte.",
+      "noticeOutdated": "La notice de confidentialité a changé. Relisez-la et confirmez.",
+      "noticeRequired": "Confirmez avoir lu la notice de confidentialité.",
+      "phoneInvalid": "Saisissez un numéro camerounais : 9 chiffres commençant par 6 ou 2.",
+      "nameRequired": "Saisissez le nom et les prénoms.",
+      "birthDateInvalid": "Vérifiez la date de naissance et sa précision.",
+      "birthDateRequired": "La date de naissance de l'enfant est obligatoire.",
+      "relationshipInvalid": "Choisissez parent ou tuteur légal.",
+      "registerFirst": "Créez d'abord votre propre dossier.",
+      "requestInvalid": "Vérifiez la demande.",
+      "rateLimited": "Trop de demandes. Réessayez plus tard.",
+      "durationInvalid": "Choisissez une durée de 12 mois au plus.",
+      "alreadyDecided": "Une décision a déjà été prise.",
+      "reasonRequired": "Indiquez un motif.",
+      "methodRequired": "Indiquez comment le justificatif a été contrôlé.",
+      "ageRulesMissing": "Impossible : l'âge de la majorité n'est pas encore fixé, ou la date de naissance de l'enfant est incertaine.",
+      "notAChild": "Cette personne est déjà majeure.",
+      "reviewerInvolved": "Vous ne pouvez pas vérifier un dossier qui vous concerne.",
+      "secondReviewerRequired": "Un autre vérificateur doit décider.",
+      "mergeClinicalData": "Impossible : un dossier contient déjà des données cliniques.",
+      "mergeAccounts": "Impossible : le dossier à fusionner a son propre compte.",
+      "mergeNotActive": "Impossible : un dossier n'est plus actif.",
+      "correctionPending": "Une correction attend déjà la vérification.",
+      "nothingToChange": "Remplissez au moins un élément à corriger.",
+      "tooManyContacts": "Au plus 5 personnes à prévenir.",
+      "notAllowed": "Vous n'êtes pas autorisé à faire cela.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    }
+  },
+  "records": {
+    "title": "Vérification des dossiers",
+    "intro": "Justificatifs des aidants, corrections d’identité, doublons possibles et fusions. Vous ne voyez jamais de données cliniques, ni les dossiers qui vous concernent.",
+    "empty": "Rien à vérifier.",
+    "links": {
+      "title": "Justificatifs des aidants",
+      "item": "{caregiver} → {patient} ({jorapha})",
+      "kind": {
+        "guardian": "Parent ou tuteur d'un enfant",
+        "legal_document": "Autorité légale sur un adulte"
+      },
+      "born": "Né(e) le : {date} ({precision})",
+      "method": "Comment le justificatif a-t-il été contrôlé ?",
+      "methods": {
+        "document_seen_in_person": "Original vu en personne",
+        "document_file_checked": "Fichier contrôlé"
+      },
+      "note": "Note (ce qui a été contrôlé, sans donnée de santé)",
+      "validUntil": "Valable jusqu'au (autorité légale seulement)",
+      "approve": "Valider",
+      "reject": "Refuser"
+    },
+    "corrections": {
+      "title": "Corrections d'identité",
+      "current": "Actuellement : {value}",
+      "requested": "Demandé : {value}",
+      "apply": "Appliquer",
+      "reject": "Refuser"
+    },
+    "duplicates": {
+      "title": "Doublons possibles",
+      "score": "Score {score} : {reasons}",
+      "record": "{name} · {jorapha} · né(e) le {date} · {village} · {account}",
+      "account": "compte personnel",
+      "noAccount": "sans compte",
+      "notDuplicate": "Pas la même personne",
+      "propose": "Proposer de fusionner dans l'autre dossier",
+      "keep": "Dossier conservé",
+      "reasons": {
+        "same_name": "même nom",
+        "same_name_swapped": "même nom, inversé",
+        "same_family_and_first_name": "même nom et premier prénom",
+        "same_family_name": "même nom de famille",
+        "same_birth_date": "même date de naissance",
+        "same_birth_year": "même année de naissance",
+        "different_sex": "sexe différent",
+        "same_village": "même village",
+        "same_phone": "même téléphone"
+      }
+    },
+    "merges": {
+      "title": "Fusions en attente d'un second vérificateur",
+      "item": "{source} → {target} : {reason}",
+      "mine": "Vous l’avez proposée : un autre vérificateur doit décider.",
+      "warning": "Une fusion est définitive. Rien n’est déplacé : le doublon renvoie seulement au dossier conservé.",
+      "approve": "Approuver la fusion",
+      "reject": "Refuser"
+    },
+    "reason": "Motif"
+  },
+  "privacy": {
+    "title": "Notice de confidentialité",
+    "draft": "PROJET EN ATTENTE DE RELECTURE JURIDIQUE. Ce texte est provisoire et non approuvé. Version : {version}.",
+    "noVersion": "aucune approuvée",
+    "sections": {
+      "role": {
+        "title": "Le rôle de JoRapha",
+        "text": "[À RELIRE PAR UN JURISTE] JoRapha vous met en relation avec des soignants, structures, laboratoires et pharmacies vérifiés. Il ne soigne pas lui-même."
+      },
+      "limits": {
+        "title": "Limites",
+        "text": "[À RELIRE PAR UN JURISTE] JoRapha n'est pas un service d'urgence. En cas d'urgence, rendez-vous dans la structure de santé la plus proche."
+      },
+      "data": {
+        "title": "Vos données",
+        "text": "[À RELIRE PAR UN JURISTE] Quelles données sont collectées, pourquoi, qui peut les voir, combien de temps elles sont conservées et où elles sont hébergées."
+      },
+      "fees": {
+        "title": "Frais",
+        "text": "[À RELIRE PAR UN JURISTE] Quels services sont gratuits, lesquels sont payants, et comment les prix sont affichés."
+      },
+      "rights": {
+        "title": "Corrections, récupération du compte et réclamations",
+        "text": "[À RELIRE PAR UN JURISTE] Comment corriger votre dossier, récupérer votre compte, retirer un consentement et déposer une réclamation."
+      }
+    }
   }
 }
