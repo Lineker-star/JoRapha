@@ -14,6 +14,20 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(169);
 
+-- Roles need an approved profession (0021; the real list is empty). This one exists only inside this test.
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
+values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
+select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
+create function private.tap_verify_profession() returns trigger language plpgsql security definer set search_path = ''
+as $f$ begin
+  insert into provider.profession_verification (practitioner_id, profession_code, official_source, credential_ids, reviewer_id)
+  values (new.id, 'tap_any', 'TAP test only', '{}', (select u.id from identity.user_account as u order by u.id limit 1));
+  return null;
+end $f$;
+create trigger a_tap_verify after insert on provider.practitioner
+  for each row execute function private.tap_verify_profession();
+
 -- ── Fixtures (as postgres, no JWT) ──────────────────────────────────────────────────────────────
 
 select set_config('request.jwt.claims', '', true);
@@ -66,10 +80,11 @@ insert into provider.healthcare_service (id, organization_id, category) values
 insert into provider.practitioner (id, person_id, display_name, verification_status, status) values
   ('00000000-0000-4000-8000-700000000001', '00000000-0000-4000-8000-200000000004', 'Dr D', 'verified', 'active'),
   ('00000000-0000-4000-8000-700000000002', '00000000-0000-4000-8000-200000000005', 'Dr E', 'verified', 'active'),
-  ('00000000-0000-4000-8000-700000000003', '00000000-0000-4000-8000-200000000010', 'Applicant F', 'submitted', 'inactive');
+  ('00000000-0000-4000-8000-700000000003', '00000000-0000-4000-8000-200000000010', 'Applicant F', 'submitted', 'applied');
 
-insert into provider.credential (id, practitioner_id, kind, issuer) values
-  ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body');
+insert into provider.credential (id, practitioner_id, kind, issuer, verification_status, expires_on) values
+  ('00000000-0000-4000-8000-900000000001', '00000000-0000-4000-8000-700000000001', 'registration', 'TAP issuing body', 'verified', current_date + 365),
+  ('00000000-0000-4000-8000-900000000002', '00000000-0000-4000-8000-700000000002', 'registration', 'TAP issuing body', 'verified', current_date + 365);
 
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
   ('00000000-0000-4000-8000-800000000001', '00000000-0000-4000-8000-700000000001', '00000000-0000-4000-8000-400000000001', 'doctor'),

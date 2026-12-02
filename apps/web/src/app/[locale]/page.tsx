@@ -56,6 +56,18 @@ export default async function HomePage({ params }: LocaleParams) {
             </li>
           ))}
         </ul>
+        <Link
+          href="/directory"
+          className="mt-8 block text-lg font-semibold text-brand-700 hover:underline"
+        >
+          {t('directory.title')}
+        </Link>
+        <Link
+          href="/apply"
+          className="mt-8 inline-block font-medium text-brand-700 hover:underline"
+        >
+          {t('credentialing.apply.title')}
+        </Link>
       </section>
     </>
   );

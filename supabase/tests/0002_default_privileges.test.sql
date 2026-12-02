@@ -13,7 +13,7 @@ declare
 begin
   foreach s in array array[
     'identity', 'patient', 'provider', 'scheduling', 'clinical', 'referral', 'lab',
-    'pharmacy', 'community', 'billing', 'content', 'audit', 'sync'
+    'pharmacy', 'community', 'billing', 'content', 'audit', 'sync','notification'
   ]
   loop
     execute format('create function %I.tap_probe() returns int language sql as $f$ select 1 $f$', s);
@@ -27,7 +27,7 @@ create function public.tap_probe() returns int language sql as $f$ select 1 $f$;
 select is(
   (select count(*)::int
      from unnest(array['identity','patient','provider','scheduling','clinical','referral','lab',
-                       'pharmacy','community','billing','content','audit','sync']) as s
+                       'pharmacy','community','billing','content','audit','sync','notification']) as s
     where has_function_privilege('anon', format('%I.tap_probe()', s), 'EXECUTE')
        or has_function_privilege('authenticated', format('%I.tap_probe()', s), 'EXECUTE')),
   0,
