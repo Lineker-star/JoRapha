@@ -81,6 +81,22 @@ const LOCALE_PATH = new RegExp(`^/(${locales.join('|')})(/|$)`);
  * are refused first: the URL parser strips tab/CR/LF, so "/\t/evil.com" would otherwise become "//evil.com"
  * (security review, 2026-11-27). The path is then resolved as a URL and must stay on this site.
  */
+/** Set by the proxy: the page being opened, so sign-in and MFA can come back to it. */
+export const PATH_HEADER = 'x-jorapha-path';
+
+/** The page to come back to after sign-in or MFA: the opened page when it is safe and in this area, else its home. */
+export function returnPath(
+  opened: string | null | undefined,
+  locale: string,
+  area: string,
+): string {
+  const home = `/${locale}/${area}`;
+  const path = safeNextPath(opened);
+  if (!path) return home;
+  const pathname = path.split('?')[0] ?? '';
+  return pathname === home || pathname.startsWith(`${home}/`) ? path : home;
+}
+
 export function safeNextPath(next: string | null | undefined): string | null {
   if (!next || !next.startsWith('/') || /[\u0000-\u001F\u007F\\]/.test(next)) return null;
   let url: URL;
