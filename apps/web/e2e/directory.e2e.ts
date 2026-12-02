@@ -51,12 +51,12 @@ test('a position is used only after consent, rounded, and never in the URL', asy
   });
 
   await page.goto('/fr/directory');
-  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.useLocation, exact: true }).click();
   await expect(page.getByRole('heading', { name: d.consent.title })).toBeVisible();
   await page.getByRole('button', { name: d.consent.refuse }).click();
   expect(sent.some((text) => text.includes('14.37'))).toBe(false);
 
-  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.useLocation, exact: true }).click();
   await page.getByRole('button', { name: d.consent.accept }).click();
   await expect(
     page.getByRole('heading', { name: 'Test Health Centre Batouri (synthetic)' }),
@@ -81,7 +81,7 @@ test('a position that arrives after the person left the page is never sent', asy
   page.on('request', (request) => sent.push(request.postData() ?? ''));
 
   await page.goto('/fr/directory');
-  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.useLocation, exact: true }).click();
   await page.getByRole('button', { name: d.consent.accept }).click();
   // In-app navigation: the window (and the pending answer) survives, the search screen does not.
   await page.getByRole('link', { name: 'JoRapha' }).first().click();
@@ -106,7 +106,7 @@ test('a position that arrives after the person chose a town is never sent', asyn
   page.on('request', (request) => sent.push(request.postData() ?? ''));
 
   await page.goto('/fr/directory');
-  await page.getByRole('button', { name: d.useLocation }).click();
+  await page.getByRole('button', { name: d.useLocation, exact: true }).click();
   await page.getByRole('button', { name: d.consent.accept }).click();
   await page.getByLabel(d.town).selectOption('bertoua');
   await page.evaluate(() => (window as unknown as { answer: () => void }).answer());

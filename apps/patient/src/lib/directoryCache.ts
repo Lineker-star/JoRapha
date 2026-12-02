@@ -97,6 +97,8 @@ export function createDirectoryCache(deps: CacheDeps) {
   let removalsUnsaved = false;
   // What the file contains, as far as we know.
   let onDisk: StoredDirectory | null = null;
+  // True until the file was read once (or replaced): it may hold an older list that a new removal must hide.
+  let diskUnknown = true;
   let unreadable = false;
   let removalsFailed = false;
   let inFlight: Promise<RefreshResult> | null = null;
@@ -152,17 +154,22 @@ export function createDirectoryCache(deps: CacheDeps) {
     }
     if (listUnsaved && (await save(target))) {
       onDisk = target;
+      diskUnknown = false;
       if (latest === target) {
         listUnsaved = false;
         removalsUnsaved = false;
       }
     }
-    if (removalsUnsaved && onDisk && latest) {
-      const safe = withoutRemoved({ ...onDisk, removals: latest.removals });
-      if (safe.length === withoutRemoved(onDisk).length) return;
+    // A file that could not be read may still hold an older list with the removed place: it is deleted too.
+    if (removalsUnsaved && latest && (onDisk || diskUnknown)) {
+      if (onDisk) {
+        const safe = withoutRemoved({ ...onDisk, removals: latest.removals });
+        if (safe.length === withoutRemoved(onDisk).length) return;
+      }
       try {
         await deps.deleteFile();
         onDisk = null;
+        diskUnknown = false;
         removalsUnsaved = false;
         listUnsaved = true;
         // Deleting the old list can free enough space for the new one, which contains the removals.
@@ -236,15 +243,19 @@ export function createDirectoryCache(deps: CacheDeps) {
     try {
       const { list, removals } = await (await used).read();
       const stored = list === null ? null : parseStoredDirectory(list);
+      const savedRemovals = removals === null ? null : parseStoredRemovals(removals);
       const current =
-        stored && removals !== null ? applyRemovals(stored, parseStoredRemovals(removals)) : stored;
+        stored && savedRemovals !== null ? applyRemovals(stored, savedRemovals) : stored;
       unreadable = false;
+      diskUnknown = false;
+      // Damaged saved removals are never ignored silently: the list is shown with the removals warning.
+      if (removals !== null && !isRemovals(savedRemovals)) removalsFailed = true;
+      onDisk ??= current;
       // A refresh may have finished meanwhile: its list is newer.
       if (!latest && current) {
-        onDisk = current;
         latest = current;
         notify();
-      }
+      } else if (removalsFailed) notify();
     } catch {
       unreadable = true;
       await disconnect(used);

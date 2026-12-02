@@ -259,6 +259,35 @@ describe('safety removals', () => {
     expect((await s.cache.read()).saved).toBe(true);
   });
 
+  it('that cannot be saved delete a list that could not be read, as it may contain the place', async () => {
+    const s = setup(withPlace());
+    s.file.damaged = true;
+    Object.assign(s.fault, { small: full507, write: full507, probe: new Error('busy') });
+    s.fetchSnapshot.mockResolvedValue({
+      ...full(V2, DAY2),
+      count: 1,
+      facilities: [place],
+      removals: REMOVED,
+    });
+    expect(await s.cache.refresh()).toMatchObject({ updated: true, saved: false });
+    expect(s.deleteFile).toHaveBeenCalled();
+    expect(await afterRestart(s.file)).toBeNull(); // no list, rather than the removed place
+  });
+
+  it('that were saved but are damaged show the removals warning, never nothing', async () => {
+    for (const damaged of ['{"places":"x"}', 'not json', '[]']) {
+      const s = setup(withPlace());
+      s.file.removals = damaged;
+      expect(await s.cache.read()).toMatchObject({
+        removalsFailed: true,
+        directory: { version: V1 },
+      });
+    }
+    const s = setup(withPlace());
+    s.file.removals = JSON.stringify(REMOVED);
+    expect(await s.cache.read()).toMatchObject({ removalsFailed: false });
+  });
+
   it('never delete the list for a place that is not in it', async () => {
     const s = setup(storedJson(V1, DAY1));
     Object.assign(s.fault, { small: full507, write: full507 });
