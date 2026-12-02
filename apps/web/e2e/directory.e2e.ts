@@ -57,7 +57,7 @@ test('a position is used only after consent, rounded, and never in the URL', asy
   expect(sent.some((text) => text.includes('14.37'))).toBe(false);
 
   await page.getByRole('button', { name: d.useLocation, exact: true }).click();
-  await page.getByRole('button', { name: d.consent.accept }).click();
+  await page.getByRole('button', { name: d.consent.accept, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Test Health Centre Batouri (synthetic)' }),
   ).toBeVisible();
@@ -82,7 +82,7 @@ test('a position that arrives after the person left the page is never sent', asy
 
   await page.goto('/fr/directory');
   await page.getByRole('button', { name: d.useLocation, exact: true }).click();
-  await page.getByRole('button', { name: d.consent.accept }).click();
+  await page.getByRole('button', { name: d.consent.accept, exact: true }).click();
   // In-app navigation: the window (and the pending answer) survives, the search screen does not.
   await page.getByRole('link', { name: 'JoRapha' }).first().click();
   await expect(page).toHaveURL(/\/fr$/);
@@ -107,7 +107,7 @@ test('a position that arrives after the person chose a town is never sent', asyn
 
   await page.goto('/fr/directory');
   await page.getByRole('button', { name: d.useLocation, exact: true }).click();
-  await page.getByRole('button', { name: d.consent.accept }).click();
+  await page.getByRole('button', { name: d.consent.accept, exact: true }).click();
   await page.getByLabel(d.town).selectOption('bertoua');
   await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
   await page.getByRole('button', { name: d.search, exact: true }).click();
