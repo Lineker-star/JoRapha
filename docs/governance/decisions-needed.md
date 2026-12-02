@@ -14,6 +14,7 @@ the date. We record these with the rule in the software.
 | 4   | Matching registration numbers          | A number held by a verified clinician blocks anyone else using it          | The first genuine match        |
 | 5   | Official list of professional councils | Applicants type the council's name themselves                              | Deciding number 4              |
 | 6   | Rules for safety removals              | One platform administrator can remove, check and restore a place           | Any public or real patient use |
+| 7   | Patient registration and caregivers    | Registration, CHW enrolment and access to children's records stay closed   | Any real patient               |
 
 ## 1. Roles each profession may hold
 
@@ -103,6 +104,39 @@ Please decide:
 For large drops, the product owner still has to confirm the limit. The software currently alerts when at least half of
 the places, and at least 5, leave the list compared with the last 24 to 48 hours. It does not alert for 8 to 4 places,
 or when one town loses all of its places but the total does not fall enough.
+
+## 7. Patient registration, caregivers and consent (Step 2.2)
+
+The product owner approved the plan on 2 December 2026. These rules still need counsel, clinical governance or the
+privacy review. Until each one is decided, the software keeps the safe default shown.
+
+**Counsel**
+
+- The approved privacy notice (French and English). Every section now says FOR LEGAL REVIEW. Without an approved
+  version number, nobody can register.
+- The age at which a person is an adult, and the minimum age for an own account. Without it, no parent or guardian can
+  see a child's record.
+- The evidence accepted for parenthood, guardianship and legal authority over an adult, and how long legal authority
+  lasts (the software allows at most 12 months).
+- The legal basis codes for consent, and whether signed permission can replace an adult's own approval.
+- What happens to guardian access when a child becomes an adult (today it simply ends).
+
+**Clinical governance**
+
+- The full merge rules. Today two records reviewers must agree, and a merge is refused when either record has clinical
+  data or when the record merged away has its own account.
+- Whether a clinician may finish notes for care already given after the patient withdraws consent (today: no).
+- Emergency access (break-glass) without consent: it still works, for 2 hours, with a reason and an audit record.
+- The identity checks before an assisted record is linked to an account (a merge by two reviewers).
+
+**Privacy review**
+
+- Who may be a records reviewer, and how often their work is checked.
+- How long registration, consent and audit records are kept.
+- Evidence files: they need the same virus scanning and quarantine as clinician documents, and hosted uploads are still
+  closed. Until then, reviewers record only that they saw an original in person, and CHW enrolment that needs
+  consent evidence cannot be completed on a hosted project.
+- National ID numbers are not collected until counsel, the official ID types and a key management process are ready.
 
 ## How to send your decisions
 

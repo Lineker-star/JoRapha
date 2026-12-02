@@ -242,6 +242,9 @@ select ok(not private.can_read_clinical('00000000-0000-4000-8000-300000000001'),
 reset role;
 select is((select grantor_kind from patient.consent where id = '00000000-0000-4000-8000-d00000000022'), 'assisted_chw',
   'an assisted consent is marked as such, not as given by the patient');
+-- Since 0023 a clinician also needs the patient's active care consent; patient B's was superseded above.
+insert into patient.consent (patient_id, purpose, policy_text_version) values
+  ('00000000-0000-4000-8000-300000000002', 'platform_care', 'v1');
 
 -- ── Clinicians: patient status, licence, organization ──────────────────────────────────────────
 
