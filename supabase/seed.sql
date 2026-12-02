@@ -26,7 +26,9 @@ begin
       ('00000000-0000-4000-8000-000000000041'::uuid, 'test.facility.001@jorapha.test',  'Test Facility Admin 001', 'facility_admin'),
       ('00000000-0000-4000-8000-000000000051'::uuid, 'test.admin.001@jorapha.test',     'Test Platform Admin 001', 'platform_admin'),
       ('00000000-0000-4000-8000-000000000061'::uuid, 'test.applicant.001@jorapha.test', 'Test Applicant 001',      'applicant'),
-      ('00000000-0000-4000-8000-000000000062'::uuid, 'test.applicant.002@jorapha.test', 'Test Applicant 002',      'applicant')
+      ('00000000-0000-4000-8000-000000000062'::uuid, 'test.applicant.002@jorapha.test', 'Test Applicant 002',      'applicant'),
+      ('00000000-0000-4000-8000-000000000071'::uuid, 'test.reviewer.001@jorapha.test',  'Test Records Reviewer 001', 'records_reviewer'),
+      ('00000000-0000-4000-8000-000000000072'::uuid, 'test.reviewer.002@jorapha.test',  'Test Records Reviewer 002', 'records_reviewer')
     ) as t(id, email, full_name, synthetic_role)
   loop
     insert into auth.users (
@@ -166,3 +168,16 @@ on conflict (id) do nothing;
 
 -- The phones' copy is normally refreshed every 5 minutes.
 select private.publish_directory();
+
+-- Step 2.2: two SYNTHETIC records reviewers (a merge needs two people) and SYNTHETIC registration rules so the local
+-- stack can register people. NOT approved: the adult age and the notice version are placeholders until counsel and
+-- the product owner decide (migration 0023, docs/governance/decisions-needed.md). Never on a hosted project.
+insert into identity.membership (id, user_account_id, role, organization_id, granted_by) values
+  ('00000000-0000-4000-8000-0000000000b6', '00000000-0000-4000-8000-000000000071', 'records_reviewer', null,
+   '00000000-0000-4000-8000-000000000051'),
+  ('00000000-0000-4000-8000-0000000000b7', '00000000-0000-4000-8000-000000000072', 'records_reviewer', null,
+   '00000000-0000-4000-8000-000000000051')
+on conflict (id) do nothing;
+update patient.registration_policy set registration_enabled = true, assisted_enrolment_enabled = true, adult_age = 18,
+  privacy_notice_version = 'SYNTHETIC-NOT-APPROVED-1', synthetic = true
+where singleton;
