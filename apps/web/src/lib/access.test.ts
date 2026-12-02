@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { decideAccess, rolesFromClaims, safeNextPath } from './access';
+import { decideAccess, returnPath, rolesFromClaims, safeNextPath } from './access';
 
 describe('decideAccess', () => {
   it('sends anyone signed out to sign-in', () => {
@@ -70,5 +70,28 @@ describe('safeNextPath', () => {
     expect(safeNextPath('https://evil.example')).toBeNull();
     expect(safeNextPath('/\\evil.example')).toBeNull();
     expect(safeNextPath(null)).toBeNull();
+  });
+});
+
+describe('returnPath', () => {
+  it('comes back to the opened page in the same area', () => {
+    expect(returnPath('/fr/admin/verification', 'fr', 'admin')).toBe('/fr/admin/verification');
+    expect(returnPath('/fr/admin/verification?id=1', 'fr', 'admin')).toBe(
+      '/fr/admin/verification?id=1',
+    );
+    expect(returnPath('/fr/admin', 'fr', 'admin')).toBe('/fr/admin');
+  });
+  it("falls back to the area's home for anything else", () => {
+    for (const opened of [
+      null,
+      '',
+      '/fr/administration',
+      '/fr/clinician',
+      '//evil.example/fr/admin',
+      '/en/admin/x',
+      'https://evil.example/fr/admin',
+    ]) {
+      expect(returnPath(opened, 'fr', 'admin')).toBe('/fr/admin');
+    }
   });
 });
