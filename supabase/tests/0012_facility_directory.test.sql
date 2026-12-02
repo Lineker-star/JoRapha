@@ -384,27 +384,27 @@ select is(api.directory_removals() -> 'places', '[]'::jsonb, 'nothing has been r
 select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$, '42501', null,
   'a visitor cannot remove a place');
 select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP reason')$$, '42501', null, 'or restore one');
-select throws_ok($select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$, '42501', null,
+select throws_ok($$select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$$, '42501', null,
   'or record a check');
-select throws_ok($select * from api.directory_places()$, '42501', null, 'or list places by status');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list places by status');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$, '42501', null,
   'nor can a user without the role');
 select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP reason')$$, '42501', null, 'who cannot restore one');
-select throws_ok($select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$, '42501', null,
+select throws_ok($$select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$$, '42501', null,
   'or record a check');
-select throws_ok($select * from api.directory_places()$, '42501', null, 'or list them');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'or list them');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-a00000000002","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select throws_ok($$select api.remove_directory_place('00000000-0000-4000-8000-a10000000001', current_setting('tap.version'), 'TAP unsafe')$$, '42501', null,
   'an admin needs MFA to remove a place');
 select throws_ok($$select api.restore_directory_place(gen_random_uuid(), current_setting('tap.version'), 'TAP reason')$$, '42501', null, 'to restore one');
-select throws_ok($select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$, '42501', null,
+select throws_ok($$select api.record_directory_check(gen_random_uuid(), 'any', 'site_visit')$$, '42501', null,
   'or record a check');
-select throws_ok($select * from api.directory_places()$, '42501', null, 'and to list them');
+select throws_ok($$select * from api.directory_places()$$, '42501', null, 'and to list them');
 reset role;
 -- A facility admin with MFA, for their own facility.
 insert into auth.users (id, instance_id, aud, role, email) values
