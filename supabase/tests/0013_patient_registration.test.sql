@@ -10,9 +10,24 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(100);
+select plan(102);
 
 -- ── Setup (as postgres) ─────────────────────────────────────────────────────────────────────────
+
+-- Roles need an approved profession (0021; the real list is empty). This one exists only inside this test.
+insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
+values ('tap_any', 'TAP', 'TAP', 'TAP test only', current_date);
+insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
+select 'tap_any', r, 'TAP test only', current_date from unnest(array['doctor', 'nurse', 'midwife', 'consultant']) as r;
+create function private.tap_verify_profession() returns trigger language plpgsql security definer set search_path = ''
+as $f$ begin
+  insert into provider.profession_verification (practitioner_id, profession_code, official_source, credential_ids, reviewer_id)
+  values (new.id, 'tap_any', 'TAP test only', '{}', (select u.id from identity.user_account as u order by u.id limit 1));
+  return null;
+end $f$;
+create trigger a_tap_verify after insert on provider.practitioner
+  for each row execute function private.tap_verify_profession();
+select set_config('request.jwt.claims', '', true);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-2a0000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.reg.p1@jorapha.test'),
@@ -224,6 +239,10 @@ select throws_ok($$select api.answer_caregiver_request('00000000-0000-4000-8000-
   'the requester cannot approve their own request');
 select throws_ok($$select api.request_caregiver_access('00000000-0000-4000-8000-2e00000000ab', current_setting('tap.p2_id'),
   'Mballa', 'spouse', array['give_consent'])$$, '22023', 'REQUEST_INVALID', 'nobody can ask to consent for an adult');
+select is((select count(*)::int from jsonb_array_elements(api.my_care_links() -> 'as_caregiver') as e
+  where e ->> 'name' is null), 1, 'a pending request never shows the adult''s name');
+select is((select count(*)::int from jsonb_array_elements(api.my_care_links() -> 'as_caregiver') as e
+  where e ->> 'name' = 'Petit Ndongo'), 1, 'the child the caregiver registered is named');
 reset role;
 select is((select count(*)::int from patient.related_person where id = '00000000-0000-4000-8000-2e0000000002'), 0,
   'the wrong family name created nothing');

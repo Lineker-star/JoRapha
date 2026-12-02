@@ -1271,6 +1271,52 @@ $$;
 revoke execute on function api.decide_caregiver_link(uuid, boolean, text, text, date) from public, anon;
 grant execute on function api.decide_caregiver_link(uuid, boolean, text, text, date) to authenticated;
 
+-- The caller's caregiver links, both ways. A requester sees the name only of a child they registered or of a
+-- record they may now read: a pending request to an adult never confirms that the adult exists.
+create or replace function api.my_care_links()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_person uuid := identity.current_person_id();
+begin
+  if auth.uid() is null or v_person is null then
+    return jsonb_build_object('as_caregiver', '[]'::jsonb, 'about_me', '[]'::jsonb);
+  end if;
+  return jsonb_build_object(
+    'as_caregiver', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', rp.id, 'patient_id', case when private.is_caregiver_of(rp.patient_id, 'view_record') then rp.patient_id end,
+        'kind', rp.request_kind, 'relationship', rp.relationship, 'status', rp.verification_status,
+        'effective', rp.verification_status = 'verified' and (rp.valid_to is null or rp.valid_to > now())
+          and private.caregiver_link_effective(rp.id),
+        'valid_to', rp.valid_to, 'scopes', rp.authority_scope, 'requested_at', rp.created_at,
+        'name', case when (rp.request_kind = 'guardian' and rp.created_by = auth.uid())
+                       or private.is_caregiver_of(rp.patient_id, 'view_record')
+                     then pe.given_names || ' ' || pe.family_name end) order by rp.created_at desc)
+      from patient.related_person as rp
+      join patient.patient as pa on pa.id = rp.patient_id
+      join identity.person as pe on pe.id = pa.person_id
+      where rp.person_id = v_person and pa.status = 'active'), '[]'::jsonb),
+    'about_me', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', rp.id, 'kind', rp.request_kind, 'relationship', rp.relationship, 'status', rp.verification_status,
+        'valid_to', rp.valid_to, 'scopes', rp.authority_scope, 'requested_at', rp.created_at,
+        'caregiver', cg.given_names || ' ' || cg.family_name) order by rp.created_at desc)
+      from patient.related_person as rp
+      join patient.patient as pa on pa.id = rp.patient_id
+      join identity.person as me on me.id = pa.person_id
+      join identity.person as cg on cg.id = rp.person_id
+      where me.id = v_person and pa.status = 'active'
+        and rp.verification_status in ('pending', 'verified')), '[]'::jsonb));
+end;
+$$;
+revoke execute on function api.my_care_links() from public, anon;
+grant execute on function api.my_care_links() to authenticated;
+
 -- ── 8. Consent checks ───────────────────────────────────────────────────────────────────────────
 
 create or replace function private.has_active_consent(p_patient_id uuid, p_purpose text,
