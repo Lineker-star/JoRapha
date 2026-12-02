@@ -70,7 +70,7 @@ async function staffSession(browser: Browser, email: string, path: string): Prom
   const secret = await page.locator('code').textContent();
   await page.getByLabel(a.mfa!.code!).fill(totp(secret ?? ''));
   await page.getByRole('button', { name: a.mfa!.verify! }).click();
-  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page).toHaveURL((url) => url.pathname + url.search === path);
   return page;
 }
 
@@ -165,7 +165,8 @@ test('doctor applies, a reviewer verifies, and the doctor becomes active', async
   await reviewer.reload();
   // Activation is offered only after the profession is verified from the documents.
   await expect(reviewer.getByRole('button', { name: c.review!.activate! })).toHaveCount(0);
-  await reviewer.getByLabel(c.profession!.label!, { exact: true }).selectOption('test_doctor');
+  // The label wraps the select, so its name also contains the chosen option: picked by its form name.
+  await reviewer.locator('select[name="profession"]').selectOption('test_doctor');
   await reviewer.getByLabel(c.review!.source!).fill('Test register (synthetic)');
   for (const box of await reviewer.locator('input[name="confirmed"]').all()) await box.check();
   await reviewer.getByRole('button', { name: c.profession!.submit! }).click();
