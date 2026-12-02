@@ -408,8 +408,10 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
-# [edge_runtime.secrets]
-# secret_key = "env(SECRET_VALUE)"
+# Local stack only, and never a value here. When the variable is not set, the literal "env(...)" means "scan
+# required"; the function also refuses to skip the scan on any https (hosted) project.
+[edge_runtime.secrets]
+ALLOW_UNSCANNED_DOCUMENTS = "env(ALLOW_UNSCANNED_DOCUMENTS)"
 
 [analytics]
 enabled = true

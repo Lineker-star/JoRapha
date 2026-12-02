@@ -1,0 +1,104 @@
+# Self-hosted malware scanner (owner decision, 2026-12-01). Only Caddy is reachable from outside.
+# Images must be pinned by digest in .env (see .env.example): nothing here picks a version by itself.
+name: jorapha-scanner
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: '5m', max-file: '3' }
+
+services:
+  # Reads untrusted files: no internet access, nothing written to disk, no extra rights.
+  clamav:
+    <<: *hardening
+    image: ${CLAMAV_IMAGE:?pin an official clamav image by digest}
+    # clamd starts with whatever definitions it finds, and VERSION shows only the date of "daily". So every start,
+    # including a restart, needs all three files. Until then it stops, and scans are refused.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for db in main daily bytecode; do
+          if [ ! -s "/var/lib/clamav/$$db.cvd" ] && [ ! -s "/var/lib/clamav/$$db.cld" ]; then
+            echo "definitions missing: $$db" >&2
+            exit 1
+          fi
+        done
+        exec clamd --foreground --config-file=/etc/scanner/clamd.conf
+    user: ${CLAMAV_USER:?numeric uid:gid of the clamav user in that image}
+    read_only: true
+    cap_drop: [ALL]
+    # Equal limits: no swap, so pieces of documents in memory never reach the disk that way either.
+    mem_limit: 4g
+    memswap_limit: 4g
+    pids_limit: 100
+    tmpfs: ['/tmp:size=1g,mode=1777,noexec,nosuid,nodev']
+    volumes:
+      - ./clamd.conf:/etc/scanner/clamd.conf:ro
+      - definitions:/var/lib/clamav:ro
+    # clamd's port is not published. It restarts until all the first definitions have been downloaded.
+    networks: [scan]
+    depends_on: [updates]
+
+  # Downloads definitions. Has internet access but never sees a document.
+  updates:
+    <<: *hardening
+    image: ${CLAMAV_IMAGE:?pin an official clamav image by digest}
+    entrypoint:
+      ['freshclam', '--daemon', '--foreground', '--config-file=/etc/scanner/freshclam.conf']
+    user: ${CLAMAV_USER:?numeric uid:gid of the clamav user in that image}
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 3g
+    pids_limit: 100
+    tmpfs: ['/tmp:size=1g,mode=1777,noexec,nosuid,nodev']
+    volumes:
+      - ./freshclam.conf:/etc/scanner/freshclam.conf:ro
+      - definitions:/var/lib/clamav
+    networks: [updates]
+
+  scanner:
+    <<: *hardening
+    # Document data passes through here: equal limits mean no swap.
+    mem_limit: 512m
+    memswap_limit: 512m
+    image: ${NODE_IMAGE:?pin a Node 24 image by digest}
+    command: ['node', '/app/server.ts']
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      SCANNER_TOKEN: ${SCANNER_TOKEN:?generate with openssl rand -hex 32}
+      CLAMD_HOST: clamav
+    volumes:
+      - ./server.ts:/app/server.ts:ro
+      - ./protocol.ts:/app/protocol.ts:ro
+    networks: [scan, edge]
+    depends_on: [clamav]
+
+  caddy:
+    <<: *hardening
+    # Document data passes through here: equal limits mean no swap.
+    mem_limit: 512m
+    memswap_limit: 512m
+    image: ${CADDY_IMAGE:?pin an official caddy image by digest}
+    environment:
+      SCANNER_HOST: ${SCANNER_HOST:?public host name of this server}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks: [edge, public]
+    depends_on: [scanner]
+
+networks:
+  scan: { internal: true }
+  edge: { internal: true }
+  updates: {}
+  public: {}
+
+volumes:
+  definitions: {}
+  certificates: {}
