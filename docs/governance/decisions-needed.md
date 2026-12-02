@@ -13,6 +13,7 @@ the date. We record these with the rule in the software.
 | 3   | Reinstatement                          | Suspended or expired clinicians cannot return                              | The first suspension or expiry |
 | 4   | Matching registration numbers          | A number held by a verified clinician blocks anyone else using it          | The first genuine match        |
 | 5   | Official list of professional councils | Applicants type the council's name themselves                              | Deciding number 4              |
+| 6   | Rules for safety removals              | One platform administrator can remove, check and restore a place           | Any public or real patient use |
 
 ## 1. Roles each profession may hold
 
@@ -40,7 +41,8 @@ not an emergency service.
 
 Please send us approved text in French and English, with a version number, who approved it and the date. If you want
 to include phone numbers, please check that each one works in the East, Adamawa and North regions. The notice appears
-above the search on the web and in the app, including offline. The software does not add or change any wording.
+above the search on the web and in the app, including offline. Production builds on Vercel and EAS are blocked
+automatically until then. For other kinds of release, the team must run the same check. The software does not add or change any wording.
 
 ## 3. Reinstatement
 
@@ -80,6 +82,27 @@ Two related decisions:
 
 Please send us the official name of each council, its short name, the professions it registers, its number format if
 it has one, and how our reviewers can check its register. We can then replace the typed name with a list.
+
+## 6. Safety removals from the facility directory
+
+The product owner has decided that safety removals must reach phones even while list updates are stopped, and that
+large drops send an alert but never block an update. Today, one platform administrator can remove a place. One can
+also record the new check and restore it, and this can be the same person. The new check must be dated after the
+removal, but **any** check of the details counts, even a routine phone call that does not cover the safety problem.
+
+Please decide:
+
+- what counts as a safety reason, and who may remove a place, including when they are absent;
+- which check is needed before a place is restored, and whether it must cover the reason for the removal;
+- whether a second person must restore a place;
+- what patients, referring staff and the facility must be told. Phones that stay offline cannot be told, and can show
+  their saved list for up to 60 days;
+- when to check the organization's other sites, duplicates and new entries for the same place;
+- who checks the alerts, and how quickly. They appear only inside JoRapha.
+
+For large drops, the product owner still has to confirm the limit. The software currently alerts when at least half of
+the places, and at least 5, leave the list compared with the last 24 to 48 hours. It does not alert for 8 to 4 places,
+or when one town loses all of its places but the total does not fall enough.
 
 ## How to send your decisions
 

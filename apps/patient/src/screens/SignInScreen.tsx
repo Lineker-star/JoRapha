@@ -14,8 +14,19 @@ type ErrorKey = 'invalidPhone' | 'invalidEmail' | 'invalidCode' | 'tryAgain' | '
  * Patient sign-in (Step 2.1): SMS code to a Cameroon number, or an e-mail link that opens the app
  * (jorapha-patient://auth/callback). Answers never reveal whether an account exists.
  */
-export function SignInScreen({ linkError }: { linkError: boolean }) {
-  const { t } = useTranslation();
+export function SignInScreen({
+  linkFailed,
+  onAction,
+  onOpenDirectory,
+}: {
+  /** The last e-mail link did not work. */
+  linkFailed: boolean;
+  /** The person did something else: that message is no longer needed. */
+  onAction: () => void;
+  /** The public facility directory, without an account and offline (owner decision, 2026-12-01). */
+  onOpenDirectory: () => void;
+}) {
+  const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
   const [phoneInput, setPhoneInput] = useState('');
   const [phone, setPhone] = useState<string | null>(null);
@@ -23,7 +34,12 @@ export function SignInScreen({ linkError }: { linkError: boolean }) {
   const [email, setEmail] = useState('');
   const [linkSent, setLinkSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(linkError ? 'linkInvalid' : null);
+  const [ownError, setOwnError] = useState<ErrorKey | null>(null);
+  const error = linkFailed ? 'linkInvalid' : ownError;
+  const setError = (next: ErrorKey | null) => {
+    onAction();
+    setOwnError(next);
+  };
 
   async function sendCode() {
     const normalized = normalizeCameroonPhone(phoneInput);
@@ -157,6 +173,12 @@ export function SignInScreen({ linkError }: { linkError: boolean }) {
         ) : null}
 
         {error ? <Message tone="error">{t(`mobile.auth.errors.${error}`)}</Message> : null}
+
+        <SecondaryButton label={t('directory.title')} onPress={onOpenDirectory} />
+        <SecondaryButton
+          label={t('mobile.switchLanguage')}
+          onPress={() => void i18n.changeLanguage(i18n.language === 'fr' ? 'en' : 'fr')}
+        />
       </ScrollView>
     </SafeAreaView>
   );

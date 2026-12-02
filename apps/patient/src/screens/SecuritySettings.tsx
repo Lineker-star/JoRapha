@@ -8,11 +8,17 @@ import { biometricsAvailable, disableLock, enableLock, isLockEnabled } from '../
 
 /** App lock on/off (PIN, optional biometrics) and sign out. */
 export function SecuritySettings({
+  userId,
   onSignOut,
   onLockChanged,
+  startAccountCheck,
 }: {
+  /** The lock of this account. */
+  userId: string;
   onSignOut: () => void;
   onLockChanged: (enabled: boolean) => void;
+  /** Call when a change starts: a sign-out meanwhile cancels it. */
+  startAccountCheck: () => () => boolean;
 }) {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -20,22 +26,45 @@ export function SecuritySettings({
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
   const [biometrics, setBiometrics] = useState(false);
-  const [error, setError] = useState<'weakPin' | 'pinMismatch' | null>(null);
+  const [error, setError] = useState<'weakPin' | 'pinMismatch' | 'notChanged' | null>(null);
+
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void isLockEnabled().then(setEnabled);
+    isLockEnabled(userId).then(setEnabled, () => undefined);
     void biometricsAvailable().then(setCanBiometrics);
-  }, []);
+  }, [userId]);
 
   async function turnOn() {
     if (!isAcceptablePin(pin)) return setError('weakPin');
     if (pin !== confirm) return setError('pinMismatch');
+    if (busy) return;
+    const sameAccount = startAccountCheck();
+    setBusy(true);
     setError(null);
-    await enableLock(pin, biometrics && canBiometrics);
-    setPin('');
-    setConfirm('');
-    setEnabled(true);
-    onLockChanged(true);
+    try {
+      const result = await enableLock(userId, pin, biometrics && canBiometrics, sameAccount);
+      if (!sameAccount() || (result !== 'enabled' && result !== 'already-on')) return;
+      setPin('');
+      setConfirm('');
+      setEnabled(true);
+      onLockChanged(true);
+    } catch {
+      setError('notChanged');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function turnOff() {
+    const sameAccount = startAccountCheck();
+    try {
+      if (!(await disableLock(userId, sameAccount)) || !sameAccount()) return;
+      setEnabled(false);
+      onLockChanged(false);
+    } catch {
+      setError('notChanged');
+    }
   }
 
   return (
@@ -48,13 +77,9 @@ export function SecuritySettings({
           <Text className="text-ink-600">{t('mobile.auth.settings.lockOn')}</Text>
           <SecondaryButton
             label={t('mobile.auth.settings.disable')}
-            onPress={() =>
-              void disableLock().then(() => {
-                setEnabled(false);
-                onLockChanged(false);
-              })
-            }
+            onPress={() => void turnOff()}
           />
+          {error ? <Message tone="error">{t(`mobile.auth.settings.${error}`)}</Message> : null}
         </>
       ) : enabled === false ? (
         <>
@@ -87,7 +112,11 @@ export function SecuritySettings({
             </Pressable>
           ) : null}
           {error ? <Message tone="error">{t(`mobile.auth.settings.${error}`)}</Message> : null}
-          <PrimaryButton label={t('mobile.auth.settings.enable')} onPress={() => void turnOn()} />
+          <PrimaryButton
+            label={t('mobile.auth.settings.enable')}
+            onPress={() => void turnOn()}
+            disabled={busy}
+          />
         </>
       ) : null}
       <SecondaryButton label={t('mobile.auth.settings.signOut')} onPress={onSignOut} />

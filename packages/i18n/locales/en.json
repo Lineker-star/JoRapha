@@ -82,7 +82,9 @@
         "useBiometrics": "Use fingerprint or face",
         "biometricPrompt": "Unlock JoRapha",
         "wrongPin": "Wrong PIN.",
-        "tooMany": "Too many wrong attempts. Please sign in again."
+        "tooMany": "Too many wrong attempts. Please sign in again.",
+        "unreadable": "The app lock settings could not be read. JoRapha stays locked.",
+        "retry": "Try again"
       },
       "settings": {
         "title": "Security",
@@ -95,7 +97,8 @@
         "biometrics": "Also allow fingerprint or face",
         "enable": "Turn on app lock",
         "disable": "Turn off app lock",
-        "signOut": "Sign out"
+        "signOut": "Sign out",
+        "notChanged": "The app lock could not be changed. Try again."
       }
     }
   },
@@ -478,11 +481,16 @@
         "practitioner_suspended": "Your clinical permissions were suspended on {date}.",
         "staff_activated": "A clinician your facility confirmed was activated on {date}.",
         "affiliation_withdrawn": "A facility withdrew an invitation or its confirmation on {date}.",
-        "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file."
+        "directory_held": "An update to the facility list was stopped on {date}. Check it.",
+        "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file.",
+        "directory_dropped": "The number of listed facilities dropped sharply on {date}. Check the list. Updates are still running.",
+        "directory_removal": "A facility was removed from the directory for safety on {date}. Check it.",
+        "directory_restored": "A facility removed for safety was restored to the directory on {date}. Check it."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
-      "more": "{count, plural, one {# more unread notification} other {# more unread notifications}}. Mark these as read to see more."
+      "more": "{count, plural, one {# more unread notification} other {# more unread notifications}}. Mark these as read to see more.",
+      "openDirectory": "Check the list"
     },
     "errors": {
       "applicationExists": "You have already applied.",
@@ -519,8 +527,10 @@
       "roleNotApproved": "This role is not approved for this person’s verified profession. Nothing was saved.",
       "infectedDocument": "The malware scan found a problem with this file, so it was not accepted. Scan your device, then upload a different file.",
       "scanUnavailable": "Malware scanning is not available right now, so the file was not accepted. Try again later.",
+      "directoryChanged": "The list has changed since this page was opened. Refresh the page.",
       "documentQuarantined": "This document was found to be infected after it was saved. It can no longer be opened or used. Contact the technical team.",
-      "unscannableDocument": "This file cannot be checked. It may be password-protected or too complex. Remove the password or save a simpler copy, then upload that version."
+      "unscannableDocument": "This file cannot be checked. It may be password-protected or too complex. Remove the password or save a simpler copy, then upload that version.",
+      "newCheckRequired": "This facility needs a new check, made after it was removed. Record the check, then try again. If it is refused again, tell the technical team."
     },
     "facilityKinds": {
       "hospital": "hospital",
@@ -596,5 +606,190 @@
       "current": "{profession} (recorded on {date})",
       "replaced": "{profession} (recorded on {date}, then replaced)"
     }
+  },
+  "directory": {
+    "title": "Find a health facility",
+    "intro": "Find a verified facility, with no account needed.",
+    "town": "Town",
+    "chooseTown": "Choose a town…",
+    "towns": {
+      "bertoua": "Bertoua",
+      "batouri": "Batouri",
+      "abong_mbang": "Abong-Mbang"
+    },
+    "service": "Service",
+    "allServices": "All services",
+    "services": {
+      "general_consultation": "General consultation",
+      "maternity": "Maternity",
+      "vaccination": "Vaccination",
+      "laboratory": "Laboratory",
+      "pharmacy": "Pharmacy",
+      "other": "Other services"
+    },
+    "types": {
+      "hospital": "Hospital",
+      "health_centre": "Health centre",
+      "clinic": "Clinic",
+      "laboratory": "Laboratory",
+      "pharmacy": "Pharmacy"
+    },
+    "days": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "search": "Search",
+    "searching": "Searching…",
+    "useLocation": "Use my approximate location",
+    "consent": {
+      "title": "Use your approximate location?",
+      "web": "It is rounded to about 1 km before it is sent to JoRapha. It is used only for this search, and JoRapha does not save it. You can choose a town instead.",
+      "mobile": "It is rounded to about 1 km. JoRapha uses it only on this phone to sort the list, and does not send or save it. You can choose a town instead.",
+      "accept": "Use my location",
+      "refuse": "No, thanks"
+    },
+    "locationFailed": "Your location is not available or not accurate enough. Choose a town instead.",
+    "searchFailed": "The search did not work. Check your connection and try again.",
+    "callFirst": "Call before you travel: opening hours and services can change.",
+    "hours": "Opening hours",
+    "closed": "Closed",
+    "notGiven": "Not given",
+    "noHours": "Opening hours not given",
+    "noPhone": "Phone number not given",
+    "noServices": "Services not given",
+    "web": {
+      "distance": "About {km} km, give or take {error} km, in a straight line from {from}",
+      "empty": "No listed facility matches within {km} km of {from}. There may be others that are not listed.",
+      "hoursUpdated": "Hours last updated on {date}. Source: {source}.",
+      "lastVerified": "Details last checked on {date}. Source: {source}.",
+      "near": "Less than {km} km in a straight line from {from}",
+      "more": "Only the nearest {count} places are shown. There are more."
+    },
+    "mobile": {
+      "back": "Back",
+      "distance": "About {{km}} km, give or take {{error}} km, in a straight line from {{from}}",
+      "empty": "No listed facility matches within {{km}} km of {{from}}. There may be others that are not listed.",
+      "hoursLine": "{{day}}: {{hours}}",
+      "hoursUpdated": "Hours last updated on {{date}}. Source: {{source}}.",
+      "lastVerified": "Details last checked on {{date}}. Source: {{source}}.",
+      "lastUpdated": "Last updated from JoRapha: {{date}}",
+      "version": "Version {{version}}",
+      "stale": "This list may be out of date. Some places may have closed or may no longer be verified. Call before you travel.",
+      "refresh": "Update the list",
+      "refreshing": "Checking for a newer list…",
+      "savedCopy": "Could not update. This is the saved list, last updated on {{date}}.",
+      "noCopy": "There is no saved list on this phone. This does not mean that there are no facilities near you.",
+      "notSaved": "The latest update could not be saved. Offline, you may see an older list or none. Free some space on your phone, then try again.",
+      "near": "Less than {{km}} km in a straight line from {{from}}",
+      "more": "Only the nearest {{count}} places are shown. There are more.",
+      "unsavedCopy": "Could not update. This is the last list received, updated on {{date}}.",
+      "noFacilities": "No facilities are available in the list right now. Update the list later.",
+      "tooOld": "This list is more than {{days}} days old, so places are hidden. Connect to the internet and update the list. If you recently changed the date on your phone, check it too.",
+      "tooOldPaused": "This list is more than {{days}} days old, so places are hidden. This does not mean that there are no facilities near you.",
+      "paused": "JoRapha has not been able to update this list since {{date}}.",
+      "someHidden": "Some places are hidden because their details have not been checked recently. Update the list. If you recently changed the date on your phone, check it too.",
+      "allHidden": "All the places in this list are hidden because their details have not been checked recently. Update the list. If you recently changed the date on your phone, check it too.",
+      "failures": {
+        "limited": "There are too many requests right now. Try again in about 5 minutes.",
+        "offline": "Could not connect. Check your internet connection, then update the list.",
+        "server": "The list could not be updated right now. Try again later."
+      },
+      "pausedMayInclude": "It may include places that have since been removed. Call before you travel.",
+      "removalsFailed": "JoRapha could not check whether any place was removed for safety. It will keep trying while you are online. Call before you travel.",
+      "unreadable": "The list saved on this phone could not be opened. This does not mean that there are no facilities near you. Try again."
+    },
+    "sources": {
+      "facility_declaration": "declared by the facility",
+      "phone_call": "phone call",
+      "site_visit": "site visit"
+    },
+    "fromHere": "your approximate location",
+    "locating": "Finding your location…",
+    "filterNotice": "Places with no service information are not shown here. Choose \"All services\" to see them.",
+    "hoursUnavailable": "Opening hours unavailable",
+    "fromTowns": {
+      "bertoua": "the centre of Bertoua",
+      "batouri": "the centre of Batouri",
+      "abong_mbang": "the centre of Abong-Mbang"
+    },
+    "tooManySearches": "Search is temporarily limited. This does not mean that there are no facilities near you. Wait a few minutes, then try again.",
+    "hoursOld": "These hours may be out of date. Call to check them.",
+    "unavailable": "The facility directory is temporarily unavailable. This does not mean that there are no facilities near you. Please try again later.",
+    "expired": "These results were cleared because they were more than a few minutes old. Search again to see current facilities."
+  },
+  "directoryAdmin": {
+    "title": "Facility list for phones",
+    "intro": "Phones download this list to use offline. It is updated automatically every 5 minutes.",
+    "published": "Published: {count, plural, one {# facility} other {# facilities}}. Last checked: {date}.",
+    "neverPublished": "The list has never been published.",
+    "late": "The automatic update has not worked for more than 30 minutes, or the list has a wrong date. Tell the technical team.",
+    "unavailable": "The status of the list could not be loaded. Refresh the page.",
+    "holds": {
+      "empty": "Updates stopped on {date}: the new list is empty.",
+      "too_many": "Updates stopped on {date}: the new list has {count} facilities, and the limit is 2,000. The limit cannot be overridden. Tell the technical team."
+    },
+    "whileHeld": "Until this is resolved, phones keep the previous list and its old date, including other facilities removed since. Safety removals below still reach phones. Web search uses the current data, but says it is temporarily unavailable while the list is suddenly empty. Updates restart automatically once the new list is acceptable.",
+    "confirmHint": "Confirm only if no facility should be listed. Phones that update will then show that no facilities are available.",
+    "reason": "Reason (do not include personal details)",
+    "confirm": "Publish the empty list",
+    "dropped": "Last sharp drop: from {from} to {to} facilities, on {date}. The list was still published. Check that this was expected.",
+    "removals": {
+      "title": "Safety removals",
+      "intro": "Use this when a facility is unsafe or must no longer be shown. New web searches hide it at once; results already open are cleared within about 10 minutes. With the directory open, connected phones usually hide it within about 10 minutes, or within about 2 minutes after they reconnect, even when list updates are stopped. Phones that stay offline cannot be told. Each removal covers one place: check the organization’s other sites and any duplicates too. Every removal is kept, and the other admins are notified.",
+      "search": "Facility or organization name",
+      "submit": "Find",
+      "current": "Removed facilities, changes in the last 30 days, and facilities in the published list but no longer in the current data",
+      "results": "Search results",
+      "none": "There are no such facilities. Phones may still have older lists.",
+      "noResult": "No match. Try part of the name, or the name of the organization.",
+      "unavailable": "Removals could not be loaded. Refresh the page.",
+      "publishedName": "Name in the published list: {name}",
+      "otherKind": "Other type",
+      "notGiven": "not given",
+      "address": "Address: {address}",
+      "phone": "Phone: {phone}",
+      "position": "Position: {lat}, {lng}",
+      "noPosition": "Position: not given",
+      "checked": "Details last checked on {date}. Source: {source}. Checked by: {by}",
+      "notChecked": "The details have no current check.",
+      "id": "ID ends in {id}",
+      "listed": "In the current data: yes",
+      "notListed": "In the current data: no",
+      "onPhones": "In the list published for phones: yes",
+      "notOnPhones": "In the list published for phones: no. Some phones may still have an older list.",
+      "removed": "Removed for safety on {date}",
+      "history": "History",
+      "actions": {
+        "remove": "Removed on {date} by {by}. Reason: {reason}",
+        "restore": "Restored on {date} by {by}. Reason: {reason}"
+      },
+      "steps": {
+        "remove": "Remove for safety",
+        "check": "Record a new check",
+        "restore": "Restore"
+      },
+      "hints": {
+        "remove": "This cannot be undone quickly: restoring the facility needs a new check of its details. Phones show it again only after they receive the new list, which can take longer while updates are stopped.",
+        "check": "Check every detail shown above, from outside this page. If one is wrong, do not record the check: have it corrected first. Recording a check does not restore the facility.",
+        "restore": "Read the removal reason and the details of the new check above before you decide. Phones show the facility again only after they receive the new list."
+      },
+      "confirm": {
+        "remove": "I confirm that this facility must be hidden now: {place}",
+        "check": "I confirm that I checked all these details: {place}",
+        "restore": "I confirm that the reason for removal has been resolved and this facility can be shown again: {place}"
+      },
+      "description": "{name}, {organization}, {kind}. {address}. Phone: {phone}. ID ends in {id}",
+      "source": "How it was checked",
+      "choose": "Choose…",
+      "reason": "Reason (do not include personal details)",
+      "more": "{count, plural, one {# more facility is not shown.} other {# more facilities are not shown.}} Search by name to find them."
+    },
+    "left": "{count, plural, one {# facility left the published list in the last 48 hours} other {# facilities left the published list in the last 48 hours}}",
+    "leftPlace": "{name} (ID ends in {id}), {date}"
   }
 }

@@ -5,3 +5,4 @@ export const PACKAGE_NAME = '@jorapha/domain' as const;
 
 export { isAcceptablePin, MAX_PIN_ATTEMPTS, RELOCK_AFTER_MS, shouldLock } from './appLock';
 export { normalizeCameroonPhone } from './phone';
+export * from './directory';

@@ -8,6 +8,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "export": "expo export --platform android --platform ios --output-dir dist",
+    "eas-build-post-install": "node ../../scripts/check-release-content.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --fsModuleCachePath ./node_modules/.vitest-cache"
@@ -17,6 +18,7 @@
     "@jorapha/i18n": "workspace:*",
     "@jorapha/ui": "workspace:*",
     "@noble/hashes": "2.4.0",
+    "@op-engineering/op-sqlite": "18.2.5",
     "@supabase/supabase-js": "2.119.1",
     "expo": "58.0.26",
     "expo-constants": "~58.0.16",
@@ -25,6 +27,7 @@
     "expo-linking": "~58.0.17",
     "expo-local-authentication": "58.0.3",
     "expo-localization": "~58.0.5",
+    "expo-location": "58.0.22",
     "expo-router": "~58.0.32",
     "expo-screen-capture": "58.0.6",
     "expo-secure-store": "58.0.3",
@@ -49,5 +52,8 @@
     "tailwindcss": "3.4.19",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "op-sqlite": {
+    "sqlcipher": true
   }
 }

@@ -59,6 +59,15 @@ export async function Notices() {
                 {t('openFile')}
               </Link>
             ) : null}
+            {n.template_code.startsWith('directory_') ? (
+              <Link
+                href="/admin/directory"
+                prefetch={false}
+                className="font-medium text-brand-700 underline"
+              >
+                {t('openDirectory')}
+              </Link>
+            ) : null}
             <form action={markNoticeRead}>
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="noticeId" value={n.id} />

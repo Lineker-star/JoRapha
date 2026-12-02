@@ -204,6 +204,8 @@ export type AffiliationReasonCode =
 
 export type CredentialingError =
   | 'applicationExists'
+  | 'directoryChanged'
+  | 'newCheckRequired'
   | 'facilityNotFound'
   | 'documentChanged'
   | 'documentQuarantined'
@@ -299,6 +301,10 @@ export function errorKey(error: { code?: string; message?: string }): Credential
       return 'documentMissing';
     case 'IDENTITY_MISMATCH':
       return 'identityMismatch';
+    case 'NEW_CHECK_REQUIRED':
+      return 'newCheckRequired';
+    case 'DIRECTORY_CHANGED':
+      return 'directoryChanged';
     case 'ROLE_EXISTS':
       return 'roleExists';
     case 'facility not found':

@@ -5,6 +5,8 @@
 import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 
+export { emergencyNotice } from './emergencyNotice';
+
 export const PACKAGE_NAME = '@jorapha/i18n' as const;
 
 export const locales = ['fr', 'en'] as const;
