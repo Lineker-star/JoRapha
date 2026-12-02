@@ -280,7 +280,8 @@ $$;
 revoke execute on function api.quarantine_evidence(text, text) from public, anon, authenticated;
 grant execute on function api.quarantine_evidence(text, text) to service_role;
 
--- Redefined (0019): a later clean scan does not release a quarantined document. Releasing one needs a governance rule.
+-- Redefined (0020): a later clean scan does not release a quarantined document. Releasing one needs a governance rule.
+-- Keeps 0020's check: only a name reserved for this user can be recorded as sealed.
 create or replace function api.record_sealed_evidence(
   p_user_account_id uuid, p_path text, p_sha256 text, p_size_bytes integer, p_mime_type text, p_scan_status text
 )
@@ -292,6 +293,10 @@ as $$
 begin
   if private.document_quarantined(p_path) then
     raise exception 'DOCUMENT_QUARANTINED' using errcode = '22023';
+  end if;
+  if not exists (select 1 from provider.evidence_upload as u
+                 where u.path = p_path and u.user_account_id = p_user_account_id) then
+    raise exception 'DOCUMENT_MISSING' using errcode = '22023';
   end if;
   insert into provider.evidence_file (user_account_id, path, sha256, size_bytes, mime_type, scan_status, created_by)
   values (p_user_account_id, p_path, p_sha256, p_size_bytes, p_mime_type, p_scan_status, p_user_account_id)
