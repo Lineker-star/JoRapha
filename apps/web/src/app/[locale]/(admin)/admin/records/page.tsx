@@ -108,14 +108,25 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
   const reasonKey = (code: string) =>
     `duplicates.reasons.${code}` as 'duplicates.reasons.same_name';
   const knownReason = (code: string) => (t.has(reasonKey(code)) ? t(reasonKey(code)) : code);
-  const describe = (value: Record<string, unknown>) =>
-    Object.entries(value)
-      .map(([k, v]) => (k === 'birth_date' ? date(String(v)) : String(v)))
-      .join(' · ');
   const born = (value: string | null, precision: string) => {
     const label = birthLabel(value, precision, (d, o) => format.dateTime(d, o));
     return r(label.key, label.values);
   };
+  // A birth date is shown at the precision it comes with (a requested 'year only' is never read as a full date).
+  const describe = (value: Record<string, unknown>) =>
+    Object.entries(value)
+      .filter(([k]) => k !== 'birth_date_precision')
+      .map(([k, v]) =>
+        k === 'birth_date'
+          ? born(
+              String(v),
+              typeof value.birth_date_precision === 'string' ? value.birth_date_precision : 'exact',
+            )
+          : k === 'sex'
+            ? r(`sex.${String(v) as 'female'}`)
+            : String(v),
+      )
+      .join(' · ');
   // Every identifying detail, so a second reviewer never merges on names alone (twins share most of them).
   const recordLabel = (x: z.infer<typeof record>) =>
     [

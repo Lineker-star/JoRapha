@@ -915,9 +915,15 @@ drop index if exists patient.consent_one_active;
 create or replace function private.guard_consent_recipient()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
+  -- A withdrawal (api.withdraw_consent, 0014) keeps the caregiver of the version it replaces.
+  if new.purpose = 'caregiver_access' and new.recipient_related_person_id is null and new.supersedes_id is not null then
+    new.recipient_related_person_id := (select c.recipient_related_person_id from patient.consent as c
+                                        where c.id = new.supersedes_id and c.purpose = 'caregiver_access');
+  end if;
   if (new.purpose = 'caregiver_access') <> (new.recipient_related_person_id is not null) then
     raise exception 'CONSENT_PURPOSE_INVALID' using errcode = '22023';
   end if;
