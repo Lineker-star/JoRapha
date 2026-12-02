@@ -4,35 +4,54 @@ import { z } from 'zod';
 import {
   CorrectionDecisionForms,
   DuplicateForms,
+  LegalDecisionForms,
   LinkDecisionForms,
   MergeDecisionForms,
+  RevokeLinkForm,
 } from '@/components/registration/ReviewerForms';
 import { redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
+import { birthLabel } from '@/lib/registration/birth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const record = z.object({
   patient_id: z.string(),
   jorapha_id: z.string().nullable(),
   name: z.string(),
-  birth_date: z.string().nullable().optional(),
-  village: z.string().nullable().optional(),
-  has_account: z.boolean().optional(),
+  birth_date: z.string().nullable(),
+  birth_date_precision: z.string(),
+  sex: z.string(),
+  village: z.string().nullable(),
+  has_account: z.boolean(),
 });
+const person = {
+  caregiver: z.string(),
+  patient: z.string(),
+  patient_jorapha_id: z.string().nullable(),
+};
 const queueSchema = z.object({
   links: z.array(
     z.object({
       id: z.string(),
-      kind: z.enum(['guardian', 'legal_document']),
       relationship: z.string(),
-      note: z.string().nullable(),
-      caregiver: z.string(),
-      patient: z.string(),
-      patient_jorapha_id: z.string().nullable(),
+      ...person,
       birth_date: z.string().nullable(),
       birth_date_precision: z.string(),
     }),
+  ),
+  legal: z.array(
+    z.object({
+      id: z.string(),
+      relationship: z.string(),
+      note: z.string(),
+      ...person,
+      birth_date: z.string().nullable(),
+      birth_date_precision: z.string(),
+    }),
+  ),
+  active_links: z.array(
+    z.object({ id: z.string(), kind: z.string(), valid_to: z.string().nullable(), ...person }),
   ),
   corrections: z.array(
     z.object({
@@ -93,16 +112,24 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
     Object.entries(value)
       .map(([k, v]) => (k === 'birth_date' ? date(String(v)) : String(v)))
       .join(' · ');
+  const born = (value: string | null, precision: string) => {
+    const label = birthLabel(value, precision, (d, o) => format.dateTime(d, o));
+    return r(label.key, label.values);
+  };
+  // Every identifying detail, so a second reviewer never merges on names alone (twins share most of them).
   const recordLabel = (x: z.infer<typeof record>) =>
-    t('duplicates.record', {
-      name: x.name,
-      jorapha: x.jorapha_id ?? '',
-      date: date(x.birth_date),
-      village: x.village ?? '—',
-      account: x.has_account ? t('duplicates.account') : t('duplicates.noAccount'),
-    });
+    [
+      x.name,
+      x.jorapha_id ?? '',
+      r(`sex.${x.sex as 'female'}`),
+      born(x.birth_date, x.birth_date_precision),
+      x.village ?? '—',
+      x.has_account ? t('duplicates.account') : t('duplicates.noAccount'),
+    ].join(' · ');
   const empty =
     queue.links.length +
+      queue.legal.length +
+      queue.active_links.length +
       queue.corrections.length +
       queue.duplicates.length +
       queue.merges.length ===
@@ -128,16 +155,47 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
                 })}
               </p>
               <p>
-                {`${t(`links.kind.${l.kind}`)} · ${r(`relationship.${l.relationship as 'parent'}`)}`}
+                {`${t('links.kind.guardian')} · ${r(`relationship.${l.relationship as 'parent'}`)}`}
               </p>
-              <p>
-                {t('links.born', {
-                  date: date(l.birth_date),
-                  precision: r(`precision.${l.birth_date_precision as 'exact'}`),
+              <p>{born(l.birth_date, l.birth_date_precision)}</p>
+              <LinkDecisionForms linkId={l.id} />
+            </article>
+          ))}
+        </Section>
+      ) : null}
+
+      {queue.legal.length ? (
+        <Section title={t('legal.title')}>
+          {queue.legal.map((l) => (
+            <article key={l.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+              <p className="font-medium">
+                {t('legal.item', {
+                  caregiver: l.caregiver,
+                  patient: l.patient,
+                  jorapha: l.patient_jorapha_id ?? '',
+                  note: l.note,
                 })}
               </p>
-              {l.note ? <p className="text-ink-600">{l.note}</p> : null}
-              <LinkDecisionForms linkId={l.id} legal={l.kind === 'legal_document'} />
+              <p>{born(l.birth_date, l.birth_date_precision)}</p>
+              <LegalDecisionForms requestId={l.id} />
+            </article>
+          ))}
+        </Section>
+      ) : null}
+
+      {queue.active_links.length ? (
+        <Section title={t('active.title')}>
+          {queue.active_links.map((l) => (
+            <article key={l.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+              <p>
+                {t('active.item', {
+                  caregiver: l.caregiver,
+                  patient: l.patient,
+                  jorapha: l.patient_jorapha_id ?? '',
+                  date: date(l.valid_to),
+                })}
+              </p>
+              <RevokeLinkForm linkId={l.id} />
             </article>
           ))}
         </Section>
@@ -197,8 +255,8 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
             <article key={m.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
               <p className="font-medium">
                 {t('merges.item', {
-                  source: `${m.source.name} (${m.source.jorapha_id ?? ''})`,
-                  target: `${m.target.name} (${m.target.jorapha_id ?? ''})`,
+                  source: recordLabel(m.source),
+                  target: recordLabel(m.target),
                   reason: m.reason,
                 })}
               </p>

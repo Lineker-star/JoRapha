@@ -41,7 +41,8 @@ $$;
 revoke execute on function private.is_records_reviewer() from public, anon;
 grant execute on function private.is_records_reviewer() to authenticated, service_role;
 
--- A reviewer never decides a case about themselves: their own person, or a patient they are linked to.
+-- A reviewer never decides a case about themselves: their own person, a record they created or enrolled, or a
+-- patient they are linked to.
 create or replace function private.reviewer_involved(p_patient_id uuid)
 returns boolean
 language sql
@@ -52,7 +53,8 @@ as $$
   select exists (
     select 1 from patient.patient as pa
     join identity.person as pe on pe.id = pa.person_id
-    where pa.id = p_patient_id and pe.user_account_id = auth.uid()
+    where pa.id = p_patient_id
+      and (pe.user_account_id = auth.uid() or pa.created_by = auth.uid() or pa.assisted_by_user_id = auth.uid())
   ) or exists (
     select 1 from patient.related_person as rp
     join identity.person as pe on pe.id = rp.person_id
@@ -503,7 +505,9 @@ grant execute on function api.register_patient(uuid, uuid, text, text, date, tex
 
 -- A CHW enrols a person without a login into a household of their own catchment. The person, the patient, the
 -- household link and the care consent are saved together or not at all. Online only in Step 2.2 (OFF-002 waits
--- for Steps 4.1-4.3). Assisted consent needs evidence (0014), so it cannot be completed while uploads are closed.
+-- for Steps 4.1-4.3). Assisted consent needs an evidence path (0014). The path is NOT yet checked against a stored,
+-- scanned file (no upload flow for consent evidence exists), so assisted enrolment stays closed on hosted projects
+-- until it does (docs/governance/decisions-needed.md, section 7).
 create or replace function api.enrol_patient(
   p_patient_id uuid,
   p_idempotency_key uuid,
@@ -667,6 +671,7 @@ begin
   if (select count(*) from patient.patient as pa where pa.id in (p_source, p_target) and pa.status = 'active') <> 2 then
     return 'MERGE_NOT_ACTIVE';
   end if;
+  -- EVERY clinical table must be listed here when it is created (results, prescriptions, appointments…).
   if exists (select 1 from clinical.encounter as e where e.patient_id in (p_source, p_target))
      or exists (select 1 from clinical.care_relationship as cr where cr.patient_id in (p_source, p_target)) then
     return 'MERGE_CLINICAL_DATA';
@@ -901,13 +906,27 @@ begin
   return true; -- legal_document (reviewer-verified) and links from before 0023
 end;
 $$;
-revoke execute on function private.caregiver_link_effective(uuid) from public, anon;
-grant execute on function private.caregiver_link_effective(uuid) to authenticated, service_role;
+revoke execute on function private.caregiver_link_effective(uuid) from public, anon, authenticated;
 
 -- The consent of an adult to one caregiver: recorded against that link.
 alter table patient.consent
   add column if not exists recipient_related_person_id uuid references patient.related_person (id);
 drop index if exists patient.consent_one_active;
+create or replace function private.guard_consent_recipient()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (new.purpose = 'caregiver_access') <> (new.recipient_related_person_id is not null) then
+    raise exception 'CONSENT_PURPOSE_INVALID' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.guard_consent_recipient() from public, anon, authenticated;
+create or replace trigger e_guard_consent_recipient before insert on patient.consent
+  for each row execute function private.guard_consent_recipient();
 create unique index if not exists consent_one_active
   on patient.consent (patient_id, purpose,
     coalesce(recipient_organization_id, '00000000-0000-0000-0000-000000000000'::uuid),
@@ -992,6 +1011,10 @@ begin
   if p_birth_date is null then
     raise exception 'BIRTH_DATE_REQUIRED' using errcode = '22023';
   end if;
+  -- An estimated date cannot tell when the child becomes an adult, so no guardian access could ever be approved.
+  if p_birth_date_precision not in ('exact', 'year_month', 'year') then
+    raise exception 'BIRTH_DATE_UNCERTAIN' using errcode = '22023';
+  end if;
   perform private.check_own_device(p_device_id);
   if exists (select 1 from patient.patient as pa where pa.id = p_patient_id)
      or exists (select 1 from patient.related_person as rp where rp.id = p_link_id) then
@@ -1025,11 +1048,62 @@ revoke execute on function api.register_dependant(uuid, uuid, uuid, text, text, 
 grant execute on function api.register_dependant(uuid, uuid, uuid, text, text, text, date, text, text, text, text,
   uuid, timestamptz) to authenticated;
 
--- A registered person asks an adult for access, with the adult's JoRapha ID and family name. The answer is the
--- same whether or not such an adult exists, so the ID cannot be used to find out who is registered. Only adults
--- with their own account can approve; anyone else needs legal documents checked by a reviewer.
+-- Requests to an adult are kept apart from the links, and no client can read them. A request is saved whether or not
+-- the JoRapha ID and family name match an eligible adult (patient_id stays null when they do not), so the requester
+-- always sees the same "request sent" and can never find out who is registered. A link is created only when the
+-- adult approves, or when a records reviewer has checked legal documents.
+create table if not exists patient.access_request (
+  id uuid primary key,
+  requester_person_id uuid not null references identity.person (id),
+  requested_by uuid not null references identity.user_account (id),
+  patient_id uuid references patient.patient (id), -- null: no eligible match (never shown to the requester)
+  kind text not null check (kind in ('adult_approval', 'legal_document')),
+  relationship text not null check (relationship in ('spouse', 'child', 'sibling', 'parent', 'legal_guardian', 'other')),
+  scopes text[] not null check (cardinality(scopes) > 0 and scopes <@ array['view_record', 'view_results',
+    'book_appointments', 'manage_profile', 'receive_notifications']::text[]),
+  legal_note text check (char_length(legal_note) between 10 and 300),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'declined')),
+  link_id uuid references patient.related_person (id),
+  decided_by uuid references identity.user_account (id),
+  decided_at timestamptz,
+  decision_note text check (char_length(decision_note) <= 500),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1,
+  constraint access_request_note check ((kind = 'legal_document') = (legal_note is not null)),
+  constraint access_request_decided check ((status = 'pending') = (decided_at is null))
+);
+create index if not exists access_request_requester_idx on patient.access_request (requester_person_id);
+create index if not exists access_request_patient_idx on patient.access_request (patient_id) where status = 'pending';
+create unique index if not exists access_request_one_pending
+  on patient.access_request (requester_person_id, patient_id) where status = 'pending' and patient_id is not null;
+select private.add_row_triggers('patient.access_request', array['status', 'link_id', 'decided_by', 'decided_at',
+  'decision_note']);
+alter table patient.access_request enable row level security;
+alter table patient.access_request force row level security;
+revoke all on patient.access_request from public, anon, authenticated;
+grant select, insert, update on patient.access_request to service_role;
+
+-- An adult whose adulthood is known: counsel's adult age is set, the birth date is precise enough, and it has passed.
+-- Anyone else (a child, or a person whose age is unknown) can never approve access or be reached by legal documents.
+create or replace function private.known_adult(p_patient_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(private.adult_from(p_patient_id) <= now(), false);
+$$;
+revoke execute on function private.known_adult(uuid) from public, anon, authenticated;
+
+-- A registered person asks an adult for access, with the adult's JoRapha ID and family name. Only an adult with an
+-- own account can approve; legal documents are only for an adult without an account (who cannot approve). The answer
+-- and what the requester can see afterwards are the same whether or not anything matched.
 create or replace function api.request_caregiver_access(
-  p_link_id uuid,
+  p_request_id uuid,
   p_jorapha_id text,
   p_family_name text,
   p_relationship text,
@@ -1050,106 +1124,130 @@ begin
   if auth.uid() is null or not private.caller_active() then
     raise exception 'not authenticated' using errcode = '42501';
   end if;
-  if p_link_id is null then
+  if p_request_id is null then
     raise exception 'a client-generated id is required' using errcode = '22023';
   end if;
   v_caregiver := private.own_person_or_fail();
-  if exists (select 1 from patient.related_person as rp where rp.id = p_link_id) then
+  if exists (select 1 from patient.access_request as r where r.id = p_request_id) then
     return; -- retry (or a used id): same neutral answer
   end if;
+  v_kind := case when p_legal_document_note is null then 'adult_approval' else 'legal_document' end;
   if p_relationship not in ('spouse', 'child', 'sibling', 'parent', 'legal_guardian', 'other')
      or p_scopes is null or cardinality(p_scopes) = 0
      or not p_scopes <@ array['view_record', 'view_results', 'book_appointments', 'manage_profile',
-                              'receive_notifications']::text[] then
+                              'receive_notifications']::text[]
+     or (v_kind = 'legal_document' and char_length(trim(p_legal_document_note)) not between 10 and 300) then
     raise exception 'REQUEST_INVALID' using errcode = '22023';
   end if;
-  if (select count(*) from patient.related_person as rp
-      where rp.created_by = auth.uid() and rp.created_at > now() - interval '24 hours') >= 10 then
+  -- Every request counts, matched or not, so guessing is limited like any other use.
+  if (select count(*) from patient.access_request as r
+      where r.requested_by = auth.uid() and r.created_at > now() - interval '24 hours') >= 10 then
     raise exception 'RATE_LIMITED' using errcode = 'PT429';
-  end if;
-  v_kind := case when p_legal_document_note is null then 'adult_approval' else 'legal_document' end;
-  if v_kind = 'legal_document' and char_length(trim(p_legal_document_note)) not between 10 and 300 then
-    raise exception 'REQUEST_INVALID' using errcode = '22023';
   end if;
   select pa.id, pe.user_account_id into v_patient, v_account
   from patient.patient as pa join identity.person as pe on pe.id = pa.person_id
   where pa.jorapha_id = upper(trim(p_jorapha_id)) and pa.status = 'active'
     and private.search_text(pe.family_name) = private.search_text(p_family_name)
     and pe.id <> v_caregiver;
-  perform private.log_event('create', 'patient', 'caregiver_request', p_link_id, v_patient,
-    p_reason => case when v_patient is null then 'no match' else v_kind end, p_actor_role => 'caregiver');
-  -- Children are added with register_dependant; an adult without an account needs legal documents.
-  if v_patient is null or (v_kind = 'adult_approval' and v_account is null)
-     or (v_kind = 'adult_approval' and private.adult_from(v_patient) is not null
-         and private.adult_from(v_patient) > now()) then
-    return;
+  if v_patient is not null and (
+       not private.known_adult(v_patient)
+       or (v_kind = 'adult_approval') <> (v_account is not null)
+       or exists (select 1 from patient.related_person as rp where rp.patient_id = v_patient
+                  and rp.person_id = v_caregiver and rp.verification_status in ('pending', 'verified'))
+       or exists (select 1 from patient.access_request as r where r.patient_id = v_patient
+                  and r.requester_person_id = v_caregiver and r.status = 'pending')) then
+    v_patient := null;
   end if;
-  if exists (select 1 from patient.related_person as rp where rp.patient_id = v_patient
-             and rp.person_id = v_caregiver and rp.verification_status in ('pending', 'verified')) then
-    return;
-  end if;
-  insert into patient.related_person (id, patient_id, person_id, relationship, authority_scope, request_kind,
-    verification_status, legal_basis, created_by)
-  values (p_link_id, v_patient, v_caregiver, p_relationship, p_scopes, v_kind, 'pending',
-    case when v_kind = 'legal_document' then left(trim(p_legal_document_note), 100) end, auth.uid());
-  if v_kind = 'adult_approval' then
-    perform private.notify(v_account, 'caregiver_requested', 'patient.related_person', p_link_id, current_date);
+  insert into patient.access_request (id, requester_person_id, requested_by, patient_id, kind, relationship, scopes,
+    legal_note)
+  values (p_request_id, v_caregiver, auth.uid(), v_patient, v_kind, p_relationship, p_scopes,
+    case when v_kind = 'legal_document' then trim(p_legal_document_note) end);
+  perform private.log_event('create', 'patient', 'access_request', p_request_id, v_patient,
+    p_actor_role => 'caregiver');
+  if v_patient is not null and v_kind = 'adult_approval' then
+    perform private.notify(v_account, 'caregiver_requested', 'patient.access_request', p_request_id, current_date);
   end if;
 end;
 $$;
 revoke execute on function api.request_caregiver_access(uuid, text, text, text, text[], text) from public, anon;
 grant execute on function api.request_caregiver_access(uuid, text, text, text, text[], text) to authenticated;
 
--- The adult answers a request from their own account. Approving records their consent to that caregiver.
-create or replace function api.answer_caregiver_request(p_link_id uuid, p_approve boolean, p_months integer default 12)
+-- Creates the verified link for an approved request (adult approval or legal documents).
+create or replace function private.grant_requested_access(p_request patient.access_request, p_method text,
+  p_valid_to timestamptz)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_link uuid := gen_random_uuid();
+begin
+  insert into patient.related_person (id, patient_id, person_id, relationship, authority_scope, request_kind,
+    verification_status, verification_method, verified_by, verified_at, valid_to, legal_basis, created_by)
+  values (v_link, p_request.patient_id, p_request.requester_person_id, p_request.relationship, p_request.scopes,
+    p_request.kind, 'verified', p_method, auth.uid(), now(), p_valid_to,
+    case when p_request.kind = 'legal_document' then left(p_request.legal_note, 100) end, p_request.requested_by);
+  return v_link;
+end;
+$$;
+revoke execute on function private.grant_requested_access(patient.access_request, text, timestamptz)
+  from public, anon, authenticated;
+
+-- The adult answers from their own account. Approving creates the link and records their consent to that caregiver.
+-- Declining tells the requester nothing (their request simply stays "sent").
+create or replace function api.answer_caregiver_request(p_request_id uuid, p_approve boolean, p_months integer default 12)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_rp patient.related_person%rowtype;
+  v_r patient.access_request%rowtype;
+  v_link uuid;
   v_requester uuid;
 begin
-  select * into v_rp from patient.related_person as rp where rp.id = p_link_id for update;
-  if not found or v_rp.request_kind is distinct from 'adult_approval' or not private.is_self_patient(v_rp.patient_id) then
+  select * into v_r from patient.access_request as r where r.id = p_request_id for update;
+  if not found or v_r.kind <> 'adult_approval' or v_r.patient_id is null
+     or not private.is_self_patient(v_r.patient_id) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  if v_rp.verification_status <> 'pending' then
-    if (v_rp.verification_status = 'verified') = p_approve then
+  if v_r.status <> 'pending' then
+    if (v_r.status = 'approved') = p_approve then
       return; -- retry
     end if;
     raise exception 'ALREADY_DECIDED' using errcode = '22023';
   end if;
-  if p_approve and (p_months is null or p_months not between 1 and 12) then
-    raise exception 'DURATION_INVALID' using errcode = '22023';
-  end if;
-  select pe.user_account_id into v_requester from identity.person as pe where pe.id = v_rp.person_id;
   if p_approve then
-    update patient.related_person set verification_status = 'verified', verification_method = 'adult_approval',
-      verified_by = auth.uid(), verified_at = now(), valid_to = now() + make_interval(months => p_months)
-    where id = p_link_id;
+    if p_months is null or p_months not between 1 and 12 then
+      raise exception 'DURATION_INVALID' using errcode = '22023';
+    end if;
+    -- Checked again: only a person known to be an adult approves access to their own record.
+    if not private.known_adult(v_r.patient_id) then
+      raise exception 'AGE_RULES_MISSING' using errcode = '22023';
+    end if;
+    v_link := private.grant_requested_access(v_r, 'adult_approval', now() + make_interval(months => p_months));
     insert into patient.consent (patient_id, grantor_kind, purpose, scope_categories, recipient_related_person_id,
       status, period_end, policy_text_version, recorded_by)
-    values (v_rp.patient_id, 'patient', 'caregiver_access', v_rp.authority_scope, p_link_id, 'active',
-      now() + make_interval(months => p_months), coalesce((private.registration_policy()).privacy_notice_version, 'none'),
-      auth.uid());
-  else
-    update patient.related_person set verification_status = 'rejected', verified_by = auth.uid(), verified_at = now(),
-      decision_note = 'declined by the patient'
-    where id = p_link_id;
+    values (v_r.patient_id, 'patient', 'caregiver_access', v_r.scopes, v_link, 'active',
+      now() + make_interval(months => p_months),
+      coalesce((private.registration_policy()).privacy_notice_version, 'none'), auth.uid());
   end if;
-  perform private.log_event(case when p_approve then 'grant' else 'end' end, 'patient', 'related_person', p_link_id,
-    v_rp.patient_id, p_actor_role => 'patient');
-  if v_requester is not null then
-    perform private.notify(v_requester, 'caregiver_decided', 'patient.related_person', p_link_id, current_date);
+  update patient.access_request set status = case when p_approve then 'approved' else 'declined' end,
+    link_id = v_link, decided_by = auth.uid(), decided_at = now()
+  where id = p_request_id;
+  perform private.log_event(case when p_approve then 'grant' else 'end' end, 'patient', 'access_request',
+    p_request_id, v_r.patient_id, p_actor_role => 'patient');
+  if p_approve then
+    select pe.user_account_id into v_requester from identity.person as pe where pe.id = v_r.requester_person_id;
+    perform private.notify(v_requester, 'caregiver_decided', 'patient.related_person', v_link, current_date);
   end if;
 end;
 $$;
 revoke execute on function api.answer_caregiver_request(uuid, boolean, integer) from public, anon;
 grant execute on function api.answer_caregiver_request(uuid, boolean, integer) to authenticated;
 
--- The adult ends an access they approved, at any time. Withdraws the consent and revokes the link.
+-- The adult ends an access they approved, at any time. Withdraws the consent (a new version) and revokes the link.
 create or replace function api.end_caregiver_access(p_link_id uuid, p_reason text)
 returns void
 language plpgsql
@@ -1162,7 +1260,7 @@ declare
 begin
   select * into v_rp from patient.related_person as rp where rp.id = p_link_id for update;
   if not found or v_rp.request_kind is distinct from 'adult_approval' or not private.is_self_patient(v_rp.patient_id) then
-    raise exception 'not allowed' using errcode = '42501'; -- legal authority is ended through a review
+    raise exception 'not allowed' using errcode = '42501'; -- legal authority is ended by a records reviewer
   end if;
   if v_rp.verification_status = 'revoked' then
     return;
@@ -1170,7 +1268,6 @@ begin
   if v_rp.verification_status <> 'verified' then
     raise exception 'NOT_ACTIVE' using errcode = '22023';
   end if;
-  -- As api.withdraw_consent (0014): the active version is superseded by a withdrawal version.
   insert into patient.consent (patient_id, grantor_kind, purpose, scope_categories, recipient_related_person_id,
     status, period_start, supersedes_id, policy_text_version, locale, recorded_by)
   select c.patient_id, 'patient', c.purpose, c.scope_categories, c.recipient_related_person_id, 'withdrawn', now(),
@@ -1195,11 +1292,9 @@ $$;
 revoke execute on function api.end_caregiver_access(uuid, text) from public, anon;
 grant execute on function api.end_caregiver_access(uuid, text) to authenticated;
 
--- A records reviewer decides a guardian or legal-document link. The evidence is checked in person or from a file;
--- the method says which. Never a link the reviewer is part of.
-create or replace function api.decide_caregiver_link(
-  p_link_id uuid, p_approve boolean, p_method text, p_note text, p_valid_until date default null
-)
+-- A records reviewer decides a parent or guardian link of a child, after seeing the original proof in person (no
+-- evidence file can be stored yet: uploads are closed). Never a link the reviewer is part of.
+create or replace function api.decide_caregiver_link(p_link_id uuid, p_approve boolean, p_method text, p_note text)
 returns void
 language plpgsql
 security definer
@@ -1207,7 +1302,6 @@ set search_path = ''
 as $$
 declare
   v_rp patient.related_person%rowtype;
-  v_valid_to timestamptz;
   v_adult timestamptz;
   v_requester uuid;
 begin
@@ -1215,7 +1309,7 @@ begin
     raise exception 'not allowed' using errcode = '42501';
   end if;
   select * into v_rp from patient.related_person as rp where rp.id = p_link_id for update;
-  if not found or v_rp.request_kind not in ('guardian', 'legal_document') then
+  if not found or v_rp.request_kind is distinct from 'guardian' then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   if private.reviewer_involved(v_rp.patient_id)
@@ -1232,27 +1326,18 @@ begin
     raise exception 'REASON_REQUIRED' using errcode = '22023';
   end if;
   if p_approve then
-    if coalesce(p_method, '') not in ('document_seen_in_person', 'document_file_checked') then
+    if p_method is distinct from 'document_seen_in_person' then
       raise exception 'METHOD_REQUIRED' using errcode = '22023';
     end if;
-    if v_rp.request_kind = 'guardian' then
-      v_adult := private.adult_from(v_rp.patient_id);
-      if v_adult is null then
-        raise exception 'AGE_RULES_MISSING' using errcode = '22023'; -- or an uncertain birth date
-      end if;
-      if v_adult <= now() then
-        raise exception 'NOT_A_CHILD' using errcode = '22023';
-      end if;
-      v_valid_to := v_adult;
-    else
-      v_valid_to := least(now() + interval '12 months',
-        coalesce(p_valid_until::timestamptz, now() + interval '12 months'));
-      if v_valid_to <= now() then
-        raise exception 'DURATION_INVALID' using errcode = '22023';
-      end if;
+    v_adult := private.adult_from(v_rp.patient_id);
+    if v_adult is null then
+      raise exception 'AGE_RULES_MISSING' using errcode = '22023'; -- or an uncertain birth date
+    end if;
+    if v_adult <= now() then
+      raise exception 'NOT_A_CHILD' using errcode = '22023';
     end if;
     update patient.related_person set verification_status = 'verified', verification_method = p_method,
-      verified_by = auth.uid(), verified_at = now(), valid_to = v_valid_to, decision_note = trim(p_note)
+      verified_by = auth.uid(), verified_at = now(), valid_to = v_adult, decision_note = trim(p_note)
     where id = p_link_id;
   else
     update patient.related_person set verification_status = 'rejected', verified_by = auth.uid(), verified_at = now(),
@@ -1268,11 +1353,120 @@ begin
   end if;
 end;
 $$;
-revoke execute on function api.decide_caregiver_link(uuid, boolean, text, text, date) from public, anon;
-grant execute on function api.decide_caregiver_link(uuid, boolean, text, text, date) to authenticated;
+revoke execute on function api.decide_caregiver_link(uuid, boolean, text, text) from public, anon;
+grant execute on function api.decide_caregiver_link(uuid, boolean, text, text) to authenticated;
 
--- The caller's caregiver links, both ways. A requester sees the name only of a child they registered or of a
--- record they may now read: a pending request to an adult never confirms that the adult exists.
+-- A records reviewer decides legal documents over an adult without an account, after seeing the original in person.
+-- At most 12 months, or less when the documents end sooner.
+create or replace function api.decide_access_request(p_request_id uuid, p_approve boolean, p_method text,
+  p_note text, p_valid_until date default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_r patient.access_request%rowtype;
+  v_valid_to timestamptz;
+  v_link uuid;
+begin
+  if not private.is_records_reviewer() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select * into v_r from patient.access_request as r where r.id = p_request_id for update;
+  if not found or v_r.kind <> 'legal_document' or v_r.patient_id is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if private.reviewer_involved(v_r.patient_id) or v_r.requested_by = auth.uid() then
+    raise exception 'REVIEWER_INVOLVED' using errcode = '42501';
+  end if;
+  if v_r.status <> 'pending' then
+    if (v_r.status = 'approved') = p_approve then
+      return;
+    end if;
+    raise exception 'ALREADY_DECIDED' using errcode = '22023';
+  end if;
+  if char_length(coalesce(trim(p_note), '')) not between 3 and 500 then
+    raise exception 'REASON_REQUIRED' using errcode = '22023';
+  end if;
+  if p_approve then
+    if p_method is distinct from 'document_seen_in_person' then
+      raise exception 'METHOD_REQUIRED' using errcode = '22023';
+    end if;
+    if not private.known_adult(v_r.patient_id) then
+      raise exception 'AGE_RULES_MISSING' using errcode = '22023';
+    end if;
+    if exists (select 1 from patient.patient as pa join identity.person as pe on pe.id = pa.person_id
+               where pa.id = v_r.patient_id and pe.user_account_id is not null) then
+      raise exception 'HAS_ACCOUNT' using errcode = '22023'; -- an adult with an account approves for themselves
+    end if;
+    v_valid_to := least(now() + interval '12 months', coalesce(p_valid_until::timestamptz, now() + interval '12 months'));
+    if v_valid_to <= now() then
+      raise exception 'DURATION_INVALID' using errcode = '22023';
+    end if;
+    v_link := private.grant_requested_access(v_r, p_method, v_valid_to);
+  end if;
+  update patient.access_request set status = case when p_approve then 'approved' else 'declined' end,
+    link_id = v_link, decided_by = auth.uid(), decided_at = now(), decision_note = trim(p_note)
+  where id = p_request_id;
+  perform private.log_event(case when p_approve then 'grant' else 'end' end, 'patient', 'access_request', p_request_id,
+    v_r.patient_id, p_reason => case when p_approve then 'legal authority verified' else 'legal authority refused' end,
+    p_actor_role => 'records_reviewer');
+  if p_approve then
+    perform private.notify(v_r.requested_by, 'caregiver_decided', 'patient.related_person', v_link, current_date);
+  end if;
+end;
+$$;
+revoke execute on function api.decide_access_request(uuid, boolean, text, text, date) from public, anon;
+grant execute on function api.decide_access_request(uuid, boolean, text, text, date) to authenticated;
+
+-- A records reviewer ends a guardian or legal-document link early (proof withdrawn or found false). Audited.
+create or replace function api.revoke_caregiver_link(p_link_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_rp patient.related_person%rowtype;
+  v_requester uuid;
+begin
+  if not private.is_records_reviewer() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select * into v_rp from patient.related_person as rp where rp.id = p_link_id for update;
+  if not found or v_rp.request_kind not in ('guardian', 'legal_document') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if private.reviewer_involved(v_rp.patient_id) then
+    raise exception 'REVIEWER_INVOLVED' using errcode = '42501';
+  end if;
+  if v_rp.verification_status = 'revoked' then
+    return;
+  end if;
+  if v_rp.verification_status <> 'verified' then
+    raise exception 'NOT_ACTIVE' using errcode = '22023';
+  end if;
+  if char_length(coalesce(trim(p_reason), '')) not between 3 and 500 then
+    raise exception 'REASON_REQUIRED' using errcode = '22023';
+  end if;
+  update patient.related_person set verification_status = 'revoked', revoked_at = now(), revoked_by = auth.uid(),
+    revocation_reason = trim(p_reason)
+  where id = p_link_id;
+  perform private.log_event('revoke', 'patient', 'related_person', p_link_id, v_rp.patient_id,
+    p_reason => 'ended by a records reviewer', p_actor_role => 'records_reviewer');
+  select pe.user_account_id into v_requester from identity.person as pe where pe.id = v_rp.person_id;
+  if v_requester is not null then
+    perform private.notify(v_requester, 'caregiver_decided', 'patient.related_person', p_link_id, current_date);
+  end if;
+end;
+$$;
+revoke execute on function api.revoke_caregiver_link(uuid, text) from public, anon;
+grant execute on function api.revoke_caregiver_link(uuid, text) to authenticated;
+
+-- The caller's caregiver links and requests, both ways. A requester never learns whether a request to an adult
+-- matched anyone: pending requests show only their date. Names appear for a child they registered or a record they
+-- may now read.
 create or replace function api.my_care_links()
 returns jsonb
 language plpgsql
@@ -1284,7 +1478,7 @@ declare
   v_person uuid := identity.current_person_id();
 begin
   if auth.uid() is null or v_person is null then
-    return jsonb_build_object('as_caregiver', '[]'::jsonb, 'about_me', '[]'::jsonb);
+    return jsonb_build_object('as_caregiver', '[]'::jsonb, 'requests', '[]'::jsonb, 'about_me', '[]'::jsonb);
   end if;
   return jsonb_build_object(
     'as_caregiver', coalesce((
@@ -1293,6 +1487,7 @@ begin
         'kind', rp.request_kind, 'relationship', rp.relationship, 'status', rp.verification_status,
         'effective', rp.verification_status = 'verified' and (rp.valid_to is null or rp.valid_to > now())
           and private.caregiver_link_effective(rp.id),
+        'can_consent', private.consent_authority(rp.patient_id, rp.id) = 'caregiver',
         'valid_to', rp.valid_to, 'scopes', rp.authority_scope, 'requested_at', rp.created_at,
         'name', case when (rp.request_kind = 'guardian' and rp.created_by = auth.uid())
                        or private.is_caregiver_of(rp.patient_id, 'view_record')
@@ -1301,17 +1496,30 @@ begin
       join patient.patient as pa on pa.id = rp.patient_id
       join identity.person as pe on pe.id = pa.person_id
       where rp.person_id = v_person and pa.status = 'active'), '[]'::jsonb),
+    'requests', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'requested_at', r.created_at) order by r.created_at desc)
+      from patient.access_request as r
+      where r.requester_person_id = v_person and (r.status = 'pending' or r.status = 'declined')), '[]'::jsonb),
     'about_me', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'id', rp.id, 'kind', rp.request_kind, 'relationship', rp.relationship, 'status', rp.verification_status,
-        'valid_to', rp.valid_to, 'scopes', rp.authority_scope, 'requested_at', rp.created_at,
-        'caregiver', cg.given_names || ' ' || cg.family_name) order by rp.created_at desc)
-      from patient.related_person as rp
-      join patient.patient as pa on pa.id = rp.patient_id
-      join identity.person as me on me.id = pa.person_id
-      join identity.person as cg on cg.id = rp.person_id
-      where me.id = v_person and pa.status = 'active'
-        and rp.verification_status in ('pending', 'verified')), '[]'::jsonb));
+      select jsonb_agg(x.item order by x.at desc) from (
+        select jsonb_build_object(
+          'id', r.id, 'type', 'request', 'kind', r.kind, 'relationship', r.relationship, 'scopes', r.scopes,
+          'requested_at', r.created_at, 'caregiver', cg.given_names || ' ' || cg.family_name) as item, r.created_at as at
+        from patient.access_request as r
+        join patient.patient as pa on pa.id = r.patient_id
+        join identity.person as cg on cg.id = r.requester_person_id
+        where pa.person_id = v_person and pa.status = 'active' and r.status = 'pending' and r.kind = 'adult_approval'
+        union all
+        select jsonb_build_object(
+          'id', rp.id, 'type', 'link', 'kind', rp.request_kind, 'relationship', rp.relationship,
+          'scopes', rp.authority_scope, 'valid_to', rp.valid_to,
+          'caregiver', cg.given_names || ' ' || cg.family_name), rp.created_at
+        from patient.related_person as rp
+        join patient.patient as pa on pa.id = rp.patient_id
+        join identity.person as cg on cg.id = rp.person_id
+        where pa.person_id = v_person and pa.status = 'active' and rp.verification_status = 'verified'
+          and (rp.valid_to is null or rp.valid_to > now()) and private.caregiver_link_effective(rp.id)
+      ) as x), '[]'::jsonb));
 end;
 $$;
 revoke execute on function api.my_care_links() from public, anon;
@@ -1320,7 +1528,7 @@ grant execute on function api.my_care_links() to authenticated;
 -- ── 8. Consent checks ───────────────────────────────────────────────────────────────────────────
 
 create or replace function private.has_active_consent(p_patient_id uuid, p_purpose text,
-  p_organization_id uuid default null)
+  p_organization_id uuid default null, p_practitioner_role_id uuid default null)
 returns boolean
 language sql
 stable
@@ -1332,11 +1540,12 @@ as $$
     where c.patient_id = p_patient_id and c.purpose = p_purpose and c.status = 'active'
       and c.period_start <= now() and (c.period_end is null or c.period_end > now())
       and (c.recipient_organization_id is null or c.recipient_organization_id = p_organization_id)
+      and (c.recipient_practitioner_role_id is null or c.recipient_practitioner_role_id = p_practitioner_role_id)
       and c.recipient_related_person_id is null
   );
 $$;
-revoke execute on function private.has_active_consent(uuid, text, uuid) from public, anon;
-grant execute on function private.has_active_consent(uuid, text, uuid) to authenticated, service_role;
+-- Only definer functions call it: no client may ask about any patient's consents.
+revoke execute on function private.has_active_consent(uuid, text, uuid, uuid) from public, anon, authenticated;
 
 -- Caregivers: a verified link that is still effective (see private.caregiver_link_effective).
 create or replace function private.is_caregiver_of(p_patient_id uuid, p_scope text default 'view_record')
@@ -1396,7 +1605,8 @@ begin
       and o.status = 'active' and o.verification_status = 'verified'
       and private.can_practise(pr.id)
       and identity.has_role('clinician', r.organization_id)
-      and (cr.basis = 'break_glass' or private.has_active_consent(cr.patient_id, 'platform_care', r.organization_id))
+      and (cr.basis = 'break_glass'
+           or private.has_active_consent(cr.patient_id, 'platform_care', r.organization_id, cr.practitioner_role_id))
   );
 end;
 $$;
@@ -1509,7 +1719,8 @@ begin
     select 1 from clinical.care_relationship as cr
     where cr.patient_id = p_patient_id and cr.practitioner_role_id = p_practitioner_role_id
       and cr.status = 'active' and cr.valid_from <= now() and cr.valid_to > now()
-      and (cr.basis = 'break_glass' or private.has_active_consent(p_patient_id, 'platform_care', v_role.organization_id))
+      and (cr.basis = 'break_glass'
+           or private.has_active_consent(p_patient_id, 'platform_care', v_role.organization_id, p_practitioner_role_id))
   ) then
     raise exception 'NO_CONSENT' using errcode = '42501';
   end if;
@@ -1827,6 +2038,30 @@ begin
       where rp.verification_status = 'pending' and rp.request_kind in ('guardian', 'legal_document')
         and pa.status = 'active' and not private.reviewer_involved(rp.patient_id)
         and cg.user_account_id is distinct from auth.uid()), '[]'::jsonb),
+    'legal', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', r.id, 'relationship', r.relationship, 'scopes', r.scopes, 'note', r.legal_note,
+        'requested_at', r.created_at, 'caregiver', cg.family_name || ' ' || cg.given_names,
+        'patient', pe.family_name || ' ' || pe.given_names, 'patient_jorapha_id', pa.jorapha_id,
+        'birth_date', pe.birth_date, 'birth_date_precision', pe.birth_date_precision) order by r.created_at)
+      from patient.access_request as r
+      join patient.patient as pa on pa.id = r.patient_id
+      join identity.person as pe on pe.id = pa.person_id
+      join identity.person as cg on cg.id = r.requester_person_id
+      where r.status = 'pending' and r.kind = 'legal_document' and pa.status = 'active'
+        and not private.reviewer_involved(r.patient_id) and r.requested_by <> auth.uid()), '[]'::jsonb),
+    'active_links', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', rp.id, 'kind', rp.request_kind, 'relationship', rp.relationship, 'valid_to', rp.valid_to,
+        'caregiver', cg.family_name || ' ' || cg.given_names,
+        'patient', pe.family_name || ' ' || pe.given_names, 'patient_jorapha_id', pa.jorapha_id) order by rp.valid_to)
+      from patient.related_person as rp
+      join patient.patient as pa on pa.id = rp.patient_id
+      join identity.person as pe on pe.id = pa.person_id
+      join identity.person as cg on cg.id = rp.person_id
+      where rp.verification_status = 'verified' and rp.request_kind in ('guardian', 'legal_document')
+        and (rp.valid_to is null or rp.valid_to > now()) and pa.status = 'active'
+        and not private.reviewer_involved(rp.patient_id)), '[]'::jsonb),
     'corrections', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', c.id, 'patient', pe.family_name || ' ' || pe.given_names, 'patient_jorapha_id', pa.jorapha_id,
@@ -1846,10 +2081,12 @@ begin
         'records', jsonb_build_array(
           jsonb_build_object('patient_id', a.id, 'jorapha_id', a.jorapha_id,
             'name', ap.family_name || ' ' || ap.given_names, 'birth_date', ap.birth_date,
+            'birth_date_precision', ap.birth_date_precision, 'sex', ap.sex, 'phone_known', ap.phone is not null,
             'village', ap.village_or_quarter, 'channel', a.registration_channel,
             'has_account', ap.user_account_id is not null),
           jsonb_build_object('patient_id', b.id, 'jorapha_id', b.jorapha_id,
             'name', bp.family_name || ' ' || bp.given_names, 'birth_date', bp.birth_date,
+            'birth_date_precision', bp.birth_date_precision, 'sex', bp.sex, 'phone_known', bp.phone is not null,
             'village', bp.village_or_quarter, 'channel', b.registration_channel,
             'has_account', bp.user_account_id is not null))) order by d.score desc, d.created_at)
       from patient.duplicate_candidate as d
@@ -1863,9 +2100,13 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', m.id, 'reason', m.reason, 'proposed_at', m.created_at, 'mine', m.proposed_by = auth.uid(),
         'source', jsonb_build_object('patient_id', s.id, 'jorapha_id', s.jorapha_id,
-          'name', sp.family_name || ' ' || sp.given_names),
+          'name', sp.family_name || ' ' || sp.given_names, 'birth_date', sp.birth_date,
+          'birth_date_precision', sp.birth_date_precision, 'sex', sp.sex, 'village', sp.village_or_quarter,
+          'channel', s.registration_channel, 'has_account', sp.user_account_id is not null),
         'target', jsonb_build_object('patient_id', t.id, 'jorapha_id', t.jorapha_id,
-          'name', tp.family_name || ' ' || tp.given_names)) order by m.created_at)
+          'name', tp.family_name || ' ' || tp.given_names, 'birth_date', tp.birth_date,
+          'birth_date_precision', tp.birth_date_precision, 'sex', tp.sex, 'village', tp.village_or_quarter,
+          'channel', t.registration_channel, 'has_account', tp.user_account_id is not null)) order by m.created_at)
       from patient.merge_request as m
       join patient.patient as s on s.id = m.source_patient_id
       join identity.person as sp on sp.id = s.person_id
@@ -1892,7 +2133,7 @@ alter table notification.outbox drop constraint if exists outbox_entity_table_ch
 alter table notification.outbox add constraint outbox_entity_table_check check (entity_table in (
   'provider.credential', 'provider.practitioner', 'provider.verification_review', 'provider.affiliation',
   'provider.practitioner_role', 'provider.directory_state', 'provider.directory_removal',
-  'patient.related_person', 'patient.identity_correction'));
+  'patient.related_person', 'patient.identity_correction', 'patient.access_request'));
 
 alter table patient.duplicate_candidate enable row level security;
 alter table patient.duplicate_candidate force row level security;

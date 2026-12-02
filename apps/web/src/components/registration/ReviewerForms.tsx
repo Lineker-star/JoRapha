@@ -3,37 +3,38 @@
 import { useTranslations } from 'next-intl';
 
 import { Field } from '@/components/auth/FormParts';
-import { SelectField } from '@/components/credentialing/parts';
 import {
   closeDuplicate,
   decideCorrection,
+  decideLegal,
   decideLink,
   decideMerge,
   proposeMerge,
+  revokeLink,
 } from '@/lib/registration/actions';
-import { REVIEW_METHODS } from '@/lib/registration/rules';
 
 import { RegForm } from './RegForm';
 
-export function LinkDecisionForms({ linkId, legal }: { linkId: string; legal: boolean }) {
+/** Approving needs the reviewer to confirm they saw the original: no evidence file can be stored yet. */
+function SeenBox() {
+  const t = useTranslations('records');
+  return (
+    <label className="flex min-h-12 items-center gap-3">
+      <input type="checkbox" name="seen" value="yes" required className="h-5 w-5 shrink-0" />
+      <span>{t('links.seen')}</span>
+    </label>
+  );
+}
+
+export function LinkDecisionForms({ linkId }: { linkId: string }) {
   const t = useTranslations('records');
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <RegForm action={decideLink} submitLabel={t('links.approve')}>
         <input type="hidden" name="linkId" value={linkId} />
         <input type="hidden" name="approve" value="yes" />
-        <SelectField label={t('links.method')} name="method" defaultValue="" required>
-          <option value="" disabled>
-            {'…'}
-          </option>
-          {REVIEW_METHODS.map((m) => (
-            <option key={m} value={m}>
-              {t(`links.methods.${m}`)}
-            </option>
-          ))}
-        </SelectField>
+        <SeenBox />
         <Field label={t('links.note')} name="note" required minLength={3} maxLength={500} />
-        {legal ? <Field label={t('links.validUntil')} name="validUntil" type="date" /> : null}
       </RegForm>
       <RegForm action={decideLink} submitLabel={t('links.reject')} tone="danger">
         <input type="hidden" name="linkId" value={linkId} />
@@ -41,6 +42,36 @@ export function LinkDecisionForms({ linkId, legal }: { linkId: string; legal: bo
         <Field label={t('reason')} name="note" required minLength={3} maxLength={500} />
       </RegForm>
     </div>
+  );
+}
+
+export function LegalDecisionForms({ requestId }: { requestId: string }) {
+  const t = useTranslations('records');
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <RegForm action={decideLegal} submitLabel={t('links.approve')}>
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="approve" value="yes" />
+        <SeenBox />
+        <Field label={t('links.note')} name="note" required minLength={3} maxLength={500} />
+        <Field label={t('legal.validUntil')} name="validUntil" type="date" />
+      </RegForm>
+      <RegForm action={decideLegal} submitLabel={t('links.reject')} tone="danger">
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="approve" value="no" />
+        <Field label={t('reason')} name="note" required minLength={3} maxLength={500} />
+      </RegForm>
+    </div>
+  );
+}
+
+export function RevokeLinkForm({ linkId }: { linkId: string }) {
+  const t = useTranslations('records');
+  return (
+    <RegForm action={revokeLink} submitLabel={t('active.revoke')} tone="danger">
+      <input type="hidden" name="linkId" value={linkId} />
+      <Field label={t('reason')} name="reason" required minLength={3} maxLength={500} />
+    </RegForm>
   );
 }
 

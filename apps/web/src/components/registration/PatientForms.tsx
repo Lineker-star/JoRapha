@@ -23,6 +23,7 @@ import {
   ADULT_SCOPES,
   APPROVAL_MONTHS,
   BIRTH_PRECISIONS,
+  CHILD_BIRTH_PRECISIONS,
   CHILD_RELATIONSHIPS,
   SEXES,
 } from '@/lib/registration/rules';
@@ -41,7 +42,7 @@ function PersonFields({ requireBirth = false }: { requireBirth?: boolean }) {
         name="birthPrecision"
         defaultValue={requireBirth ? 'exact' : 'unknown'}
       >
-        {BIRTH_PRECISIONS.filter((p) => !requireBirth || p !== 'unknown').map((p) => (
+        {(requireBirth ? CHILD_BIRTH_PRECISIONS : BIRTH_PRECISIONS).map((p) => (
           <option key={p} value={p}>
             {t(`precision.${p}`)}
           </option>
@@ -181,20 +182,31 @@ export function CorrectionForm({ patientId }: { patientId: string }) {
 export function GiveConsentForm({
   patientId,
   noticeVersion,
+  grantorLinkId,
 }: {
   patientId: string;
   noticeVersion: string;
+  grantorLinkId?: string;
 }) {
   const t = useTranslations('registration');
   return (
     <RegForm action={giveCareConsent} submitLabel={t('consent.give')} ids={['consentId']}>
       <input type="hidden" name="patientId" value={patientId} />
       <input type="hidden" name="noticeVersion" value={noticeVersion} />
+      {grantorLinkId ? <input type="hidden" name="grantorLinkId" value={grantorLinkId} /> : null}
     </RegForm>
   );
 }
 
-export function WithdrawConsentForm({ consentId }: { consentId: string }) {
+export function WithdrawConsentForm({
+  consentId,
+  grantorLinkId,
+  patientId,
+}: {
+  consentId: string;
+  grantorLinkId?: string;
+  patientId?: string;
+}) {
   const t = useTranslations('registration');
   return (
     <RegForm
@@ -205,6 +217,8 @@ export function WithdrawConsentForm({ consentId }: { consentId: string }) {
     >
       <p className="text-ink-600">{t('consent.withdrawHint')}</p>
       <input type="hidden" name="consentId" value={consentId} />
+      {grantorLinkId ? <input type="hidden" name="grantorLinkId" value={grantorLinkId} /> : null}
+      {patientId ? <input type="hidden" name="patientId" value={patientId} /> : null}
       <Field label={t('fields.reason')} name="reason" required minLength={3} maxLength={500} />
     </RegForm>
   );
@@ -241,12 +255,12 @@ export function EndContactForm({ contactId }: { contactId: string }) {
   );
 }
 
-export function AnswerRequestForms({ linkId }: { linkId: string }) {
+export function AnswerRequestForms({ requestId }: { requestId: string }) {
   const t = useTranslations('registration');
   return (
     <div className="space-y-3">
       <RegForm action={answerAccessRequest} submitLabel={t('access.approve')}>
-        <input type="hidden" name="linkId" value={linkId} />
+        <input type="hidden" name="requestId" value={requestId} />
         <input type="hidden" name="approve" value="yes" />
         <SelectField label={t('access.months')} name="months" defaultValue="6">
           {APPROVAL_MONTHS.map((m) => (
@@ -257,7 +271,7 @@ export function AnswerRequestForms({ linkId }: { linkId: string }) {
         </SelectField>
       </RegForm>
       <RegForm action={answerAccessRequest} submitLabel={t('access.decline')} tone="secondary">
-        <input type="hidden" name="linkId" value={linkId} />
+        <input type="hidden" name="requestId" value={requestId} />
         <input type="hidden" name="approve" value="no" />
       </RegForm>
     </div>
@@ -303,7 +317,7 @@ export function AdultRequestForm() {
     <RegForm
       action={requestAdultAccess}
       submitLabel={t('caregiver.submitAdult')}
-      ids={['linkId']}
+      ids={['requestId']}
       tone="secondary"
       doneMessage={t('caregiver.sent')}
     >

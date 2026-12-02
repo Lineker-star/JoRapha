@@ -876,7 +876,10 @@
         "applied": "applied",
         "rejected": "refused"
       },
-      "askCorrection": "Ask for this correction"
+      "askCorrection": "Ask for this correction",
+      "bornYear": "Born in {year}",
+      "bornMonth": "Born in {month}",
+      "bornAbout": "Born around {year} (estimated)"
     },
     "consent": {
       "title": "Sharing with clinicians",
@@ -931,7 +934,8 @@
       "title": "Patient record",
       "unavailable": "This record is not available to you.",
       "back": "Back to my record",
-      "details": "Details"
+      "details": "Details",
+      "consentTitle": "Sharing with clinicians"
     },
     "errors": {
       "registrationClosed": "Registration is not open yet.",
@@ -960,7 +964,10 @@
       "nothingToChange": "Fill in at least one thing to correct.",
       "tooManyContacts": "At most 5 emergency contacts.",
       "notAllowed": "You are not allowed to do this.",
-      "tryAgain": "Something went wrong. Please try again."
+      "tryAgain": "Something went wrong. Please try again.",
+      "birthDateUncertain": "The child's date of birth must be exact, or at least the year. An estimated date cannot be used.",
+      "hasAccount": "This person has their own account: they must approve access themselves.",
+      "notActive": "This access is no longer active."
     }
   },
   "records": {
@@ -977,13 +984,12 @@
       "born": "Born: {date} ({precision})",
       "method": "How was the proof checked?",
       "methods": {
-        "document_seen_in_person": "Original seen in person",
-        "document_file_checked": "File checked"
+        "document_seen_in_person": "Original seen in person"
       },
       "note": "Note (what was checked, no health data)",
-      "validUntil": "Valid until (legal authority only)",
       "approve": "Verify",
-      "reject": "Refuse"
+      "reject": "Refuse",
+      "seen": "I saw the original document in person"
     },
     "corrections": {
       "title": "Identity corrections",
@@ -1011,7 +1017,8 @@
         "different_sex": "different sex",
         "same_village": "same village",
         "same_phone": "same phone"
-      }
+      },
+      "recordFull": "{name} · {jorapha} · {sex} · born {date} ({precision}) · {village} · {account}"
     },
     "merges": {
       "title": "Merges waiting for a second reviewer",
@@ -1021,7 +1028,17 @@
       "approve": "Approve the merge",
       "reject": "Refuse"
     },
-    "reason": "Reason"
+    "reason": "Reason",
+    "legal": {
+      "title": "Legal authority over an adult without an account",
+      "item": "{caregiver} → {patient} ({jorapha}): {note}",
+      "validUntil": "Valid until (from the documents)"
+    },
+    "active": {
+      "title": "Active guardian and legal links",
+      "item": "{caregiver} → {patient} ({jorapha}), until {date}",
+      "revoke": "End this access"
+    }
   },
   "privacy": {
     "title": "Privacy notice",

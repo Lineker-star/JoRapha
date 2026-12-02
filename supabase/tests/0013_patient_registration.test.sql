@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(102);
+select plan(132);
 
 -- ── Setup (as postgres) ─────────────────────────────────────────────────────────────────────────
 
@@ -244,13 +244,14 @@ select throws_ok($$select api.answer_caregiver_request('00000000-0000-4000-8000-
   'the requester cannot approve their own request');
 select throws_ok($$select api.request_caregiver_access('00000000-0000-4000-8000-2e00000000ab', current_setting('tap.p2_id'),
   'Mballa', 'spouse', array['give_consent'])$$, '22023', 'REQUEST_INVALID', 'nobody can ask to consent for an adult');
-select is((select count(*)::int from jsonb_array_elements(api.my_care_links() -> 'as_caregiver') as e
-  where e ->> 'name' is null), 1, 'a pending request never shows the adult''s name');
+select is(jsonb_array_length(api.my_care_links() -> 'requests'), 2,
+  'a matched and an unmatched request look exactly the same to the requester');
+select throws_ok($$select 1 from patient.access_request$$, '42501', null, 'who cannot read the requests themselves');
 select is((select count(*)::int from jsonb_array_elements(api.my_care_links() -> 'as_caregiver') as e
   where e ->> 'name' = 'Petit Ndongo'), 1, 'the child the caregiver registered is named');
 reset role;
-select is((select count(*)::int from patient.related_person where id = '00000000-0000-4000-8000-2e0000000002'), 0,
-  'the wrong family name created nothing');
+select is((select count(*)::int from patient.access_request where id = '00000000-0000-4000-8000-2e0000000002'
+  and patient_id is null), 1, 'the wrong family name matched nobody');
 select is((select count(*)::int from notification.outbox where template_code = 'caregiver_requested'
   and recipient_user_id = '00000000-0000-4000-8000-2a0000000002'), 1, 'P2 is told about the request');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000003","role":"authenticated","aal":"aal1"}', true);
@@ -262,8 +263,18 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a00000
 set local role authenticated;
 select throws_ok($$select api.answer_caregiver_request('00000000-0000-4000-8000-2e0000000003', true, 13)$$, '22023',
   'DURATION_INVALID', 'access is approved for 12 months at most');
+reset role;
+update patient.registration_policy set adult_age = null where singleton;
+set local role authenticated;
+select throws_ok($$select api.answer_caregiver_request('00000000-0000-4000-8000-2e0000000003', true, 6)$$, '22023',
+  'AGE_RULES_MISSING', 'nobody approves while their adulthood is not known');
+reset role;
+update patient.registration_policy set adult_age = 18 where singleton;
+set local role authenticated;
 select lives_ok($$select api.answer_caregiver_request('00000000-0000-4000-8000-2e0000000003', true, 6)$$, 'P2 approves');
 reset role;
+select set_config('tap.link', (select link_id::text from patient.access_request
+  where id = '00000000-0000-4000-8000-2e0000000003'), true);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-2c0000000002'), 1,
@@ -271,7 +282,7 @@ select is((select count(*)::int from patient.patient where id = '00000000-0000-4
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000002","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select lives_ok($$select api.end_caregiver_access('00000000-0000-4000-8000-2e0000000003', 'no longer needed')$$,
+select lives_ok($$select api.end_caregiver_access(current_setting('tap.link')::uuid, 'no longer needed')$$,
   'P2 ends the access at any time');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
@@ -279,8 +290,38 @@ set local role authenticated;
 select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-2c0000000002'), 0,
   'ACCEPTANCE: the withdrawn consent blocks the caregiver at once');
 reset role;
-select is((select count(*)::int from patient.consent where recipient_related_person_id = '00000000-0000-4000-8000-2e0000000003'
+select is((select count(*)::int from patient.consent where recipient_related_person_id = current_setting('tap.link')::uuid
   and status = 'withdrawn'), 1, 'the withdrawal is a new consent version');
+-- A person whose adulthood is not known is never asked.
+update patient.registration_policy set adult_age = null where singleton;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select lives_ok($$select api.request_caregiver_access('00000000-0000-4000-8000-2e0000000004', current_setting('tap.p2_id'),
+  'Mballa', 'spouse', array['view_record'])$$, 'a request while the adult age is unknown');
+reset role;
+update patient.registration_policy set adult_age = 18 where singleton;
+select is((select patient_id from patient.access_request where id = '00000000-0000-4000-8000-2e0000000004'), null,
+  'reaches nobody');
+
+-- Guardian consent for a child, and caregiver_access only through an approval.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select lives_ok($$select api.record_consent('00000000-0000-4000-8000-2d0000000040', '00000000-0000-4000-8000-2c0000000004',
+  'platform_care', 'TAP-1', p_grantor_related_person_id => '00000000-0000-4000-8000-2e0000000001')$$,
+  'a verified parent consents to care for the child');
+reset role;
+update patient.registration_policy set adult_age = null where singleton;
+set local role authenticated;
+select throws_ok($$select api.record_consent('00000000-0000-4000-8000-2d0000000041', '00000000-0000-4000-8000-2c0000000004',
+  'sms_contact', 'TAP-1', p_grantor_related_person_id => '00000000-0000-4000-8000-2e0000000001')$$, '42501', null,
+  'without an adult age, the parent can no longer consent');
+reset role;
+update patient.registration_policy set adult_age = 18 where singleton;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.record_consent('00000000-0000-4000-8000-2d0000000042', '00000000-0000-4000-8000-2c0000000002',
+  'caregiver_access', 'TAP-1')$$, '22023', 'CONSENT_PURPOSE_INVALID', 'caregiver access is never recorded directly');
+reset role;
 
 -- ── Acceptance: withdrawn consent blocks a clinician's later access ─────────────────────────────
 
@@ -338,6 +379,8 @@ select lives_ok($$select api.add_emergency_contact('00000000-0000-4000-8000-2d00
   'Test Contact', '+237670000099', 'sister')$$, 'P2 adds an emergency contact');
 select is((select count(*)::int from patient.emergency_contact where patient_id = '00000000-0000-4000-8000-2c0000000002'), 1,
   'P2 reads it');
+select is((select count(*)::int from patient.identity_correction where patient_id = '00000000-0000-4000-8000-2c0000000002'), 1,
+  'P2 reads their own correction request');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000003","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
@@ -347,6 +390,34 @@ select is((select count(*)::int from patient.identity_correction where patient_i
   'nor the correction');
 select throws_ok($$select api.update_contact_details('00000000-0000-4000-8000-2c0000000002', null, 'fr', null, null, null)$$,
   '42501', null, 'nor change P2''s details');
+select throws_ok($$select api.end_emergency_contact('00000000-0000-4000-8000-2d0000000080')$$, '42501', null,
+  'nor remove P2''s emergency contact');
+select throws_ok($$select api.decide_identity_correction('00000000-0000-4000-8000-2d0000000070', true, 'not a reviewer')$$,
+  '42501', null, 'nor decide a correction');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from patient.emergency_contact where patient_id = '00000000-0000-4000-8000-2c0000000002'), 1,
+  'the treating clinician reads the emergency contact');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from patient.emergency_contact where patient_id = '00000000-0000-4000-8000-2c0000000002'), 0,
+  'unrelated staff do not');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select lives_ok($$select api.add_emergency_contact('00000000-0000-4000-8000-2d0000000081', '00000000-0000-4000-8000-2c0000000004',
+  'Test Aunt', '+237670000098', 'aunt')$$, 'a parent adds an emergency contact for the child');
+select is((select count(*)::int from patient.emergency_contact where patient_id = '00000000-0000-4000-8000-2c0000000004'), 1,
+  'a caregiver allowed to manage the profile reads it');
+select throws_ok($$select api.request_identity_correction('00000000-0000-4000-8000-2d0000000071', '00000000-0000-4000-8000-2c0000000002',
+  'Other', null, null, null, null, 'not mine')$$, '42501', null, 'someone unrelated cannot ask for a correction');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000002","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select lives_ok($$select api.end_emergency_contact('00000000-0000-4000-8000-2d0000000080')$$,
+  'P2 removes an emergency contact');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
@@ -393,6 +464,61 @@ select is((select count(*)::int from community.household_member where patient_id
   + (select count(*)::int from patient.consent where patient_id = '00000000-0000-4000-8000-2c0000000005'
      and grantor_kind = 'assisted_chw'), 2, 'the household link and the consent were saved with it');
 
+-- ── Legal documents over an adult without an account ────────────────────────────────────────────
+
+select set_config('tap.enrolled_id', (select jorapha_id from patient.patient where id = '00000000-0000-4000-8000-2c0000000005'), true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select lives_ok($$select api.request_caregiver_access('00000000-0000-4000-8000-2e0000000005',
+  current_setting('tap.enrolled_id'), 'Mballa', 'legal_guardian', array['view_record'],
+  'synthetic court decision naming the guardian')$$, 'P1 asks with legal documents');
+reset role;
+select is((select patient_id from patient.access_request where id = '00000000-0000-4000-8000-2e0000000005'), '00000000-0000-4000-8000-2c0000000005'::uuid,
+  'legal documents can reach an adult without an account');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.decide_access_request('00000000-0000-4000-8000-2e0000000005', true, 'document_file_checked',
+  'court decision')$$, '22023', 'METHOD_REQUIRED', 'only an original seen in person counts while no file can be stored');
+select lives_ok($$select api.decide_access_request('00000000-0000-4000-8000-2e0000000005', true, 'document_seen_in_person',
+  'court decision seen at the centre', current_date + 30)$$, 'a records reviewer verifies the legal documents');
+reset role;
+select set_config('tap.legal_link', (select link_id::text from patient.access_request
+  where id = '00000000-0000-4000-8000-2e0000000005'), true);
+select is((select (valid_to::date - current_date) from patient.related_person where id = current_setting('tap.legal_link')::uuid),
+  30, 'until the documents end');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-2c0000000005'), 1, 'the legal guardian sees the record');
+select throws_ok($$select api.end_caregiver_access(current_setting('tap.legal_link')::uuid, 'mine')$$, '42501', null,
+  'and cannot end a legal authority themselves');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.revoke_caregiver_link(current_setting('tap.legal_link')::uuid, 'documents withdrawn')$$,
+  'a records reviewer ends it early');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from patient.patient where id = '00000000-0000-4000-8000-2c0000000005'), 0, 'the access ends at once');
+reset role;
+
+-- ── Duplicates that are different people ────────────────────────────────────────────────────────
+
+select set_config('tap.dup', (select id::text from patient.duplicate_candidate
+  where patient_id = '00000000-0000-4000-8000-2c0000000003' and candidate_patient_id = '00000000-0000-4000-8000-2c0000000002'), true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.close_duplicate_candidate(current_setting('tap.dup')::uuid, 'not the same')$$, '42501', null,
+  'a patient cannot close a possible duplicate');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.close_duplicate_candidate(current_setting('tap.dup')::uuid, 'different phone owners')$$,
+  'a reviewer records that two records are different people');
+reset role;
+select is((select status from patient.duplicate_candidate where id = current_setting('tap.dup')::uuid), 'not_duplicate',
+  'the flag is closed, nothing is merged');
+
 -- ── Merges need two reviewers and never lose data ───────────────────────────────────────────────
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
@@ -410,7 +536,17 @@ select throws_ok($$select api.decide_merge('00000000-0000-4000-8000-2d00000000a3
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000012","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select is(api.decide_merge('00000000-0000-4000-8000-2d00000000a3', true, 'checked the visit note'), 'approved',
+select is(api.decide_merge('00000000-0000-4000-8000-2d00000000a3', false, 'not convinced yet'), 'rejected',
+  'a second reviewer can refuse it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000011","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.propose_merge('00000000-0000-4000-8000-2d00000000a6', '00000000-0000-4000-8000-2c0000000005',
+  '00000000-0000-4000-8000-2c0000000003', 'same person, confirmed by a second visit')$$, 'and it is proposed again');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-2a0000000012","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is(api.decide_merge('00000000-0000-4000-8000-2d00000000a6', true, 'checked the visit note'), 'approved',
   'a second reviewer approves');
 reset role;
 select is((select status || '>' || merged_into_id::text from patient.patient where id = '00000000-0000-4000-8000-2c0000000005'),

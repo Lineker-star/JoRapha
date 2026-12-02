@@ -876,7 +876,10 @@
         "applied": "appliquée",
         "rejected": "refusée"
       },
-      "askCorrection": "Demander cette correction"
+      "askCorrection": "Demander cette correction",
+      "bornYear": "Né(e) en {year}",
+      "bornMonth": "Né(e) en {month}",
+      "bornAbout": "Né(e) vers {year} (date estimée)"
     },
     "consent": {
       "title": "Partage avec les soignants",
@@ -931,7 +934,8 @@
       "title": "Dossier patient",
       "unavailable": "Ce dossier ne vous est pas accessible.",
       "back": "Retour à mon dossier",
-      "details": "Informations"
+      "details": "Informations",
+      "consentTitle": "Partage avec les soignants"
     },
     "errors": {
       "registrationClosed": "L'inscription n'est pas encore ouverte.",
@@ -960,7 +964,10 @@
       "nothingToChange": "Remplissez au moins un élément à corriger.",
       "tooManyContacts": "Au plus 5 personnes à prévenir.",
       "notAllowed": "Vous n'êtes pas autorisé à faire cela.",
-      "tryAgain": "Une erreur est survenue. Réessayez."
+      "tryAgain": "Une erreur est survenue. Réessayez.",
+      "birthDateUncertain": "La date de naissance de l'enfant doit être exacte, ou au moins l'année. Une date estimée ne peut pas être utilisée.",
+      "hasAccount": "Cette personne a son propre compte : elle doit autoriser l'accès elle-même.",
+      "notActive": "Cet accès n'est plus actif."
     }
   },
   "records": {
@@ -977,13 +984,12 @@
       "born": "Né(e) le : {date} ({precision})",
       "method": "Comment le justificatif a-t-il été contrôlé ?",
       "methods": {
-        "document_seen_in_person": "Original vu en personne",
-        "document_file_checked": "Fichier contrôlé"
+        "document_seen_in_person": "Original vu en personne"
       },
       "note": "Note (ce qui a été contrôlé, sans donnée de santé)",
-      "validUntil": "Valable jusqu'au (autorité légale seulement)",
       "approve": "Valider",
-      "reject": "Refuser"
+      "reject": "Refuser",
+      "seen": "J'ai vu le document original en personne"
     },
     "corrections": {
       "title": "Corrections d'identité",
@@ -1011,7 +1017,8 @@
         "different_sex": "sexe différent",
         "same_village": "même village",
         "same_phone": "même téléphone"
-      }
+      },
+      "recordFull": "{name} · {jorapha} · {sex} · né(e) le {date} ({precision}) · {village} · {account}"
     },
     "merges": {
       "title": "Fusions en attente d'un second vérificateur",
@@ -1021,7 +1028,17 @@
       "approve": "Approuver la fusion",
       "reject": "Refuser"
     },
-    "reason": "Motif"
+    "reason": "Motif",
+    "legal": {
+      "title": "Autorité légale sur un adulte sans compte",
+      "item": "{caregiver} → {patient} ({jorapha}) : {note}",
+      "validUntil": "Valable jusqu'au (selon les documents)"
+    },
+    "active": {
+      "title": "Liens de tutelle et d'autorité légale actifs",
+      "item": "{caregiver} → {patient} ({jorapha}), jusqu'au {date}",
+      "revoke": "Mettre fin à cet accès"
+    }
   },
   "privacy": {
     "title": "Notice de confidentialité",

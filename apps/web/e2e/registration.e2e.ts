@@ -45,7 +45,7 @@ const lastWindow = new Map<string, number>();
 async function session(browser: Browser, email: string, path: string, mfa = false): Promise<Page> {
   const context = await browser.newContext({ baseURL: 'http://localhost:3000', locale: 'fr-FR' });
   const page = await context.newPage();
-  await page.goto(`/fr/sign-in?next=${encodeURIComponent(path)}`);
+  await page.goto(`/fr/sign-in?tab=staff&next=${encodeURIComponent(path)}`);
   await page.getByLabel(tx('auth.signIn.email')).fill(email);
   await page.getByLabel(tx('auth.signIn.password')).fill(LOCAL_PASSWORD);
   await page.getByRole('button', { name: tx('auth.signIn.submit') }).click();
@@ -150,8 +150,8 @@ test("a caregiver sees their child's record once a reviewer checked the proof", 
   const link = reviewer
     .locator('article')
     .filter({ hasText: 'Ngono Lucie' })
-    .filter({ has: reviewer.locator('select[name="method"]') });
-  await link.locator('select[name="method"]').selectOption('document_seen_in_person');
+    .filter({ has: reviewer.locator('input[name="seen"]') });
+  await link.getByLabel(tx('records.links.seen')).check();
   await link.getByLabel(tx('records.links.note')).fill('Synthetic birth certificate seen');
   await link.getByRole('button', { name: tx('records.links.approve') }).click();
   await expect(link).toHaveCount(0);

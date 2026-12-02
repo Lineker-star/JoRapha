@@ -27,6 +27,9 @@ export const REGISTRATION_ERRORS = [
   'correctionPending',
   'nothingToChange',
   'tooManyContacts',
+  'birthDateUncertain',
+  'hasAccount',
+  'notActive',
   'notAllowed',
   'tryAgain',
 ] as const;
@@ -58,6 +61,9 @@ const CODES: Record<string, RegistrationError> = {
   CORRECTION_PENDING: 'correctionPending',
   NOTHING_TO_CHANGE: 'nothingToChange',
   TOO_MANY_CONTACTS: 'tooManyContacts',
+  BIRTH_DATE_UNCERTAIN: 'birthDateUncertain',
+  HAS_ACCOUNT: 'hasAccount',
+  NOT_ACTIVE: 'notActive',
 };
 
 /** Turns a database refusal into a message key. Unknown errors never leak their text to the screen. */
@@ -92,7 +98,10 @@ export const ADULT_SCOPES = [
   'receive_notifications',
 ] as const;
 export const APPROVAL_MONTHS = [1, 3, 6, 12] as const;
-export const REVIEW_METHODS = ['document_seen_in_person', 'document_file_checked'] as const;
+/** No evidence file can be stored yet (uploads are closed): reviewers only record that they saw the original. */
+export const REVIEW_METHOD = 'document_seen_in_person';
+/** A child's birth date must say when guardian access ends: exact, month or year, never estimated. */
+export const CHILD_BIRTH_PRECISIONS = ['exact', 'year_month', 'year'] as const;
 export const CARE_PURPOSE = 'platform_care';
 
 const text = (max: number) => z.string().trim().max(max);

@@ -20,7 +20,7 @@ import {
   reasonSchema,
   registrationErrorKey,
   type RegistrationError,
-  REVIEW_METHODS,
+  REVIEW_METHOD,
   SEXES,
   BIRTH_PRECISIONS,
 } from './rules';
@@ -183,11 +183,17 @@ export async function requestCorrection(
 export async function giveCareConsent(_: RegActionState, form: FormData): Promise<RegActionState> {
   const locale = localeOf(form);
   const parsed = z
-    .object({ consentId: uuid, patientId: uuid, version: z.string().min(1).max(50) })
+    .object({
+      consentId: uuid,
+      patientId: uuid,
+      version: z.string().min(1).max(50),
+      grantorLinkId: uuid.optional(),
+    })
     .safeParse({
       consentId: field(form, 'consentId'),
       patientId: field(form, 'patientId'),
       version: field(form, 'noticeVersion'),
+      grantorLinkId: field(form, 'grantorLinkId') || undefined,
     });
   if (!parsed.success) return { error: 'tryAgain' };
   const result = await call('record_consent', {
@@ -196,8 +202,9 @@ export async function giveCareConsent(_: RegActionState, form: FormData): Promis
     p_purpose: CARE_PURPOSE,
     p_policy_text_version: parsed.data.version,
     p_locale: locale,
+    p_grantor_related_person_id: parsed.data.grantorLinkId ?? null,
   });
-  refresh(locale, '/patient');
+  refresh(locale, '/patient', `/patient/records/${parsed.data.patientId}`);
   return result;
 }
 
@@ -206,17 +213,29 @@ export async function withdrawCareConsent(
   form: FormData,
 ): Promise<RegActionState> {
   const locale = localeOf(form);
-  const parsed = z.object({ consentId: uuid, withdrawalId: uuid, reason: reasonSchema }).safeParse({
-    consentId: field(form, 'consentId'),
-    withdrawalId: field(form, 'withdrawalId'),
-    reason: field(form, 'reason'),
-  });
+  const parsed = z
+    .object({
+      consentId: uuid,
+      withdrawalId: uuid,
+      reason: reasonSchema,
+      grantorLinkId: uuid.optional(),
+      patientId: uuid.optional(),
+    })
+    .safeParse({
+      consentId: field(form, 'consentId'),
+      withdrawalId: field(form, 'withdrawalId'),
+      reason: field(form, 'reason'),
+      grantorLinkId: field(form, 'grantorLinkId') || undefined,
+      patientId: field(form, 'patientId') || undefined,
+    });
   if (!parsed.success) return { error: 'reasonRequired' };
   const result = await call('withdraw_consent', {
     p_consent_id: parsed.data.consentId,
     p_withdrawal_id: parsed.data.withdrawalId,
     p_reason: parsed.data.reason,
+    p_grantor_related_person_id: parsed.data.grantorLinkId ?? null,
   });
+  if (parsed.data.patientId) refresh(locale, `/patient/records/${parsed.data.patientId}`);
   refresh(locale, '/patient');
   return result;
 }
@@ -314,20 +333,20 @@ export async function requestAdultAccess(
   const joraphaId = normalizeJoraphaId(field(form, 'joraphaId') ?? '');
   const parsed = z
     .object({
-      linkId: uuid,
+      requestId: uuid,
       familyName: z.string().trim().min(1).max(100),
       relationship: z.enum(ADULT_RELATIONSHIPS),
       scopes: z.array(z.enum(ADULT_SCOPES)).min(1),
     })
     .safeParse({
-      linkId: field(form, 'linkId'),
+      requestId: field(form, 'requestId'),
       familyName: field(form, 'familyName'),
       relationship: field(form, 'relationship'),
       scopes: form.getAll('scopes'),
     });
   if (!parsed.success || !joraphaId) return { error: 'requestInvalid' };
   const result = await call('request_caregiver_access', {
-    p_link_id: parsed.data.linkId,
+    p_request_id: parsed.data.requestId,
     p_jorapha_id: joraphaId,
     p_family_name: parsed.data.familyName,
     p_relationship: parsed.data.relationship,
@@ -344,18 +363,18 @@ export async function answerAccessRequest(
   const locale = localeOf(form);
   const parsed = z
     .object({
-      linkId: uuid,
+      requestId: uuid,
       approve: z.enum(['yes', 'no']),
       months: z.coerce.number().pipe(z.union(APPROVAL_MONTHS.map((m) => z.literal(m)))),
     })
     .safeParse({
-      linkId: field(form, 'linkId'),
+      requestId: field(form, 'requestId'),
       approve: field(form, 'approve'),
       months: field(form, 'months') ?? '12',
     });
   if (!parsed.success) return { error: 'durationInvalid' };
   const result = await call('answer_caregiver_request', {
-    p_link_id: parsed.data.linkId,
+    p_request_id: parsed.data.requestId,
     p_approve: parsed.data.approve === 'yes',
     p_months: parsed.data.months,
   });
@@ -383,24 +402,64 @@ export async function decideLink(_: RegActionState, form: FormData): Promise<Reg
     .object({
       linkId: uuid,
       approve: z.enum(['yes', 'no']),
-      method: z.union([z.enum(REVIEW_METHODS), z.literal('')]).optional(),
+      seen: z.literal('yes').optional(),
       note: reasonSchema,
-      validUntil: dateInput,
     })
     .safeParse({
       linkId: field(form, 'linkId'),
       approve: field(form, 'approve'),
-      method: field(form, 'method'),
+      seen: field(form, 'seen'),
       note: field(form, 'note'),
-      validUntil: field(form, 'validUntil'),
     });
   if (!parsed.success) return { error: 'reasonRequired' };
   const result = await call('decide_caregiver_link', {
     p_link_id: parsed.data.linkId,
     p_approve: parsed.data.approve === 'yes',
-    p_method: parsed.data.method || null,
+    p_method: parsed.data.seen ? REVIEW_METHOD : null,
+    p_note: parsed.data.note,
+  });
+  refresh(locale, '/admin/records');
+  return result;
+}
+
+export async function decideLegal(_: RegActionState, form: FormData): Promise<RegActionState> {
+  const locale = localeOf(form);
+  const parsed = z
+    .object({
+      requestId: uuid,
+      approve: z.enum(['yes', 'no']),
+      seen: z.literal('yes').optional(),
+      note: reasonSchema,
+      validUntil: dateInput,
+    })
+    .safeParse({
+      requestId: field(form, 'requestId'),
+      approve: field(form, 'approve'),
+      seen: field(form, 'seen'),
+      note: field(form, 'note'),
+      validUntil: field(form, 'validUntil'),
+    });
+  if (!parsed.success) return { error: 'reasonRequired' };
+  const result = await call('decide_access_request', {
+    p_request_id: parsed.data.requestId,
+    p_approve: parsed.data.approve === 'yes',
+    p_method: parsed.data.seen ? REVIEW_METHOD : null,
     p_note: parsed.data.note,
     p_valid_until: parsed.data.validUntil,
+  });
+  refresh(locale, '/admin/records');
+  return result;
+}
+
+export async function revokeLink(_: RegActionState, form: FormData): Promise<RegActionState> {
+  const locale = localeOf(form);
+  const parsed = z
+    .object({ linkId: uuid, reason: reasonSchema })
+    .safeParse({ linkId: field(form, 'linkId'), reason: field(form, 'reason') });
+  if (!parsed.success) return { error: 'reasonRequired' };
+  const result = await call('revoke_caregiver_link', {
+    p_link_id: parsed.data.linkId,
+    p_reason: parsed.data.reason,
   });
   refresh(locale, '/admin/records');
   return result;

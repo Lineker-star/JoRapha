@@ -18,23 +18,36 @@ import {
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
+import { birthLabel } from '@/lib/registration/birth';
 import { CARE_PURPOSE } from '@/lib/registration/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-const linkSchema = z.object({
-  id: z.string(),
-  patient_id: z.string().nullable().optional(),
-  kind: z.string().nullable(),
-  relationship: z.string(),
-  status: z.string(),
-  effective: z.boolean().optional(),
-  valid_to: z.string().nullable(),
-  scopes: z.array(z.string()),
-  requested_at: z.string(),
-  name: z.string().nullable().optional(),
-  caregiver: z.string().optional(),
+const linksSchema = z.object({
+  as_caregiver: z.array(
+    z.object({
+      id: z.string(),
+      patient_id: z.string().nullable(),
+      kind: z.string().nullable(),
+      status: z.string(),
+      effective: z.boolean(),
+      valid_to: z.string().nullable(),
+      scopes: z.array(z.string()),
+      name: z.string().nullable(),
+    }),
+  ),
+  // Requests to an adult: only their date, whether or not they matched anyone.
+  requests: z.array(z.object({ id: z.string(), requested_at: z.string() })),
+  about_me: z.array(
+    z.object({
+      id: z.string(),
+      type: z.enum(['request', 'link']),
+      kind: z.string().nullable(),
+      scopes: z.array(z.string()),
+      valid_to: z.string().nullable().optional(),
+      caregiver: z.string(),
+    }),
+  ),
 });
-const linksSchema = z.object({ as_caregiver: z.array(linkSchema), about_me: z.array(linkSchema) });
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -49,7 +62,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('registration');
   const format = await getFormatter();
-  const date = (value: string | null) =>
+  const date = (value: string | null | undefined) =>
     value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : '';
   const { userId } = await getAuthState();
   const supabase = await createSupabaseServerClient();
@@ -64,7 +77,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
     .schema('identity')
     .from('person')
     .select(
-      'id, family_name, given_names, birth_date, sex, phone, preferred_language, village_or_quarter, district, region',
+      'id, family_name, given_names, birth_date, birth_date_precision, sex, phone, preferred_language, village_or_quarter, district, region',
     )
     .eq('user_account_id', userId ?? '')
     .maybeSingle();
@@ -101,6 +114,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   }
 
   const me = patient.data;
+  const now = new Date().toISOString();
   const p = person.data!;
   const [consent, contacts, correction, links] = await Promise.all([
     supabase
@@ -110,6 +124,12 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
       .eq('patient_id', me.id)
       .eq('purpose', CARE_PURPOSE)
       .eq('status', 'active')
+      .is('recipient_organization_id', null)
+      .is('recipient_practitioner_role_id', null)
+      .lte('period_start', now)
+      .or(`period_end.is.null,period_end.gt.${now}`)
+      .order('period_start', { ascending: false })
+      .limit(1)
       .maybeSingle(),
     supabase
       .schema('patient')
@@ -133,6 +153,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   }
   const parsedLinks = linksSchema.safeParse(links.data);
   if (!parsedLinks.success) throw new Error('could not read the record');
+  const born = birthLabel(p.birth_date, p.birth_date_precision, (d, o) => format.dateTime(d, o));
   const scopes = (list: string[]) =>
     list.map((s) => t(`scope.${s}` as 'scope.view_record')).join(', ');
 
@@ -146,11 +167,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
         <p className="text-lg font-medium">
           {p.given_names} {p.family_name}
         </p>
-        <p>
-          {p.birth_date
-            ? t('profile.born', { date: date(p.birth_date) })
-            : t('profile.bornUnknown')}
-        </p>
+        <p>{t(born.key, born.values)}</p>
         <p className="font-mono text-lg" data-testid="jorapha-id" data-patient-id={me.id}>
           {t('profile.joraphaId', { id: me.jorapha_id ?? '' })}
         </p>
@@ -231,18 +248,16 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
         <ul className="space-y-6">
           {parsedLinks.data.about_me.map((l) => (
             <li key={l.id} className="space-y-3">
-              {l.status === 'pending' ? (
+              {l.type === 'request' ? (
                 <>
-                  <p>
-                    {t('access.requested', { name: l.caregiver ?? '', scopes: scopes(l.scopes) })}
-                  </p>
-                  {l.kind === 'adult_approval' ? <AnswerRequestForms linkId={l.id} /> : null}
+                  <p>{t('access.requested', { name: l.caregiver, scopes: scopes(l.scopes) })}</p>
+                  <AnswerRequestForms requestId={l.id} />
                 </>
               ) : (
                 <>
                   <p>
                     {t('access.granted', {
-                      name: l.caregiver ?? '',
+                      name: l.caregiver,
                       scopes: scopes(l.scopes),
                       date: date(l.valid_to),
                     })}
@@ -256,15 +271,15 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
       </Section>
 
       <Section title={t('caregiver.title')}>
-        {parsedLinks.data.as_caregiver.length === 0 ? <p>{t('caregiver.none')}</p> : null}
+        {parsedLinks.data.as_caregiver.length + parsedLinks.data.requests.length === 0 ? (
+          <p>{t('caregiver.none')}</p>
+        ) : null}
         <ul className="space-y-3">
           {parsedLinks.data.as_caregiver.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3">
               <span>
                 {l.status === 'pending'
-                  ? l.kind === 'guardian'
-                    ? t('caregiver.pendingChild', { name: l.name ?? '' })
-                    : t('caregiver.pendingAdult', { date: date(l.requested_at) })
+                  ? t('caregiver.pendingChild', { name: l.name ?? '' })
                   : l.status === 'verified' && l.effective
                     ? t('caregiver.active', {
                         name: l.name ?? '',
@@ -284,6 +299,9 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
                 </Link>
               ) : null}
             </li>
+          ))}
+          {parsedLinks.data.requests.map((r) => (
+            <li key={r.id}>{t('caregiver.pendingAdult', { date: date(r.requested_at) })}</li>
           ))}
         </ul>
         {version && policy.data?.registration_enabled ? (
