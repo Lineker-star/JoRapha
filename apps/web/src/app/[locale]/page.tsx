@@ -4,10 +4,12 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { areaHref, areas } from '@/lib/areas';
+import { androidApkUrl } from '@/lib/downloads';
 
 export default async function HomePage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
+  const apk = androidApkUrl();
 
   return (
     <>
@@ -29,6 +31,26 @@ export default async function HomePage({ params }: LocaleParams) {
           <p className="mt-2 max-w-xl text-ink-600">{t('home.intro')}</p>
         </div>
       </section>
+
+      {apk ? (
+        <section className="mx-auto max-w-5xl px-4 pt-12" aria-labelledby="android-download">
+          <div className="rounded-2xl border border-brand-100 bg-brand-50 p-6">
+            <h2 id="android-download" className="text-xl font-semibold">
+              {t('home.download.title')}
+            </h2>
+            <p className="mt-2 text-ink-600">{t('home.download.intro')}</p>
+            <a
+              href={apk}
+              className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700"
+              data-testid="android-download"
+            >
+              {t('home.download.button')}
+            </a>
+            <p className="mt-3 text-sm text-ink-600">{t('home.download.steps')}</p>
+            <p className="mt-1 text-sm text-ink-600">{t('home.download.ios')}</p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="mx-auto max-w-5xl px-4 py-12">
         <h2 className="text-xl font-semibold">{t('home.chooseArea')}</h2>

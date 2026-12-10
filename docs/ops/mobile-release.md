@@ -1,0 +1,71 @@
+# Mobile releases — Android test build (.apk)
+
+**For:** the product owner. **Status:** the pipeline is ready; the four one-time steps below need your accounts.
+
+The landing page shows **"Download for Android (.apk)"**. It links to a fixed address that the **Android test
+build** workflow updates each time it runs:
+
+`https://github.com/Lineker-star/JoRapha/releases/download/android-preview/jorapha-patient.apk`
+
+Test builds use **synthetic data only** and point at the dev backend. They are never submitted to a store. The
+repository is public, so anyone can download this file: never build it against real patient data.
+
+## One-time setup (your accounts)
+
+1. **Create the EAS project for the patient app.** On your computer, signed in to the Expo account `rektech`:
+
+   ```sh
+   cd apps/patient
+   npx eas-cli@27.11.0 login
+   npx eas-cli@27.11.0 init
+   ```
+
+   Because `app.config.ts` is dynamic, `init` prints the project id instead of writing it. Put it in
+   `apps/patient/app.config.ts` (`const EAS_PROJECT_ID = '<id>';`) through a pull request. It is public, not a secret.
+
+2. **Set the app's public settings in EAS.** expo.dev → project `jorapha-patient` → Environment variables →
+   environment **preview**:
+   - `EXPO_PUBLIC_SUPABASE_URL` = `https://rdozfdblandlqixixczr.supabase.co` (dev)
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the dev **publishable** key. Never the secret / `service_role` key.
+
+3. **Give GitHub an Expo token.** expo.dev → Account settings → Access tokens → create a token named
+   `github-android-preview`. GitHub → repository Settings → Secrets and variables → Actions → New repository secret
+   `EXPO_TOKEN`. Never paste it anywhere else.
+
+4. **Android signing.** The first build asks EAS to create the Android keystore. Because the workflow runs
+   non-interactively, run one build on your computer first so EAS can create and store the keystore:
+
+   ```sh
+   cd apps/patient
+   npx eas-cli@27.11.0 build --platform android --profile preview
+   ```
+
+   Answer "yes" to generating a new keystore. EAS keeps it; nothing is committed.
+
+## Each new test build
+
+GitHub → Actions → **Android test build** → Run workflow (branch `main`). It takes about 15–30 minutes. When it is
+green, the landing page button downloads the new version. The release page also shows its SHA-256.
+
+## Installing on a phone
+
+1. Open the landing page on the phone and tap **Download for Android (.apk)**.
+2. Open the downloaded file. If Android asks, allow your browser to "install unknown apps" for this one install.
+3. To update, download and install again over the old version (same signing key, so your data is kept).
+
+## Before the app is useful against dev
+
+- The dev database must have every migration (0018–0023 were not pushed yet): `supabase/README.md` section 4.
+- Registration is closed on hosted projects until the privacy notice and age rules are approved
+  (`docs/governance/decisions-needed.md` section 7).
+
+## iPhone
+
+iOS needs an Apple Developer account (paid), then a TestFlight build (`eas build --platform ios --profile preview`
+with `distribution: internal` or `eas submit` to TestFlight). Not set up yet.
+
+## Production (Play Store)
+
+The `production` profile builds an Android App Bundle. Production builds stop at the release check until the
+approved emergency notice exists (`packages/i18n/content/README.md`), and no production backend exists before the
+playbook section 14 gates pass.
