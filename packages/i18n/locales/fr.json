@@ -1119,6 +1119,21 @@
       "tryAgain": "Vérifiez le formulaire et réessayez."
     }
   },
+  "pwa": {
+    "install": "Installer l'application JoRapha",
+    "iosHint": "Sur iPhone : touchez Partager, puis « Sur l'écran d'accueil » pour installer JoRapha.",
+    "offline": {
+      "title": "Vous êtes hors connexion",
+      "text": "Cette page a besoin d'une connexion. Rien n'a été envoyé. Réessayez quand vous serez connecté.",
+      "emergency": "JoRapha n'est pas un service d'urgence. En cas d'urgence, rendez-vous dans la structure de santé la plus proche."
+    }
+  },
+  "nav": {
+    "label": "Menu principal",
+    "record": "Mon dossier",
+    "directory": "Structures",
+    "account": "Compte"
+  },
   "history": {
     "title": "Qui a utilisé mon dossier",
     "intro": "Les 20 dernières utilisations de ce dossier par une personne. À RELIRE PAR UN JURISTE : quels événements du service doivent aussi apparaître.",

@@ -11,11 +11,16 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
+  icon: './assets/images/icon.png',
   ios: {
     bundleIdentifier: 'cm.jorapha.patient',
     supportsTablet: false,
   },
   android: {
+    adaptiveIcon: {
+      foregroundImage: './assets/images/adaptive-icon.png',
+      backgroundColor: '#0b8466',
+    },
     package: 'cm.jorapha.patient',
     // Directory search needs only an approximate position (Step 2.4): precise location cannot even be requested.
     permissions: ['ACCESS_COARSE_LOCATION'],
