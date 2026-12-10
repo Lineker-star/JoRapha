@@ -12,6 +12,7 @@ const fr = JSON.parse(
     search: string;
     useLocation: string;
     consent: { title: string; accept: string; refuse: string };
+    map: { show: string };
   };
 };
 const d = fr.directory;
@@ -115,4 +116,20 @@ test('a position that arrives after the person chose a town is never sent', asyn
     page.getByRole('heading', { name: 'Test Hospital Bertoua (synthetic)' }),
   ).toBeVisible();
   expect(sent.some((text) => text.includes('14.37'))).toBe(false);
+});
+
+test('the facilities found can be seen on a map, opened on demand', async ({ page }) => {
+  await page.goto('/fr/directory');
+  await page.getByLabel(d.town).selectOption('bertoua');
+  await page.getByRole('button', { name: d.search, exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Test Hospital Bertoua (synthetic)' }),
+  ).toBeVisible();
+  // The list is the default: no map until the person asks.
+  await expect(page.getByTestId('facility-map')).toHaveCount(0);
+  await page.getByRole('button', { name: d.map.show }).click();
+  await expect(page.getByTestId('facility-map')).toBeVisible();
+  await expect(page.getByTestId('map-marker').first()).toBeAttached();
+  // No position in the address bar.
+  expect(page.url()).not.toMatch(/\d+\.\d{2,}/);
 });

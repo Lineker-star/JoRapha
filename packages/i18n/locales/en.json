@@ -736,7 +736,14 @@
     "tooManySearches": "Search is temporarily limited. This does not mean that there are no facilities near you. Wait a few minutes, then try again.",
     "hoursOld": "These hours may be out of date. Call to check them.",
     "unavailable": "The facility directory is temporarily unavailable. This does not mean that there are no facilities near you. Please try again later.",
-    "expired": "These results were cleared because they were more than a few minutes old. Search again to see current facilities."
+    "expired": "These results were cleared because they were more than a few minutes old. Search again to see current facilities.",
+    "map": {
+      "show": "Show on a map",
+      "hide": "Hide the map",
+      "label": "Map of the facilities found",
+      "notice": "The map is loaded from OpenStreetMap, whose servers see the area shown. The list above stays the reference.",
+      "failed": "The map could not be shown on this device. Use the list."
+    }
   },
   "directoryAdmin": {
     "title": "Facility list for phones",

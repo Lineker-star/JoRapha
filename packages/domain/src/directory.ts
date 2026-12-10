@@ -75,7 +75,13 @@ const facilitySchema = z.object({
 export type Facility = z.infer<typeof facilitySchema>;
 
 /** One row of api.nearby_facilities (web). */
-export const nearbyFacilitySchema = z.object({ ...facilityFields, distance_km: z.number().min(0) });
+export const nearbyFacilitySchema = z.object({
+  ...facilityFields,
+  distance_km: z.number().min(0),
+  // Since 0027, for the map. Optional: an older answer without them still lists the facility.
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
 /** What a list needs: both the web search and the phone's offline search produce it. */
 export type ListedFacility = z.infer<typeof nearbyFacilitySchema>;
 
