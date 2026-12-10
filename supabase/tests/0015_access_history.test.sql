@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(27);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -69,8 +69,10 @@ select throws_ok($$select api.get_patient_summary('00000000-0000-4000-8000-4d000
   'PURPOSE_REQUIRED', 'a read needs a purpose');
 select is(api.get_patient_summary('00000000-0000-4000-8000-4d0000000001', 'care') ->> 'family_name', 'Patient',
   'the treating clinician reads the summary');
-select throws_ok($$select api.get_patient_summary('00000000-0000-4000-8000-4d0000000003', 'care')$$, '42501', null,
-  'but not another patient''s');
+select is(api.get_patient_summary('00000000-0000-4000-8000-4d0000000003', 'care') ->> 'error', 'not_allowed',
+  'but not another patient''s (a plain refusal, so it is not rolled back)');
+select throws_ok($$select api.get_patient_summary('00000000-0000-4000-8000-4d0000000001', 'emergency')$$, '22023',
+  'PURPOSE_REQUIRED', 'a clinician says emergency only during a break-glass access');
 reset role;
 select is((select count(*)::int from audit.audit_event where entity_table = 'patient_summary' and outcome = 'success'
   and patient_id = '00000000-0000-4000-8000-4d0000000001' and purpose_of_use = 'care'), 1, 'the read is recorded with its purpose');
@@ -115,9 +117,21 @@ select set_config('tap.bg', api.break_glass('00000000-0000-4000-8000-4d000000000
   'unconscious patient brought in by family')::text, true);
 select throws_ok($$select api.review_break_glass(current_setting('tap.bg')::uuid, 'appropriate', 'fine')$$, '42501', null,
   'a clinician cannot review break-glass');
+select is(api.get_patient_summary('00000000-0000-4000-8000-4d0000000003', 'emergency') ->> 'family_name', 'Other',
+  'during break-glass the clinician reads for an emergency');
 reset role;
 select is((select valid_to - created_at from clinical.care_relationship where id = current_setting('tap.bg')::uuid),
   interval '60 minutes', 'break-glass lasts 60 minutes');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-4a0000000041","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select * from api.break_glass_queue()$$, '42501', null, 'an administrator without MFA cannot open the queue');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-4a0000000042","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select * from api.break_glass_queue()$$, '42501', null, 'nor can platform support');
+select throws_ok($$select api.review_break_glass(current_setting('tap.bg')::uuid, 'appropriate', 'fine')$$, '42501', null,
+  'or review it');
+reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-4a0000000041","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select patient_jorapha_id is not distinct from (select jorapha_id from patient.patient

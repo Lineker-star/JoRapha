@@ -47,6 +47,7 @@ set search_path = ''
 as $$
 declare
   v_target uuid;
+  v_own boolean;
 begin
   if auth.uid() is null or not private.caller_active() then
     raise exception 'not authenticated' using errcode = '42501';
@@ -55,14 +56,20 @@ begin
   if v_target is null then
     raise exception 'not allowed' using errcode = '42501';
   end if;
+  v_own := private.is_self_patient(v_target);
   return query
     select e.occurred_at, e.action, e.actor_role,
       coalesce(
+        -- A clinician by display name, only for what they did as a clinician.
         (select pr.display_name from provider.practitioner as pr join identity.person as pe on pe.id = pr.person_id
-         where pe.user_account_id = e.actor_user_id limit 1),
+         where pe.user_account_id = e.actor_user_id and e.actor_role = 'clinician' limit 1),
+        -- A caregiver by name only to the patient, and only one the patient's link was verified for: other
+        -- caregivers never see each other (0014).
         (select cg.given_names || ' ' || cg.family_name from patient.related_person as rp
          join identity.person as cg on cg.id = rp.person_id
-         where rp.patient_id = v_target and cg.user_account_id = e.actor_user_id limit 1)),
+         where v_own and rp.patient_id = v_target and cg.user_account_id = e.actor_user_id
+           and rp.verified_at is not null and rp.verification_status in ('verified', 'expired', 'revoked')
+         limit 1)),
       e.actor_user_id = auth.uid(),
       e.purpose_of_use,
       e.entity_schema || '.' || e.entity_table
@@ -102,10 +109,27 @@ begin
     when private.has_care_relationship(p_patient_id) then 'clinician'
   end;
   if v_role is null then
-    -- A refused read is recorded too (without a patient id, so nothing about the record is confirmed).
+    -- A refused read is recorded (without a patient id, so nothing about the record is confirmed) and answered
+    -- without an error: an error would roll the record back.
     perform private.log_event('read', 'patient', 'patient_summary', null, p_outcome => 'denied',
       p_purpose_of_use => p_purpose);
-    raise exception 'not allowed' using errcode = '42501';
+    return jsonb_build_object('error', 'not_allowed');
+  end if;
+  -- The purpose follows who reads: a clinician says 'emergency' only during an active break-glass access.
+  if v_role = 'patient' then
+    p_purpose := 'own_record';
+  elsif v_role = 'caregiver' then
+    p_purpose := 'caregiver';
+  elsif p_purpose = 'emergency' and not exists (
+    select 1 from clinical.care_relationship as cr
+    join provider.practitioner_role as r on r.id = cr.practitioner_role_id
+    join provider.practitioner as pr on pr.id = r.practitioner_id
+    join identity.person as pe on pe.id = pr.person_id
+    where cr.patient_id = p_patient_id and pe.user_account_id = auth.uid() and cr.basis = 'break_glass'
+      and cr.status = 'active' and cr.valid_from <= now() and cr.valid_to > now()) then
+    raise exception 'PURPOSE_REQUIRED' using errcode = '22023';
+  elsif p_purpose not in ('care', 'emergency') then
+    raise exception 'PURPOSE_REQUIRED' using errcode = '22023';
   end if;
   select jsonb_build_object(
     'patient_id', pa.id, 'jorapha_id', pa.jorapha_id,
@@ -147,7 +171,6 @@ select private.add_row_triggers('clinical.break_glass_review', '{}'::text[]);
 alter table clinical.break_glass_review enable row level security;
 alter table clinical.break_glass_review force row level security;
 revoke all on clinical.break_glass_review from public, anon, authenticated;
-grant select, insert on clinical.break_glass_review to service_role;
 -- No client policy: read and written only through the functions below.
 
 -- As in 0018, with a 60-minute window (playbook Step 1.3).
