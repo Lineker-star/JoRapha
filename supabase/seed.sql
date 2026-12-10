@@ -181,3 +181,6 @@ on conflict (id) do nothing;
 update patient.registration_policy set registration_enabled = true, assisted_enrolment_enabled = true, adult_age = 18,
   privacy_notice_version = 'SYNTHETIC-NOT-APPROVED-1', synthetic = true
 where singleton;
+
+-- Step 2.5: the local stack is a test environment (migration 0024), so the test-only admin tools work here.
+update private.environment set kind = 'test' where singleton;

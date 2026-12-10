@@ -1073,5 +1073,50 @@
         "text": "[FOR LEGAL REVIEW] How to correct your record, recover your account, withdraw a consent and make a complaint."
       }
     }
+  },
+  "testEnv": {
+    "title": "Test environment",
+    "intro": "Tools for testing this project from Vercel and the Android test build.",
+    "syntheticOnly": "TEST PROJECT: made-up data only. Never enter a real patient.",
+    "saved": "Saved.",
+    "notTest": {
+      "unset": "This project has not been set up as a test environment. See docs/ops/test-environment.md.",
+      "production": "This is a production project: the test tools are not available."
+    },
+    "registration": {
+      "title": "Registration with synthetic rules",
+      "isOpen": "Open, with SYNTHETIC rules (adult age 18 and a notice version that are not approved).",
+      "isClosed": "Closed.",
+      "open": "Open registration for testing",
+      "close": "Close registration"
+    },
+    "roles": {
+      "title": "Give a tester a role",
+      "intro": "The person signs up on the web app first. MFA is still required for staff roles.",
+      "email": "Their e-mail address",
+      "role": "Role",
+      "organization": "Facility",
+      "noOrganization": "No facility",
+      "organizationHint": "Facility admin, clinician, CHW, CHW supervisor, laboratory and pharmacy roles need a facility; the others need none.",
+      "grant": "Give this role",
+      "names": {
+        "records_reviewer": "Records reviewer",
+        "platform_support": "Platform support",
+        "platform_admin": "Platform administrator",
+        "facility_admin": "Facility administrator",
+        "clinician": "Clinician",
+        "chw": "Community health worker",
+        "chw_supervisor": "CHW supervisor",
+        "lab_staff": "Laboratory staff",
+        "pharmacy_staff": "Pharmacy staff"
+      }
+    },
+    "errors": {
+      "notTestEnvironment": "This project is not a test environment.",
+      "accountNotFound": "No account uses this e-mail address. Ask the person to sign up first.",
+      "roleExists": "This person already has this role.",
+      "notAllowed": "You are not allowed to do this.",
+      "tryAgain": "Check the form and try again."
+    }
   }
 }
