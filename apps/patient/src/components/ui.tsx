@@ -34,12 +34,22 @@ export function PrimaryButton({
   );
 }
 
-export function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
       onPress={onPress}
-      className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
+      className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5 disabled:opacity-60"
     >
       <Text className="text-base font-medium text-ink-900">{label}</Text>
     </Pressable>

@@ -114,15 +114,13 @@
     "record": {
       "open": "My record",
       "back": "Back",
-      "offline": "No connection: nothing was saved. Your record needs a connection.",
+      "offline": "No connection: your record could not be loaded. It needs a connection.",
       "retry": "Try again",
       "joraphaId": "JoRapha ID: {{id}}",
       "correctOnWeb": "To correct your name, date of birth or sex, use the JoRapha website.",
       "asks": "{{name}} asks to see your record.",
       "allowSixMonths": "Allow for 6 months",
-      "canSee": "{{name}} can see your record.",
       "pendingChild": "{{name}}: waiting for a records reviewer to check your proof.",
-      "helping": "You help {{name}}.",
       "requestSent": "Request sent on {{date}}. If the details matched, the person decides.",
       "birthDateHint": "Date of birth (YYYY-MM-DD)",
       "accept": "I have read the privacy notice (version {{version}}) on the JoRapha website.",
@@ -130,7 +128,15 @@
       "bornExact": "Born: {{date}}",
       "bornMonth": "Born in {{month}}",
       "bornYear": "Born in {{year}}",
-      "bornAbout": "Born around {{year}} (estimated)"
+      "bornAbout": "Born around {{year}} (estimated)",
+      "loadFailed": "Your record could not be loaded. Try again.",
+      "unconfirmed": "We could not confirm that this was saved. Check your connection and try again: it will not be saved twice.",
+      "asksDetail": "Relationship: {{relationship}}. Asks to: {{scopes}}. Asked on {{date}}.",
+      "canDo": "{{name}} can: {{scopes}}.",
+      "until": "Until {{date}}.",
+      "helpingDetail": "You help {{name}}: {{scopes}}, until {{date}}.",
+      "refused": "{{name}}: access refused.",
+      "childAdded": "Child added. A records reviewer will check your proof."
     }
   },
   "sync": {
@@ -219,7 +225,8 @@
         "offline": "No connection: nothing was sent.",
         "name": "Enter the family name and the given names.",
         "limited": "Too many searches. Try again later.",
-        "failed": "The search did not work. Try again."
+        "failed": "The search did not work. Try again.",
+        "date": "Write the date as YYYY-MM-DD, or leave it empty."
       },
       "open": "Enrol a person"
     }

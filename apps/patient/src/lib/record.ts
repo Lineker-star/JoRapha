@@ -53,6 +53,16 @@ export function recordErrorKey(error: { code?: string; message?: string }): Reco
   return 'tryAgain';
 }
 
+/**
+ * True when the request probably never got an answer from the server. supabase-js returns a network failure as an
+ * error with an empty code (and fetch can also throw), while every database or API refusal carries a code.
+ */
+export function isNetworkError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return true;
+  const code = (error as { code?: unknown }).code;
+  return typeof code !== 'string' || code === '';
+}
+
 /** "YYYY-MM-DD" typed on a phone keyboard, or nothing; null when it is not a real past date. */
 export function parseBirthDate(input: string, today = new Date()): string | null | undefined {
   const value = input.trim();

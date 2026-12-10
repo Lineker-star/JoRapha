@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { birthKey, parseBirthDate, parsePhone, recordErrorKey } from './record';
+import { birthKey, isNetworkError, parseBirthDate, parsePhone, recordErrorKey } from './record';
 
 describe('record helpers', () => {
   it('maps database refusals to message keys and never shows unknown text', () => {
@@ -26,6 +26,13 @@ describe('record helpers', () => {
     expect(parsePhone('')).toBeUndefined();
     expect(parsePhone('6 70 00 00 01')).toBe('+237670000001');
     expect(parsePhone('+33 6 00 00 00 00')).toBeNull();
+  });
+
+  it('tells a lost answer apart from a refusal', () => {
+    expect(isNetworkError({ code: '', message: 'TypeError: Network request failed' })).toBe(true);
+    expect(isNetworkError(new TypeError('Network request failed'))).toBe(true);
+    expect(isNetworkError({ code: '42501', message: 'denied' })).toBe(false);
+    expect(isNetworkError({ code: 'P0001', message: 'REASON_REQUIRED' })).toBe(false);
   });
 
   it('never shows a year-only birth date as an exact day', () => {

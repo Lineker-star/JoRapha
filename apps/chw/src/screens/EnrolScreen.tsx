@@ -28,12 +28,18 @@ export function EnrolScreen({ onBack }: { onBack: () => void }) {
   const [birth, setBirth] = useState('');
   const [village, setVillage] = useState('');
   const [matches, setMatches] = useState<Match[] | null>(null);
-  const [message, setMessage] = useState<'offline' | 'name' | 'limited' | 'failed' | null>(null);
+  const [message, setMessage] = useState<'offline' | 'name' | 'date' | 'limited' | 'failed' | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
 
   async function search() {
+    // Old results never stay on screen next to a new search or an error (duplicate-record risk).
+    setMatches(null);
     if (!family.trim() || !given.trim()) return setMessage('name');
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(birth.trim()) ? birth.trim() : null;
+    const typed = birth.trim();
+    if (typed && !/^\d{4}-\d{2}-\d{2}$/.test(typed)) return setMessage('date');
+    const date = typed || null;
     setBusy(true);
     setMessage(null);
     try {
@@ -44,7 +50,8 @@ export function EnrolScreen({ onBack }: { onBack: () => void }) {
         p_village: village.trim() || null,
       });
       if (error) {
-        setMessage(error.code === 'PT429' ? 'limited' : 'failed');
+        // supabase-js returns a lost connection as an error without a code.
+        setMessage(!error.code ? 'offline' : error.code === 'PT429' ? 'limited' : 'failed');
         return;
       }
       setMatches((data ?? []) as Match[]);
@@ -76,21 +83,30 @@ export function EnrolScreen({ onBack }: { onBack: () => void }) {
           accessibilityLabel={t('registration.fields.familyName')}
           placeholder={t('registration.fields.familyName')}
           value={family}
-          onChangeText={setFamily}
+          onChangeText={(v) => {
+            setFamily(v);
+            setMatches(null);
+          }}
           className={input}
         />
         <TextInput
           accessibilityLabel={t('registration.fields.givenNames')}
           placeholder={t('registration.fields.givenNames')}
           value={given}
-          onChangeText={setGiven}
+          onChangeText={(v) => {
+            setGiven(v);
+            setMatches(null);
+          }}
           className={input}
         />
         <TextInput
           accessibilityLabel={t('chw.enrol.birthDate')}
           placeholder={t('chw.enrol.birthDate')}
           value={birth}
-          onChangeText={setBirth}
+          onChangeText={(v) => {
+            setBirth(v);
+            setMatches(null);
+          }}
           keyboardType="numbers-and-punctuation"
           className={input}
         />
@@ -98,7 +114,10 @@ export function EnrolScreen({ onBack }: { onBack: () => void }) {
           accessibilityLabel={t('registration.fields.village')}
           placeholder={t('registration.fields.village')}
           value={village}
-          onChangeText={setVillage}
+          onChangeText={(v) => {
+            setVillage(v);
+            setMatches(null);
+          }}
           className={input}
         />
         <Pressable

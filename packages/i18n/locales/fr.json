@@ -114,15 +114,13 @@
     "record": {
       "open": "Mon dossier",
       "back": "Retour",
-      "offline": "Pas de connexion : rien n'a été enregistré. Votre dossier a besoin d'une connexion.",
+      "offline": "Pas de connexion : votre dossier n'a pas pu être chargé. Il a besoin d'une connexion.",
       "retry": "Réessayer",
       "joraphaId": "Identifiant JoRapha : {{id}}",
       "correctOnWeb": "Pour corriger votre nom, votre date de naissance ou votre sexe, utilisez le site JoRapha.",
       "asks": "{{name}} demande à voir votre dossier.",
       "allowSixMonths": "Autoriser pour 6 mois",
-      "canSee": "{{name}} peut voir votre dossier.",
       "pendingChild": "{{name}} : en attente de la vérification de votre justificatif.",
-      "helping": "Vous aidez {{name}}.",
       "requestSent": "Demande envoyée le {{date}}. Si les informations correspondent, la personne décide.",
       "birthDateHint": "Date de naissance (AAAA-MM-JJ)",
       "accept": "J'ai lu la notice de confidentialité (version {{version}}) sur le site JoRapha.",
@@ -130,7 +128,15 @@
       "bornExact": "Né(e) le : {{date}}",
       "bornMonth": "Né(e) en {{month}}",
       "bornYear": "Né(e) en {{year}}",
-      "bornAbout": "Né(e) vers {{year}} (date estimée)"
+      "bornAbout": "Né(e) vers {{year}} (date estimée)",
+      "loadFailed": "Votre dossier n'a pas pu être chargé. Réessayez.",
+      "unconfirmed": "Nous n'avons pas pu confirmer l'enregistrement. Vérifiez votre connexion et réessayez : ce ne sera pas enregistré deux fois.",
+      "asksDetail": "Lien : {{relationship}}. Demande à : {{scopes}}. Demandé le {{date}}.",
+      "canDo": "{{name}} peut : {{scopes}}.",
+      "until": "Jusqu'au {{date}}.",
+      "helpingDetail": "Vous aidez {{name}} : {{scopes}}, jusqu'au {{date}}.",
+      "refused": "{{name}} : accès refusé.",
+      "childAdded": "Enfant ajouté. Un vérificateur des dossiers va contrôler votre preuve."
     }
   },
   "sync": {
@@ -219,7 +225,8 @@
         "offline": "Pas de connexion : rien n'a été envoyé.",
         "name": "Saisissez le nom et les prénoms.",
         "limited": "Trop de recherches. Réessayez plus tard.",
-        "failed": "La recherche n'a pas fonctionné. Réessayez."
+        "failed": "La recherche n'a pas fonctionné. Réessayez.",
+        "date": "Écrivez la date au format AAAA-MM-JJ, ou laissez-la vide."
       },
       "open": "Inscrire une personne"
     }

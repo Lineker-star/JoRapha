@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import {
   birthKey,
+  isNetworkError,
   parseBirthDate,
   parseJoraphaId,
   parsePhone,
@@ -62,9 +63,20 @@ interface Loaded {
       effective: boolean;
       name: string | null;
       kind: string | null;
+      valid_to: string | null;
+      scopes: string[] | null;
     }[];
     requests: { id: string; requested_at: string }[];
-    about_me: { id: string; type: 'request' | 'link'; kind: string | null; caregiver: string }[];
+    about_me: {
+      id: string;
+      type: 'request' | 'link';
+      kind: string | null;
+      caregiver: string;
+      relationship: string | null;
+      scopes: string[] | null;
+      requested_at?: string | null;
+      valid_to?: string | null;
+    }[];
   };
 }
 
@@ -118,9 +130,11 @@ function useRequestId(): [string, () => void] {
 export function RecordScreen({ userId, onBack }: { userId: string; onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const [data, setData] = useState<Loaded | null>(null);
-  const [offline, setOffline] = useState(false);
+  /** Reading the record failed: no connection, or another reason. Says nothing about saved changes. */
+  const [loadState, setLoadState] = useState<'offline' | 'failed' | null>(null);
   const [error, setError] = useState<RecordError | null>(null);
-  const [saved, setSaved] = useState(false);
+  /** saved: the server confirmed. unconfirmed: the answer was lost, so it may or may not be saved. */
+  const [writeState, setWriteState] = useState<'saved' | 'unconfirmed' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -136,7 +150,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
         .select('id, family_name, given_names, birth_date, birth_date_precision')
         .eq('user_account_id', userId)
         .maybeSingle();
-      if (policy.error || person.error) throw new Error('read');
+      if (policy.error || person.error) throw policy.error ?? person.error;
       const patient = person.data
         ? await supabase
             .schema('patient')
@@ -146,7 +160,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
             .eq('status', 'active')
             .maybeSingle()
         : { data: null, error: null };
-      if (patient.error) throw new Error('read');
+      if (patient.error) throw patient.error;
       let consent: Loaded['consent'] = null;
       let contacts: Loaded['contacts'] = [];
       let links: Loaded['links'] = { as_caregiver: [], requests: [], about_me: [] };
@@ -173,7 +187,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
             .eq('status', 'active'),
           supabase.schema('api').rpc('my_care_links'),
         ]);
-        if (c.error || e.error || l.error) throw new Error('read');
+        if (c.error || e.error || l.error) throw c.error ?? e.error ?? l.error;
         consent = c.data;
         contacts = e.data;
         links = l.data as Loaded['links'];
@@ -186,9 +200,9 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
         contacts,
         links,
       });
-      setOffline(false);
-    } catch {
-      setOffline(true);
+      setLoadState(null);
+    } catch (failure) {
+      setLoadState(isNetworkError(failure) ? 'offline' : 'failed');
     }
   }, [userId]);
 
@@ -203,23 +217,28 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
     if (busy) return false;
     setBusy(true);
     setError(null);
-    setSaved(false);
+    setWriteState(null);
     try {
       const { error: failure } = await supabase.schema('api').rpc(fn, args);
       if (failure) {
-        setError(recordErrorKey(failure));
+        // A lost answer is not a refusal: the change may have been saved. The kept request id makes a retry safe.
+        if (isNetworkError(failure)) setWriteState('unconfirmed');
+        else setError(recordErrorKey(failure));
         return false;
       }
-      setSaved(true);
+      setWriteState('saved');
       await load();
       return true;
     } catch {
-      setOffline(true);
+      setWriteState('unconfirmed');
       return false;
     } finally {
       setBusy(false);
     }
   }
+
+  const scopeList = (scopes: string[] | null) =>
+    (scopes ?? []).map((sc) => String(t(`registration.scope.${sc}` as never))).join(', ') || '—';
 
   const header = (
     <View className="gap-3">
@@ -227,19 +246,36 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
       <Text accessibilityRole="header" className="text-3xl font-bold text-ink-900">
         {t('registration.title')}
       </Text>
-      {offline ? <Message tone="error">{t('mobile.record.offline')}</Message> : null}
-      {error ? <Message tone="error">{t(`registration.errors.${error}`)}</Message> : null}
-      {saved ? <Message tone="info">{t('registration.saved')}</Message> : null}
+      {loadState ? (
+        <Message tone="error">
+          {t(loadState === 'offline' ? 'mobile.record.offline' : 'mobile.record.loadFailed')}
+        </Message>
+      ) : null}
+      {loadState && data ? (
+        <SecondaryButton label={t('mobile.record.retry')} onPress={() => void load()} />
+      ) : null}
     </View>
   );
+
+  // Kept below the scrolling content so the answer to a tap is seen wherever the form is.
+  const status =
+    error || writeState ? (
+      <View className="border-t border-ink-200 bg-white px-6 py-3" accessibilityLiveRegion="polite">
+        {error ? <Message tone="error">{t(`registration.errors.${error}`)}</Message> : null}
+        {writeState === 'unconfirmed' ? (
+          <Message tone="error">{t('mobile.record.unconfirmed')}</Message>
+        ) : null}
+        {writeState === 'saved' ? <Message tone="info">{t('registration.saved')}</Message> : null}
+      </View>
+    ) : null;
 
   if (!data) {
     return (
       <SafeAreaView className="flex-1 bg-white">
         <View className="gap-4 px-6 pt-6">
           {header}
-          {offline ? null : <ActivityIndicator />}
-          {offline ? (
+          {loadState ? null : <ActivityIndicator />}
+          {loadState ? (
             <PrimaryButton label={t('mobile.record.retry')} onPress={() => void load()} />
           ) : null}
         </View>
@@ -310,11 +346,12 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
                   <Text className="text-ink-900">{`${c.name} · ${c.phone}`}</Text>
                   <SecondaryButton
                     label={t('registration.contacts.remove')}
+                    disabled={busy}
                     onPress={() => void run('end_emergency_contact', { p_contact_id: c.id })}
                   />
                 </View>
               ))}
-              <ContactForm patientId={data.patient.id} run={run} />
+              <ContactForm patientId={data.patient.id} run={run} busy={busy} />
             </Section>
 
             <Section title={t('registration.access.title')}>
@@ -326,6 +363,15 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
                   <View key={l.id} className="gap-2">
                     <Text className="text-ink-900">
                       {t('mobile.record.asks', { name: l.caregiver })}
+                    </Text>
+                    <Text className="text-ink-900">
+                      {t('mobile.record.asksDetail', {
+                        relationship: l.relationship
+                          ? String(t(`registration.relationship.${l.relationship}` as never))
+                          : '—',
+                        scopes: scopeList(l.scopes),
+                        date: (l.requested_at ?? '').slice(0, 10),
+                      })}
                     </Text>
                     <PrimaryButton
                       label={t('mobile.record.allowSixMonths')}
@@ -340,6 +386,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
                     />
                     <SecondaryButton
                       label={t('registration.access.decline')}
+                      disabled={busy}
                       onPress={() =>
                         void run('answer_caregiver_request', {
                           p_request_id: l.id,
@@ -351,11 +398,17 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
                 ) : (
                   <View key={l.id} className="gap-2">
                     <Text className="text-ink-900">
-                      {t('mobile.record.canSee', { name: l.caregiver })}
+                      {t('mobile.record.canDo', { name: l.caregiver, scopes: scopeList(l.scopes) })}
                     </Text>
+                    {l.valid_to ? (
+                      <Text className="text-ink-600">
+                        {t('mobile.record.until', { date: l.valid_to.slice(0, 10) })}
+                      </Text>
+                    ) : null}
                     {l.kind === 'adult_approval' ? (
                       <SecondaryButton
                         label={t('registration.access.end')}
+                        disabled={busy}
                         onPress={() =>
                           void run('end_caregiver_access', { p_link_id: l.id, p_reason: '' })
                         }
@@ -372,8 +425,14 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
                   {l.status === 'pending'
                     ? t('mobile.record.pendingChild', { name: l.name ?? '' })
                     : l.effective
-                      ? t('mobile.record.helping', { name: l.name ?? '' })
-                      : t('registration.caregiver.ended')}
+                      ? t('mobile.record.helpingDetail', {
+                          name: l.name ?? '',
+                          scopes: scopeList(l.scopes),
+                          date: (l.valid_to ?? '').slice(0, 10) || '—',
+                        })
+                      : l.status === 'rejected'
+                        ? t('mobile.record.refused', { name: l.name ?? '' })
+                        : t('registration.caregiver.ended')}
                 </Text>
               ))}
               {data.links.requests.map((r) => (
@@ -382,13 +441,14 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
                 </Text>
               ))}
               {version && data.policy?.registration_enabled ? (
-                <ChildForm version={version} run={run} />
+                <ChildForm version={version} run={run} busy={busy} />
               ) : null}
-              <AdultRequestForm run={run} />
+              <AdultRequestForm run={run} busy={busy} />
             </Section>
           </>
         )}
       </ScrollView>
+      {status}
     </SafeAreaView>
   );
 }
@@ -516,6 +576,7 @@ function ConsentToggle({
   const { t } = useTranslation();
   const [requestId, renew] = useRequestId();
   const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
   if (!consentId) {
     return (
       <View className="gap-2">
@@ -542,21 +603,25 @@ function ConsentToggle({
       <Text className="font-medium text-ink-900">{t('mobile.record.sharingOn')}</Text>
       <Text className="text-ink-600">{t('registration.consent.withdrawHint')}</Text>
       <Field label={t('registration.fields.reason')} value={reason} onChangeText={setReason} />
+      {missing ? <Message tone="error">{t('registration.errors.reasonRequired')}</Message> : null}
       <SecondaryButton
         label={t('registration.consent.withdraw')}
-        onPress={() =>
+        disabled={busy}
+        onPress={() => {
+          if (!reason.trim()) return setMissing(true);
+          setMissing(false);
           void run('withdraw_consent', {
             p_consent_id: consentId,
             p_withdrawal_id: requestId,
             p_reason: reason.trim(),
-          }).then((ok) => ok && renew())
-        }
+          }).then((ok) => ok && renew());
+        }}
       />
     </View>
   );
 }
 
-function ContactForm({ patientId, run }: { patientId: string; run: Run }) {
+function ContactForm({ patientId, run, busy }: { patientId: string; run: Run; busy: boolean }) {
   const { t } = useTranslation();
   const [contactId, renew] = useRequestId();
   const [name, setName] = useState('');
@@ -574,6 +639,7 @@ function ContactForm({ patientId, run }: { patientId: string; run: Run }) {
       {local ? <Message tone="error">{String(t(local as never))}</Message> : null}
       <SecondaryButton
         label={t('registration.contacts.add')}
+        disabled={busy}
         onPress={() => {
           const tel = parsePhone(phone);
           if (!name.trim()) return setLocal('registration.errors.nameRequired');
@@ -598,7 +664,7 @@ function ContactForm({ patientId, run }: { patientId: string; run: Run }) {
   );
 }
 
-function ChildForm({ version, run }: { version: string; run: Run }) {
+function ChildForm({ version, run, busy }: { version: string; run: Run; busy: boolean }) {
   const { t } = useTranslation();
   const [patientId, renewPatient] = useRequestId();
   const [key, renewKey] = useRequestId();
@@ -640,9 +706,14 @@ function ChildForm({ version, run }: { version: string; run: Run }) {
         onChange={setSex}
         label={(s) => t(`registration.sex.${s}`)}
       />
-      {local ? <Message tone="error">{String(t(local as never))}</Message> : null}
+      {local ? (
+        <Message tone={local === 'mobile.record.childAdded' ? 'info' : 'error'}>
+          {String(t(local as never))}
+        </Message>
+      ) : null}
       <SecondaryButton
         label={t('registration.caregiver.submitChild')}
+        disabled={busy}
         onPress={() => {
           const date = parseBirthDate(birth);
           if (!family.trim() || !given.trim()) return setLocal('registration.errors.nameRequired');
@@ -662,9 +733,14 @@ function ChildForm({ version, run }: { version: string; run: Run }) {
             p_privacy_notice_version: version,
           }).then((ok) => {
             if (ok) {
+              // New ids only with an empty form, so a second tap cannot create the same child twice.
               renewPatient();
               renewKey();
               renewLink();
+              setFamily('');
+              setGiven('');
+              setBirth('');
+              setLocal('mobile.record.childAdded');
             }
           });
         }}
@@ -673,7 +749,7 @@ function ChildForm({ version, run }: { version: string; run: Run }) {
   );
 }
 
-function AdultRequestForm({ run }: { run: Run }) {
+function AdultRequestForm({ run, busy }: { run: Run; busy: boolean }) {
   const { t } = useTranslation();
   const [requestId, renew] = useRequestId();
   const [joraphaId, setJoraphaId] = useState('');
@@ -688,13 +764,20 @@ function AdultRequestForm({ run }: { run: Run }) {
       <Field
         label={t('registration.caregiver.joraphaId')}
         value={joraphaId}
-        onChangeText={setJoraphaId}
+        onChangeText={(v) => {
+          // Another person is another request: a kept id would make the server treat it as the earlier one.
+          setJoraphaId(v);
+          renew();
+        }}
         autoCapitalize="characters"
       />
       <Field
         label={t('registration.caregiver.familyName')}
         value={family}
-        onChangeText={setFamily}
+        onChangeText={(v) => {
+          setFamily(v);
+          renew();
+        }}
       />
       <Chips
         options={ADULT_RELATIONSHIPS}
@@ -716,6 +799,7 @@ function AdultRequestForm({ run }: { run: Run }) {
       ) : null}
       <SecondaryButton
         label={t('registration.caregiver.submitAdult')}
+        disabled={busy}
         onPress={() => {
           const id = parseJoraphaId(joraphaId);
           if (!id || !family.trim()) return setLocal('registration.errors.requestInvalid');
