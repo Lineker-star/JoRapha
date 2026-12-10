@@ -1,0 +1,80 @@
+# Test environment — jorapha-dev, Vercel and the Android test build
+
+**For:** the product owner. **Applies to:** the dev project only (`rdozfdblandlqixixczr`). **Never** run the setup on
+a production project: production is locked with `api.lock_production_environment()` when it is created (Step 13.2).
+
+A hosted project starts with registration closed and no administrator. These steps turn `jorapha-dev` into a test
+environment that you can use from Vercel and from the Android test build. **Made-up data only.**
+
+## 1. Push the database (your Supabase login)
+
+The CLI on the build machine has no access to the project, so this runs on your computer:
+
+```sh
+pnpm supabase login
+pnpm supabase link --project-ref rdozfdblandlqixixczr
+pnpm supabase migration list --remote          # check what is already applied
+pnpm supabase db push --remote --dry-run       # must list 0018 … 0024 and nothing else
+pnpm supabase db push --remote                 # never pass --include-seed
+```
+
+**Stop** if `migration list` shows an older version of 0020, 0021 or 0022 already applied: those files changed before
+they were merged. Ask before going further (a reset of the dev project or a fix-forward migration is needed).
+
+Then deploy the Edge Functions used by the apps:
+
+```sh
+pnpm supabase functions deploy sync-ingest --project-ref rdozfdblandlqixixczr
+pnpm supabase functions deploy credential-documents --project-ref rdozfdblandlqixixczr
+```
+
+## 2. Hosted Auth settings (Supabase dashboard)
+
+Authentication → URL Configuration:
+
+- **Site URL:** your Vercel address (e.g. `https://jo-rapha.vercel.app`).
+- **Redirect URLs:** add only exact addresses you own, never a wildcard on the team suffix (anyone can create a
+  Vercel project whose name matches it): `https://jo-rapha.vercel.app/**`, the main-branch address
+  `https://jo-rapha-git-main-megajtechnologies-3208s-projects.vercel.app/**`, and `jorapha-patient://**` for the app.
+
+Authentication → Providers → Email: on. Authentication → Multi-factor: TOTP on.
+
+## 3. Create your account, then make it the first administrator
+
+1. On the Vercel site, sign in with your e-mail (this creates the account), then sign out.
+2. On your computer, with the **secret key** from Supabase → Project Settings → API Keys (`sb_secret_…`; type it in
+   your own terminal, never in a file, chat or commit), run once (PowerShell):
+
+   ```powershell
+   $key = Read-Host -AsSecureString "Secret key"
+   $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($key))
+   Invoke-RestMethod -Method Post `
+     -Uri "https://rdozfdblandlqixixczr.supabase.co/rest/v1/rpc/bootstrap_test_environment" `
+     -Headers @{ apikey = $plain; Authorization = "Bearer $plain"; "Content-Profile" = "api" } `
+     -ContentType "application/json" -Body '{"p_admin_email":"YOUR-EMAIL"}'
+   Remove-Variable plain, key
+   ```
+
+   The answer is `{"environment":"test","platform_admin":"…"}`. Running it again changes nothing; it never creates a
+   second administrator and it is refused on a production project.
+
+   The setup only works through the dev project's own address; any other project answers `NOT_A_TEST_PROJECT`, so
+   the production project can never be turned into a test environment. Your e-mail must be confirmed first.
+
+3. Sign in again on the Vercel site with the staff tab, set a password if asked, and set up two-step verification.
+
+## 4. Open registration and give testers roles
+
+As the administrator: **Admin → Test environment** (`/fr/admin/test`).
+
+- **Open registration for testing** sets visibly SYNTHETIC rules (adult age 18, notice `SYNTHETIC-NOT-APPROVED-1`);
+  every patient screen shows "Test settings". Close it the same way.
+- **Give a tester a role:** the person signs up first, then you give them, for example, _Records reviewer_. Staff roles
+  still require two-step verification. Facility roles need a facility (create and verify facilities through the
+  directory and credentialing screens).
+
+## What stays blocked on purpose
+
+- Clinicians cannot be activated until clinical governance approves the professions (`decisions-needed.md` §1).
+- CHW enrolment needs consent evidence, which cannot be uploaded yet.
+- Production builds (Vercel production, store builds) stop until the emergency notice is approved.

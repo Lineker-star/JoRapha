@@ -1073,5 +1073,50 @@
         "text": "[À RELIRE PAR UN JURISTE] Comment corriger votre dossier, récupérer votre compte, retirer un consentement et déposer une réclamation."
       }
     }
+  },
+  "testEnv": {
+    "title": "Environnement de test",
+    "intro": "Outils pour tester ce projet depuis Vercel et la version de test Android.",
+    "syntheticOnly": "PROJET DE TEST : uniquement des données fictives. Ne saisissez jamais un vrai patient.",
+    "saved": "Enregistré.",
+    "notTest": {
+      "unset": "Ce projet n'a pas été configuré comme environnement de test. Voir docs/ops/test-environment.md.",
+      "production": "Ceci est un projet de production : les outils de test ne sont pas disponibles."
+    },
+    "registration": {
+      "title": "Inscription avec des règles fictives",
+      "isOpen": "Ouverte, avec des règles FICTIVES (majorité à 18 ans et version de notice non approuvées).",
+      "isClosed": "Fermée.",
+      "open": "Ouvrir l'inscription pour les tests",
+      "close": "Fermer l'inscription"
+    },
+    "roles": {
+      "title": "Donner un rôle à un testeur",
+      "intro": "La personne s'inscrit d'abord sur l'application web. La vérification en deux étapes reste obligatoire pour les rôles du personnel.",
+      "email": "Son adresse e-mail",
+      "role": "Rôle",
+      "organization": "Structure",
+      "noOrganization": "Aucune structure",
+      "organizationHint": "Les rôles administrateur de structure, clinicien, ASC, superviseur d'ASC, laboratoire et pharmacie demandent une structure ; les autres non.",
+      "grant": "Donner ce rôle",
+      "names": {
+        "records_reviewer": "Vérificateur des dossiers",
+        "platform_support": "Support de la plateforme",
+        "platform_admin": "Administrateur de la plateforme",
+        "facility_admin": "Administrateur de structure",
+        "clinician": "Clinicien",
+        "chw": "Agent de santé communautaire",
+        "chw_supervisor": "Superviseur d'ASC",
+        "lab_staff": "Personnel de laboratoire",
+        "pharmacy_staff": "Personnel de pharmacie"
+      }
+    },
+    "errors": {
+      "notTestEnvironment": "Ce projet n'est pas un environnement de test.",
+      "accountNotFound": "Aucun compte n'utilise cette adresse. Demandez à la personne de s'inscrire d'abord.",
+      "roleExists": "Cette personne a déjà ce rôle.",
+      "notAllowed": "Vous n'êtes pas autorisé à faire cela.",
+      "tryAgain": "Vérifiez le formulaire et réessayez."
+    }
   }
 }
