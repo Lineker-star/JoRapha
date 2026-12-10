@@ -36,6 +36,9 @@
       "title": "Admin console",
       "description": "Configure the platform, users and policies.",
       "imageAlt": "Clinician monitoring medical screens"
+    },
+    "records": {
+      "title": "Records review"
     }
   },
   "mobile": {
@@ -488,7 +491,10 @@
         "document_quarantined": "A saved document was found to be infected on {date}. It can no longer be opened. Check the file.",
         "directory_dropped": "The number of listed facilities dropped sharply on {date}. Check the list. Updates are still running.",
         "directory_removal": "A facility was removed from the directory for safety on {date}. Check it.",
-        "directory_restored": "A facility removed for safety was restored to the directory on {date}. Check it."
+        "directory_restored": "A facility removed for safety was restored to the directory on {date}. Check it.",
+        "caregiver_requested": "Someone asked on {date} to help with your record. Open your record to answer.",
+        "caregiver_decided": "A request to help someone was answered or ended on {date}.",
+        "identity_correction_decided": "A correction of your details was decided on {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file",
@@ -794,5 +800,271 @@
     },
     "left": "{count, plural, one {# facility left the published list in the last 48 hours} other {# facilities left the published list in the last 48 hours}}",
     "leftPlace": "{name} (ID ends in {id}), {date}"
+  },
+  "registration": {
+    "title": "My patient record",
+    "synthetic": "Test settings: these rules are not approved for real use.",
+    "closed": "Registration is not open yet. It opens once the privacy notice and the age rules are approved.",
+    "saved": "Saved.",
+    "register": {
+      "title": "Create my patient record",
+      "intro": "Your record lets you book care and share it with the clinicians who treat you.",
+      "notProof": "Registering does not prove your identity. A facility may ask for a document later.",
+      "accept": "I have read the privacy notice (version {version}).",
+      "readNotice": "Read the privacy notice",
+      "submit": "Create my record"
+    },
+    "fields": {
+      "familyName": "Family name",
+      "givenNames": "Given names",
+      "birthDate": "Date of birth",
+      "birthPrecision": "How sure is this date?",
+      "phone": "Phone (Cameroon)",
+      "phoneHint": "Optional. A family phone is fine.",
+      "village": "Village or quarter",
+      "district": "District",
+      "region": "Region",
+      "language": "Language",
+      "sex": "Sex",
+      "relationship": "Relationship",
+      "reason": "Reason",
+      "name": "Name",
+      "choose": "Choose…"
+    },
+    "precision": {
+      "exact": "Exact date",
+      "year_month": "Month and year only",
+      "year": "Year only",
+      "estimated": "Estimated",
+      "unknown": "Unknown"
+    },
+    "sex": {
+      "female": "Female",
+      "male": "Male",
+      "other": "Other",
+      "unknown": "Not stated"
+    },
+    "relationship": {
+      "parent": "Parent",
+      "legal_guardian": "Legal guardian",
+      "spouse": "Spouse",
+      "child": "Son or daughter",
+      "sibling": "Brother or sister",
+      "other": "Other"
+    },
+    "scope": {
+      "view_record": "See the record",
+      "view_results": "See results",
+      "book_appointments": "Book appointments",
+      "manage_profile": "Update the details",
+      "give_consent": "Give consent",
+      "receive_notifications": "Receive notifications"
+    },
+    "profile": {
+      "joraphaId": "JoRapha ID: {id}",
+      "joraphaIdHint": "Give it to a facility or a relative to find your record. Knowing it gives nobody access.",
+      "details": "My details",
+      "born": "Born: {date}",
+      "bornUnknown": "Date of birth: unknown",
+      "contact": "Contact details",
+      "saveContact": "Save my contact details",
+      "correction": "Correct my name, date of birth or sex",
+      "correctionHint": "A records reviewer checks every correction before it is applied. Fill in only what is wrong.",
+      "correctionPending": "A correction is waiting for review.",
+      "correctionDone": "Your last correction was {status}.",
+      "correctionStatus": {
+        "applied": "applied",
+        "rejected": "refused"
+      },
+      "askCorrection": "Ask for this correction",
+      "bornYear": "Born in {year}",
+      "bornMonth": "Born in {month}",
+      "bornAbout": "Born around {year} (estimated)"
+    },
+    "consent": {
+      "title": "Sharing with clinicians",
+      "legalReview": "Text for legal review.",
+      "explain": "When sharing is on, the clinicians who treat you at a facility can see your record. Without it, only an emergency access can open it: it is recorded and checked.",
+      "on": "Sharing is on since {date}.",
+      "off": "Sharing is off.",
+      "give": "Share my record with the clinicians who treat me",
+      "withdraw": "Stop sharing",
+      "withdrawHint": "Clinicians stop seeing your record at once. What they already wrote is kept."
+    },
+    "contacts": {
+      "title": "Emergency contacts",
+      "hint": "Someone to call. An emergency contact cannot see your record.",
+      "none": "No emergency contact yet.",
+      "add": "Add this contact",
+      "remove": "Remove"
+    },
+    "access": {
+      "title": "Who can see my record",
+      "none": "Nobody else can see your record.",
+      "requested": "{name} asks to: {scopes}.",
+      "granted": "{name} can: {scopes}, until {date}.",
+      "months": "For how long?",
+      "monthsOption": "{count, plural, one {# month} other {# months}}",
+      "approve": "Allow",
+      "decline": "Refuse",
+      "end": "End this access",
+      "endHint": "You can end it at any time."
+    },
+    "caregiver": {
+      "title": "People I help",
+      "none": "You do not help anyone yet.",
+      "pendingChild": "{name}: waiting for a records reviewer to check your proof.",
+      "pendingAdult": "Request sent on {date}. If the details matched, the person decides.",
+      "active": "{name}: you can {scopes} until {date}.",
+      "blocked": "{name}: access not possible at the moment.",
+      "ended": "Access ended or refused.",
+      "open": "Open the record",
+      "addChild": "Add my child",
+      "addChildHint": "A records reviewer must check your proof of parenthood or guardianship before you can see the record. It ends when the child becomes an adult.",
+      "submitChild": "Add the child",
+      "askAdult": "Ask an adult for access",
+      "askAdultHint": "The person must agree from their own account. You need their JoRapha ID and family name. Another adult can never agree for them.",
+      "joraphaId": "Their JoRapha ID",
+      "familyName": "Their family name",
+      "scopes": "What you ask to do",
+      "submitAdult": "Send the request",
+      "sent": "Request sent. If the details match a person with an account, they will be asked."
+    },
+    "record": {
+      "title": "Patient record",
+      "unavailable": "This record is not available to you.",
+      "back": "Back to my record",
+      "details": "Details",
+      "consentTitle": "Sharing with clinicians"
+    },
+    "errors": {
+      "registrationClosed": "Registration is not open yet.",
+      "noticeOutdated": "The privacy notice changed. Please read it again and confirm.",
+      "noticeRequired": "Please confirm that you have read the privacy notice.",
+      "phoneInvalid": "Enter a Cameroon number: 9 digits starting with 6 or 2.",
+      "nameRequired": "Enter the family name and the given names.",
+      "birthDateInvalid": "Check the date of birth and how sure it is.",
+      "birthDateRequired": "A child's date of birth is required.",
+      "relationshipInvalid": "Choose parent or legal guardian.",
+      "registerFirst": "Create your own record first.",
+      "requestInvalid": "Check the request.",
+      "rateLimited": "Too many requests. Please try again later.",
+      "durationInvalid": "Choose a duration of 12 months at most.",
+      "alreadyDecided": "This was already decided.",
+      "reasonRequired": "Give a reason.",
+      "methodRequired": "Say how the proof was checked.",
+      "ageRulesMissing": "Not possible: the adult age is not set yet, or the child's date of birth is uncertain.",
+      "notAChild": "This person is already an adult.",
+      "reviewerInvolved": "You cannot review a case that concerns you.",
+      "secondReviewerRequired": "Another reviewer must decide.",
+      "mergeClinicalData": "Not possible: a record already has clinical data.",
+      "mergeAccounts": "Not possible: the record that is merged away has its own account.",
+      "mergeNotActive": "Not possible: a record is no longer active.",
+      "correctionPending": "A correction is already waiting for review.",
+      "nothingToChange": "Fill in at least one thing to correct.",
+      "tooManyContacts": "At most 5 emergency contacts.",
+      "notAllowed": "You are not allowed to do this.",
+      "tryAgain": "Something went wrong. Please try again.",
+      "birthDateUncertain": "The child's date of birth must be exact, or at least the year. An estimated date cannot be used.",
+      "hasAccount": "This person has their own account: they must approve access themselves.",
+      "notActive": "This access is no longer active."
+    }
+  },
+  "records": {
+    "title": "Records review",
+    "intro": "Caregiver proof, identity corrections, possible duplicates and merges. You never see clinical data, nor cases that concern you.",
+    "empty": "Nothing to review.",
+    "links": {
+      "title": "Caregiver proof",
+      "item": "{caregiver} → {patient} ({jorapha})",
+      "kind": {
+        "guardian": "Parent or guardian of a child",
+        "legal_document": "Legal authority over an adult"
+      },
+      "born": "Born: {date} ({precision})",
+      "method": "How was the proof checked?",
+      "methods": {
+        "document_seen_in_person": "Original seen in person"
+      },
+      "note": "Note (what was checked, no health data)",
+      "approve": "Verify",
+      "reject": "Refuse",
+      "seen": "I saw the original document in person"
+    },
+    "corrections": {
+      "title": "Identity corrections",
+      "current": "Now: {value}",
+      "requested": "Asked: {value}",
+      "apply": "Apply",
+      "reject": "Refuse"
+    },
+    "duplicates": {
+      "title": "Possible duplicates",
+      "score": "Score {score}: {reasons}",
+      "record": "{name} · {jorapha} · born {date} · {village} · {account}",
+      "account": "own account",
+      "noAccount": "no account",
+      "notDuplicate": "Not the same person",
+      "propose": "Propose a merge into the other record",
+      "keep": "Record that stays",
+      "reasons": {
+        "same_name": "same name",
+        "same_name_swapped": "same name, swapped",
+        "same_family_and_first_name": "same family and first name",
+        "same_family_name": "same family name",
+        "same_birth_date": "same date of birth",
+        "same_birth_year": "same year of birth",
+        "different_sex": "different sex",
+        "same_village": "same village",
+        "same_phone": "same phone"
+      },
+      "recordFull": "{name} · {jorapha} · {sex} · born {date} ({precision}) · {village} · {account}"
+    },
+    "merges": {
+      "title": "Merges waiting for a second reviewer",
+      "item": "{source} → {target}: {reason}",
+      "mine": "You proposed it: another reviewer must decide.",
+      "warning": "A merge cannot be undone. Nothing is moved: the duplicate only points to the record that stays.",
+      "approve": "Approve the merge",
+      "reject": "Refuse"
+    },
+    "reason": "Reason",
+    "legal": {
+      "title": "Legal authority over an adult without an account",
+      "item": "{caregiver} → {patient} ({jorapha}): {note}",
+      "validUntil": "Valid until (from the documents)"
+    },
+    "active": {
+      "title": "Active guardian and legal links",
+      "item": "{caregiver} → {patient} ({jorapha}), until {date}",
+      "revoke": "End this access"
+    }
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "draft": "DRAFT FOR LEGAL REVIEW. This text is a placeholder and is not approved. Version: {version}.",
+    "noVersion": "none approved",
+    "sections": {
+      "role": {
+        "title": "What JoRapha does",
+        "text": "[FOR LEGAL REVIEW] JoRapha connects you with verified clinicians, facilities, laboratories and pharmacies. It does not give care itself."
+      },
+      "limits": {
+        "title": "Limits",
+        "text": "[FOR LEGAL REVIEW] JoRapha is not an emergency service. In an emergency, go to the nearest health facility."
+      },
+      "data": {
+        "title": "Your data",
+        "text": "[FOR LEGAL REVIEW] Which data is collected, why, who can see it, how long it is kept and where it is hosted."
+      },
+      "fees": {
+        "title": "Fees",
+        "text": "[FOR LEGAL REVIEW] Which services are free and which have a price, and how prices are shown."
+      },
+      "rights": {
+        "title": "Corrections, account recovery and complaints",
+        "text": "[FOR LEGAL REVIEW] How to correct your record, recover your account, withdraw a consent and make a complaint."
+      }
+    }
   }
 }

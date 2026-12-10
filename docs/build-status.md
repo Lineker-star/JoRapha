@@ -9,7 +9,7 @@
 | ---------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
 | 0 — Foundation                           | **Done**                     | —                                                                                              |
 | 1 — Data core, security, offline spike   | **Built, gate not passed**   | Step 1.3 remainder (C1); spike tests on a real low-cost phone (owner)                          |
-| 2 — Identity, consent, providers, places | **Mostly built**             | 2.2 in pull request #27; 2.2 app screens (C2); 2.4 map (C3); exit gate on staging (owner)      |
+| 2 — Identity, consent, providers, places | **Mostly built**             | 2.2 app screens (C2); 2.4 map (C3); exit gate on staging (owner)                               |
 | 2.5 — Mobile web and installable apps    | **Not started** (added step) | PWA shell and EAS builds for both apps (C4) — your goal of a web app plus Android and iOS apps |
 | 3 — Clinical MVP                         | Not started                  | 3.1 plan approved (decisions below); 3.2–3.5                                                   |
 | 4 — Offline engine and CHW app           | Not started                  | Spike exists (households only)                                                                 |
@@ -17,28 +17,28 @@
 | 6 — AI assistant                         | Not started                  | Needs Clinical Governance approval                                                             |
 | Security track, DevOps, testing (§12–14) | Partly                       | Threat models, staging pipeline, Sentry, backups, RTM, Maestro                                 |
 
-**Resume at:** merge pull request #27 (Step 2.2) and the playbook-alignment pull request, then the catch-up prompts
-C1–C4 below, then the Phase 2 exit gate, then **Step 3.1** with the approved decisions at the end of this file.
+**Resume at:** the catch-up prompts C1–C4 below (pull requests #29 and #27 are merged), then the Phase 2 exit gate,
+then **Step 3.1** with the approved decisions at the end of this file.
 
 ## Step by step
 
-| Step    | Playbook item                                 | Status        | Evidence / notes                                                                                                       |
-| ------- | --------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 0.1     | Monorepo scaffold                             | Done          | pnpm + Turborepo, `apps/web`, `apps/patient`, `apps/chw`, six packages                                                 |
-| 0.2     | Supabase wiring                               | Done          | `supabase/config.toml`, 0001 extensions and schemas, `seed.sql` synthetic                                              |
-| 0.3     | CI and repository protection                  | Done          | `ci.yml` (lint, types, tests, pgTAP, Playwright, Gitleaks, Semgrep, osv), CodeQL, Dependabot, lefthook, CODEOWNERS     |
-| 0.4     | ADR-001…010                                   | Done          | `docs/adr/`                                                                                                            |
-| §4.1    | AI context files                              | Done          | `CLAUDE.md`, `supabase/CLAUDE.md`, app `CLAUDE.md`, `.claude/agents`, `.claude/commands`, `.cursor/rules`              |
-| 1.1     | ERD                                           | Done          | `docs/design/erd.md`                                                                                                   |
-| 1.2     | Foundation migrations, RLS, roles, token hook | Done          | 0005–0014, pgTAP 0001–0005                                                                                             |
-| 1.3     | Audit trail and access history                | **Partial**   | Append-only `audit.audit_event` and break-glass exist. Missing: `api.my_access_history`, break-glass review queue → C1 |
-| 1.4     | Offline spike (go/no-go)                      | **Partial**   | Built, fault tests run on an emulator. Real low-cost phone tests and the GO decision still open (owner)                |
-| 2.1     | Authentication and sessions                   | Done          | Web, patient app, CHW app; MFA for staff; Turnstile; device revocation in `sync-ingest`                                |
-| 2.2     | Registration, assisted enrolment, consent     | **In PR #27** | Database, web, pgTAP (132) and Playwright pass. Missing: patient-app and CHW-app screens → C2                          |
-| 2.3     | Provider onboarding and verification          | Done          | 0018–0021, `/apply`, `/admin/verification`, `/facility/staff`; approved role list empty until governance decides       |
-| 2.4     | Facility directory                            | **Partial**   | Search, offline copy, safety removals. Missing: MapLibre map view and the 300 ms check → C3                            |
-| 3.1     | Availability, booking, reminders              | Not started   | Plan and 10 decisions approved on 1 December 2026 (end of this file)                                                   |
-| 3.2–6.2 | Everything after                              | Not started   |                                                                                                                        |
+| Step    | Playbook item                                 | Status         | Evidence / notes                                                                                                       |
+| ------- | --------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 0.1     | Monorepo scaffold                             | Done           | pnpm + Turborepo, `apps/web`, `apps/patient`, `apps/chw`, six packages                                                 |
+| 0.2     | Supabase wiring                               | Done           | `supabase/config.toml`, 0001 extensions and schemas, `seed.sql` synthetic                                              |
+| 0.3     | CI and repository protection                  | Done           | `ci.yml` (lint, types, tests, pgTAP, Playwright, Gitleaks, Semgrep, osv), CodeQL, Dependabot, lefthook, CODEOWNERS     |
+| 0.4     | ADR-001…010                                   | Done           | `docs/adr/`                                                                                                            |
+| §4.1    | AI context files                              | Done           | `CLAUDE.md`, `supabase/CLAUDE.md`, app `CLAUDE.md`, `.claude/agents`, `.claude/commands`, `.cursor/rules`              |
+| 1.1     | ERD                                           | Done           | `docs/design/erd.md`                                                                                                   |
+| 1.2     | Foundation migrations, RLS, roles, token hook | Done           | 0005–0014, pgTAP 0001–0005                                                                                             |
+| 1.3     | Audit trail and access history                | **Partial**    | Append-only `audit.audit_event` and break-glass exist. Missing: `api.my_access_history`, break-glass review queue → C1 |
+| 1.4     | Offline spike (go/no-go)                      | **Partial**    | Built, fault tests run on an emulator. Real low-cost phone tests and the GO decision still open (owner)                |
+| 2.1     | Authentication and sessions                   | Done           | Web, patient app, CHW app; MFA for staff; Turnstile; device revocation in `sync-ingest`                                |
+| 2.2     | Registration, assisted enrolment, consent     | **Done (web)** | Merged in #27: database, web, pgTAP (132), Playwright. Missing: patient-app and CHW-app screens → C2                   |
+| 2.3     | Provider onboarding and verification          | Done           | 0018–0021, `/apply`, `/admin/verification`, `/facility/staff`; approved role list empty until governance decides       |
+| 2.4     | Facility directory                            | **Partial**    | Search, offline copy, safety removals. Missing: MapLibre map view and the 300 ms check → C3                            |
+| 3.1     | Availability, booking, reminders              | Not started    | Plan and 10 decisions approved on 1 December 2026 (end of this file)                                                   |
+| 3.2–6.2 | Everything after                              | Not started    |                                                                                                                        |
 
 ## Waiting for the owner (not code)
 

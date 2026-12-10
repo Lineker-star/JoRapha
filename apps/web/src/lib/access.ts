@@ -14,6 +14,7 @@ export const ROLES = [
   'pharmacy_staff',
   'platform_support',
   'platform_admin',
+  'records_reviewer',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -24,7 +25,7 @@ export type Role = (typeof ROLES)[number];
 export const STAFF_AREA_ROLES: Record<Exclude<AreaId, 'patient'>, readonly Role[]> = {
   clinician: ['clinician'],
   facility: ['facility_admin', 'lab_staff', 'pharmacy_staff'],
-  admin: ['platform_admin', 'platform_support'],
+  admin: ['platform_admin', 'platform_support', 'records_reviewer'],
 };
 
 /** Roles that must use email + password + TOTP (PRD-ID-001, Step 2.1). */
@@ -36,6 +37,7 @@ export const MFA_ROLES: readonly Role[] = [
   'pharmacy_staff',
   'platform_support',
   'platform_admin',
+  'records_reviewer',
 ];
 
 export type AccessDecision = 'allow' | 'sign-in' | 'mfa' | 'forbidden';

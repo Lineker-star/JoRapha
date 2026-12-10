@@ -63,6 +63,9 @@ insert into provider.practitioner_role (id, practitioner_id, organization_id, ro
   ('00000000-0000-4000-8000-f40000000007', '00000000-0000-4000-8000-f20000000007', '00000000-0000-4000-8000-e00000000001', 'doctor');
 insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to) values
   ('00000000-0000-4000-8000-f10000000004', '00000000-0000-4000-8000-f40000000007', 'appointment', now() + interval '1 day');
+-- Since 0023 a clinician also needs the patient's active care consent.
+insert into patient.consent (patient_id, purpose, policy_text_version) values
+  ('00000000-0000-4000-8000-f10000000004', 'platform_care', 'v1');
 
 -- Uploads are closed by default (0020; tested in 0010): open them here and reserve the names used below.
 insert into provider.evidence_upload_gate (uploads_enabled) values (true)
