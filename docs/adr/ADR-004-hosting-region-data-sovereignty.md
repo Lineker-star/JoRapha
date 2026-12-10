@@ -23,7 +23,8 @@ be hosted, and under what conditions?
   counsel must approve. (Playbook statement — region list to be re-checked against
   [supabase.com/regions](https://supabase.com/regions) when deciding.)
 - Current projects, as reported by the Supabase CLI on 2026-11-25 — **synthetic data only**:
-  - `JoRapha` (development, `rdozfdblandlqixixczr`): region `eu-west-1`.
+  - `JoRapha` (development, `rdozfdblandlqixixczr`): region `eu-west-1`. Replaced on 2026-12-10 by a new development project
+    `okniddsbpzjflpdgtyax` (region to be recorded from the dashboard).
   - `JoRapha-staging` (`bqrcsazvrsyzspzpfgrb`): region `eu-north-1`.
     These differ from each other and from the Frankfurt suggestion in the playbook. Neither is a decision.
 - No real patient data may be stored anywhere until the playbook section 14 gates pass (CLAUDE.md).

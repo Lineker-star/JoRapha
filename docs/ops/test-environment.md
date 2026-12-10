@@ -1,6 +1,6 @@
 # Test environment — jorapha-dev, Vercel and the Android test build
 
-**For:** the product owner. **Applies to:** the dev project only (`rdozfdblandlqixixczr`). **Never** run the setup on
+**For:** the product owner. **Applies to:** the dev project only (`okniddsbpzjflpdgtyax`). **Never** run the setup on
 a production project: production is locked with `api.lock_production_environment()` when it is created (Step 13.2).
 
 A hosted project starts with registration closed and no administrator. These steps turn `jorapha-dev` into a test
@@ -12,20 +12,20 @@ The CLI on the build machine has no access to the project, so this runs on your 
 
 ```sh
 pnpm supabase login
-pnpm supabase link --project-ref rdozfdblandlqixixczr
+pnpm supabase link --project-ref okniddsbpzjflpdgtyax
 pnpm supabase migration list --remote          # check what is already applied
-pnpm supabase db push --remote --dry-run       # must list 0018 … 0024 and nothing else
+pnpm supabase db push --remote --dry-run       # the new project is empty: it lists every migration, 0001 … 0025
 pnpm supabase db push --remote                 # never pass --include-seed
 ```
 
-**Stop** if `migration list` shows an older version of 0020, 0021 or 0022 already applied: those files changed before
-they were merged. Ask before going further (a reset of the dev project or a fix-forward migration is needed).
+**Stop** if `migration list` shows migrations already applied that you did not push: the project is meant to be new
+and empty. Ask before going further.
 
 Then deploy the Edge Functions used by the apps:
 
 ```sh
-pnpm supabase functions deploy sync-ingest --project-ref rdozfdblandlqixixczr
-pnpm supabase functions deploy credential-documents --project-ref rdozfdblandlqixixczr
+pnpm supabase functions deploy sync-ingest --project-ref okniddsbpzjflpdgtyax
+pnpm supabase functions deploy credential-documents --project-ref okniddsbpzjflpdgtyax
 ```
 
 ## 2. Hosted Auth settings (Supabase dashboard)
@@ -49,7 +49,7 @@ Authentication → Providers → Email: on. Authentication → Multi-factor: TOT
    $key = Read-Host -AsSecureString "Secret key"
    $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($key))
    Invoke-RestMethod -Method Post `
-     -Uri "https://rdozfdblandlqixixczr.supabase.co/rest/v1/rpc/bootstrap_test_environment" `
+     -Uri "https://okniddsbpzjflpdgtyax.supabase.co/rest/v1/rpc/bootstrap_test_environment" `
      -Headers @{ apikey = $plain; Authorization = "Bearer $plain"; "Content-Profile" = "api" } `
      -ContentType "application/json" -Body '{"p_admin_email":"YOUR-EMAIL"}'
    Remove-Variable plain, key

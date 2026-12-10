@@ -11,7 +11,8 @@ schema changes** — never the dashboard, never ad-hoc SQL against a hosted proj
 | `tests/`      | pgTAP tests: every policy tested for an allowed and a denied role.                 |
 | `seed.sql`    | Synthetic data for the **local** stack only (`Test Patient 001`, `@jorapha.test`). |
 
-Projects: `jorapha-dev` = `rdozfdblandlqixixczr`. Staging and production come later.
+Projects: `jorapha-dev` = `okniddsbpzjflpdgtyax` (since 2026-12-10; it replaced `rdozfdblandlqixixczr`, whose history is in
+`docs/design/offline-spike-report.md`). Staging and production come later.
 
 All commands run from the **repo root**. The Supabase CLI is a dev dependency, so use `pnpm supabase …`
 (no global install needed). Every command works in PowerShell and in WSL.
@@ -60,7 +61,7 @@ One-time, per machine:
 
 ```sh
 pnpm supabase login                                   # opens the browser; stores an access token locally
-pnpm supabase link --project-ref rdozfdblandlqixixczr # asks for the database password if needed — type it, never save it in a file
+pnpm supabase link --project-ref okniddsbpzjflpdgtyax # asks for the database password if needed — type it, never save it in a file
 ```
 
 Then, to apply new migrations to **dev**:
@@ -68,17 +69,17 @@ Then, to apply new migrations to **dev**:
 ```sh
 pnpm supabase db push --remote --dry-run   # shows which migrations would run
 pnpm supabase db push --remote             # applies them; never pass --include-seed
-SUPABASE_PROJECT_REF=rdozfdblandlqixixczr pnpm db:types   # types straight from dev, no Docker needed
+SUPABASE_PROJECT_REF=okniddsbpzjflpdgtyax pnpm db:types   # types straight from dev, no Docker needed
 ```
 
-PowerShell form of the last line: `$env:SUPABASE_PROJECT_REF='rdozfdblandlqixixczr'; pnpm db:types`.
+PowerShell form of the last line: `$env:SUPABASE_PROJECT_REF='okniddsbpzjflpdgtyax'; pnpm db:types`.
 
 Rules:
 
 - `db push` only ever targets **dev** from a laptop. Staging and production are deployed by CI (Step 13.2).
 - CLI 3 targets the **local** stack by default; `--remote` means the linked project. The CLI labels a
   project's main database "production" even for `jorapha-dev` — check the ref it prints
-  (`rdozfdblandlqixixczr`) before confirming.
+  (`okniddsbpzjflpdgtyax`) before confirming.
 - Database connections use ports 5432/6543. Some VPNs block them (symptom: "Connection timed out" /
   "terminated unexpectedly" after "Initialising login role"); disconnect the VPN and retry.
 - The `service_role` key and the database password are never written to any file in this repo, any

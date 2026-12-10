@@ -25,7 +25,7 @@ repository is public, so anyone can download this file: never build it against r
 
 2. **Set the app's public settings in EAS.** expo.dev → project `jorapha-patient` → Environment variables →
    environment **preview**:
-   - `EXPO_PUBLIC_SUPABASE_URL` = `https://rdozfdblandlqixixczr.supabase.co` (dev)
+   - `EXPO_PUBLIC_SUPABASE_URL` = `https://okniddsbpzjflpdgtyax.supabase.co` (dev)
    - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the dev **publishable** key. Never the secret / `service_role` key.
 
 3. **Give GitHub an Expo token.** expo.dev → Account settings → Access tokens → create a token named
@@ -55,7 +55,8 @@ green, the landing page button downloads the new version. The release page also 
 
 ## Before the app is useful against dev
 
-- The dev database must have every migration (0018–0023 were not pushed yet): `supabase/README.md` section 4.
+- The dev database must have every migration (the new project starts empty): `docs/ops/test-environment.md`
+  section 1.
 - Registration is closed on hosted projects until the privacy notice and age rules are approved
   (`docs/governance/decisions-needed.md` section 7).
 
