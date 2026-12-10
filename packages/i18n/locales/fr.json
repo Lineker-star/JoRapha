@@ -736,7 +736,14 @@
     "tooManySearches": "La recherche est limitée pour le moment. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Patientez quelques minutes, puis réessayez.",
     "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier.",
     "unavailable": "L’annuaire des structures est temporairement indisponible. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Veuillez réessayer plus tard.",
-    "expired": "Ces résultats ont été effacés, car ils dataient de plusieurs minutes. Relancez la recherche pour voir les structures actuelles."
+    "expired": "Ces résultats ont été effacés, car ils dataient de plusieurs minutes. Relancez la recherche pour voir les structures actuelles.",
+    "map": {
+      "show": "Voir sur une carte",
+      "hide": "Masquer la carte",
+      "label": "Carte des structures trouvées",
+      "notice": "La carte vient d'OpenStreetMap, dont les serveurs voient la zone affichée. La liste ci-dessus reste la référence.",
+      "failed": "La carte ne peut pas s'afficher sur cet appareil. Utilisez la liste."
+    }
   },
   "directoryAdmin": {
     "title": "Liste des structures pour les téléphones",

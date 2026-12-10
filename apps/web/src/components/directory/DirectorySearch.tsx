@@ -22,6 +22,8 @@ import { buttonClass } from '@/components/credentialing/buttonClass';
 import { SelectField } from '@/components/credentialing/parts';
 import { type DirectoryResult, searchFacilities } from '@/lib/directory/actions';
 
+import { FacilityMap } from './FacilityMap';
+
 /**
  * Results must not stay on screen for hours: a place can be removed for safety, and only a new search shows it.
  * The search is never repeated by itself, because it can use the person's position.
@@ -334,6 +336,7 @@ export function DirectorySearch() {
               ))}
             </ul>
           )}
+          <FacilityMap facilities={result.facilities.slice(0, MAX_RESULTS)} />
           {result.facilities.length > MAX_RESULTS ? (
             <p>{t('web.more', { count: MAX_RESULTS })}</p>
           ) : null}
