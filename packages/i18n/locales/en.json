@@ -110,6 +110,27 @@
         "signOut": "Sign out",
         "notChanged": "The app lock could not be changed. Try again."
       }
+    },
+    "record": {
+      "open": "My record",
+      "back": "Back",
+      "offline": "No connection: nothing was saved. Your record needs a connection.",
+      "retry": "Try again",
+      "joraphaId": "JoRapha ID: {{id}}",
+      "correctOnWeb": "To correct your name, date of birth or sex, use the JoRapha website.",
+      "asks": "{{name}} asks to see your record.",
+      "allowSixMonths": "Allow for 6 months",
+      "canSee": "{{name}} can see your record.",
+      "pendingChild": "{{name}}: waiting for a records reviewer to check your proof.",
+      "helping": "You help {{name}}.",
+      "requestSent": "Request sent on {{date}}. If the details matched, the person decides.",
+      "birthDateHint": "Date of birth (YYYY-MM-DD)",
+      "accept": "I have read the privacy notice (version {{version}}) on the JoRapha website.",
+      "sharingOn": "Sharing with the clinicians who treat you is on.",
+      "bornExact": "Born: {{date}}",
+      "bornMonth": "Born in {{month}}",
+      "bornYear": "Born in {{year}}",
+      "bornAbout": "Born around {{year}} (estimated)"
     }
   },
   "sync": {
@@ -181,7 +202,27 @@
     },
     "deviceRevoked": "This device has been revoked. Local data has been erased.",
     "encryptionMissing": "Local encryption is not active: the app refuses to start.",
-    "otherUserPending": "This phone still has records from another health worker that have not been sent. Give it back to them so they can connect and sync, or contact your supervisor. Nothing is shown or sent in the meantime."
+    "otherUserPending": "This phone still has records from another health worker that have not been sent. Give it back to them so they can connect and sync, or contact your supervisor. Nothing is shown or sent in the meantime.",
+    "enrol": {
+      "back": "Back to households",
+      "title": "Enrol a person without a phone",
+      "onlineOnly": "Online only: nothing is saved on this phone. Without a connection, nothing is sent.",
+      "searchFirst": "First check that the person is not already registered in your area.",
+      "birthDate": "Date of birth (YYYY-MM-DD), if known",
+      "search": "Look for this person",
+      "noMatch": "No similar record in your area.",
+      "matches": "Similar records in your area:",
+      "sameNoNew": "If one of them is the same person, do not create a new record.",
+      "enrolTitle": "Enrolment",
+      "blocked": "Enrolment cannot be completed yet: it needs proof of the person's consent, and that proof cannot be uploaded yet.",
+      "errors": {
+        "offline": "No connection: nothing was sent.",
+        "name": "Enter the family name and the given names.",
+        "limited": "Too many searches. Try again later.",
+        "failed": "The search did not work. Try again."
+      },
+      "open": "Enrol a person"
+    }
   },
   "auth": {
     "header": {

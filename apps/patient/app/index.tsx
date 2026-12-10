@@ -8,6 +8,7 @@ import { useAppSession } from '../src/lib/AppSession';
 import { Message, PrimaryButton, SecondaryButton } from '../src/components/ui';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { LockScreen } from '../src/screens/LockScreen';
+import { RecordScreen } from '../src/screens/RecordScreen';
 import { SecuritySettings } from '../src/screens/SecuritySettings';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
@@ -24,6 +25,10 @@ export default function HomeScreen() {
   const showDirectory = directoryFor === directoryKey;
   const openDirectory = () => setDirectoryFor(directoryKey);
   const closeDirectory = useCallback(() => setDirectoryFor(null), []);
+  // "My record" also belongs to one account.
+  const [recordFor, setRecordFor] = useState<string | null>(null);
+  const showRecord = recordFor === directoryKey;
+  const closeRecord = useCallback(() => setRecordFor(null), []);
 
   if (userId && locked === null && session.lockUnreadable) {
     return (
@@ -74,6 +79,8 @@ export default function HomeScreen() {
   const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
   const content = showDirectory ? (
     <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
+  ) : showRecord ? (
+    <RecordScreen key={account} userId={userId} onBack={closeRecord} />
   ) : (
     <SafeAreaView className="flex-1 bg-white">
       <ScrollView contentContainerClassName="pb-10">
@@ -91,6 +98,10 @@ export default function HomeScreen() {
             {t('mobile.patient.title')}
           </Text>
           <Text className="text-lg leading-7 text-ink-600">{t('mobile.patient.body')}</Text>
+          <PrimaryButton
+            label={t('mobile.record.open')}
+            onPress={() => setRecordFor(directoryKey)}
+          />
           <PrimaryButton label={t('directory.title')} onPress={openDirectory} />
           <SecuritySettings
             onSignOut={signOut}

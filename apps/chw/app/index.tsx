@@ -11,6 +11,7 @@ import { markStartup } from '../src/metrics';
 import { readStoredUserId, supabase } from '../src/lib/supabase';
 import { SupabaseConnector } from '../src/powersync/connector';
 import { ensureOwner, openDatabase, purgeDatabase } from '../src/powersync/database';
+import { EnrolScreen } from '../src/screens/EnrolScreen';
 import { HouseholdsScreen } from '../src/screens/HouseholdsScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
@@ -32,6 +33,7 @@ export default function ChwHome() {
   const [db, setDb] = useState<PowerSyncDatabase | null>(null);
   const [revoked, setRevoked] = useState(false);
   const [fatal, setFatal] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
   const [otherUserPending, setOtherUserPending] = useState(false);
   // Once any auth event arrived, the slower stored-session read must not overwrite it.
   const authEventSeen = useRef(false);
@@ -154,7 +156,11 @@ export default function ChwHome() {
 
   return (
     <PowerSyncContext.Provider value={db}>
-      <HouseholdsScreen onSignOut={() => void signOut()} />
+      {enrolling ? (
+        <EnrolScreen onBack={() => setEnrolling(false)} />
+      ) : (
+        <HouseholdsScreen onSignOut={() => void signOut()} onEnrol={() => setEnrolling(true)} />
+      )}
     </PowerSyncContext.Provider>
   );
 }

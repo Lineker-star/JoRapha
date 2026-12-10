@@ -159,3 +159,16 @@ Check the migration history of every hosted database. If it already contains an 
 If publishing stops with `DIRECTORY_CLOCK_ERROR`, the list has a date in the future. Check the server clock. Do not
 change the date by hand: correct it with a reviewed migration. Phones that saved the wrong date refuse newer lists
 until that date, so plan an app update too.
+
+## Step 2.2 on the phone (online only)
+
+Use the test project with registration opened from Admin → Test environment, and synthetic people only.
+
+- [ ] Patient app → My record: register with a birth year only; the JoRapha ID appears; the date shows as a year.
+- [ ] Patient app: turn sharing with clinicians off and on; the change is kept after closing the app.
+- [ ] Patient app: add an emergency contact; add a child; ask an adult for access with their JoRapha ID and family name.
+- [ ] Patient app (second account): answer the request; then end the access; the first account sees it ended.
+- [ ] Patient app in airplane mode: My record says it needs a connection and nothing is saved.
+- [ ] Tap Save twice quickly on a slow connection: only one record, contact or child is created.
+- [ ] CHW app → Enrol a person: search a seeded name in your catchment; similar records appear; a name outside it does not.
+- [ ] CHW app in airplane mode: the search says nothing was sent; the enrolment section says it cannot be completed yet.

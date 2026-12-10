@@ -110,6 +110,27 @@
         "signOut": "Se déconnecter",
         "notChanged": "Le verrouillage n’a pas pu être modifié. Réessayez."
       }
+    },
+    "record": {
+      "open": "Mon dossier",
+      "back": "Retour",
+      "offline": "Pas de connexion : rien n'a été enregistré. Votre dossier a besoin d'une connexion.",
+      "retry": "Réessayer",
+      "joraphaId": "Identifiant JoRapha : {{id}}",
+      "correctOnWeb": "Pour corriger votre nom, votre date de naissance ou votre sexe, utilisez le site JoRapha.",
+      "asks": "{{name}} demande à voir votre dossier.",
+      "allowSixMonths": "Autoriser pour 6 mois",
+      "canSee": "{{name}} peut voir votre dossier.",
+      "pendingChild": "{{name}} : en attente de la vérification de votre justificatif.",
+      "helping": "Vous aidez {{name}}.",
+      "requestSent": "Demande envoyée le {{date}}. Si les informations correspondent, la personne décide.",
+      "birthDateHint": "Date de naissance (AAAA-MM-JJ)",
+      "accept": "J'ai lu la notice de confidentialité (version {{version}}) sur le site JoRapha.",
+      "sharingOn": "Le partage avec les soignants qui vous suivent est activé.",
+      "bornExact": "Né(e) le : {{date}}",
+      "bornMonth": "Né(e) en {{month}}",
+      "bornYear": "Né(e) en {{year}}",
+      "bornAbout": "Né(e) vers {{year}} (date estimée)"
     }
   },
   "sync": {
@@ -181,7 +202,27 @@
     },
     "deviceRevoked": "Cet appareil a été révoqué. Les données locales ont été effacées.",
     "encryptionMissing": "Chiffrement local inactif : l’application refuse de démarrer.",
-    "otherUserPending": "Ce téléphone contient encore des fiches non envoyées d’un autre agent de santé. Rendez-le-lui pour qu’il se connecte et synchronise, ou contactez votre superviseur. Rien n’est affiché ni envoyé en attendant."
+    "otherUserPending": "Ce téléphone contient encore des fiches non envoyées d’un autre agent de santé. Rendez-le-lui pour qu’il se connecte et synchronise, ou contactez votre superviseur. Rien n’est affiché ni envoyé en attendant.",
+    "enrol": {
+      "back": "Retour aux ménages",
+      "title": "Inscrire une personne sans téléphone",
+      "onlineOnly": "En ligne seulement : rien n'est enregistré sur ce téléphone. Sans connexion, rien n'est envoyé.",
+      "searchFirst": "Vérifiez d'abord que la personne n'est pas déjà inscrite dans votre zone.",
+      "birthDate": "Date de naissance (AAAA-MM-JJ), si connue",
+      "search": "Rechercher cette personne",
+      "noMatch": "Aucun dossier semblable dans votre zone.",
+      "matches": "Dossiers semblables dans votre zone :",
+      "sameNoNew": "Si l'un d'eux est la même personne, ne créez pas de nouveau dossier.",
+      "enrolTitle": "Inscription",
+      "blocked": "L'inscription ne peut pas encore être terminée : elle demande une preuve du consentement de la personne, qui ne peut pas encore être envoyée.",
+      "errors": {
+        "offline": "Pas de connexion : rien n'a été envoyé.",
+        "name": "Saisissez le nom et les prénoms.",
+        "limited": "Trop de recherches. Réessayez plus tard.",
+        "failed": "La recherche n'a pas fonctionné. Réessayez."
+      },
+      "open": "Inscrire une personne"
+    }
   },
   "auth": {
     "header": {

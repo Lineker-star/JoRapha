@@ -30,7 +30,13 @@ const STATE_STYLE: Record<SyncState, string> = {
   conflict: 'bg-orange-100 text-orange-900',
 };
 
-export function HouseholdsScreen({ onSignOut }: { onSignOut: () => void }) {
+export function HouseholdsScreen({
+  onSignOut,
+  onEnrol,
+}: {
+  onSignOut: () => void;
+  onEnrol: () => void;
+}) {
   const { t } = useTranslation();
   const db = usePowerSync();
   const status = useStatus();
@@ -170,6 +176,13 @@ export function HouseholdsScreen({ onSignOut }: { onSignOut: () => void }) {
                 <Text className="text-brand-700">{t('chw.households.signOut')}</Text>
               </Pressable>
             </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onEnrol}
+              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
+            >
+              <Text className="text-base font-medium text-ink-900">{t('chw.enrol.open')}</Text>
+            </Pressable>
             {signOutBlocked && queued > 0 ? (
               <Text className="rounded-lg bg-red-50 p-3 text-red-900">
                 {t('chw.households.pendingSignOut', { count: queued })}
