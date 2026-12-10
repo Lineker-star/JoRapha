@@ -9,11 +9,16 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
+  icon: './assets/images/icon.png',
   ios: {
     bundleIdentifier: 'cm.jorapha.chw',
     supportsTablet: false,
   },
   android: {
+    adaptiveIcon: {
+      foregroundImage: './assets/images/adaptive-icon.png',
+      backgroundColor: '#0b8466',
+    },
     package: 'cm.jorapha.chw',
     permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
   },

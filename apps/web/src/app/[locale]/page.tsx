@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { areaHref, areas } from '@/lib/areas';
+import { InstallButton } from '@/components/pwa/Pwa';
 import { androidApkUrl } from '@/lib/downloads';
 
 export default async function HomePage({ params }: LocaleParams) {
@@ -48,6 +49,9 @@ export default async function HomePage({ params }: LocaleParams) {
             </a>
             <p className="mt-3 text-sm text-ink-600">{t('home.download.steps')}</p>
             <p className="mt-1 text-sm text-ink-600">{t('home.download.ios')}</p>
+            <div className="mt-4">
+              <InstallButton />
+            </div>
           </div>
         </section>
       ) : null}

@@ -19,3 +19,20 @@ test('the landing page offers the Android test build, on a phone-sized screen to
   // No horizontal scroll at 360 px.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test('the site is installable: manifest, icons, service worker and offline page', async ({
+  page,
+  request,
+}) => {
+  const manifest = await request.get('/manifest.webmanifest');
+  expect(manifest.ok()).toBe(true);
+  const body = (await manifest.json()) as { display: string; icons: { src: string }[] };
+  expect(body.display).toBe('standalone');
+  for (const icon of body.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  const worker = await request.get('/sw.js');
+  expect(worker.ok()).toBe(true);
+  // The service worker never caches pages or Supabase answers (personal data).
+  expect(await worker.text()).not.toContain('supabase.co');
+  await page.goto('/fr/offline');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});

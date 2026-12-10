@@ -1118,5 +1118,20 @@
       "notAllowed": "You are not allowed to do this.",
       "tryAgain": "Check the form and try again."
     }
+  },
+  "pwa": {
+    "install": "Install the JoRapha app",
+    "iosHint": "On iPhone: tap Share, then \"Add to Home Screen\" to install JoRapha.",
+    "offline": {
+      "title": "You are offline",
+      "text": "This page needs a connection. Nothing was sent. Try again when you are connected.",
+      "emergency": "JoRapha is not an emergency service. In an emergency, go to the nearest health facility."
+    }
+  },
+  "nav": {
+    "label": "Main menu",
+    "record": "My record",
+    "directory": "Facilities",
+    "account": "Account"
   }
 }
