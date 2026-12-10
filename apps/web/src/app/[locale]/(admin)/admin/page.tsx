@@ -21,6 +21,9 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
           <Link href="/admin/directory" className="font-medium text-brand-700 hover:underline">
             {t('directoryAdmin.title')}
           </Link>
+          <Link href="/admin/break-glass" className="font-medium text-brand-700 hover:underline">
+            {t('breakGlass.title')}
+          </Link>
           <Link href="/admin/test" className="font-medium text-brand-700 hover:underline">
             {t('testEnv.title')}
           </Link>

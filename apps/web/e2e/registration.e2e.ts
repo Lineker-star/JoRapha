@@ -110,6 +110,10 @@ test('a patient registers, and a near-identical record is flagged for a reviewer
   adultJoraphaId = /JR-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]/.exec(idText)?.[0] ?? '';
   adultId = (await adult.getByTestId('jorapha-id').getAttribute('data-patient-id')) ?? '';
   expect(adultJoraphaId).not.toBe('');
+  // Step 1.3: the patient sees who used their record, starting with their own registration.
+  await expect(
+    adult.getByTestId('access-history').getByText(tx('history.you')).first(),
+  ).toBeVisible();
 
   // The same person registers again from another account; they are told nothing about it.
   const lookalike = await session(browser, LOOKALIKE, '/fr/patient');

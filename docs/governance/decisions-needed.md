@@ -15,6 +15,7 @@ the date. We record these with the rule in the software.
 | 5   | Official list of professional councils | Applicants type the council's name themselves                              | Deciding number 4              |
 | 6   | Rules for safety removals              | One platform administrator can remove, check and restore a place           | Any public or real patient use |
 | 7   | Patient registration and caregivers    | Registration, CHW enrolment and access to children's records stay closed   | Any real patient               |
+| 8   | Access history and break-glass review  | Platform administrators review break-glass; service events are not shown   | Any real patient               |
 
 ## 1. Roles each profession may hold
 
@@ -126,7 +127,8 @@ privacy review. Until each one is decided, the software keeps the safe default s
 - The full merge rules. Today two records reviewers must agree, and a merge is refused when either record has clinical
   data or when the record merged away has its own account.
 - Whether a clinician may finish notes for care already given after the patient withdraws consent (today: no).
-- Emergency access (break-glass) without consent: it still works, for 2 hours, with a reason and an audit record.
+- Emergency access (break-glass) without consent: it still works, for 60 minutes (playbook Step 1.3), with a reason, an
+  audit record and a review by a platform administrator.
 - The identity checks before an assisted record is linked to an account (a merge by two reviewers).
 
 **Privacy review**
@@ -137,6 +139,13 @@ privacy review. Until each one is decided, the software keeps the safe default s
   closed. Until then, reviewers record only that they saw an original in person, and CHW enrolment that needs
   consent evidence cannot be completed on a hosted project.
 - National ID numbers are not collected until counsel, the official ID types and a key management process are ready.
+
+## 8. Access history and emergency access review (Step 1.3)
+
+- Who reviews break-glass uses, and how quickly. Today: any platform administrator with two-step verification, who
+  sees the reason, the clinician, the facility and the patient's JoRapha ID only.
+- Which platform service events (no person behind them) patients must see in "Who used my record". Today: none.
+- The read purposes clinicians choose from. Today: care and emergency.
 
 ## How to send your decisions
 
