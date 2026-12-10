@@ -1,0 +1,24 @@
+---
+description: Next.js web app (patient web/PWA, clinician, facility, admin)
+globs: apps/web/**
+alwaysApply: false
+---
+
+# Web app rules
+
+- Next.js App Router with next-intl (`fr` default, `en`). Pages live under `src/app/[locale]/(area)/...`; area
+  layouts call `requireArea(area, locale)`, and pages that need a specific role check it again.
+- Every action runs with the caller's own session (`createSupabaseServerClient()`); the database decides what is
+  allowed. Server actions only validate the shape of input with zod and never trust ids or roles from the browser.
+- Database refusals are mapped to message keys (e.g. `registrationErrorKey`); never show raw error text.
+- Read errors stop the page (`throw`): never render a decision on partly loaded data.
+- Client-generated ids and idempotency keys come from `RegForm`/`ActionForm` patterns: created once, kept for a
+  retry, renewed after a success.
+- Forms: labels on every input, keyboard reachable, touch targets ≥ 48 px (`min-h-12`), AA contrast, loading,
+  empty and error states.
+- Mobile first: every page must work at 360 px wide with no horizontal scroll; this web app is also the patient PWA.
+- No string in JSX: put text in `packages/i18n/locales/{fr,en}.json` (web placeholders are `{name}`). The lint rule
+  `react/jsx-no-literals` fails the build on literals; separators like " · " go inside `{...}` expressions.
+- Playwright tests live in `apps/web/e2e/`, use the synthetic accounts from `supabase/seed.sql`, read UI strings from
+  `fr.json`, and sign staff in with `?tab=staff`. Pick inputs by exact name when labels overlap.
+- Dates of birth: use `birthLabel()` so a year-only date is never shown as an exact day.

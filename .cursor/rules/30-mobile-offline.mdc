@@ -1,0 +1,22 @@
+---
+description: Expo patient and CHW apps, offline sync and the sync package
+globs: apps/patient/**, apps/chw/**, packages/sync/**, supabase/functions/sync-ingest/**, powersync/**
+alwaysApply: false
+---
+
+# Mobile and offline rules (playbook §9, Technical Architecture §7)
+
+- Expo SDK 58, Expo Router, NativeWind 4 (Tailwind 3.4). i18n through i18next with `packages/i18n` (mobile
+  placeholders are `{{name}}`).
+- Local data is encrypted (op-sqlite + SQLCipher); the key lives only in `expo-secure-store`. Local data belongs to
+  one account: switching accounts never shows another account's data.
+- Every offline write: client UUID + idempotency key, sent through the `sync-ingest` Edge Function from a registered,
+  non-revoked device. A revoked device (`DEVICE_REVOKED`) wipes local data and keys and signs out.
+- Honest states only: "Saved on this phone – not yet sent" (pending), syncing, synced, rejected (with reason),
+  conflict. Never show "received" or "confirmed" before the server says so.
+- Server time is the truth; the phone clock is only `client_created_at` (labelled as device time).
+- Appointments, stock and payments are server-controlled: an offline action is a request, not a result.
+- Performance budget on a low-cost Android phone (p95): cold start ≤ 5 s, local save ≤ 3 s, offline profile ≤ 2 s.
+- Large touch targets, icons with labels, minimal typing; every screen works in French and English.
+- Test what can be tested with Vitest; device behaviour (airplane mode, restarts, full storage, revocation) goes on
+  `docs/ops/phone-test-checklist.md` and later Maestro flows.

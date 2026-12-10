@@ -1,0 +1,42 @@
+---
+description: Supabase migrations, RLS, SQL functions and pgTAP tests
+globs: supabase/**
+alwaysApply: false
+---
+
+# Database rules (full version: `supabase/CLAUDE.md`)
+
+- New file per change: `supabase/migrations/NNNN_snake_name.sql` with the next free number. Never edit a merged one.
+- One schema per domain (identity, patient, provider, scheduling, clinical, referral, lab, pharmacy, notification,
+  community, billing, content, audit, sync). Nothing in `public`.
+- Every table: `enable` AND `force row level security` in the same migration; `revoke all ... from public, anon,
+  authenticated`, then grant only what is needed. Clients normally get `select` only; writes go through functions.
+- State changes go through `api.*` functions. A `security definer` function must `set search_path = ''`, qualify
+  every name with its schema, take the caller from `auth.uid()` (never from an argument), and
+  `revoke execute ... from public, anon` before `grant execute ... to authenticated`.
+- Helper functions used only by other definer functions: revoke from `authenticated` too.
+- Use `private.add_row_triggers('schema.table', array[<mutable columns>])` for stamps, immutability and no-delete.
+- Offline-capable writes: client UUID + idempotency key; a retry returns the saved result; a reused key for a
+  different request is refused.
+- Audit with `private.log_event(...)` — fixed reason strings only, never names, values or health data.
+- Notifications: `private.notify(...)` with a template code; add new codes to the outbox check constraint and keep
+  every existing code in the list.
+
+## pgTAP (`supabase/tests/NNNN_name.test.sql`)
+
+- `begin; create extension if not exists pgtap with schema extensions; select plan(N); ... select * from finish(); rollback;`
+- `N` must equal the number of assertions. Act as a user with
+  `select set_config('request.jwt.claims', '{"sub":"<uuid>","role":"authenticated","aal":"aal2"}', true);
+  set local role authenticated;` then `reset role;`.
+- CI's database includes `seed.sql`: never assume an empty table or default settings — set what the test needs.
+- Roles need an approved profession since 0021: copy the `tap_any` profession fixture from an existing test.
+
+## Known traps (each one has already broken CI once)
+
+- In PL/pgSQL `IF`, wrap a `CASE` in parentheses or use a variable.
+- A statement does not see rows written by a function it calls: assign the result first, check it in a second statement.
+- Every UPDATE/DELETE needs a WHERE (`safeupdate`), even on a one-row table (`where singleton`).
+- `now()` is fixed for the whole transaction. Triggers fire in alphabetical order of their names.
+- `text[] || 'literal'` may parse the literal as an array: use `array_append(...)`.
+- Functions that count or write must be `volatile`. Errcode `PT429` becomes HTTP 429.
+- In JavaScript patch scripts, `String.replace(a, b)` turns `$$` into `$` in `b`: use `split(a).join(b)`.

@@ -1,0 +1,33 @@
+---
+description: Self-review before every pull request (replaces the Claude Code reviewer subagents in Cursor)
+alwaysApply: false
+---
+
+# Review checklist — run on the diff against `main` before opening a pull request
+
+Report each finding as BLOCKER / SHOULD-FIX / NOTE with file and line. Fix every BLOCKER. The full reviewer
+instructions are in `.claude/agents/` (security, clinical safety, RLS auditor, offline sync).
+
+## Security and privacy
+- Any table without forced RLS, any policy without allowed AND denied pgTAP tests, any `grant all`, any grant to `anon`
+  that is not public reference data?
+- Any `security definer` function missing `search_path = ''`, an `auth.uid()` check or the `revoke ... from public, anon`?
+- Can a user find out whether someone else is registered (different answers, timing, rows they can read)?
+- Can someone grant themselves access, approve their own request, or review their own case?
+- Personal or health data in logs, audit reasons, notifications, URLs or error messages?
+- Secrets, `service_role`, `.env` contents, or real personal data anywhere in the diff?
+
+## Clinical safety
+- Wrong-patient risk: is the patient's name, age, sex and JoRapha ID visible where a clinical decision is made?
+- Does any access survive a withdrawn consent, an ended role, an expired credential or a child becoming an adult?
+- Could anything delay emergency care (break-glass must keep working)?
+- Are stale data, unknown dates or uncertain values shown as if they were exact?
+- Any invented clinical or legal rule instead of a marked placeholder?
+
+## Offline sync
+- Client UUID + idempotency key on every offline write; same request twice = one result?
+- Is any queued item ever shown as received or confirmed before the server answered?
+- What happens after a restart, a lost answer, a full disk, a revoked device, a clock that is wrong?
+
+## Before saying done
+- `pnpm lint && pnpm typecheck && pnpm test` pass; CI green; FR/EN keys added; `docs/build-status.md` updated.

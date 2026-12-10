@@ -1,0 +1,51 @@
+---
+description: JoRapha project rules — read before every task
+alwaysApply: true
+---
+
+# JoRapha — rules for every Cursor session
+
+Read `CLAUDE.md` (root) first: it is the source of truth for the product, stack, folder map and commands. The build
+plan is `docs/JoRapha_Build_Playbook.md`; where the project is in that plan is `docs/build-status.md`. The source
+specs are in `docs/specs/`. Architecture decisions are in `docs/adr/`. Decisions still waiting for counsel or
+clinical governance are in `docs/governance/decisions-needed.md` — never invent them.
+
+## Working loop (playbook §1)
+
+1. One feature per branch: `feat/<module>-<short-name>`, created from an up-to-date `main`.
+2. Plan first. List the files you will create or change, data model changes and risks, then STOP and wait for
+   approval. Anything touching security, clinical data or offline sync always needs approval.
+3. Implement in small commits with the tests in the same task.
+4. Run `pnpm lint`, `pnpm typecheck`, `pnpm test` from the root and paste the output. Database tests (pgTAP) and
+   Playwright run in CI: push and read the CI result before saying "done".
+5. Self-review with `.cursor/rules/90-review-checklist.mdc` and fix every BLOCKER before the pull request.
+6. Open a pull request to `main`. `main` is protected: never push to it, never force-push, never merge red CI.
+
+## Non-negotiable rules
+
+- Every table has RLS enabled and forced, default deny; every policy has a pgTAP test for an allowed AND a denied role.
+- Clinical records are append-only: corrections create an amendment linked to the original, with author and reason.
+- Every write that can come from an offline device carries a client-generated UUID and an idempotency key.
+- No `service_role` key in any app; it lives only in Edge Function secrets.
+- No personal health data in logs, analytics, SMS bodies, push notification text or AI prompts sent to third parties.
+- The UI never shows an offline item as received: pending, syncing, synced, rejected or conflict.
+- Stock, availability and pricing always show their source and last-updated time.
+- AI features never diagnose, prescribe or clear emergencies.
+- Every user-facing string goes through i18n keys in `packages/i18n` (FR and EN, same keys). No hard-coded UI text.
+- Synthetic data only (names like "Test Patient 001", emails `@jorapha.test`) until the playbook §14 gates pass.
+- Never read or write `.env*` files other than `.env.example`; never put secrets in code, prompts or commits.
+- Schema changes only through new migration files in `supabase/migrations/`. Never the dashboard, never ad-hoc SQL.
+  A migration that is on `main` is never edited again: fix forward with a new one.
+- Never bypass the pre-commit hook (`--no-verify`) or weaken a CI check. Accepted dependency risks go in
+  `osv-scanner.toml` only with the owner's approval, a reason and an expiry.
+- Never invent legal, clinical or consent rules or wording. Use a clearly marked placeholder ("FOR LEGAL REVIEW",
+  "FOR CLINICAL REVIEW") and keep the feature blocked until the rule is approved.
+
+## Definition of done
+
+1. The acceptance tests from the prompt pass, including at least one denied-access case.
+2. `pnpm lint`, `pnpm typecheck`, `pnpm test` pass from the root; CI is green (pgTAP + Playwright included).
+3. New strings exist in both `fr.json` and `en.json`.
+4. New tables/policies have pgTAP tests; new offline writes have idempotency tests.
+5. The review checklist found no remaining BLOCKER.
+6. The summary lists what changed and anything uncertain, and `docs/build-status.md` is updated.
