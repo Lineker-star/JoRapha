@@ -444,7 +444,7 @@ enabled = true
 # Hosted projects: SMS stays OFF until the SMS provider decision (ADR-008), whatever the local test settings
 # above (security review, 2026-11-27). `supabase config push` applies these overrides to the matching project.
 [remotes.dev]
-project_id = "rdozfdblandlqixixczr"
+project_id = "okniddsbpzjflpdgtyax"
 
 [remotes.dev.auth.sms]
 enabled = false

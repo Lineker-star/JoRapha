@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
   ('00000000-0000-4000-8000-3a0000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.admin@jorapha.test', now()),
@@ -38,6 +38,9 @@ select set_config('request.headers', '{"host":"another-project.supabase.co"}', t
 select throws_ok($$select api.bootstrap_test_environment('tap.env.admin@jorapha.test')$$, '42501', 'NOT_A_TEST_PROJECT',
   'only the dev project can become a test environment');
 select set_config('request.headers', '{"host":"rdozfdblandlqixixczr.supabase.co"}', true);
+select throws_ok($$select api.bootstrap_test_environment('tap.env.admin@jorapha.test')$$, '42501', 'NOT_A_TEST_PROJECT',
+  'nor the old dev project');
+select set_config('request.headers', '{"host":"okniddsbpzjflpdgtyax.supabase.co"}', true);
 select throws_ok($$select api.bootstrap_test_environment('nobody@jorapha.test')$$, '22023', 'ACCOUNT_NOT_FOUND',
   'the account must exist first');
 select is(api.bootstrap_test_environment('TAP.ENV.ADMIN@jorapha.test') ->> 'environment', 'test',

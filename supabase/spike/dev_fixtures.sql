@@ -1,11 +1,11 @@
--- Step 1.4 offline spike — synthetic fixtures for the DEV project only (rdozfdblandlqixixczr).
+-- Step 1.4 offline spike — synthetic fixtures for the DEV project only (okniddsbpzjflpdgtyax).
 -- Synthetic data only. Never run on staging or production.
 --
 -- Prerequisite (owner): create the Auth user `spike.chw1@jorapha.test` in the dashboard
 -- (Authentication → Users → Add user → Create new user, "Auto Confirm User" ticked) with a password you choose.
 -- The password is never written here or in chat.
 --
--- Run: pnpm supabase db query --remote=rdozfdblandlqixixczr --yes -f supabase/spike/dev_fixtures.sql
+-- Run: pnpm supabase db query --remote=okniddsbpzjflpdgtyax --yes -f supabase/spike/dev_fixtures.sql
 -- Idempotent: fixed UUIDs, `on conflict do nothing`.
 
 do $$
