@@ -1,6 +1,7 @@
 # JoRapha — instructions for every AI session
 
-Read this file first. The full build plan is `docs/JoRapha_Build_Playbook.md`; the source specs are in
+Read this file first. Where the build stands and where to resume: `docs/build-status.md` (update it at the end of
+every step). Cursor reads the same rules from `.cursor/rules/`. The full build plan is `docs/JoRapha_Build_Playbook.md`; the source specs are in
 `docs/specs/` (Markdown converted from the Word originals in `docs/specs/source/`, which remain the source of truth).
 
 ## Product
