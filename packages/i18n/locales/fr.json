@@ -14,7 +14,14 @@
     "title": "Bienvenue sur JoRapha",
     "intro": "Patients, soignants, établissements et agents de santé communautaire, réunis sur une même plateforme.",
     "chooseArea": "Choisissez votre espace",
-    "heroAlt": "Médecin dans le couloir d'un hôpital"
+    "heroAlt": "Médecin dans le couloir d'un hôpital",
+    "download": {
+      "title": "Essayer l'application Android",
+      "intro": "Une version de test de l'application patient JoRapha. Elle ne contient que des données de test fictives.",
+      "button": "Télécharger pour Android (.apk)",
+      "steps": "Après le téléchargement, ouvrez le fichier et autorisez votre navigateur à installer des applications si votre téléphone le demande. Android 8 ou plus récent.",
+      "ios": "Version iPhone : plus tard, via TestFlight."
+    }
   },
   "areas": {
     "patient": {

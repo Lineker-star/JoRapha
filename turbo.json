@@ -11,7 +11,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["NEXT_PUBLIC_*", "VERCEL_ENV", "EAS_BUILD_PROFILE", "JORAPHA_RELEASE"]
+      "env": ["NEXT_PUBLIC_*", "VERCEL", "VERCEL_ENV", "EAS_BUILD_PROFILE", "JORAPHA_RELEASE"]
     },
     "dev": {
       "cache": false,

@@ -1,0 +1,88 @@
+# Test build of the patient app for Android (.apk), published at a fixed address that the landing page links to:
+#   https://github.com/Lineker-star/JoRapha/releases/download/android-preview/jorapha-patient.apk
+# Manual only (Actions → "Android test build" → Run workflow), because each build uses EAS build credits.
+# SYNTHETIC DATA ONLY: the app points at the dev backend set in the EAS "preview" environment. Never a store build.
+# Needs: the EXPO_TOKEN repository secret, the EAS project id in apps/patient/app.config.ts, and the EAS "preview"
+# environment variables. See docs/ops/mobile-release.md.
+name: Android test build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # to update the "android-preview" release
+
+concurrency:
+  group: android-preview
+  cancel-in-progress: false
+
+env:
+  EAS_CLI_VERSION: 27.11.0
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  build:
+    name: Build and publish the .apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the setup
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the EXPO_TOKEN repository secret first (docs/ops/mobile-release.md)."
+            exit 1
+          fi
+          if grep -q "const EAS_PROJECT_ID = '';" apps/patient/app.config.ts; then
+            echo "::error::Run 'npx eas-cli init' in apps/patient and put the project id in app.config.ts first."
+            exit 1
+          fi
+
+      - name: Build on EAS (preview profile, .apk)
+        working-directory: apps/patient
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes "eas-cli@${EAS_CLI_VERSION}" build --platform android --profile preview \
+            --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          node -e "
+            const b = JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP + '/build.json', 'utf8'))[0];
+            const url = b && b.artifacts && (b.artifacts.applicationArchiveUrl || b.artifacts.buildUrl);
+            if (!url || b.status !== 'FINISHED') { console.error('build did not finish: ' + (b && b.status)); process.exit(1); }
+            require('fs').writeFileSync(process.env.RUNNER_TEMP + '/apk-url.txt', url);
+            require('fs').writeFileSync(process.env.RUNNER_TEMP + '/version.txt',
+              (b.appVersion || '') + ' (' + (b.appBuildVersion || '') + ')');
+          "
+
+      - name: Publish on the android-preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL --retry 3 -o jorapha-patient.apk "$(cat "$RUNNER_TEMP/apk-url.txt")"
+          sha256sum jorapha-patient.apk | tee jorapha-patient.apk.sha256
+          notes="Test build of the JoRapha patient app for Android, version $(cat "$RUNNER_TEMP/version.txt"), from commit ${GITHUB_SHA::7}.
+          Synthetic test data only. Not a store release. SHA-256: $(cut -d' ' -f1 jorapha-patient.apk.sha256)"
+          if ! gh release view android-preview --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create android-preview --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "Android test build" --notes "$notes"
+          else
+            gh release edit android-preview --repo "$GITHUB_REPOSITORY" --notes "$notes"
+          fi
+          gh release upload android-preview jorapha-patient.apk jorapha-patient.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --clobber

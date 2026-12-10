@@ -1,10 +1,14 @@
 import type { ExpoConfig } from 'expo/config';
 
+// Public identifier of the EAS project @rektech/jorapha-patient (not a secret). Empty until the owner runs
+// `npx eas-cli init` in apps/patient once (docs/ops/mobile-release.md); builds refuse to start while it is empty.
+const EAS_PROJECT_ID = '';
+
 const config: ExpoConfig = {
   name: 'JoRapha',
   slug: 'jorapha-patient',
   scheme: 'jorapha-patient',
-  version: '0.0.0',
+  version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   ios: {
@@ -50,7 +54,9 @@ const config: ExpoConfig = {
     // Public values only (publishable key), bundled into the app.
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
     supabasePublishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
+    ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}),
   },
+  owner: 'rektech',
 };
 
 export default config;
