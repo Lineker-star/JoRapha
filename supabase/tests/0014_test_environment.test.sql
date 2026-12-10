@@ -5,12 +5,12 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(25);
 
-insert into auth.users (id, instance_id, aud, role, email) values
-  ('00000000-0000-4000-8000-3a0000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.admin@jorapha.test'),
-  ('00000000-0000-4000-8000-3a0000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.other@jorapha.test'),
-  ('00000000-0000-4000-8000-3a0000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.tester@jorapha.test');
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
+  ('00000000-0000-4000-8000-3a0000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.admin@jorapha.test', now()),
+  ('00000000-0000-4000-8000-3a0000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.other@jorapha.test', now()),
+  ('00000000-0000-4000-8000-3a0000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.env.tester@jorapha.test', now());
 
 -- As on a fresh hosted project: nothing decided, and no administrator (seed.sql has one locally: expire it here).
 update private.environment set kind = 'unset' where singleton;
@@ -34,13 +34,17 @@ reset role;
 -- ── The setup ───────────────────────────────────────────────────────────────────────────────────
 
 set local role service_role;
+select set_config('request.headers', '{"host":"another-project.supabase.co"}', true);
+select throws_ok($$select api.bootstrap_test_environment('tap.env.admin@jorapha.test', now())$$, '42501', 'NOT_A_TEST_PROJECT',
+  'only the dev project can become a test environment');
+select set_config('request.headers', '{"host":"rdozfdblandlqixixczr.supabase.co"}', true);
 select throws_ok($$select api.bootstrap_test_environment('nobody@jorapha.test')$$, '22023', 'ACCOUNT_NOT_FOUND',
   'the account must exist first');
 select is(api.bootstrap_test_environment('TAP.ENV.ADMIN@jorapha.test') ->> 'environment', 'test',
   'the setup marks the database as a test environment');
-select is(api.bootstrap_test_environment('tap.env.admin@jorapha.test') ->> 'platform_admin',
+select is(api.bootstrap_test_environment('tap.env.admin@jorapha.test', now()) ->> 'platform_admin',
   '00000000-0000-4000-8000-3a0000000001', 'running it again changes nothing');
-select throws_ok($$select api.bootstrap_test_environment('tap.env.other@jorapha.test')$$, '42501', 'ADMIN_EXISTS',
+select throws_ok($$select api.bootstrap_test_environment('tap.env.other@jorapha.test', now())$$, '42501', 'ADMIN_EXISTS',
   'it never adds a second administrator');
 reset role;
 select is((select count(*)::int from identity.membership where user_account_id = '00000000-0000-4000-8000-3a0000000001'
@@ -79,7 +83,7 @@ reset role;
 update private.environment set kind = 'unset' where singleton;
 set local role service_role;
 select is(api.lock_production_environment(), 'production', 'the production project is locked');
-select throws_ok($$select api.bootstrap_test_environment('tap.env.admin@jorapha.test')$$, '42501',
+select throws_ok($$select api.bootstrap_test_environment('tap.env.admin@jorapha.test', now())$$, '42501',
   'PRODUCTION_ENVIRONMENT', 'the setup is refused on production');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-3a0000000001","role":"authenticated","aal":"aal2"}', true);

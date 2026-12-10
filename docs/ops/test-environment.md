@@ -33,8 +33,9 @@ pnpm supabase functions deploy credential-documents --project-ref rdozfdblandlqi
 Authentication → URL Configuration:
 
 - **Site URL:** your Vercel address (e.g. `https://jo-rapha.vercel.app`).
-- **Redirect URLs:** add `https://jo-rapha.vercel.app/**` and `https://*-megajtechnologies-3208s-projects.vercel.app/**`
-  (preview deployments), plus `jorapha-patient://**` for the app.
+- **Redirect URLs:** add only exact addresses you own, never a wildcard on the team suffix (anyone can create a
+  Vercel project whose name matches it): `https://jo-rapha.vercel.app/**`, the main-branch address
+  `https://jo-rapha-git-main-megajtechnologies-3208s-projects.vercel.app/**`, and `jorapha-patient://**` for the app.
 
 Authentication → Providers → Email: on. Authentication → Multi-factor: TOTP on.
 
@@ -56,6 +57,9 @@ Authentication → Providers → Email: on. Authentication → Multi-factor: TOT
 
    The answer is `{"environment":"test","platform_admin":"…"}`. Running it again changes nothing; it never creates a
    second administrator and it is refused on a production project.
+
+   The setup only works through the dev project's own address; any other project answers `NOT_A_TEST_PROJECT`, so
+   the production project can never be turned into a test environment. Your e-mail must be confirmed first.
 
 3. Sign in again on the Vercel site with the staff tab, set a password if asked, and set up two-step verification.
 

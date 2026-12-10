@@ -36,6 +36,26 @@ revoke execute on function private.environment_kind() from public, anon, authent
 
 -- ── 2. One-time setup of a test project (secret key only) ───────────────────────────────────────
 
+-- The hosted projects allowed to become test environments: jorapha-dev only. A call reaches the database through
+-- the project's own address (<ref>.supabase.co), so the production project, which has another address, refuses the
+-- setup even before it is locked. The local stack is marked by seed.sql and never needs this.
+create or replace function private.called_through_test_project()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_headers jsonb := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb;
+  v_host text := lower(coalesce(v_headers ->> 'x-forwarded-host', v_headers ->> 'host', ''));
+begin
+  return split_part(v_host, '.', 1) = any (array['rdozfdblandlqixixczr']);
+end;
+$$;
+revoke execute on function private.called_through_test_project() from public, anon, authenticated;
+
+
 create or replace function api.bootstrap_test_environment(p_admin_email text)
 returns jsonb
 language plpgsql
@@ -52,7 +72,11 @@ begin
   if v_kind = 'production' then
     raise exception 'PRODUCTION_ENVIRONMENT' using errcode = '42501';
   end if;
-  select u.id into v_user from auth.users as u where lower(u.email) = lower(trim(p_admin_email));
+  if v_kind <> 'test' and not private.called_through_test_project() then
+    raise exception 'NOT_A_TEST_PROJECT' using errcode = '42501';
+  end if;
+  select u.id into v_user from auth.users as u
+  where lower(u.email) = lower(trim(p_admin_email)) and u.email_confirmed_at is not null;
   if v_user is null or not exists (select 1 from identity.user_account as a where a.id = v_user and a.status = 'active') then
     raise exception 'ACCOUNT_NOT_FOUND' using errcode = '22023'; -- sign up on the web app first
   end if;
@@ -125,7 +149,8 @@ as $$
 declare
   v_policy patient.registration_policy := private.registration_policy();
 begin
-  if auth.uid() is null or not identity.aal2() or not identity.has_role('platform_admin') then
+  if auth.uid() is null or not private.caller_active() or not identity.aal2()
+     or not identity.has_role('platform_admin') then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   return jsonb_build_object(
