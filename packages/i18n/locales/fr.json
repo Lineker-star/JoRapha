@@ -1133,5 +1133,58 @@
     "record": "Mon dossier",
     "directory": "Structures",
     "account": "Compte"
+  },
+  "history": {
+    "title": "Qui a utilisé mon dossier",
+    "intro": "Les 20 dernières utilisations de ce dossier par une personne. À RELIRE PAR UN JURISTE : quels événements du service doivent aussi apparaître.",
+    "none": "Personne n'a encore utilisé ce dossier.",
+    "you": "Vous",
+    "someone": "Une personne de la plateforme",
+    "item": "{who} : {what}",
+    "when": "{date} · motif : {why}",
+    "actions": {
+      "read": "a consulté le dossier",
+      "create": "a ajouté une information",
+      "amend": "a modifié une information",
+      "end": "a mis fin à un élément",
+      "grant": "a donné un accès",
+      "revoke": "a retiré un accès",
+      "break_glass": "a utilisé l'accès d'urgence",
+      "denied": "s'est vu refuser l'accès",
+      "other": "a fait une action"
+    },
+    "roles": {
+      "patient": "Le patient",
+      "caregiver": "Un aidant",
+      "clinician": "Un soignant",
+      "chw": "Un agent de santé communautaire",
+      "records_reviewer": "Un vérificateur des dossiers",
+      "platform_admin": "Un administrateur de la plateforme"
+    },
+    "purposes": {
+      "care": "soins",
+      "emergency": "urgence",
+      "own_record": "votre propre dossier",
+      "caregiver": "aide en tant qu'aidant",
+      "platform_care": "soins"
+    }
+  },
+  "breakGlass": {
+    "title": "Revue des accès d'urgence",
+    "intro": "Chaque accès d'urgence dure 60 minutes et doit être revu. Vous voyez le motif, le soignant et la structure, et le patient seulement par son identifiant JoRapha.",
+    "none": "Aucun accès d'urgence en attente de revue.",
+    "item": "{clinician} ({facility}) · patient {jorapha} · {date}",
+    "reason": "Motif donné : {reason}",
+    "appropriate": "Justifié",
+    "followUp": "À suivre",
+    "note": "Note de revue (sans donnée de santé)",
+    "saved": "Enregistré.",
+    "errors": {
+      "notAllowed": "Vous n'êtes pas autorisé à faire cela.",
+      "reviewerInvolved": "Vous ne pouvez pas revoir votre propre accès d'urgence.",
+      "alreadyDecided": "Déjà revu.",
+      "reasonRequired": "Écrivez une note d'au moins 3 caractères.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    }
   }
 }

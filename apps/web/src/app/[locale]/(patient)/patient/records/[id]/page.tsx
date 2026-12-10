@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 
+import { AccessHistory } from '@/components/registration/AccessHistory';
 import { GiveConsentForm, WithdrawConsentForm } from '@/components/registration/PatientForms';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam } from '@/i18n/params';
@@ -144,6 +145,7 @@ export default async function PatientRecordPage({
             </p>
           </section>
           {consentPart}
+          <AccessHistory patientId={patient.data.id} />
         </>
       ) : (
         <p className="rounded-lg bg-brand-50 px-4 py-3" data-testid="record-unavailable">

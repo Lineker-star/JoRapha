@@ -1133,5 +1133,58 @@
     "record": "My record",
     "directory": "Facilities",
     "account": "Account"
+  },
+  "history": {
+    "title": "Who used my record",
+    "intro": "The last 20 uses of this record by a person. FOR LEGAL REVIEW: which platform service events must also appear.",
+    "none": "Nobody has used this record yet.",
+    "you": "You",
+    "someone": "Someone from the platform",
+    "item": "{who}: {what}",
+    "when": "{date} · purpose: {why}",
+    "actions": {
+      "read": "viewed the record",
+      "create": "added information",
+      "amend": "changed information",
+      "end": "ended something",
+      "grant": "gave an access",
+      "revoke": "withdrew an access",
+      "break_glass": "used emergency access",
+      "denied": "was refused access",
+      "other": "did something"
+    },
+    "roles": {
+      "patient": "The patient",
+      "caregiver": "A caregiver",
+      "clinician": "A clinician",
+      "chw": "A community health worker",
+      "records_reviewer": "A records reviewer",
+      "platform_admin": "A platform administrator"
+    },
+    "purposes": {
+      "care": "care",
+      "emergency": "emergency",
+      "own_record": "your own record",
+      "caregiver": "help as a caregiver",
+      "platform_care": "care"
+    }
+  },
+  "breakGlass": {
+    "title": "Emergency access review",
+    "intro": "Every emergency access (break-glass) lasts 60 minutes and must be reviewed. You see the reason, the clinician and the facility, and the patient only by JoRapha ID.",
+    "none": "No emergency access waiting for review.",
+    "item": "{clinician} ({facility}) · patient {jorapha} · {date}",
+    "reason": "Reason given: {reason}",
+    "appropriate": "Appropriate",
+    "followUp": "Needs follow-up",
+    "note": "Review note (no health data)",
+    "saved": "Saved.",
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "reviewerInvolved": "You cannot review your own emergency access.",
+      "alreadyDecided": "Already reviewed.",
+      "reasonRequired": "Write a note of at least 3 characters.",
+      "tryAgain": "Something went wrong. Please try again."
+    }
   }
 }

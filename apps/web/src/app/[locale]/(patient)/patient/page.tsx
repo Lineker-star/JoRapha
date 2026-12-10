@@ -2,6 +2,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 
 import { Notices } from '@/components/credentialing/Notices';
+import { AccessHistory } from '@/components/registration/AccessHistory';
 import {
   AddContactForm,
   AdultRequestForm,
@@ -323,6 +324,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
           </div>
         </details>
       </Section>
+      <AccessHistory />
     </div>
   );
 }
