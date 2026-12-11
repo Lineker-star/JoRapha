@@ -53,19 +53,24 @@ Authentication → Providers → Email: on. Authentication → Multi-factor: TOT
 
 ## 3. Create your account, then make it the first administrator
 
-1. On the Vercel site, sign in with your e-mail (this creates the account), then sign out.
+1. On the Vercel site, click **Create an account**, enter your e-mail and open the link you receive (this creates
+   and confirms the account), then sign out.
 2. On your computer, with the **secret key** from Supabase → Project Settings → API Keys (`sb_secret_…`; type it in
    your own terminal, never in a file, chat or commit), run once (PowerShell):
 
    ```powershell
    $key = Read-Host -AsSecureString "Secret key"
    $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($key))
-   Invoke-RestMethod -Method Post `
+   Invoke-RestMethod -Method Post -UserAgent "jorapha-bootstrap" `
      -Uri "https://okniddsbpzjflpdgtyax.supabase.co/rest/v1/rpc/bootstrap_test_environment" `
      -Headers @{ apikey = $plain; Authorization = "Bearer $plain"; "Content-Profile" = "api" } `
      -ContentType "application/json" -Body '{"p_admin_email":"YOUR-EMAIL"}'
    Remove-Variable plain, key
    ```
+
+   `-UserAgent` matters: Windows PowerShell 5.1 identifies itself as "Mozilla/5.0 …", and Supabase refuses a secret
+   key from anything that looks like a browser ("Forbidden use of secret API key in browser"). The key was not
+   exposed by that refusal; it was only sent to your own project.
 
    The answer is `{"environment":"test","platform_admin":"…"}`. Running it again changes nothing; it never creates a
    second administrator and it is refused on a production project.
@@ -73,7 +78,8 @@ Authentication → Providers → Email: on. Authentication → Multi-factor: TOT
    The setup only works through the dev project's own address; any other project answers `NOT_A_TEST_PROJECT`, so
    the production project can never be turned into a test environment. Your e-mail must be confirmed first.
 
-3. Sign in again on the Vercel site with the staff tab, set a password if asked, and set up two-step verification.
+3. Sign in again with your e-mail link, open **My account → Set or change my password** and choose a password
+   (12 characters or more). Then sign in with the **Health staff** tab and set up two-step verification.
 
 ## 4. Open registration and give testers roles
 

@@ -255,7 +255,9 @@
       "code": "Code à 6 chiffres",
       "verifyCode": "Valider",
       "sendLink": "Recevoir un lien de connexion",
-      "linkSent": "Si cette adresse peut recevoir des e-mails, un lien de connexion arrive. Il ne fonctionne qu'une fois."
+      "linkSent": "Si cette adresse peut recevoir des e-mails, un lien de connexion arrive. Il ne fonctionne qu'une fois.",
+      "noAccount": "Nouveau sur JoRapha ?",
+      "signUpLink": "Créer un compte"
     },
     "mfa": {
       "title": "Vérification en deux étapes",
@@ -296,7 +298,10 @@
       "sessions": "Sessions",
       "signOut": "Se déconnecter",
       "signOutEverywhere": "Se déconnecter partout",
-      "signOutEverywhereHint": "Met fin à vos sessions sur tous les navigateurs et appareils, y compris celui-ci."
+      "signOutEverywhereHint": "Met fin à vos sessions sur tous les navigateurs et appareils, y compris celui-ci.",
+      "password": "Mot de passe",
+      "passwordIntro": "Les professionnels de santé se connectent avec une adresse e-mail et un mot de passe. Si vous avez créé votre compte avec un lien e-mail, choisissez d’abord un mot de passe ici.",
+      "setPassword": "Choisir ou changer mon mot de passe"
     },
     "noAccess": {
       "title": "Accès refusé",
@@ -310,7 +315,17 @@
       "tryAgain": "Une erreur est survenue. Réessayez dans un instant.",
       "passwordLength": "Le mot de passe doit contenir entre 12 et 200 caractères.",
       "passwordMismatch": "Les deux mots de passe sont différents.",
-      "linkInvalid": "Ce lien n'est pas valide ou a déjà été utilisé. Demandez-en un nouveau."
+      "linkInvalid": "Ce lien n'est pas valide ou a déjà été utilisé. Demandez-en un nouveau.",
+      "signInAgain": "Pour votre sécurité, reconnectez-vous avec un nouveau lien e-mail, puis choisissez votre mot de passe tout de suite."
+    },
+    "signUp": {
+      "title": "Créer un compte",
+      "intro": "Saisissez votre adresse e-mail ou votre numéro de téléphone camerounais. Nous vous envoyons un lien ou un code ; l’ouvrir crée votre compte JoRapha. Vous ajoutez ensuite vos informations dans Mon dossier.",
+      "sendLink": "M’envoyer un lien pour créer mon compte",
+      "linkSent": "Si cette adresse peut recevoir des e-mails, un lien est en route. Ouvrez-le pour terminer la création de votre compte. Il ne fonctionne qu’une fois.",
+      "staffNote": "Professionnels de santé : créez d’abord votre compte ici, puis demandez à rejoindre JoRapha depuis la page d’accueil.",
+      "haveAccount": "Vous avez déjà un compte ?",
+      "signInLink": "Se connecter"
     }
   },
   "credentialing": {

@@ -1,6 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
-import { redirect } from '@/i18n/navigation';
+import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { revokeMyDevice, signOut, signOutEverywhere } from '@/lib/auth/actions';
 import { getAuthState } from '@/lib/auth/session';
@@ -80,6 +80,17 @@ export default async function AccountPage({ params }: LocaleParams) {
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold">{t('password')}</h2>
+        <p className="text-ink-600">{t('passwordIntro')}</p>
+        <Link
+          href="/account/password"
+          className="inline-flex min-h-12 items-center rounded-lg border border-slate-300 px-4 font-medium hover:bg-surface-muted"
+        >
+          {t('setPassword')}
+        </Link>
       </div>
 
       <div className="space-y-3">
