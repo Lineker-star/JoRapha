@@ -195,6 +195,7 @@ revoke execute on function private.form_danger_signs(jsonb, jsonb) from public, 
 
 -- ── 2. Activity types and what each CHW may do ──────────────────────────────────────────────────
 create table if not exists community.activity_type (
+  id uuid not null unique default gen_random_uuid(), -- the shared row triggers key rows by id
   code text primary key check (code ~ '^[a-z][a-z0-9_]{2,40}$'),
   label_fr text not null check (char_length(label_fr) between 2 and 150),
   label_en text not null check (char_length(label_en) between 2 and 150),
