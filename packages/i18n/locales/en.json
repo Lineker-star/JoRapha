@@ -1501,6 +1501,10 @@
       "referrals": {
         "title": "Referrals",
         "text": "Referrals received, with the open-referrals report."
+      },
+      "community": {
+        "title": "Community health",
+        "text": "CHWs, activities and visits to review."
       }
     },
     "admin": {
@@ -1520,7 +1524,11 @@
       "records": {
         "text": "Corrections, duplicates and merges."
       },
-      "noRole": "Your account has no administration role."
+      "noRole": "Your account has no administration role.",
+      "visitContent": {
+        "title": "Visit forms",
+        "text": "Record governance approvals of CHW forms."
+      }
     }
   },
   "scheduling": {
@@ -2245,6 +2253,93 @@
     "who": {
       "patient": "Patient",
       "for": "Appointment for"
+    }
+  },
+  "community": {
+    "notEmergency": "This queue is not an emergency response. A CHW who sees danger signs sends the person to a health facility at once; reviewing here comes after.",
+    "overview": {
+      "title": "Community health workers",
+      "intro": "Activities, sync health and visits waiting for review.",
+      "toQueue": "Review visits",
+      "empty": "No community health worker to supervise.",
+      "emptyText": "CHWs assigned to catchments of your organization appear here.",
+      "unnamed": "Unnamed CHW",
+      "danger": "Danger signs: {count}",
+      "toReview": "To review: {count}",
+      "refused": "Refused syncs (7 days): {count}",
+      "allow": "Allow {activity} for {name}",
+      "stop": "Stop {activity} for {name}",
+      "noActivityTypes": "No approved activity yet (clinical governance)."
+    },
+    "health": {
+      "ok": "Synced {time}",
+      "late": "Last sync {time}",
+      "stale": "No sync since {time}",
+      "never": "Never synced"
+    },
+    "queue": {
+      "title": "Visits to review",
+      "intro": "Danger signs first, then referral requests. Each opening is recorded.",
+      "showAll": "Show all recent visits",
+      "onlyWaiting": "Only visits waiting for review",
+      "empty": "Nothing to review.",
+      "emptyText": "New visits appear here after the CHW's phone syncs.",
+      "household": "Household",
+      "by": "By {name} · {catchment}",
+      "received": "received {time}",
+      "dangerCount": "Danger signs: {count}",
+      "referral": "Referral requested",
+      "yes": "Yes",
+      "no": "No",
+      "observation": "(CHW observation, not a clinical finding)",
+      "follow_up": "Ask for follow-up",
+      "approved": "Approve",
+      "note": "Note (optional)",
+      "noteRequired": "Note (required: what was done or decided)",
+      "saved": "Review saved.",
+      "more": "Showing {shown} of {total}. Review these first; the rest appear as they are decided.",
+      "ref": "ref. {ref}",
+      "visited": "visited {time} (phone clock)",
+      "referralTo": "Referral to {facility}",
+      "noReferral": "Danger signs – no referral recorded",
+      "dangerList": "Danger signs: {list}",
+      "dangerMark": "danger sign",
+      "history": "Review history",
+      "historyLine": "{decision} by {by}, {time}"
+    },
+    "status": {
+      "submitted": "Waiting for review",
+      "approved": "Approved",
+      "follow_up": "Follow-up asked"
+    },
+    "content": {
+      "title": "Visit forms and activities",
+      "intro": "Record clinical governance's decision with its reference. Only approved forms can be used by CHWs.",
+      "forms": "Forms",
+      "activities": "Activities",
+      "approve": "Record the approval",
+      "approved": "Approval recorded.",
+      "reference": "Reference of the governance decision",
+      "fieldCount": "{count} questions",
+      "status": {
+        "draft": "Draft",
+        "approved": "Approved",
+        "retired": "Retired"
+      },
+      "dangerRule": "danger rule {rule}"
+    },
+    "load": {
+      "notAllowed": "You cannot open this page.",
+      "tryAgain": "This page could not be loaded.",
+      "text": "Check that you are signed in with two-step verification, then try again."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "noteRequired": "Write what was done or decided.",
+      "alreadyDecided": "This visit is already approved.",
+      "referenceRequired": "Give the reference of the governance decision.",
+      "formNotApproved": "Approve the form first.",
+      "tryAgain": "Something went wrong. Try again."
     }
   }
 }

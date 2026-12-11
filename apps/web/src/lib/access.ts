@@ -24,7 +24,8 @@ export type Role = (typeof ROLES)[number];
  */
 export const STAFF_AREA_ROLES: Record<Exclude<AreaId, 'patient'>, readonly Role[]> = {
   clinician: ['clinician'],
-  facility: ['facility_admin', 'lab_staff', 'pharmacy_staff'],
+  // CHW supervisors work in the facility area (a community programme is an organization), Step 4.3.
+  facility: ['facility_admin', 'lab_staff', 'pharmacy_staff', 'chw_supervisor'],
   admin: ['platform_admin', 'platform_support', 'records_reviewer'],
 };
 
