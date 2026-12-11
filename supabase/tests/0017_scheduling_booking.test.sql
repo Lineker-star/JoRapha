@@ -93,9 +93,9 @@ select is(api.propose_availability('00000000-0000-4000-8000-5f0000000001',
   extract(isodow from current_setting('tap.day')::date)::int, '09:00', '11:00', 30, 5000,
   (now() at time zone 'Africa/Douala')::date), '00000000-0000-4000-8000-5f0000000001'::uuid,
   'the clinician publishes a weekly rule');
-select throws_ok($select api.propose_availability('00000000-0000-4000-8000-5f0000000002',
+select throws_ok($$select api.propose_availability('00000000-0000-4000-8000-5f0000000002',
   '00000000-0000-4000-8000-5e0000000002', 'video', null, 2, '11:00', '09:00', 30, null,
-  (now() at time zone 'Africa/Douala')::date)$, '22023', 'RULE_INVALID', 'a rule must end after it starts');
+  (now() at time zone 'Africa/Douala')::date)$$, '22023', 'RULE_INVALID', 'a rule must end after it starts');
 select throws_ok($$select api.decide_availability('00000000-0000-4000-8000-5f0000000001', true)$$, '42501',
   'NOT_ALLOWED', 'the clinician cannot approve their own rule');
 reset role;
