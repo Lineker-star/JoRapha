@@ -1,0 +1,95 @@
+# Applies the migrations in supabase/migrations to the hosted DEV project (okniddsbpzjflpdgtyax) with `supabase db push`.
+# Manual only (Actions → "Dev database push" → Run workflow), from main only, and never with the seed.
+# Why it exists: some networks cannot reach the Supabase database pooler, so `supabase db push` from a laptop times out.
+# CLAUDE.md allows migrations to be applied by `supabase db push` or by CI; this is the CI path for dev only.
+# Needs: the GitHub environment "dev-database" (main branch only, owner as required reviewer) holding the secret
+# DEV_DB_URL: the dev database connection string only, so it cannot reach staging, production or the Supabase account.
+# See docs/ops/test-environment.md section 1.
+# Staging and production are never targeted here: the project ref is fixed below and the URL is checked against it.
+name: Dev database push
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply the migrations (leave unticked for a dry run that only lists them)'
+        type: boolean
+        default: false
+      confirm:
+        description: 'Type the dev project ref to confirm: okniddsbpzjflpdgtyax'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-database
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: okniddsbpzjflpdgtyax
+
+jobs:
+  push:
+    name: supabase db push (dev)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    if: github.ref == 'refs/heads/main'
+    environment: dev-database
+    steps:
+      - name: Check the confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "$PROJECT_REF" ]; then
+            echo "::error::Type the dev project ref ($PROJECT_REF) in the confirm box."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.2.0 # same as the root devDependency
+
+      - name: Check the secret
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: |
+          if [ -z "$DEV_DB_URL" ]; then
+            echo "::error::Add DEV_DB_URL to the dev-database environment first (docs/ops/test-environment.md)."
+            exit 1
+          fi
+          # The URL must point at the dev project and nothing else (pooler user postgres.<ref>, or db.<ref> host).
+          case "$DEV_DB_URL" in
+            *"postgres.$PROJECT_REF:"* | *"@db.$PROJECT_REF.supabase.co"*) ;;
+            *)
+              echo "::error::DEV_DB_URL is not the dev project ($PROJECT_REF)."
+              exit 1
+              ;;
+          esac
+
+      - name: Migrations already applied
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: supabase migration list --db-url "$DEV_DB_URL"
+
+      - name: Dry run
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: supabase db push --db-url "$DEV_DB_URL" --dry-run
+
+      - name: Apply (never with the seed)
+        if: inputs.apply
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: supabase db push --db-url "$DEV_DB_URL" --yes
+
+      - name: Migrations after the push
+        if: inputs.apply
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: supabase migration list --db-url "$DEV_DB_URL"

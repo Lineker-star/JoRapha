@@ -14,9 +14,21 @@ The CLI on the build machine has no access to the project, so this runs on your 
 pnpm supabase login
 pnpm supabase link --project-ref okniddsbpzjflpdgtyax
 pnpm supabase migration list --remote          # check what is already applied
-pnpm supabase db push --remote --dry-run       # the new project is empty: it lists every migration, 0001 … 0025
+pnpm supabase db push --remote --dry-run       # the new project is empty: it lists every migration, 0001 … 0027
 pnpm supabase db push --remote                 # never pass --include-seed
 ```
+
+**If it stops at "Initialising login role…" and then "Connection timed out"**, your network cannot reach the
+Supabase database pooler (this happens on some connections in Cameroon). Use the GitHub workflow instead, which runs
+the same `supabase db push` from GitHub:
+
+1. GitHub → Settings → Environments → **New environment** `dev-database`. Set its rules **before** adding the secret:
+   deployment branches **main only**, required reviewer **you**.
+2. Supabase → project `okniddsbpzjflpdgtyax` → **Connect** → Session pooler → copy the URI and put your database password
+   in it. In the `dev-database` environment, add it as the secret `DEV_DB_URL` (never in a file, chat or commit). It
+   reaches only the dev database, not staging, production or your Supabase account.
+3. Actions → **Dev database push** → Run workflow on `main`, type `okniddsbpzjflpdgtyax` in the confirm box, leave
+   "Apply" unticked first: the log lists what would be applied. Run it again with "Apply" ticked.
 
 **Stop** if `migration list` shows migrations already applied that you did not push: the project is meant to be new
 and empty. Ask before going further.
