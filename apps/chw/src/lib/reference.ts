@@ -29,6 +29,16 @@ export interface ReferenceOrganization {
   name: string;
   phone: string | null;
   updated_at: string;
+  /** Catchments this organization serves for the CHW (migration 0035). */
+  catchment_ids?: string[];
+}
+
+/** The facility of the household's catchment, or null (the app then shows the fallback, never a guess). */
+export function organizationFor(
+  reference: Reference,
+  catchmentId: string,
+): ReferenceOrganization | null {
+  return reference.organizations.find((o) => (o.catchment_ids ?? []).includes(catchmentId)) ?? null;
 }
 export interface Reference {
   as_of: string;

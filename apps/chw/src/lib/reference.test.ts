@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { formFor, parseReference } from './reference';
+import { formFor, organizationFor, parseReference } from './reference';
 
 vi.mock('./supabase', () => ({ supabase: {} }));
 
@@ -47,6 +47,20 @@ describe('reference data', () => {
     expect(parseReference('{broken')).toBeNull();
     expect(parseReference(JSON.stringify({ forms: 'x' }))).toBeNull();
     expect(parseReference(null)).toBeNull();
+  });
+
+  it("picks the facility of the household's catchment, never another one", () => {
+    const r = parseReference(
+      JSON.stringify({
+        ...ref,
+        organizations: [
+          { id: 'o1', name: 'North', phone: '+1', updated_at: 'x', catchment_ids: ['c1'] },
+          { id: 'o2', name: 'South', phone: '+2', updated_at: 'x', catchment_ids: ['c2'] },
+        ],
+      }),
+    )!;
+    expect(organizationFor(r, 'c2')?.name).toBe('South');
+    expect(organizationFor(r, 'c9')).toBeNull();
   });
 
   it("uses the newest approved version of the activity's form", () => {

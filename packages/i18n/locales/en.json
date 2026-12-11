@@ -316,7 +316,11 @@
         "follow_up": "Supervisor asks for follow-up"
       },
       "dangerFound": "Danger signs",
-      "dangerSign": "Danger sign: {{label}}"
+      "dangerSign": "Danger sign: {{label}}",
+      "saveFailed": "The visit was not saved. Try again.",
+      "dangerQuestion": "Danger-sign question",
+      "unansweredDanger": "These danger-sign questions are not answered. Answer them, or confirm they were not asked:",
+      "confirmUnanswered": "They were not asked – save anyway"
     },
     "escalation": {
       "title": "Danger signs: act now",

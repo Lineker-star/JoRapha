@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { formFor, parseReference, refreshReference } from '../lib/reference';
+import { formFor, organizationFor, parseReference, refreshReference } from '../lib/reference';
 import { setStatus } from '../powersync/connector';
 
 export interface VisitHousehold {
@@ -50,7 +50,8 @@ export function VisitScreen({
   const [activityCode, setActivityCode] = useState<string | null>(null);
   const activity = activities.find((a) => a.code === activityCode) ?? activities[0] ?? null;
   const form = reference && activity ? formFor(reference, activity) : null;
-  const organization = reference?.organizations[0] ?? null;
+  // The facility of THIS household's catchment; none matching means the fallback instruction, never a guess.
+  const organization = reference ? organizationFor(reference, household.catchment_id) : null;
 
   const [raw, setRaw] = useState<Raw>({});
   const [referral, setReferral] = useState(false);
@@ -59,6 +60,12 @@ export function VisitScreen({
   const [saved, setSaved] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  // Unanswered danger-sign questions must be confirmed as "not asked" before saving.
+  const [unansweredDanger, setUnansweredDanger] = useState<string[] | null>(null);
+  // Created once per visit: a double tap or a retry never saves a second visit.
+  const [ids] = useState(() => ({ id: Crypto.randomUUID(), opId: Crypto.randomUUID() }));
 
   const label = (f: { label_fr: string; label_en: string }) => (fr ? f.label_fr : f.label_en);
 
@@ -79,48 +86,66 @@ export function VisitScreen({
     setRefreshFailed(!ok);
   }
 
-  function review() {
-    if (!form || !activity) return;
+  function review(confirmedUnanswered = false) {
+    if (!form || !activity || saving) return;
     const a = answers(form.fields);
     if (formAnswersProblem(form.fields, a)) {
       setInvalid(true);
       return;
     }
     setInvalid(false);
+    const unanswered = form.fields
+      .filter((f) => f.danger && a[f.key] === undefined)
+      .map((f) => f.key);
+    if (unanswered.length > 0 && !confirmedUnanswered) {
+      setUnansweredDanger(unanswered);
+      return;
+    }
+    setUnansweredDanger(null);
     const danger = formDangerSigns(form.fields, a);
     if (danger.length > 0) setEscalating(danger);
     else void save(danger);
   }
 
   async function save(danger: string[]) {
-    if (!form || !activity) return;
-    const id = Crypto.randomUUID();
+    if (!form || !activity || saving || saved) return;
+    const { id, opId } = ids;
     const now = new Date().toISOString();
-    await db.writeTransaction(async (tx) => {
-      await tx.execute(
-        `INSERT INTO visits (id, household_id, activity_code, form_id, answers, referral_requested,
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await db.writeTransaction(async (tx) => {
+        await tx.execute(
+          `INSERT INTO visits (id, household_id, activity_code, form_id, answers, referral_requested,
            referral_facility_id, visited_at, client_created_at, op_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          id,
-          household.id,
-          activity.code,
-          form.id,
-          JSON.stringify(answers(form.fields)),
-          referral ? 1 : 0,
-          referral && organization ? organization.id : null,
-          now,
-          now,
-          Crypto.randomUUID(),
-        ],
-      );
-      await tx.execute(
-        `INSERT INTO visit_log (id, household_id, household_name, activity_code, danger_signs, created_at)
+          [
+            id,
+            household.id,
+            activity.code,
+            form.id,
+            JSON.stringify(answers(form.fields)),
+            referral ? 1 : 0,
+            referral && organization ? organization.id : null,
+            now,
+            now,
+            opId,
+          ],
+        );
+        await tx.execute(
+          `INSERT INTO visit_log (id, household_id, household_name, activity_code, danger_signs, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [id, household.id, household.name, activity.code, JSON.stringify(danger), now],
-      );
-      await setStatus(tx, id, 'pending', null, household.name, 'visit_sync_status');
-    });
+          [id, household.id, household.name, activity.code, JSON.stringify(danger), now],
+        );
+        await setStatus(tx, id, 'pending', null, household.name, 'visit_sync_status');
+      });
+    } catch {
+      // Nothing was written (one transaction): say so, the CHW can try again with the same ids.
+      setSaving(false);
+      setSaveFailed(true);
+      return;
+    }
+    setSaving(false);
     setEscalating(null);
     setSaved(true);
   }
@@ -181,10 +206,15 @@ export function VisitScreen({
           <Text className="rounded-xl bg-amber-50 p-3 text-amber-900">
             {t('chw.escalation.notEmergency')}
           </Text>
+          {saveFailed ? (
+            <Text className="text-lg text-red-800">{t('chw.visit.saveFailed')}</Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: saving }}
+            disabled={saving}
             onPress={() => void save(escalating)}
-            className="min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5"
+            className={`min-h-12 items-center justify-center rounded-xl px-5 ${saving ? 'bg-ink-300' : 'bg-brand-600'}`}
           >
             <Text className="text-lg font-semibold text-white">{t('chw.escalation.continue')}</Text>
           </Pressable>
@@ -306,10 +336,34 @@ export function VisitScreen({
             {invalid ? (
               <Text className="text-lg text-red-800">{t('chw.visit.invalid')}</Text>
             ) : null}
+            {saveFailed ? (
+              <Text className="text-lg text-red-800">{t('chw.visit.saveFailed')}</Text>
+            ) : null}
+            {unansweredDanger ? (
+              <View className="gap-2 rounded-xl bg-amber-50 p-3">
+                <Text className="text-lg text-amber-900">{t('chw.visit.unansweredDanger')}</Text>
+                {form.fields
+                  .filter((f) => unansweredDanger.includes(f.key))
+                  .map((f) => (
+                    <Text key={f.key} className="text-lg font-semibold text-amber-900">
+                      {label(f)}
+                    </Text>
+                  ))}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => review(true)}
+                  className="min-h-12 items-center justify-center rounded-xl border border-amber-700 px-5"
+                >
+                  <Text className="text-lg text-amber-900">{t('chw.visit.confirmUnanswered')}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={review}
-              className="min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5"
+              accessibilityState={{ disabled: saving }}
+              disabled={saving}
+              onPress={() => review()}
+              className={`min-h-12 items-center justify-center rounded-xl px-5 ${saving ? 'bg-ink-300' : 'bg-brand-600'}`}
             >
               <Text className="text-lg font-semibold text-white">{t('chw.visit.save')}</Text>
             </Pressable>
@@ -346,7 +400,12 @@ function FieldInput({
     </Pressable>
   );
   return (
-    <View className="gap-2 rounded-xl border border-ink-200 p-3">
+    <View
+      className={`gap-2 rounded-xl border p-3 ${field.danger ? 'border-red-300 bg-red-50/40' : 'border-ink-200'}`}
+    >
+      {field.danger ? (
+        <Text className="text-sm font-semibold text-red-800">{t('chw.visit.dangerQuestion')}</Text>
+      ) : null}
       <Text className="text-lg font-semibold text-ink-900">
         {label}
         {field.unit ? ` (${t('chw.visit.unit', { unit: field.unit })})` : ''}

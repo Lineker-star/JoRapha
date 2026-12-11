@@ -316,7 +316,11 @@
         "follow_up": "Le superviseur demande un suivi"
       },
       "dangerFound": "Signes de danger",
-      "dangerSign": "Signe de danger : {{label}}"
+      "dangerSign": "Signe de danger : {{label}}",
+      "saveFailed": "La visite n’a pas été enregistrée. Réessayez.",
+      "dangerQuestion": "Question sur un signe de danger",
+      "unansweredDanger": "Ces questions sur les signes de danger n’ont pas de réponse. Répondez-y, ou confirmez qu’elles n’ont pas été posées :",
+      "confirmUnanswered": "Elles n’ont pas été posées – enregistrer quand même"
     },
     "escalation": {
       "title": "Signes de danger : agissez maintenant",
