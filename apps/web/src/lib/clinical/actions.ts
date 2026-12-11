@@ -24,6 +24,8 @@ import {
 export interface ClinActionState {
   error?: ClinicalError;
   done?: boolean;
+  /** Recorded allergies a medicine matches (ALLERGY_CONFLICT), shown with the error. */
+  conflicts?: { code: string; display_fr: string; display_en: string; criticality: string }[];
 }
 
 const uuid = z.guid();

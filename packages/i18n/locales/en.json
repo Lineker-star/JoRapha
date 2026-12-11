@@ -1394,7 +1394,11 @@
         "title": "Directory listing",
         "text": "How patients find your facility."
       },
-      "noRole": "Your account has no facility role yet. Ask your facility administrator to add you."
+      "noRole": "Your account has no facility role yet. Ask your facility administrator to add you.",
+      "referrals": {
+        "title": "Referrals",
+        "text": "Referrals received, with the open-referrals report."
+      }
     },
     "admin": {
       "intro": "Platform administration and reviews.",
@@ -1806,7 +1810,209 @@
       "notSigned": "Only a signed note can be amended: edit the draft instead.",
       "signedNoteImmutable": "This note is signed and can no longer be changed. Add an amendment.",
       "tryAgain": "Something went wrong. Try again.",
-      "rateLimited": "Too many attempts. Wait a moment and try again."
+      "rateLimited": "Too many attempts. Wait a moment and try again.",
+      "allergyConflict": "This medicine matches a recorded allergy. Choose another medicine, or give a reason to prescribe it anyway.",
+      "destinationInvalid": "This facility cannot receive referrals (not verified or not active).",
+      "consentRequired": "The patient’s consent does not cover this facility. Nothing was sent; you can keep it as a draft.",
+      "notNow": "This step is not possible at this stage. Reload the page.",
+      "appointmentInvalid": "This appointment is not for this patient at this facility."
+    },
+    "orders": {
+      "unknown": "Unknown",
+      "allergy": {
+        "high": "high risk"
+      },
+      "route": {
+        "oral": "by mouth",
+        "iv": "intravenous",
+        "im": "intramuscular",
+        "sc": "under the skin",
+        "inhaled": "inhaled",
+        "topical": "on the skin",
+        "rectal": "rectal",
+        "vaginal": "vaginal",
+        "other": "other route"
+      },
+      "urgency": {
+        "routine": "Routine",
+        "urgent": "Urgent",
+        "emergency": "Emergency"
+      },
+      "status": {
+        "draft": "Draft",
+        "sent": "Sent – waiting for answer",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "appointment_booked": "Appointment booked",
+        "attended": "Patient attended",
+        "outcome_recorded": "Outcome recorded",
+        "closed": "Closed",
+        "expired": "Expired",
+        "cancelled": "Withdrawn"
+      },
+      "prescriptionStatus": {
+        "active": "Valid",
+        "cancelled": "Cancelled",
+        "completed": "Completed",
+        "entered_in_error": "Entered in error",
+        "expired": "Expired"
+      },
+      "patientStatus": {
+        "draft": "Being prepared",
+        "sent": "Sent to the facility, waiting for their answer",
+        "accepted": "Accepted by the facility",
+        "declined": "Declined by the facility – your clinician will tell you what to do next",
+        "appointment_booked": "Appointment booked",
+        "attended": "You were seen",
+        "outcome_recorded": "The facility sent its report to your clinician",
+        "closed": "Completed",
+        "expired": "No longer valid – ask your clinician",
+        "cancelled": "Withdrawn by your clinician"
+      },
+      "step": {
+        "send": "Send",
+        "cancel": "Withdraw",
+        "close": "Close",
+        "accept": "Accept",
+        "decline": "Decline",
+        "book": "Appointment booked",
+        "attend": "Patient attended",
+        "outcome": "Record the outcome"
+      },
+      "stepNote": {
+        "cancel": "Why is it withdrawn? (at least 5 characters)",
+        "decline": "Why is it declined? The referring clinician sees this. (at least 5 characters)",
+        "outcome": "Outcome for the referring clinician (at least 5 characters)"
+      },
+      "prescribe": {
+        "title": "Prescribe",
+        "intro": "From the essential-medicines list. The patient’s recorded allergies are checked before saving.",
+        "submit": "Save the prescription",
+        "done": "Prescription saved. Print it from the list.",
+        "medicine": "Medicine",
+        "dose": "Dose (e.g. 500 mg)",
+        "route": "Route",
+        "frequency": "How often",
+        "frequencyHint": "For example “3 times a day” or “every 6 hours if needed”.",
+        "days": "Days",
+        "quantity": "Quantity to give",
+        "unit": "Unit (tablets, ml…)",
+        "instructions": "Instructions for the patient (optional)",
+        "overrideTitle": "Prescribe despite a recorded allergy",
+        "overrideText": "Only if you have checked the allergy with the patient. The reason is kept with the prescription.",
+        "overrideReason": "Reason (at least 5 characters)"
+      },
+      "prescriptions": {
+        "title": "Prescriptions",
+        "none": "No prescriptions yet.",
+        "line": "{dose}, {route}, {frequency}, for {days, plural, one {# day} other {# days}}",
+        "quantity": "Quantity: {quantity} {unit}",
+        "overridden": "Prescribed despite a recorded allergy (reason kept)",
+        "because": "Reason: {reason}",
+        "by": "Prescribed by {who} on {when}",
+        "code": "Code {code}",
+        "print": "Print or share",
+        "cancel": "Cancel this prescription",
+        "cancelled": "Prescription cancelled.",
+        "cancelReason": "Why? (at least 5 characters)"
+      },
+      "refer": {
+        "title": "Refer",
+        "send": "Send the referral",
+        "saveDraft": "Keep as draft",
+        "done": "Referral saved.",
+        "to": "To facility",
+        "urgency": "Urgency",
+        "reason": "Reason for referral",
+        "summary": "Clinical summary for the receiving clinician",
+        "summaryHint": "Only what the receiving team needs: the facility does not get access to the full record.",
+        "instructions": "Instructions for the patient (optional)",
+        "consentNote": "Sending needs the patient’s care consent covering that facility.",
+        "noDestination": "No verified facility is available to receive referrals yet."
+      },
+      "referral": {
+        "patientLine": "JoRapha ID {id} · born {born} · sex {sex}",
+        "from": "From",
+        "to": "To",
+        "reason": "Reason",
+        "summary": "Clinical summary",
+        "adminView": "As a facility admin you see the reason, not the clinical summary or the outcome.",
+        "instructions": "Instructions for the patient",
+        "declined": "Declined because",
+        "outcome": "Outcome",
+        "sentAt": "Sent {when}",
+        "notSent": "Not sent",
+        "changedAt": "last change {when}",
+        "expiresAt": "expires {when}"
+      },
+      "referrals": {
+        "title": "Referrals",
+        "intro": "Referrals you sent and referrals sent to your facility, most urgent first.",
+        "incoming": "Received by my facility",
+        "outgoing": "Sent by me",
+        "noIncoming": "No referral received.",
+        "noOutgoing": "You have not referred anyone yet.",
+        "noOutgoingText": "Refer a patient from an open consultation.",
+        "manage": "Manage referrals"
+      },
+      "patientReferrals": {
+        "title": "Referrals",
+        "none": "No referral.",
+        "to": "Referral to {place}",
+        "why": "Why: {reason}",
+        "urgency": {
+          "urgent": "Urgent: go as soon as you can.",
+          "emergency": "Emergency: go today. If you have danger signs, go to the nearest health facility now."
+        },
+        "by": "Referred by {who}, {place}"
+      },
+      "patientPrescriptions": {
+        "title": "My prescriptions",
+        "intro": "Print a prescription or show it on your phone: the pharmacy checks its code."
+      },
+      "print": {
+        "notAllowed": "You cannot open this prescription",
+        "notAllowedText": "Only the patient, a caregiver allowed to see the record, or the treating clinician can.",
+        "intro": "Print it or save it as a PDF. Opening it is recorded in the patient’s access history.",
+        "print": "Print or save as PDF",
+        "title": "Prescription",
+        "prescriber": "Prescriber: {who}",
+        "date": "Date: {when}",
+        "qrLabel": "QR code to check this prescription",
+        "notValid": "NOT VALID – {status}",
+        "patient": "Patient",
+        "medicine": "Medicine",
+        "forPharmacist": "Pharmacist: scan the QR code or type the code at {url}. The check shows only validity, prescriber and date.",
+        "validity": "Valid for 90 days unless cancelled (test rule, awaiting clinical governance)."
+      },
+      "verify": {
+        "title": "Check a prescription",
+        "intro": "For pharmacies: check that a JoRapha prescription is genuine and still valid.",
+        "codeLabel": "Code printed under the QR code",
+        "codeHint": "12 letters and digits, for example ABCD-EFGH-JKMN.",
+        "check": "Check",
+        "notFound": "No prescription found",
+        "notFoundText": "No JoRapha prescription has the code {code}. Check the code; do not dispense on this prescription until it is confirmed.",
+        "valid": "Valid prescription",
+        "invalid": "Not valid: {status}",
+        "code": "Code:",
+        "prescriber": "Prescriber:",
+        "issued": "Issued on:",
+        "privacy": "This check never shows the patient, the medicine or a diagnosis. Compare the paper with the patient in front of you.",
+        "another": "Check another code"
+      },
+      "facility": {
+        "title": "Referrals",
+        "intro": "Referrals sent to your facility. Accept or decline them, then record the appointment and attendance; your clinicians record the outcome.",
+        "reportAsOf": "Open referrals as of {time}",
+        "waiting": "{count, plural, one {# referral has} other {# referrals have}} waited more than 48 hours for an answer.",
+        "noOpen": "No open referral.",
+        "reportCaption": "Open referrals by status",
+        "status": "Status",
+        "received": "Received",
+        "sent": "Sent",
+        "inbox": "Inbox"
+      }
     }
   }
 }

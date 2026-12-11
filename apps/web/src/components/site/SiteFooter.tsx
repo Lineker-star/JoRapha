@@ -24,7 +24,7 @@ export async function SiteFooter() {
     },
   ];
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-slate-200 bg-white print:hidden">
       <div className="bg-accent-50">
         <p className="mx-auto flex max-w-6xl items-start gap-3 px-4 py-3 text-sm font-medium text-accent-700">
           <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" />

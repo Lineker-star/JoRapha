@@ -223,10 +223,12 @@ select is(api.verify_prescription(current_setting('tap.code')) ->> 'status', 'ca
   'the public check shows it is cancelled');
 select is((api.verify_prescription(current_setting('tap.code')) ->> 'valid')::boolean, false, 'and no longer valid');
 reset role;
+alter table clinical.medication_request disable trigger a_stamp_row;
 alter table clinical.medication_request disable trigger b_guard_immutable;
 update clinical.medication_request set created_at = now() - interval '91 days'
   where id = '00000000-0000-4000-8000-800000000010';
 alter table clinical.medication_request enable trigger b_guard_immutable;
+alter table clinical.medication_request enable trigger a_stamp_row;
 select set_config('tap.code', (select verification_code from clinical.medication_request
   where id = '00000000-0000-4000-8000-800000000010'), true);
 set local role anon;

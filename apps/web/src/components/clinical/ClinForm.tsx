@@ -85,6 +85,16 @@ export function ClinForm({
       {children}
       <div aria-live="polite">
         {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
+        {state.conflicts?.length ? (
+          <ul className="mt-2 space-y-1 rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
+            {state.conflicts.map((c) => (
+              <li key={c.code} className="font-semibold">
+                {locale === 'fr' ? c.display_fr : c.display_en}
+                {c.criticality === 'high' ? ` (${t('orders.allergy.high')})` : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {state.done && doneMessage ? <FormMessage tone="info">{doneMessage}</FormMessage> : null}
       </div>
       <div className="flex flex-wrap gap-3">

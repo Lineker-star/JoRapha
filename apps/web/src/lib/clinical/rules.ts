@@ -49,6 +49,11 @@ const CODES = {
   ID_EXISTS: 'tryAgain',
   PATH_INVALID: 'invalid',
   FILE_MISSING: 'invalid',
+  ALLERGY_CONFLICT: 'allergyConflict',
+  DESTINATION_INVALID: 'destinationInvalid',
+  CONSENT_REQUIRED: 'consentRequired',
+  NOT_NOW: 'notNow',
+  APPOINTMENT_INVALID: 'appointmentInvalid',
 } as const;
 
 export type ClinicalError = (typeof CODES)[keyof typeof CODES] | 'rateLimited';
