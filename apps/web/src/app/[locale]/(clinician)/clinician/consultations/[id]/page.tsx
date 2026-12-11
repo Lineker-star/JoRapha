@@ -26,6 +26,8 @@ import {
 } from '@/lib/orders/load';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
+import { RemotePanel } from './RemotePanel';
+
 function NotAvailable({ title, text }: { title: string; text: string }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -170,6 +172,8 @@ export default async function ConsultationPage({
         </div>
 
         <AllergyPanel allergies={chart.allergies} actions={actions} />
+
+        <RemotePanel encounterId={ctx.encounter_id} />
 
         {!ctx.mfa ? (
           <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900">

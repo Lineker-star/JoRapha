@@ -1780,7 +1780,13 @@
       "asOf": "Dossier à jour à {time}.",
       "refresh": "Actualiser",
       "mfaTitle": "Vérification en deux étapes requise",
-      "mfaAction": "Vérifier ma connexion"
+      "mfaAction": "Vérifier ma connexion",
+      "remote": {
+        "title": "Consultation à distance ({channel})",
+        "text": "Ouvrez l’appel ou les messages de ce rendez-vous. Les messages ne font pas partie de la note signée : notez l’essentiel dans la note.",
+        "loadError": "Les liens d’appel et de messages n’ont pas pu être chargés.",
+        "toSchedule": "Ouvrez-les depuis votre agenda"
+      }
     },
     "list": {
       "title": "Mes consultations",
@@ -2032,7 +2038,8 @@
     "links": {
       "join": "Rejoindre l’appel",
       "messages": "Messages",
-      "back": "Retour aux rendez-vous"
+      "back": "Retour aux rendez-vous",
+      "newTab": "(s’ouvre dans un nouvel onglet)"
     },
     "banner": {
       "notEmergency": "JoRapha n’est pas un service d’urgence. Si vous avez des signes de danger, allez au centre de santé le plus proche.",
