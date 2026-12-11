@@ -7,7 +7,6 @@ import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 export default async function ClinicianAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
-  const soon = t('dashboard.soon');
   return (
     <AreaHome
       title={t('areas.clinician.title')}
@@ -40,10 +39,10 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
         text={t('dashboard.clinician.consult.text')}
       />
       <DashboardTile
+        href="/clinician/referrals"
         icon="arrowRight"
         title={t('dashboard.clinician.referrals.title')}
         text={t('dashboard.clinician.referrals.text')}
-        soon={soon}
       />
     </AreaHome>
   );

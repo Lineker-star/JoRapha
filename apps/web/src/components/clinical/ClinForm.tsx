@@ -26,6 +26,7 @@ export function ClinForm({
   hidden = {},
   extraSubmit,
   resetOnDone = true,
+  renderState,
   children,
 }: {
   action: (prev: ClinActionState, form: FormData) => Promise<ClinActionState>;
@@ -37,6 +38,8 @@ export function ClinForm({
   hidden?: Record<string, string>;
   extraSubmit?: { label: string; name: string; value: string; tone?: ButtonTone } | undefined;
   resetOnDone?: boolean;
+  /** Extra fields that depend on the last answer (for example a field shown only after a refusal). */
+  renderState?: ((state: ClinActionState) => ReactNode) | undefined;
   children?: ReactNode;
 }) {
   const t = useTranslations('clinical');
@@ -83,8 +86,19 @@ export function ClinForm({
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {children}
+      {renderState ? renderState(state) : null}
       <div aria-live="polite">
         {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
+        {state.conflicts?.length ? (
+          <ul className="mt-2 space-y-1 rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
+            {state.conflicts.map((c) => (
+              <li key={c.code} className="font-semibold">
+                {locale === 'fr' ? c.display_fr : c.display_en}
+                {c.criticality === 'high' ? ` (${t('orders.allergy.high')})` : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {state.done && doneMessage ? <FormMessage tone="info">{doneMessage}</FormMessage> : null}
       </div>
       <div className="flex flex-wrap gap-3">

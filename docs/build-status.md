@@ -11,7 +11,7 @@
 | 1 — Data core, security, offline spike   | **Built, gate not passed**    | Spike tests on a real low-cost phone (owner)                                                                                                                                                                 |
 | 2 — Identity, consent, providers, places | **Built, gate not passed**    | Map inside the patient app and the 300 ms check (2.4); consent-evidence upload before CHW enrolment opens; exit gate on staging (owner)                                                                      |
 | 2.5 — Mobile web and installable apps    | **Mostly built** (added step) | PWA (manifest, icons, service worker for public files only, offline page, install button), phone menu in the patient area, Android .apk pipeline and download, app icons. Left: iOS (needs an Apple account) |
-| 3 — Clinical MVP                         | **Started**                   | 3.1 database (#42) and web screens (#44); new web design (#43); 3.3 documentation and chart (#45); next 3.2, 3.4, 3.5                                                                                        |
+| 3 — Clinical MVP                         | **Started**                   | 3.1 database (#42) and web screens (#44); new web design (#43); 3.3 documentation and chart (#45); 3.4 prescriptions and referrals (#46); next 3.2, 3.5                                                      |
 | 4 — Offline engine and CHW app           | Not started                   | Spike exists (households only)                                                                                                                                                                               |
 | 5 — Ecosystem integrations               | Not started                   | Needs partner decisions (ADR-008, ADR-009)                                                                                                                                                                   |
 | 6 — AI assistant                         | Not started                   | Needs Clinical Governance approval                                                                                                                                                                           |
@@ -39,7 +39,8 @@ then **Step 3.1** with the approved decisions at the end of this file.
 | 2.4          | Facility directory                            | **Done (web map)**    | Search, offline copy, safety removals, MapLibre map on demand on the web (0027). Left: map inside the patient app (native module, needs an EAS build) and the 300 ms measurement on the hosted project                                                                                                                                                                                                                                                                              |
 | 3.1          | Availability, booking, reminders              | **Partial**           | Database: migration 0028, pgTAP 0017 (85), race test in CI (#42). Web: patient booking and My appointments, clinician schedule and availability, facility approvals and schedule (#44). Next: date of birth on the clinician schedule (needs a migration), then the patient app with offline requests                                                                                                                                                                               |
 | 3.3          | Encounter documentation and chart             | **Done (web)**        | Migration 0029 (governed code lists, coded append-only entries, draft → signed notes, amendments, identity check, audited chart), pgTAP 0018 (83). Web: /clinician/consultations and the consultation screen (patient banner, allergies pinned in red, identity check first, notes and corrections with history), /patient/health in plain words (#45). Not yet: file uploads (wait for the malware scanner, like credential uploads); code lists need clinical governance approval |
-| 3.2, 3.4–6.2 | Everything after                              | Not started           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 3.4          | Prescriptions and referrals                   | **Done (web)**        | Migration 0030 (prescriptions from the medicines list with allergy check and override reason, random verification code, public check; referral state machine with history, notices, consent, alerts by urgency and expiry), pgTAP 0019 (122). Web: prescribe and refer from the consultation, printable prescription with QR code, public /verify, /clinician/referrals, /facility/referrals with the open-referrals report, prescriptions and referrals in My health record (#46)  |
+| 3.2, 3.5–6.2 | Everything after                              | Not started           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## Waiting for the owner (not code)
 
@@ -186,6 +187,28 @@ Plan first and wait for approval. Then implement, run lint/typecheck/tests, push
 - Any treating clinician of the patient can correct or mark in error another clinician's entry or signed note (with reason, author and history kept). Confirm this is wanted, or limit it to the author.
 - Late documentation is allowed for 24 hours after the end of an encounter.
 - Clinical documents (lab reports, letters) cannot be uploaded until the upload malware scanner is approved (same rule as credential documents).
+
+## Step 3.4 — open points for clinical governance
+
+- DRAFT content in migration 0030: the allergen → medicine list; the matching of allergies recorded against a medicine
+  (same medicine, same first ingredient word, and the medicine's allergen classes); the 90-day prescription validity;
+  the alert delays when a referral is not accepted (emergency 1 h, urgent 4 h, routine 48 h); the 30-day referral
+  expiry, also for emergencies.
+- Overriding an allergy needs a reason and the list of allergies the clinician was shown. Confirm the wording.
+- The public check shows validity, status, prescriber, date, medicine and quantity (to catch a code copied onto a
+  forged paper), never the patient. It does not record dispensing, so one paper can be filled several times within
+  its validity (dispensing comes with the pharmacy step), and it stays valid when the prescriber is later suspended.
+- A prescription can be cancelled by its prescriber or by another clinician treating the patient at the same facility;
+  the patient and caregivers are notified. Prescribing scope is the same for every profession that may hold the
+  clinician role; dose and frequency are free text (no dose × days check, no weight prompt for children).
+- Facility admins see the reason, not the clinical summary or the outcome, and cannot decline an urgent or emergency
+  referral (only a clinician of the receiving facility can). "Appointment arranged" carries no date yet.
+- The patient-facing urgency wording and the "not an emergency service" notice are DRAFT text for approval in both
+  languages.
+- The receiving facility does not get access to the patient's chart. A wrong outcome has no amendment path yet
+  (RULE-04); a clinician may refer to their own facility. A `cancelled` state (withdrawn by the referrer) was added.
+- Notices are queued in the outbox (ids only) but nothing delivers them yet; only facility admins are told of a new
+  referral; one notice per person per referral per day.
 
 ## Step 3.1 — open points from the #44 reviews
 

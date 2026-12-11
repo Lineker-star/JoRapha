@@ -3,11 +3,13 @@ import { z } from 'zod';
 
 import { AllergyPanel, ChartView } from '@/components/clinical/ChartView';
 import { PatientBanner } from '@/components/clinical/PatientBanner';
-import { EmptyState, PageHeader } from '@/components/ui/Card';
+import { PatientReferralList, PrescriptionList } from '@/components/orders/OrderLists';
+import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
 import { loadChart } from '@/lib/clinical/load';
+import { loadPatientPrescriptions, loadPatientReferrals } from '@/lib/orders/load';
 import { myPatientChoices } from '@/lib/scheduling/load';
 
 /**
@@ -43,7 +45,11 @@ export default async function MyHealthPage({
     );
   }
 
-  const chart = await loadChart(current.patientId, current.isSelf ? 'own_record' : 'caregiver');
+  const [chart, prescriptions, referrals] = await Promise.all([
+    loadChart(current.patientId, current.isSelf ? 'own_record' : 'caregiver'),
+    loadPatientPrescriptions(current.patientId),
+    loadPatientReferrals(current.patientId),
+  ]);
   return (
     <>
       <PageHeader title={t('health.title')} intro={t('health.intro')} icon="heart" />
@@ -77,6 +83,35 @@ export default async function MyHealthPage({
             <p className="rounded-xl bg-brand-50 px-4 py-3 text-ink-800">{t('health.explain')}</p>
             <AllergyPanel allergies={chart.value.allergies} />
             <ChartView chart={chart.value} mode="patient" />
+            <Card>
+              <h2 className="text-lg font-bold text-ink-900">
+                {t('orders.patientPrescriptions.title')}
+              </h2>
+              <p className="mt-1 text-sm text-ink-600">{t('orders.patientPrescriptions.intro')}</p>
+              <div className="mt-3">
+                {prescriptions.ok ? (
+                  <PrescriptionList prescriptions={prescriptions.value} mode="patient" />
+                ) : (
+                  <p role="alert" className="text-ink-700">
+                    {t('orders.loadFailed')}
+                  </p>
+                )}
+              </div>
+            </Card>
+            <Card>
+              <h2 className="text-lg font-bold text-ink-900">
+                {t('orders.patientReferrals.title')}
+              </h2>
+              <div className="mt-3">
+                {referrals.ok ? (
+                  <PatientReferralList referrals={referrals.value} />
+                ) : (
+                  <p role="alert" className="text-ink-700">
+                    {t('orders.loadFailed')}
+                  </p>
+                )}
+              </div>
+            </Card>
           </div>
         </>
       ) : (

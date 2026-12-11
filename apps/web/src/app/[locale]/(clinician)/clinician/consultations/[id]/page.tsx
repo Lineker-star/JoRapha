@@ -10,6 +10,8 @@ import {
   NoteEditor,
 } from '@/components/clinical/DocumentForms';
 import { PatientBanner } from '@/components/clinical/PatientBanner';
+import { PatientReferralList, PrescriptionList } from '@/components/orders/OrderLists';
+import { PrescribeForm, ReferralForm } from '@/components/orders/OrderForms';
 import { buttonClass } from '@/components/ui/Button';
 import { Card, EmptyState } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -17,6 +19,11 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam } from '@/i18n/params';
 import { loadChart, loadCodeLists, loadEncounterContext } from '@/lib/clinical/load';
 import { ENTRY_KINDS, type EntryKind } from '@/lib/clinical/rules';
+import {
+  loadDestinations,
+  loadPatientPrescriptions,
+  loadPatientReferrals,
+} from '@/lib/orders/load';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
 function NotAvailable({ title, text }: { title: string; text: string }) {
@@ -77,7 +84,12 @@ export default async function ConsultationPage({
   const chart = chartResult.value;
   const identified = ctx.identity_method !== null;
   const canDocument = ctx.open && identified && ctx.mfa;
-  const codes = canDocument ? await loadCodeLists() : null;
+  const [codes, prescriptions, referrals, destinations] = await Promise.all([
+    canDocument ? loadCodeLists() : Promise.resolve(null),
+    loadPatientPrescriptions(ctx.patient_id),
+    loadPatientReferrals(ctx.patient_id),
+    canDocument ? loadDestinations() : Promise.resolve([]),
+  ]);
   const encounter = chart.encounters.find((e) => e.id === ctx.encounter_id);
   const myDraft = encounter?.notes.find((n) => n.status === 'draft');
   const signedHere = encounter?.notes.filter((n) => n.status === 'signed').length ?? 0;
@@ -181,7 +193,49 @@ export default async function ConsultationPage({
           </Card>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-            <ChartView chart={chart} mode="clinician" actions={actions} />
+            <div className="space-y-6">
+              <ChartView chart={chart} mode="clinician" actions={actions} />
+              <Card>
+                <h2 className="text-lg font-bold text-ink-900">
+                  {t('orders.prescriptions.title')}
+                </h2>
+                <div className="mt-3">
+                  {prescriptions.ok ? (
+                    <PrescriptionList
+                      prescriptions={prescriptions.value}
+                      mode="clinician"
+                      encounterId={ctx.encounter_id}
+                    />
+                  ) : (
+                    <p role="alert" className="text-ink-700">
+                      {t('orders.loadFailed')}
+                    </p>
+                  )}
+                </div>
+              </Card>
+              <Card>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-ink-900">
+                    {t('orders.patientReferrals.title')}
+                  </h2>
+                  <Link
+                    href="/clinician/referrals"
+                    className="inline-flex min-h-12 items-center font-semibold text-brand-700 underline"
+                  >
+                    {t('orders.referrals.manage')}
+                  </Link>
+                </div>
+                <div className="mt-3">
+                  {referrals.ok ? (
+                    <PatientReferralList referrals={referrals.value} />
+                  ) : (
+                    <p role="alert" className="text-ink-700">
+                      {t('orders.loadFailed')}
+                    </p>
+                  )}
+                </div>
+              </Card>
+            </div>
             {canDocument && codes ? (
               <aside aria-label={t('consultation.document')} className="space-y-6">
                 <Card>
@@ -214,6 +268,23 @@ export default async function ConsultationPage({
                     ))}
                   </div>
                   <p className="mt-4 text-sm text-ink-600">{t('entry.documentsLater')}</p>
+                </Card>
+                <Card>
+                  <h2 className="text-lg font-bold text-ink-900">{t('orders.prescribe.title')}</h2>
+                  <p className="mt-1 text-sm text-ink-600">{t('orders.prescribe.intro')}</p>
+                  <div className="mt-3">
+                    <PrescribeForm encounterId={ctx.encounter_id} medicines={codes.medication} />
+                  </div>
+                </Card>
+                <Card>
+                  <h2 className="text-lg font-bold text-ink-900">{t('orders.refer.title')}</h2>
+                  <div className="mt-3">
+                    {destinations.length ? (
+                      <ReferralForm encounterId={ctx.encounter_id} destinations={destinations} />
+                    ) : (
+                      <p className="text-ink-700">{t('orders.refer.noDestination')}</p>
+                    )}
+                  </div>
                 </Card>
               </aside>
             ) : null}
