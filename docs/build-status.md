@@ -195,6 +195,11 @@ Plan first and wait for approval. Then implement, run lint/typecheck/tests, push
 - Caregivers need the `view_record` scope to join a call or read messages. Confirm, or allow a narrower scope.
 - National and regional emergency numbers for the safety banner: `docs/clinical/escalation.md` (only the facility's own number is shown until then).
 - Attachments stay closed until the malware scanner is approved (same gate as credential documents).
+- What a chat-channel appointment is: the thread is the consultation itself there, while for video/audio it is the asynchronous channel (Module 03 separation).
+- Expected response time for messages (today: "read around the appointment time"); messaging opens as soon as an appointment is confirmed.
+- A separate caregiver scope for communicating (calls, messages) instead of reusing view_record.
+- A way to mark a message sent to the wrong thread or in error (RULE-04 style amendment); today messages cannot be changed.
+- Later, technical: remove participants from the LiveKit room when an appointment is cancelled or a role ends (LiveKit server API); clean up uploaded files never attached to a message; queue presence from LiveKit webhooks instead of the join time; scanner must check file bytes, not only the declared type.
 - LiveKit Cloud is a processor (ADR-004): no names, ids or health data go to it; room and participant names are derived from ids. The data-processing review must approve it before real use.
 
 ## Step 3.4 — open points for clinical governance
