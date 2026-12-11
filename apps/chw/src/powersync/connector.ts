@@ -64,6 +64,11 @@ let lastIssuedToken: string | null = null;
 // Refused or failed batches back off (5 s doubling, max 15 min) instead of PowerSync's fixed short retry.
 let failedAttempts = 0;
 let nextUploadAt = 0;
+/** "Sync now" and the app coming back to the screen end any back-off. */
+export function resetBackoff(): void {
+  failedAttempts = 0;
+  nextUploadAt = 0;
+}
 function backOff(): void {
   nextUploadAt = Date.now() + nextRetryDelayMs(failedAttempts);
   failedAttempts += 1;

@@ -27,6 +27,13 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-secure-store',
     [
+      'expo-local-authentication',
+      {
+        faceIDPermission:
+          "JoRapha ASC utilise Face ID pour verrouiller l'application. / JoRapha CHW uses Face ID to lock the app.",
+      },
+    ],
+    [
       'expo-location',
       {
         locationWhenInUsePermission:

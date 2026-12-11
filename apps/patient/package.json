@@ -16,6 +16,7 @@
   "dependencies": {
     "@jorapha/domain": "workspace:*",
     "@jorapha/i18n": "workspace:*",
+    "@jorapha/sync": "workspace:*",
     "@jorapha/ui": "workspace:*",
     "@noble/hashes": "2.4.0",
     "@op-engineering/op-sqlite": "18.2.5",

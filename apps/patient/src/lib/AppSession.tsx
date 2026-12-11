@@ -15,6 +15,7 @@ import { AppState, Platform } from 'react-native';
 import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
+import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 
 interface AppSession {
@@ -133,6 +134,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       if (event === 'SIGNED_OUT') {
         changeUser(null);
+        // Also when the server ended the session: the offline copy never stays after a sign-out.
+        void deleteRecordCopies();
         // Sent as soon as the session is removed from the phone, before the server answers.
         const id = signingOut.current;
         signingOut.current = null;
@@ -193,8 +196,9 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     const id = state.snapshot().userId ?? null;
     signingOut.current = id;
-    const done = supabase.auth
-      .signOut({ scope: 'local' })
+    // The offline copy of the record is personal data: erased at sign-out (Step 4.2 retention).
+    const done = deleteRecordCopies()
+      .then(() => supabase.auth.signOut({ scope: 'local' }))
       .then(
         () => undefined,
         () => undefined,
