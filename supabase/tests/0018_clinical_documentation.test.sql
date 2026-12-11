@@ -115,7 +115,7 @@ select throws_ok($$select api.record_clinical_entry('observation', '00000000-000
   '00000000-0000-4000-8000-7f0000000001', '{"code":"temperature","value_quantity":60}')$$, '22023',
   'VALUE_OUT_OF_RANGE', 'an implausible value is refused');
 select throws_ok($$select api.record_clinical_entry('observation', '00000000-0000-4000-8000-700000000003',
-  '00000000-0000-4000-8000-7f0000000001', '{"code":"malaria-rdt"}')$$, '22023', 'INVALID',
+  '00000000-0000-4000-8000-7f0000000001', '{"code":"malaria-rdt"}')$$, '22023', 'VALUE_INVALID',
   'a test without a result is refused');
 select throws_ok($$select api.record_clinical_entry('condition', '00000000-0000-4000-8000-700000000004',
   '00000000-0000-4000-8000-7f0000000001', '{"code":"NOT-A-CODE","note":"free text alone"}')$$, '22023',
