@@ -1,15 +1,27 @@
-/** JoRapha mark: a care cross inside a rounded square. Decorative; the link around it carries the name. */
+/**
+ * JoRapha mark: a care cross in a rounded square, deep sky blue to light sky blue, with a soft light arc and the
+ * orange "care point". Decorative; the link around it carries the name. Keep in sync with scripts/brand-icons.mjs.
+ */
 export function LogoMark({ className = 'h-9 w-9' }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
       <defs>
         <linearGradient id="jr-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#0f9f7a" />
-          <stop offset="1" stopColor="#0a5444" />
+          <stop offset="0" stopColor="#7dd3fc" />
+          <stop offset="0.45" stopColor="#0ea5e9" />
+          <stop offset="1" stopColor="#0279b8" />
+        </linearGradient>
+        <linearGradient id="jr-shine" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
       </defs>
       <rect width="40" height="40" rx="11" fill="url(#jr-mark)" />
-      <path d="M16.5 9h7v7.5H31v7h-7.5V31h-7v-7.5H9v-7h7.5Z" fill="#fff" />
+      <path d="M2 14C9 6 24 3 38 8V11C38 5 33 2 29 2H11C6 2 2 6 2 11Z" fill="url(#jr-shine)" />
+      <path
+        d="M17.2 9h5.6a1.2 1.2 0 0 1 1.2 1.2V16h5.8a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H24v5.8a1.2 1.2 0 0 1-1.2 1.2h-5.6a1.2 1.2 0 0 1-1.2-1.2V24h-5.8A1.2 1.2 0 0 1 9 22.8v-5.6a1.2 1.2 0 0 1 1.2-1.2H16v-5.8A1.2 1.2 0 0 1 17.2 9Z"
+        fill="#fff"
+      />
       <circle cx="31" cy="9" r="4" fill="#f97316" stroke="#fff" strokeWidth="2" />
     </svg>
   );

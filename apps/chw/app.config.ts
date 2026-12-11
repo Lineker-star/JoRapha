@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   android: {
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
-      backgroundColor: '#0b8466',
+      backgroundColor: '#0279b8',
     },
     package: 'cm.jorapha.chw',
     permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],

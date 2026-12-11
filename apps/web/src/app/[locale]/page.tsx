@@ -43,7 +43,7 @@ export default async function HomePage({ params }: LocaleParams) {
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-brand-900">
+      <section className="relative isolate overflow-hidden bg-brand-700">
         <Image
           src="/images/hero-corridor.webp"
           alt={t('home.heroAlt')}
@@ -52,7 +52,7 @@ export default async function HomePage({ params }: LocaleParams) {
           sizes="100vw"
           className="-z-10 object-cover object-right opacity-60"
         />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-900 via-brand-900/90 to-brand-900/30" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-700 via-brand-600/90 to-brand-400/30" />
         <div className="mx-auto max-w-6xl px-4 py-16 sm:py-24 lg:py-28">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20 sm:text-sm">
             <span className="h-2 w-2 rounded-full bg-accent-500" aria-hidden="true" />
@@ -152,7 +152,7 @@ export default async function HomePage({ params }: LocaleParams) {
 
       {/* App download / install */}
       <section className="mx-auto max-w-6xl px-4 pt-16" aria-labelledby="android-download">
-        <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white sm:p-10 md:grid-cols-[1.4fr_1fr]">
+        <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-gradient-to-r from-brand-600 via-brand-600 to-brand-400 p-6 text-white sm:p-10 md:grid-cols-[1.4fr_1fr]">
           <div>
             <h2 id="android-download" className="text-2xl font-bold tracking-tight sm:text-3xl">
               {apk ? t('home.download.title') : t('landing.app.title')}

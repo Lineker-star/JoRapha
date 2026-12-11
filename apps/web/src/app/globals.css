@@ -2,16 +2,16 @@
 
 /* Mirrors @jorapha/ui tokens (Tailwind 4 reads tokens from CSS). Keep in sync with packages/ui/src/index.ts. */
 @theme {
-  --color-brand-50: #ecfdf7;
-  --color-brand-100: #d1faec;
-  --color-brand-200: #a6f2d9;
-  --color-brand-300: #6ee2c0;
-  --color-brand-400: #34c9a0;
-  --color-brand-500: #0f9f7a;
-  --color-brand-600: #0b8466;
-  --color-brand-700: #0a6a53;
-  --color-brand-800: #0a5444;
-  --color-brand-900: #073d31;
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-200: #bae6fd;
+  --color-brand-300: #7dd3fc;
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #0ea5e9;
+  --color-brand-600: #0279b8;
+  --color-brand-700: #0b6c9e;
+  --color-brand-800: #0d6491;
+  --color-brand-900: #0e5a82;
   --color-accent-50: #fff7ed;
   --color-accent-100: #ffedd5;
   --color-accent-500: #f97316;
@@ -21,8 +21,8 @@
   --color-ink-700: #334155;
   --color-ink-600: #475569;
   --color-ink-400: #94a3b8;
-  --color-surface-muted: #f4f7f6;
-  --color-surface-subtle: #f8faf9;
+  --color-surface-muted: #f3f8fc;
+  --color-surface-subtle: #f7fbfe;
   --font-sans:
     var(--font-inter), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;

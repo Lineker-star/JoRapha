@@ -14,8 +14,8 @@ type Phase = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'ended';
 type Quality = 'excellent' | 'good' | 'poor' | 'lost' | 'unknown';
 
 const QUALITY_STYLE: Record<Quality, string> = {
-  excellent: 'bg-emerald-100 text-emerald-900',
-  good: 'bg-emerald-100 text-emerald-900',
+  excellent: 'bg-brand-100 text-brand-900',
+  good: 'bg-brand-100 text-brand-900',
   poor: 'bg-amber-100 text-amber-900',
   lost: 'bg-red-100 text-red-900',
   unknown: 'bg-slate-100 text-ink-700',
