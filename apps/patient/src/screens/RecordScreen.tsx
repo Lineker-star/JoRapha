@@ -229,7 +229,8 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
 
   /** Runs one database function; on success, reloads. Returns whether it worked. */
   async function run(fn: string, args: Record<string, unknown>): Promise<boolean> {
-    if (busy) return false;
+    // The offline copy is read-only: no change is made against data that may be out of date.
+    if (busy || copyDate) return false;
     setBusy(true);
     setError(null);
     setWriteState(null);
@@ -319,159 +320,169 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
         {data.policy?.synthetic ? (
           <Message tone="info">{t('registration.synthetic')}</Message>
         ) : null}
-        {!data.patient ? (
-          data.policy?.registration_enabled && version ? (
-            <RegisterForm version={version} language={i18n.language} run={run} busy={busy} />
+        <View
+          className={`gap-5 ${copyDate ? 'opacity-60' : ''}`}
+          pointerEvents={copyDate ? 'none' : 'auto'}
+        >
+          {!data.patient ? (
+            data.policy?.registration_enabled && version ? (
+              <RegisterForm version={version} language={i18n.language} run={run} busy={busy} />
+            ) : (
+              <Message tone="info">{t('registration.closed')}</Message>
+            )
           ) : (
-            <Message tone="info">{t('registration.closed')}</Message>
-          )
-        ) : (
-          <>
-            <Section title={t('registration.profile.details')}>
-              <Text className="text-lg font-medium text-ink-900">
-                {`${data.person?.given_names ?? ''} ${data.person?.family_name ?? ''}`}
-              </Text>
-              {(() => {
-                const b = birthKey(
-                  data.person?.birth_date ?? null,
-                  data.person?.birth_date_precision ?? null,
-                );
-                return (
-                  <Text className="text-ink-900">
-                    {String(t(b.key as never, b.values as never))}
-                  </Text>
-                );
-              })()}
-              <Text className="font-mono text-lg text-ink-900" testID="jorapha-id">
-                {t('mobile.record.joraphaId', { id: data.patient.jorapha_id ?? '' })}
-              </Text>
-              <Text className="text-ink-600">{t('registration.profile.joraphaIdHint')}</Text>
-              <Text className="text-ink-600">{t('mobile.record.correctOnWeb')}</Text>
-            </Section>
-
-            <Section title={t('registration.consent.title')}>
-              <Text className="text-sm text-ink-600">{t('registration.consent.legalReview')}</Text>
-              <Text className="text-ink-900">{t('registration.consent.explain')}</Text>
-              <ConsentToggle
-                patientId={data.patient.id}
-                consentId={data.consent?.id ?? null}
-                version={version}
-                run={run}
-                busy={busy}
-              />
-            </Section>
-
-            <Section title={t('registration.contacts.title')}>
-              <Text className="text-ink-600">{t('registration.contacts.hint')}</Text>
-              {data.contacts.length === 0 ? (
-                <Text className="text-ink-900">{t('registration.contacts.none')}</Text>
-              ) : null}
-              {data.contacts.map((c) => (
-                <View key={c.id} className="gap-2">
-                  <Text className="text-ink-900">{`${c.name} · ${c.phone}`}</Text>
-                  <SecondaryButton
-                    label={t('registration.contacts.remove')}
-                    disabled={busy}
-                    onPress={() => void run('end_emergency_contact', { p_contact_id: c.id })}
-                  />
-                </View>
-              ))}
-              <ContactForm patientId={data.patient.id} run={run} busy={busy} />
-            </Section>
-
-            <Section title={t('registration.access.title')}>
-              {data.links.about_me.length === 0 ? (
-                <Text className="text-ink-900">{t('registration.access.none')}</Text>
-              ) : null}
-              {data.links.about_me.map((l) =>
-                l.type === 'request' ? (
-                  <View key={l.id} className="gap-2">
+            <>
+              <Section title={t('registration.profile.details')}>
+                <Text className="text-lg font-medium text-ink-900">
+                  {`${data.person?.given_names ?? ''} ${data.person?.family_name ?? ''}`}
+                </Text>
+                {(() => {
+                  const b = birthKey(
+                    data.person?.birth_date ?? null,
+                    data.person?.birth_date_precision ?? null,
+                  );
+                  return (
                     <Text className="text-ink-900">
-                      {t('mobile.record.asks', { name: l.caregiver })}
+                      {String(t(b.key as never, b.values as never))}
                     </Text>
-                    <Text className="text-ink-900">
-                      {t('mobile.record.asksDetail', {
-                        relationship: l.relationship
-                          ? String(t(`registration.relationship.${l.relationship}` as never))
-                          : '—',
-                        scopes: scopeList(l.scopes),
-                        date: (l.requested_at ?? '').slice(0, 10),
-                      })}
-                    </Text>
-                    <PrimaryButton
-                      label={t('mobile.record.allowSixMonths')}
-                      disabled={busy}
-                      onPress={() =>
-                        void run('answer_caregiver_request', {
-                          p_request_id: l.id,
-                          p_approve: true,
-                          p_months: 6,
-                        })
-                      }
-                    />
+                  );
+                })()}
+                <Text className="font-mono text-lg text-ink-900" testID="jorapha-id">
+                  {t('mobile.record.joraphaId', { id: data.patient.jorapha_id ?? '' })}
+                </Text>
+                <Text className="text-ink-600">{t('registration.profile.joraphaIdHint')}</Text>
+                <Text className="text-ink-600">{t('mobile.record.correctOnWeb')}</Text>
+              </Section>
+
+              <Section title={t('registration.consent.title')}>
+                <Text className="text-sm text-ink-600">
+                  {t('registration.consent.legalReview')}
+                </Text>
+                <Text className="text-ink-900">{t('registration.consent.explain')}</Text>
+                <ConsentToggle
+                  patientId={data.patient.id}
+                  consentId={data.consent?.id ?? null}
+                  version={version}
+                  run={run}
+                  busy={busy}
+                />
+              </Section>
+
+              <Section title={t('registration.contacts.title')}>
+                <Text className="text-ink-600">{t('registration.contacts.hint')}</Text>
+                {data.contacts.length === 0 ? (
+                  <Text className="text-ink-900">{t('registration.contacts.none')}</Text>
+                ) : null}
+                {data.contacts.map((c) => (
+                  <View key={c.id} className="gap-2">
+                    <Text className="text-ink-900">{`${c.name} · ${c.phone}`}</Text>
                     <SecondaryButton
-                      label={t('registration.access.decline')}
+                      label={t('registration.contacts.remove')}
                       disabled={busy}
-                      onPress={() =>
-                        void run('answer_caregiver_request', {
-                          p_request_id: l.id,
-                          p_approve: false,
-                        })
-                      }
+                      onPress={() => void run('end_emergency_contact', { p_contact_id: c.id })}
                     />
                   </View>
-                ) : (
-                  <View key={l.id} className="gap-2">
-                    <Text className="text-ink-900">
-                      {t('mobile.record.canDo', { name: l.caregiver, scopes: scopeList(l.scopes) })}
-                    </Text>
-                    {l.valid_to ? (
-                      <Text className="text-ink-600">
-                        {t('mobile.record.until', { date: l.valid_to.slice(0, 10) })}
+                ))}
+                <ContactForm patientId={data.patient.id} run={run} busy={busy} />
+              </Section>
+
+              <Section title={t('registration.access.title')}>
+                {data.links.about_me.length === 0 ? (
+                  <Text className="text-ink-900">{t('registration.access.none')}</Text>
+                ) : null}
+                {data.links.about_me.map((l) =>
+                  l.type === 'request' ? (
+                    <View key={l.id} className="gap-2">
+                      <Text className="text-ink-900">
+                        {t('mobile.record.asks', { name: l.caregiver })}
                       </Text>
-                    ) : null}
-                    {l.kind === 'adult_approval' ? (
-                      <SecondaryButton
-                        label={t('registration.access.end')}
+                      <Text className="text-ink-900">
+                        {t('mobile.record.asksDetail', {
+                          relationship: l.relationship
+                            ? String(t(`registration.relationship.${l.relationship}` as never))
+                            : '—',
+                          scopes: scopeList(l.scopes),
+                          date: (l.requested_at ?? '').slice(0, 10),
+                        })}
+                      </Text>
+                      <PrimaryButton
+                        label={t('mobile.record.allowSixMonths')}
                         disabled={busy}
                         onPress={() =>
-                          void run('end_caregiver_access', { p_link_id: l.id, p_reason: '' })
+                          void run('answer_caregiver_request', {
+                            p_request_id: l.id,
+                            p_approve: true,
+                            p_months: 6,
+                          })
                         }
                       />
-                    ) : null}
-                  </View>
-                ),
-              )}
-            </Section>
-
-            <Section title={t('registration.caregiver.title')}>
-              {data.links.as_caregiver.map((l) => (
-                <Text key={l.id} className="text-ink-900">
-                  {l.status === 'pending'
-                    ? t('mobile.record.pendingChild', { name: l.name ?? '' })
-                    : l.effective
-                      ? t('mobile.record.helpingDetail', {
-                          name: l.name ?? '',
+                      <SecondaryButton
+                        label={t('registration.access.decline')}
+                        disabled={busy}
+                        onPress={() =>
+                          void run('answer_caregiver_request', {
+                            p_request_id: l.id,
+                            p_approve: false,
+                          })
+                        }
+                      />
+                    </View>
+                  ) : (
+                    <View key={l.id} className="gap-2">
+                      <Text className="text-ink-900">
+                        {t('mobile.record.canDo', {
+                          name: l.caregiver,
                           scopes: scopeList(l.scopes),
-                          date: (l.valid_to ?? '').slice(0, 10) || '—',
-                        })
-                      : l.status === 'rejected'
-                        ? t('mobile.record.refused', { name: l.name ?? '' })
-                        : t('registration.caregiver.ended')}
-                </Text>
-              ))}
-              {data.links.requests.map((r) => (
-                <Text key={r.id} className="text-ink-600">
-                  {t('mobile.record.requestSent', { date: r.requested_at.slice(0, 10) })}
-                </Text>
-              ))}
-              {version && data.policy?.registration_enabled ? (
-                <ChildForm version={version} run={run} busy={busy} />
-              ) : null}
-              <AdultRequestForm run={run} busy={busy} />
-            </Section>
-          </>
-        )}
+                        })}
+                      </Text>
+                      {l.valid_to ? (
+                        <Text className="text-ink-600">
+                          {t('mobile.record.until', { date: l.valid_to.slice(0, 10) })}
+                        </Text>
+                      ) : null}
+                      {l.kind === 'adult_approval' ? (
+                        <SecondaryButton
+                          label={t('registration.access.end')}
+                          disabled={busy}
+                          onPress={() =>
+                            void run('end_caregiver_access', { p_link_id: l.id, p_reason: '' })
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  ),
+                )}
+              </Section>
+
+              <Section title={t('registration.caregiver.title')}>
+                {data.links.as_caregiver.map((l) => (
+                  <Text key={l.id} className="text-ink-900">
+                    {l.status === 'pending'
+                      ? t('mobile.record.pendingChild', { name: l.name ?? '' })
+                      : l.effective
+                        ? t('mobile.record.helpingDetail', {
+                            name: l.name ?? '',
+                            scopes: scopeList(l.scopes),
+                            date: (l.valid_to ?? '').slice(0, 10) || '—',
+                          })
+                        : l.status === 'rejected'
+                          ? t('mobile.record.refused', { name: l.name ?? '' })
+                          : t('registration.caregiver.ended')}
+                  </Text>
+                ))}
+                {data.links.requests.map((r) => (
+                  <Text key={r.id} className="text-ink-600">
+                    {t('mobile.record.requestSent', { date: r.requested_at.slice(0, 10) })}
+                  </Text>
+                ))}
+                {version && data.policy?.registration_enabled ? (
+                  <ChildForm version={version} run={run} busy={busy} />
+                ) : null}
+                <AdultRequestForm run={run} busy={busy} />
+              </Section>
+            </>
+          )}
+        </View>
       </ScrollView>
       {status}
     </SafeAreaView>

@@ -39,6 +39,8 @@ export default function ChwHome() {
   const [otherUserPending, setOtherUserPending] = useState(false);
   // Locked at every start and after 5 minutes away; the phone's own PIN or fingerprint unlocks (Step 4.2).
   const [locked, setLocked] = useState(true);
+  // Covered whenever the app is not on screen, so the app switcher never shows household data.
+  const [covered, setCovered] = useState(false);
   const backgroundedAt = useRef<number | null>(null);
   const connectorRef = useRef<SupabaseConnector | null>(null);
   const dbRef = useRef<PowerSyncDatabase | null>(null);
@@ -72,6 +74,9 @@ export default function ChwHome() {
   // set up cannot download data again into the cleared database.
   const onDeviceRevoked = useCallback(() => {
     console.warn('[auth] app sign-out: device revoked');
+    // No reconnect may start on a database that is being erased.
+    dbRef.current = null;
+    connectorRef.current = null;
     setRevoked(true);
     void supabase.auth
       .signOut({ scope: 'local' })
@@ -119,6 +124,8 @@ export default function ChwHome() {
     })();
     return () => {
       cancelled = true;
+      dbRef.current = null;
+      connectorRef.current = null;
     };
   }, [userId, onDeviceRevoked]);
 
@@ -134,9 +141,11 @@ export default function ChwHome() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next !== 'active') {
+        setCovered(true);
         backgroundedAt.current ??= Date.now();
         return;
       }
+      setCovered(false);
       if (shouldLockOnReturn(backgroundedAt.current, Date.now())) setLocked(true);
       backgroundedAt.current = null;
       syncNow();
@@ -147,6 +156,8 @@ export default function ChwHome() {
   // The households screen allows this only when the upload queue is empty. Sign out first (see onDeviceRevoked).
   async function signOut() {
     console.warn('[auth] app sign-out: user tapped Sign out');
+    dbRef.current = null;
+    connectorRef.current = null;
     setDb(null);
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     await purgeDatabase();
@@ -181,19 +192,34 @@ export default function ChwHome() {
     );
   }
   if (!userId || !db) return <SignInScreen />;
-  if (locked) return <LockScreen onUnlocked={() => setLocked(false)} />;
-
+  // The lock and the cover are drawn OVER the screen, so a form being filled in survives the lock; underneath,
+  // nothing can be touched or read by a screen reader.
+  const hidden = locked || covered;
   return (
-    <PowerSyncContext.Provider value={db}>
-      {enrolling ? (
-        <EnrolScreen onBack={() => setEnrolling(false)} />
-      ) : (
-        <HouseholdsScreen
-          onSignOut={() => void signOut()}
-          onEnrol={() => setEnrolling(true)}
-          onSyncNow={syncNow}
-        />
-      )}
-    </PowerSyncContext.Provider>
+    <View className="flex-1">
+      <View
+        className="flex-1"
+        pointerEvents={hidden ? 'none' : 'auto'}
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      >
+        <PowerSyncContext.Provider value={db}>
+          {enrolling ? (
+            <EnrolScreen onBack={() => setEnrolling(false)} />
+          ) : (
+            <HouseholdsScreen
+              onSignOut={() => void signOut()}
+              onEnrol={() => setEnrolling(true)}
+              onSyncNow={syncNow}
+            />
+          )}
+        </PowerSyncContext.Provider>
+      </View>
+      {hidden ? (
+        <View className="absolute inset-0 bg-white">
+          {locked ? <LockScreen onUnlocked={() => setLocked(false)} /> : null}
+        </View>
+      ) : null}
+    </View>
   );
 }

@@ -134,6 +134,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       if (event === 'SIGNED_OUT') {
         changeUser(null);
+        // Also when the server ended the session: the offline copy never stays after a sign-out.
+        void deleteRecordCopies();
         // Sent as soon as the session is removed from the phone, before the server answers.
         const id = signingOut.current;
         signingOut.current = null;
