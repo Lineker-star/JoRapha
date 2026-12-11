@@ -1,0 +1,75 @@
+# Step 4.4 offline fault suite, automated part (tests/offline/README.md). Nightly and by hand.
+name: Offline fault suite (nightly)
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-nightly
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  server:
+    name: Server scenarios (duplicate delivery, killed mid-batch, clock drift, schema mismatch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.2.0
+
+      - name: Start Postgres and apply every migration
+        run: |
+          supabase db start
+          supabase db reset
+
+      - name: Fault scenarios (pgTAP)
+        run: |
+          command -v psql > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 \
+            -f tests/offline/server/offline_faults.sql | tee faults.txt
+          if grep -qE '^not ok|Looks like you' faults.txt; then
+            grep -E '^not ok|^#' faults.txt | while IFS= read -r line; do echo "::error title=offline fault::${line}"; done
+            exit 1
+          fi
+
+      - name: Concurrent delivery (two sessions, same batch)
+        env:
+          ROUNDS: 50
+        run: bash tests/offline/server/concurrent_delivery.sh
+
+  client:
+    name: Client simulation (500 random rounds)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Simulation
+        env:
+          OFFLINE_SIM_ROUNDS: 500
+        run: pnpm --filter @jorapha/sync exec vitest run src/offlineSimulation.test.ts

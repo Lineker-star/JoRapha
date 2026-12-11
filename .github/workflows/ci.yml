@@ -95,6 +95,16 @@ jobs:
           command -v psql > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
           bash supabase/concurrency/booking_race.sh
 
+      - name: Offline fault scenarios (Step 4.4; the nightly run adds more rounds)
+        run: |
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 \
+            -f tests/offline/server/offline_faults.sql | tee faults.txt
+          if grep -qE '^not ok|Looks like you' faults.txt; then
+            grep -E '^not ok|^#' faults.txt | while IFS= read -r line; do echo "::error title=offline fault::${line}"; done
+            exit 1
+          fi
+          ROUNDS=5 bash tests/offline/server/concurrent_delivery.sh
+
       - name: Lint database
         run: supabase db lint --schema public,api,private,identity,patient,provider,scheduling,clinical,referral,lab,pharmacy,community,billing,content,audit,sync,notification --level warning --fail-on error # extensions (PostGIS internals) excluded: third-party false positives
 
