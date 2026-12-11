@@ -42,13 +42,13 @@ select is(
   0,
   'anon has USAGE on no domain schema'
 );
--- Since Step 1.2 authenticated may enter exactly the schemas whose tables have RLS; the rest stay closed.
+-- Since Step 1.2 authenticated may enter exactly the schemas whose tables have RLS; the rest stay closed. content: 0029.
 select is(
   (select array_agg(s order by s)
      from unnest(array['identity','patient','provider','scheduling','clinical','referral','lab',
                        'pharmacy','community','billing','content','audit','sync','notification']) as s
     where has_schema_privilege('authenticated', s, 'USAGE')),
-  array['audit','clinical','community','identity','patient','provider','sync'],
+  array['audit','clinical','community','content','identity','patient','provider','sync'],
   'authenticated has USAGE only on the domain schemas implemented with RLS (Step 1.2)'
 );
 select is(

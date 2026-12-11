@@ -65,6 +65,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('registration');
   const ts = await getTranslations('scheduling');
+  const tc = await getTranslations('clinical');
   const format = await getFormatter();
   const date = (value: string | null | undefined) =>
     value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : '';
@@ -177,6 +178,10 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
         </Link>
         <Link href="/patient/appointments" className={buttonClass('secondary')}>
           {ts('appointments.title')}
+        </Link>
+        <Link href="/patient/health" className={`${buttonClass('secondary')} sm:col-span-2`}>
+          <Icon name="heart" />
+          {tc('health.title')}
         </Link>
       </div>
       {synthetic}
