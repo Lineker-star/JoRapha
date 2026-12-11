@@ -1202,7 +1202,8 @@
     "label": "Menu principal",
     "record": "Mon dossier",
     "directory": "Structures",
-    "account": "Compte"
+    "account": "Compte",
+    "home": "Accueil"
   },
   "history": {
     "title": "Qui a utilisé mon dossier",
@@ -1255,6 +1256,158 @@
       "alreadyDecided": "Déjà revu.",
       "reasonRequired": "Écrivez une note d'au moins 3 caractères.",
       "tryAgain": "Une erreur est survenue. Réessayez."
+    }
+  },
+  "site": {
+    "nav": {
+      "facilities": "Trouver des soins",
+      "professionals": "Professionnels de santé",
+      "openMenu": "Ouvrir le menu",
+      "closeMenu": "Fermer le menu"
+    },
+    "footer": {
+      "patients": "Patients",
+      "professionals": "Professionnels de santé",
+      "about": "À propos de JoRapha",
+      "createAccount": "Créer un compte",
+      "findFacility": "Trouver un établissement de santé",
+      "privacy": "Avis de confidentialité",
+      "apply": "Demander à rejoindre",
+      "staffSignIn": "Connexion du personnel",
+      "pilot": "Projet pilote à Bertoua, région de l’Est du Cameroun. Données de test uniquement.",
+      "rights": "© {year} JoRapha. Tous droits réservés."
+    }
+  },
+  "landing": {
+    "badge": "Projet pilote · Est, Adamaoua et Nord du Cameroun",
+    "title": "Des soins qui vous atteignent, même avec une connexion faible",
+    "lead": "Trouvez un clinicien vérifié, réservez une consultation sur place ou en vidéo et gardez votre dossier de santé avec vous. Vous décidez qui peut le voir.",
+    "findCare": "Trouver un établissement de santé",
+    "trust": {
+      "verified": "Cliniciens vérifiés",
+      "offline": "Fonctionne avec un réseau faible",
+      "consent": "Vous contrôlez vos données",
+      "bilingual": "Français et anglais"
+    },
+    "features": {
+      "title": "Tout ce qu’il faut pour vos soins",
+      "intro": "Une seule plateforme pour les patients, les familles, les cliniciens, les établissements et les agents de santé communautaires.",
+      "book": {
+        "title": "Prendre rendez-vous",
+        "text": "Voyez les créneaux libres, le prix et sa source, puis envoyez une demande. Le clinicien la confirme."
+      },
+      "directory": {
+        "title": "Trouver un établissement proche",
+        "text": "Hôpitaux, centres de santé, laboratoires et pharmacies, avec la date de la dernière vérification."
+      },
+      "record": {
+        "title": "Votre dossier de santé",
+        "text": "Vos informations, vos contacts d’urgence et vos consultations au même endroit, partagés seulement avec votre consentement."
+      },
+      "family": {
+        "title": "Prendre soin de votre famille",
+        "text": "Ajoutez un enfant ou aidez un proche, avec un accès que la personne peut accepter ou retirer."
+      },
+      "history": {
+        "title": "Voir qui a ouvert votre dossier",
+        "text": "Chaque accès est enregistré. Vous pouvez voir qui a consulté votre dossier et pourquoi."
+      },
+      "community": {
+        "title": "Agents de santé communautaires",
+        "text": "Les ASC inscrivent les personnes sans téléphone et suivent les ménages, même loin du réseau."
+      }
+    },
+    "how": {
+      "title": "Comment ça marche",
+      "step1": {
+        "title": "Créez votre compte",
+        "text": "Avec votre e-mail. Cela prend une minute et c’est gratuit."
+      },
+      "step2": {
+        "title": "Complétez votre dossier",
+        "text": "Ajoutez vos informations, vos contacts d’urgence et vos enfants si vous le souhaitez."
+      },
+      "step3": {
+        "title": "Recevez des soins",
+        "text": "Trouvez un établissement, réservez une consultation et suivez vos rendez-vous."
+      }
+    },
+    "pros": {
+      "title": "Cliniciens et établissements, rejoignez JoRapha",
+      "text": "Postulez avec votre autorisation d’exercer. Après vérification, publiez vos disponibilités, recevez des rendez-vous et suivez vos patients en toute sécurité.",
+      "cta": "Demander à rejoindre",
+      "signIn": "Connexion du personnel"
+    },
+    "app": {
+      "title": "JoRapha dans votre poche",
+      "text": "Installez l’application web sur votre téléphone ou essayez l’application Android."
+    },
+    "areas": "Accéder à votre espace"
+  },
+  "dashboard": {
+    "soon": "Bientôt",
+    "greeting": "Votre espace de travail",
+    "clinician": {
+      "intro": "Votre candidature, vos disponibilités et vos rendez-vous.",
+      "application": {
+        "title": "Ma candidature",
+        "text": "Votre autorisation d’exercer et l’état de la vérification."
+      },
+      "availability": {
+        "title": "Mes disponibilités",
+        "text": "Publiez vos heures de consultation pour approbation."
+      },
+      "schedule": {
+        "title": "Mes rendez-vous",
+        "text": "Confirmez les demandes, enregistrez l’arrivée des patients et commencez les consultations."
+      },
+      "consult": {
+        "title": "Consultations",
+        "text": "Notes, ordonnances et résultats."
+      },
+      "referrals": {
+        "title": "Références",
+        "text": "Référer un patient vers un autre établissement."
+      }
+    },
+    "facility": {
+      "intro": "Gérez votre établissement, son personnel et son planning.",
+      "staff": {
+        "title": "Personnel",
+        "text": "Invitez et gérez les cliniciens qui travaillent ici."
+      },
+      "approvals": {
+        "title": "Disponibilités à approuver",
+        "text": "Vérifiez les heures, les lieux et les prix avant que les patients les voient."
+      },
+      "schedule": {
+        "title": "Planning de l’établissement",
+        "text": "Tous les rendez-vous de votre établissement."
+      },
+      "directory": {
+        "title": "Fiche dans l’annuaire",
+        "text": "Comment les patients trouvent votre établissement."
+      },
+      "noRole": "Votre compte n’a pas encore de rôle dans un établissement. Demandez à l’administrateur de votre établissement de vous ajouter."
+    },
+    "admin": {
+      "intro": "Administration de la plateforme et vérifications.",
+      "verification": {
+        "text": "Vérifier les candidatures et les autorisations d’exercer."
+      },
+      "directory": {
+        "text": "Établissements, lieux et retraits pour raison de sécurité."
+      },
+      "breakGlass": {
+        "text": "Examiner chaque accès d’urgence."
+      },
+      "test": {
+        "text": "Ouvrir l’inscription et attribuer des rôles dans l’environnement de test."
+      },
+      "records": {
+        "text": "Corrections, doublons et fusions."
+      },
+      "noRole": "Votre compte n’a pas de rôle d’administration."
     }
   }
 }

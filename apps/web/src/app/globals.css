@@ -4,22 +4,63 @@
 @theme {
   --color-brand-50: #ecfdf7;
   --color-brand-100: #d1faec;
+  --color-brand-200: #a6f2d9;
+  --color-brand-300: #6ee2c0;
+  --color-brand-400: #34c9a0;
   --color-brand-500: #0f9f7a;
   --color-brand-600: #0b8466;
   --color-brand-700: #0a6a53;
+  --color-brand-800: #0a5444;
   --color-brand-900: #073d31;
+  --color-accent-50: #fff7ed;
+  --color-accent-100: #ffedd5;
+  --color-accent-500: #f97316;
+  --color-accent-600: #ea580c;
+  --color-accent-700: #c2410c;
   --color-ink-900: #0f172a;
+  --color-ink-700: #334155;
   --color-ink-600: #475569;
   --color-ink-400: #94a3b8;
   --color-surface-muted: #f4f7f6;
-  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-surface-subtle: #f8faf9;
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 32px rgb(15 23 42 / 0.1);
 }
 
 html {
   color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: #ffffff;
+  background: var(--color-surface-subtle);
   color: var(--color-ink-900);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand-300);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* The patient area's phone menu is fixed at the bottom: keep the footer above it. */
+@media (width < 40rem) {
+  body:has([data-bottom-nav]) > footer,
+  body:has([data-bottom-nav]) footer {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
 }

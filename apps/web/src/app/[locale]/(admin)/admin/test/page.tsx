@@ -38,7 +38,7 @@ export default async function TestEnvironmentPage({ params }: LocaleParams) {
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-10">
       <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
         <p className="text-ink-600">{t('intro')}</p>
       </div>
       {s.environment !== 'test' ? (
@@ -50,12 +50,12 @@ export default async function TestEnvironmentPage({ params }: LocaleParams) {
           <p className="rounded-lg bg-amber-50 px-4 py-3 font-medium text-amber-900">
             {t('syntheticOnly')}
           </p>
-          <section className="space-y-4 rounded-2xl border border-slate-200 p-5">
+          <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
             <h2 className="text-xl font-semibold">{t('registration.title')}</h2>
             <p>{s.registration_enabled ? t('registration.isOpen') : t('registration.isClosed')}</p>
             <RegistrationSwitch open={s.registration_enabled} />
           </section>
-          <section className="space-y-4 rounded-2xl border border-slate-200 p-5">
+          <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
             <h2 className="text-xl font-semibold">{t('roles.title')}</h2>
             <p className="text-ink-600">{t('roles.intro')}</p>
             <GrantRoleForm organizations={organizations.data} />

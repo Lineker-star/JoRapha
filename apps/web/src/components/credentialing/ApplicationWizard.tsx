@@ -117,7 +117,10 @@ export function ApplicationWizard({
       <fieldset {...stepProps(2)}>
         <legend className="text-lg font-semibold">{t('wizard.steps.qualifications')}</legend>
         {Array.from({ length: qualifications }, (_, i) => (
-          <div key={i} className="space-y-4 rounded-xl border border-slate-200 p-4">
+          <div
+            key={i}
+            className="space-y-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-card"
+          >
             <p className="font-medium">{t('wizard.qualification', { number: i + 1 })}</p>
             <Field
               label={t('fields.institution')}

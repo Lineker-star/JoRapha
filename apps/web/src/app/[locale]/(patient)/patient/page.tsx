@@ -16,6 +16,7 @@ import {
   RegisterForm,
   WithdrawConsentForm,
 } from '@/components/registration/PatientForms';
+import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
@@ -52,7 +53,7 @@ const linksSchema = z.object({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 p-5">
+    <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
       <h2 className="text-xl font-semibold">{title}</h2>
       {children}
     </section>
@@ -101,7 +102,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   if (!patient.data) {
     return (
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('register.title')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('register.title')}</h1>
         {synthetic}
         <p className="text-ink-600">{t('register.intro')}</p>
         <p className="text-ink-600">{t('register.notProof')}</p>
@@ -159,9 +160,14 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
     list.map((s) => t(`scope.${s}` as 'scope.view_record')).join(', ');
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:py-10">
       <Notices />
-      <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
+      <div className="flex items-center gap-4 rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-lift">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+          <Icon name="user" className="h-7 w-7" />
+        </span>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
+      </div>
       {synthetic}
 
       <Section title={t('profile.details')}>

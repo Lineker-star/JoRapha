@@ -59,7 +59,7 @@ test('a visitor can create an account from the landing page with an e-mail link'
   page,
 }) => {
   await page.goto('/fr');
-  await page.getByRole('link', { name: t.signUp!.title! }).first().click();
+  await page.getByRole('main').getByRole('link', { name: t.signUp!.title! }).first().click();
   await expect(page).toHaveURL(/\/fr\/sign-up$/);
   await expect(page.getByRole('heading', { name: t.signUp!.title! })).toBeVisible();
   await page.getByLabel(t.signIn!.email!).fill('new.patient.e2e@jorapha.test');
@@ -69,6 +69,7 @@ test('a visitor can create an account from the landing page with an e-mail link'
 
 test('the sign-in page links to account creation', async ({ page }) => {
   await page.goto('/fr/sign-in');
-  await page.getByRole('link', { name: t.signIn!.signUpLink! }).click();
+  // The footer has a link with the same name on every page: use the one in the page body.
+  await page.getByRole('main').getByRole('link', { name: t.signIn!.signUpLink! }).click();
   await expect(page).toHaveURL(/\/fr\/sign-up$/);
 });

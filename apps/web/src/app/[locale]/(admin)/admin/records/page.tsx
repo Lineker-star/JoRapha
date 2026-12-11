@@ -149,7 +149,7 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
   return (
     <div className="mx-auto max-w-5xl space-y-10 px-4 py-10">
       <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
         <p className="text-ink-600">{t('intro')}</p>
       </div>
       {empty ? <p>{t('empty')}</p> : null}
@@ -157,7 +157,10 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
       {queue.links.length ? (
         <Section title={t('links.title')}>
           {queue.links.map((l) => (
-            <article key={l.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+            <article
+              key={l.id}
+              className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
+            >
               <p className="font-medium">
                 {t('links.item', {
                   caregiver: l.caregiver,
@@ -178,7 +181,10 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
       {queue.legal.length ? (
         <Section title={t('legal.title')}>
           {queue.legal.map((l) => (
-            <article key={l.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+            <article
+              key={l.id}
+              className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
+            >
               <p className="font-medium">
                 {t('legal.item', {
                   caregiver: l.caregiver,
@@ -197,7 +203,10 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
       {queue.active_links.length ? (
         <Section title={t('active.title')}>
           {queue.active_links.map((l) => (
-            <article key={l.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+            <article
+              key={l.id}
+              className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
+            >
               <p>
                 {t('active.item', {
                   caregiver: l.caregiver,
@@ -215,7 +224,10 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
       {queue.corrections.length ? (
         <Section title={t('corrections.title')}>
           {queue.corrections.map((c) => (
-            <article key={c.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+            <article
+              key={c.id}
+              className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
+            >
               <p className="font-medium">{`${c.patient} (${c.patient_jorapha_id ?? ''})`}</p>
               <p>{t('corrections.current', { value: describe(c.current) })}</p>
               <p>{t('corrections.requested', { value: describe(c.requested) })}</p>
@@ -233,7 +245,7 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
             return (
               <article
                 key={d.id}
-                className="space-y-3 rounded-2xl border border-slate-200 p-5"
+                className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
                 data-testid="duplicate"
               >
                 <p className="font-medium">
@@ -263,7 +275,10 @@ export default async function RecordsReviewPage({ params }: LocaleParams) {
         <Section title={t('merges.title')}>
           <p className="text-ink-600">{t('merges.warning')}</p>
           {queue.merges.map((m) => (
-            <article key={m.id} className="space-y-3 rounded-2xl border border-slate-200 p-5">
+            <article
+              key={m.id}
+              className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
+            >
               <p className="font-medium">
                 {t('merges.item', {
                   source: recordLabel(m.source),

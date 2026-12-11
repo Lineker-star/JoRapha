@@ -1,26 +1,55 @@
 import { getTranslations } from 'next-intl/server';
 
-import { AreaPlaceholder } from '@/components/AreaPlaceholder';
-import { Notices } from '@/components/credentialing/Notices';
-import { Link } from '@/i18n/navigation';
+import { AreaHome } from '@/components/AreaHome';
+import { DashboardTile } from '@/components/ui/DashboardTile';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
 
 export default async function FacilityAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
-  const t = await getTranslations('credentialing');
+  const t = await getTranslations();
   const { roles } = await getAuthState();
+  const admin = roles.includes('facility_admin');
+  const soon = t('dashboard.soon');
   return (
-    <>
-      <Notices />
-      {roles.includes('facility_admin') ? (
-        <div className="mx-auto max-w-5xl px-4 pt-8">
-          <Link href="/facility/staff" className="font-medium text-brand-700 hover:underline">
-            {t('staff.title')}
-          </Link>
-        </div>
-      ) : null}
-      <AreaPlaceholder area="facility" />
-    </>
+    <AreaHome
+      title={t('areas.facility.title')}
+      intro={t('dashboard.facility.intro')}
+      eyebrow={t('dashboard.greeting')}
+      icon="building"
+    >
+      {admin ? (
+        <>
+          <DashboardTile
+            href="/facility/staff"
+            icon="users"
+            title={t('credentialing.staff.title')}
+            text={t('dashboard.facility.staff.text')}
+          />
+          <DashboardTile
+            icon="check"
+            title={t('dashboard.facility.approvals.title')}
+            text={t('dashboard.facility.approvals.text')}
+            soon={soon}
+          />
+          <DashboardTile
+            icon="calendar"
+            title={t('dashboard.facility.schedule.title')}
+            text={t('dashboard.facility.schedule.text')}
+            soon={soon}
+          />
+          <DashboardTile
+            icon="mapPin"
+            title={t('dashboard.facility.directory.title')}
+            text={t('dashboard.facility.directory.text')}
+            soon={soon}
+          />
+        </>
+      ) : (
+        <p className="rounded-2xl border border-slate-200/80 bg-white shadow-card p-5 text-ink-600 sm:col-span-2 lg:col-span-3">
+          {t('dashboard.facility.noRole')}
+        </p>
+      )}
+    </AreaHome>
   );
 }

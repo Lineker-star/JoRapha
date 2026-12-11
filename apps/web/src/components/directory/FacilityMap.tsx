@@ -89,7 +89,7 @@ export function FacilityMap({ facilities }: { facilities: readonly ListedFacilit
       {open && !failed ? (
         <div
           ref={container}
-          className="h-80 w-full overflow-hidden rounded-2xl border border-slate-200"
+          className="h-80 w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card"
           data-testid="facility-map"
           role="region"
           aria-label={t('label')}

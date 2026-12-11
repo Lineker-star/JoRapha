@@ -72,7 +72,7 @@ function FacilityCard({
   const distance = distanceLabel(facility.distance_km, origin.errorKm);
   const from = origin.id === 'here' ? t('fromHere') : t(`fromTowns.${origin.id}`);
   return (
-    <li className="space-y-2 rounded-2xl border border-slate-200 p-4">
+    <li className="space-y-2 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4">
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="text-lg font-semibold">{facility.name}</h2>
         <p className="text-ink-600">

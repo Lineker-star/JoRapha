@@ -1202,7 +1202,8 @@
     "label": "Main menu",
     "record": "My record",
     "directory": "Facilities",
-    "account": "Account"
+    "account": "Account",
+    "home": "Home"
   },
   "history": {
     "title": "Who used my record",
@@ -1255,6 +1256,158 @@
       "alreadyDecided": "Already reviewed.",
       "reasonRequired": "Write a note of at least 3 characters.",
       "tryAgain": "Something went wrong. Please try again."
+    }
+  },
+  "site": {
+    "nav": {
+      "facilities": "Find care",
+      "professionals": "For professionals",
+      "openMenu": "Open the menu",
+      "closeMenu": "Close the menu"
+    },
+    "footer": {
+      "patients": "Patients",
+      "professionals": "Health professionals",
+      "about": "About JoRapha",
+      "createAccount": "Create an account",
+      "findFacility": "Find a health facility",
+      "privacy": "Privacy notice",
+      "apply": "Apply to join",
+      "staffSignIn": "Staff sign-in",
+      "pilot": "Pilot in Bertoua, East region of Cameroon. Test data only.",
+      "rights": "© {year} JoRapha. All rights reserved."
+    }
+  },
+  "landing": {
+    "badge": "Pilot · East, Adamawa and North Cameroon",
+    "title": "Healthcare that reaches you, even with a weak connection",
+    "lead": "Find a verified clinician, book a visit in person or by video, and keep your health record with you. You stay in control of who sees it.",
+    "findCare": "Find a health facility",
+    "trust": {
+      "verified": "Verified clinicians",
+      "offline": "Works with weak networks",
+      "consent": "You control your data",
+      "bilingual": "French and English"
+    },
+    "features": {
+      "title": "Everything you need for your care",
+      "intro": "One platform for patients, families, clinicians, facilities and community health workers.",
+      "book": {
+        "title": "Book appointments",
+        "text": "See open times, the price and its source, then send a request. The clinician confirms it."
+      },
+      "directory": {
+        "title": "Find facilities near you",
+        "text": "Hospitals, health centres, laboratories and pharmacies, with when the information was last checked."
+      },
+      "record": {
+        "title": "Your health record",
+        "text": "Your details, emergency contacts and visits in one place, shared only with your consent."
+      },
+      "family": {
+        "title": "Care for your family",
+        "text": "Add a child or help a relative, with access that the person can approve or end."
+      },
+      "history": {
+        "title": "See who opened your record",
+        "text": "Every access is logged. You can check who saw your record and why."
+      },
+      "community": {
+        "title": "Community health workers",
+        "text": "CHWs register people without a phone and follow households, even far from a network."
+      }
+    },
+    "how": {
+      "title": "How it works",
+      "step1": {
+        "title": "Create your account",
+        "text": "With your e-mail. It takes a minute and is free."
+      },
+      "step2": {
+        "title": "Complete your record",
+        "text": "Add your details, emergency contacts and your children if you wish."
+      },
+      "step3": {
+        "title": "Get care",
+        "text": "Find a facility, book a visit and follow your appointments."
+      }
+    },
+    "pros": {
+      "title": "Clinicians and facilities, join JoRapha",
+      "text": "Apply with your licence. After verification, publish your availability, receive bookings and follow your patients securely.",
+      "cta": "Apply to join",
+      "signIn": "Staff sign-in"
+    },
+    "app": {
+      "title": "Take JoRapha in your pocket",
+      "text": "Install the web app on your phone, or try the Android app."
+    },
+    "areas": "Go to your area"
+  },
+  "dashboard": {
+    "soon": "Coming soon",
+    "greeting": "Your workspace",
+    "clinician": {
+      "intro": "Your application, your availability and your appointments.",
+      "application": {
+        "title": "My application",
+        "text": "Your licence and verification status."
+      },
+      "availability": {
+        "title": "My availability",
+        "text": "Publish your consultation hours for approval."
+      },
+      "schedule": {
+        "title": "My appointments",
+        "text": "Confirm requests, check patients in and start consultations."
+      },
+      "consult": {
+        "title": "Consultations",
+        "text": "Notes, prescriptions and results."
+      },
+      "referrals": {
+        "title": "Referrals",
+        "text": "Refer a patient to another facility."
+      }
+    },
+    "facility": {
+      "intro": "Manage your facility, its staff and its schedule.",
+      "staff": {
+        "title": "Staff",
+        "text": "Invite and manage the clinicians who work here."
+      },
+      "approvals": {
+        "title": "Availability to approve",
+        "text": "Check hours, places and prices before patients see them."
+      },
+      "schedule": {
+        "title": "Facility schedule",
+        "text": "All appointments at your facility."
+      },
+      "directory": {
+        "title": "Directory listing",
+        "text": "How patients find your facility."
+      },
+      "noRole": "Your account has no facility role yet. Ask your facility administrator to add you."
+    },
+    "admin": {
+      "intro": "Platform administration and reviews.",
+      "verification": {
+        "text": "Check clinician applications and licences."
+      },
+      "directory": {
+        "text": "Facilities, places and safety removals."
+      },
+      "breakGlass": {
+        "text": "Review every emergency access."
+      },
+      "test": {
+        "text": "Open registration and give roles in the test environment."
+      },
+      "records": {
+        "text": "Corrections, duplicates and merges."
+      },
+      "noRole": "Your account has no administration role."
     }
   }
 }

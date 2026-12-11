@@ -13,7 +13,7 @@ export function Field({
       <span className="text-sm font-medium text-ink-900">{label}</span>
       <input
         {...input}
-        className="mt-1 block min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100"
+        className="mt-1 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100"
       />
       {hint ? <span className="mt-1 block text-sm text-ink-600">{hint}</span> : null}
     </label>

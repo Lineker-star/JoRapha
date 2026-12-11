@@ -99,7 +99,7 @@ async function Place({ place }: { place: DirectoryPlace }) {
   const phone = d.phone ?? t('notGiven');
   const step: RemovalStep = !place.removal_id ? 'remove' : place.can_restore ? 'restore' : 'check';
   return (
-    <li className="space-y-2 rounded-2xl border border-slate-200 p-4">
+    <li className="space-y-2 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4">
       <h4 className="font-semibold">{d.name}</h4>
       {place.published_name && place.published_name !== d.name ? (
         <p className="font-medium">{t('publishedName', { name: place.published_name })}</p>

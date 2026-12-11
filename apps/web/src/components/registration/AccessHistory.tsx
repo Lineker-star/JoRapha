@@ -35,7 +35,7 @@ export async function AccessHistory({ patientId }: { patientId?: string }) {
 
   return (
     <section
-      className="space-y-4 rounded-2xl border border-slate-200 p-5"
+      className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
       data-testid="access-history"
     >
       <h2 className="text-xl font-semibold">{t('title')}</h2>
