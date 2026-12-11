@@ -68,5 +68,5 @@ with `distribution: internal` or `eas submit` to TestFlight). Not set up yet.
 ## Production (Play Store)
 
 The `production` profile builds an Android App Bundle. Production builds stop at the release check until the
-approved emergency notice exists (`packages/i18n/content/README.md`), and no production backend exists before the
+approved emergency notice exists, unless they talk only to the dev test project (`TEST_PROJECT_REFS`) (`packages/i18n/content/README.md`), and no production backend exists before the
 playbook section 14 gates pass.

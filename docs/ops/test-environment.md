@@ -42,7 +42,8 @@ pnpm supabase functions deploy credential-documents --project-ref okniddsbpzjflp
 
 ## 2. Hosted Auth settings (Supabase dashboard)
 
-Authentication → URL Configuration:
+Authentication → URL Configuration (already set by `supabase config push`, from `[remotes.dev.auth]` in
+`supabase/config.toml`):
 
 - **Site URL:** your Vercel address (e.g. `https://jo-rapha.vercel.app`).
 - **Redirect URLs:** add only exact addresses you own, never a wildcard on the team suffix (anyone can create a
@@ -95,4 +96,6 @@ As the administrator: **Admin → Test environment** (`/fr/admin/test`).
 
 - Clinicians cannot be activated until clinical governance approves the professions (`decisions-needed.md` §1).
 - CHW enrolment needs consent evidence, which cannot be uploaded yet.
-- Production builds (Vercel production, store builds) stop until the emergency notice is approved.
+- Vercel `main` deploys to production at `https://jo-rapha.vercel.app` because it talks to this test project
+  (`TEST_PROJECT_REFS` in `scripts/release-content.mjs`, owner decision 2026-12-11). Any build pointing at another
+  Supabase project, and every store build with `JORAPHA_RELEASE`, still stops until the emergency notice is approved.

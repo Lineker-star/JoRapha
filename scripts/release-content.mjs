@@ -4,8 +4,31 @@
 
 const TEST_PROFILES = ['development', 'preview', 'staging'];
 
+// Supabase projects that hold made-up data only (the dev project; owner decision 2026-12-11). A Vercel or EAS
+// "production" build that talks to one of them is a test deployment, so the check does not stop it. Staging and the
+// real production project are never listed. JORAPHA_RELEASE and --strict still always apply the check.
+export const TEST_PROJECT_REFS = ['okniddsbpzjflpdgtyax'];
+
+function projectRef(url) {
+  try {
+    const { hostname } = new URL(url);
+    return hostname.endsWith('.supabase.co') ? hostname.split('.')[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the build talks only to a listed test project (both the web and the app variables, when set). */
+export function targetsTestProject(env) {
+  const urls = [env.NEXT_PUBLIC_SUPABASE_URL, env.EXPO_PUBLIC_SUPABASE_URL].filter(
+    (url) => typeof url === 'string' && url.trim() !== '',
+  );
+  return urls.length > 0 && urls.every((url) => TEST_PROJECT_REFS.includes(projectRef(url.trim())));
+}
+
 export function isProductionRelease(env) {
   const release = env.JORAPHA_RELEASE?.trim();
+  if (!release && targetsTestProject(env)) return false;
   return (
     // Any value counts, so that a typing mistake never skips the check.
     Boolean(release) ||
