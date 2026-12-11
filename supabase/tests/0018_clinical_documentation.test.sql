@@ -137,24 +137,24 @@ select lives_ok($$select api.record_clinical_entry('immunization', '00000000-000
   'a vaccination is recorded');
 
 -- Documents: the file is uploaded first (private bucket), then recorded.
-select throws_ok($select api.record_clinical_entry('document', '00000000-0000-4000-8000-700000000060',
+select throws_ok($$select api.record_clinical_entry('document', '00000000-0000-4000-8000-700000000060',
   '00000000-0000-4000-8000-7f0000000001', '{"code":"lab-report","title":"FBC","content_type":"application/pdf",
-  "storage_path":"00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf"}')$, '22023', 'FILE_MISSING', 'a document is recorded only after its file is uploaded');
-select throws_ok($insert into storage.objects (bucket_id, name) values ('clinical-documents',
-  '00000000-0000-4000-8000-7d0000000003/00000000-0000-4000-8000-700000000061.pdf')$, '42501', null,
+  "storage_path":"00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf"}')$$, '22023', 'FILE_MISSING', 'a document is recorded only after its file is uploaded');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents',
+  '00000000-0000-4000-8000-7d0000000003/00000000-0000-4000-8000-700000000061.pdf')$$, '42501', null,
   'the clinician cannot upload into another patient''s folder');
-select throws_ok($insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/../x.pdf')$,
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/../x.pdf')$$,
   '42501', null, 'a malformed name is refused');
-select lives_ok($insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf')$,
+select lives_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf')$$,
   'the clinician of the encounter uploads the file');
 select is((select count(*)::int from storage.objects where bucket_id = 'clinical-documents'), 0,
   'an upload that was never recorded cannot be read');
-select throws_ok($select api.record_clinical_entry('document', '00000000-0000-4000-8000-700000000062',
+select throws_ok($$select api.record_clinical_entry('document', '00000000-0000-4000-8000-700000000062',
   '00000000-0000-4000-8000-7f0000000001', '{"code":"lab-report","title":"FBC","content_type":"application/pdf",
-  "storage_path":"00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf"}')$, '22023', 'PATH_INVALID', 'the file name must be the document id');
-select lives_ok($select api.record_clinical_entry('document', '00000000-0000-4000-8000-700000000060',
+  "storage_path":"00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf"}')$$, '22023', 'PATH_INVALID', 'the file name must be the document id');
+select lives_ok($$select api.record_clinical_entry('document', '00000000-0000-4000-8000-700000000060',
   '00000000-0000-4000-8000-7f0000000001', '{"code":"lab-report","title":"FBC","content_type":"application/pdf",
-  "storage_path":"00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf"}')$, 'the document is recorded');
+  "storage_path":"00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf"}')$$, 'the document is recorded');
 select is((select count(*)::int from storage.objects where bucket_id = 'clinical-documents'), 1,
   'and its file can now be read');
 select throws_ok($$select api.record_clinical_entry('condition', '00000000-0000-4000-8000-700000000011',
@@ -232,7 +232,7 @@ select ok((select count(*) from content.code_system) > 50, 'signed-in users read
 reset role;
 
 set local role anon;
-select throws_ok($select count(*) from content.code_system$, '42501', null, 'anonymous visitors cannot read the code lists');
+select throws_ok($$select count(*) from content.code_system$$, '42501', null, 'anonymous visitors cannot read the code lists');
 reset role;
 
 select ok((select count(*) from audit.audit_event where entity_table = 'patient_chart' and outcome = 'success'
@@ -255,20 +255,20 @@ select is(array[(select count(*) from clinical.observation), (select count(*) fr
   (select count(*) from clinical.immunization), (select count(*) from clinical.document_reference),
   (select count(*) from clinical.amendment), (select count(*) from clinical.identity_check),
   (select count(*) from clinical.note), (select count(*) from storage.objects where bucket_id = 'clinical-documents')]::int[], array[0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'and reads nothing from any table or the file store');
-select throws_ok($select api.sign_note('00000000-0000-4000-8000-700000000051')$, '42501', 'NOT_ALLOWED',
+select throws_ok($$select api.sign_note('00000000-0000-4000-8000-700000000051')$$, '42501', 'NOT_ALLOWED',
   'and cannot sign another clinician''s draft');
-select throws_ok($select api.save_note_draft('00000000-0000-4000-8000-700000000051',
-  '00000000-0000-4000-8000-7f0000000001', 'edited')$, '42501', 'NOT_ALLOWED', 'or edit it');
-select throws_ok($select api.amend_note('00000000-0000-4000-8000-700000000055', '00000000-0000-4000-8000-700000000052',
-  '00000000-0000-4000-8000-7f0000000001', 'x', 'not mine to amend')$, '42501', 'NOT_ALLOWED', 'or amend a note');
-select throws_ok($select api.mark_entered_in_error('condition', '00000000-0000-4000-8000-700000000012',
-  '00000000-0000-4000-8000-7f0000000001', 'not mine to mark')$, '42501', 'NOT_ALLOWED', 'or mark an entry in error');
-select throws_ok($select api.finish_encounter('00000000-0000-4000-8000-7f0000000001')$, '42501', 'NOT_ALLOWED',
+select throws_ok($$select api.save_note_draft('00000000-0000-4000-8000-700000000051',
+  '00000000-0000-4000-8000-7f0000000001', 'edited')$$, '42501', 'NOT_ALLOWED', 'or edit it');
+select throws_ok($$select api.amend_note('00000000-0000-4000-8000-700000000055', '00000000-0000-4000-8000-700000000052',
+  '00000000-0000-4000-8000-7f0000000001', 'x', 'not mine to amend')$$, '42501', 'NOT_ALLOWED', 'or amend a note');
+select throws_ok($$select api.mark_entered_in_error('condition', '00000000-0000-4000-8000-700000000012',
+  '00000000-0000-4000-8000-7f0000000001', 'not mine to mark')$$, '42501', 'NOT_ALLOWED', 'or mark an entry in error');
+select throws_ok($$select api.finish_encounter('00000000-0000-4000-8000-7f0000000001')$$, '42501', 'NOT_ALLOWED',
   'or end the encounter');
 select is(api.clinical_entry_history('condition', '00000000-0000-4000-8000-700000000010'),
   '{"error":"not_allowed"}'::jsonb, 'or read an entry''s history');
-select throws_ok($insert into storage.objects (bucket_id, name) values ('clinical-documents',
-  '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000063.pdf')$, '42501', null, 'or upload a file for the patient');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents',
+  '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000063.pdf')$$, '42501', null, 'or upload a file for the patient');
 reset role;
 select is((select count(*)::int from audit.audit_event where entity_table = 'patient_chart' and outcome = 'denied'
   and actor_user_id = '00000000-0000-4000-8000-7a0000000032'), 1, 'the refused read is written to the audit trail');
@@ -285,8 +285,8 @@ select is(array[(select count(*) from clinical.observation), (select count(*) fr
   (select count(*) from clinical.immunization), (select count(*) from clinical.document_reference),
   (select count(*) from clinical.amendment), (select count(*) from clinical.identity_check),
   (select count(*) from clinical.note), (select count(*) from storage.objects where bucket_id = 'clinical-documents')]::int[], array[1, 2, 1, 1, 1, 1, 3, 1, 2, 1], 'the patient reads every part of their record and the file');
-select throws_ok($insert into storage.objects (bucket_id, name) values ('clinical-documents',
-  '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000064.pdf')$, '42501', null, 'but cannot upload clinical files');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents',
+  '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000064.pdf')$$, '42501', null, 'but cannot upload clinical files');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000002","role":"authenticated","aal":"aal1"}', true);
@@ -314,12 +314,12 @@ reset role;
 -- The clinician ends the encounter; late entries stay possible for 24 hours.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select lives_ok($select api.finish_encounter('00000000-0000-4000-8000-7f0000000001')$, 'the clinician ends the encounter');
+select lives_ok($$select api.finish_encounter('00000000-0000-4000-8000-7f0000000001')$$, 'the clinician ends the encounter');
 select is((api.encounter_context('00000000-0000-4000-8000-7f0000000001') ->> 'status'), 'finished', 'it is finished');
-select lives_ok($select api.record_clinical_entry('medication', '00000000-0000-4000-8000-700000000031',
-  '00000000-0000-4000-8000-7f0000000001', '{"code":"paracetamol-500-tab"}')$, 'a late entry is still accepted');
-select throws_ok($insert into storage.objects (bucket_id, name) values ('clinical-documents',
-  '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000065.pdf')$, '42501', null, 'but files are uploaded only during the encounter');
+select lives_ok($$select api.record_clinical_entry('medication', '00000000-0000-4000-8000-700000000031',
+  '00000000-0000-4000-8000-7f0000000001', '{"code":"paracetamol-500-tab"}')$$, 'a late entry is still accepted');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents',
+  '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000065.pdf')$$, '42501', null, 'but files are uploaded only during the encounter');
 reset role;
 
 select * from finish();

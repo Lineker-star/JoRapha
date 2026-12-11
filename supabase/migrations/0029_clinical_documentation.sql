@@ -560,7 +560,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select p_patient_id is not null and identity.aal2() and private.caller_active()
     and private.has_care_relationship(p_patient_id)
     and exists (
@@ -568,7 +568,7 @@ as $
       join clinical.identity_check as i on i.encounter_id = e.id
       where e.patient_id = p_patient_id and e.status = 'in_progress'
         and private.owns_practitioner_role(e.practitioner_role_id) and private.role_bookable(e.practitioner_role_id));
-$;
+$$;
 revoke execute on function private.can_upload_clinical_document(uuid) from public, anon;
 grant execute on function private.can_upload_clinical_document(uuid) to authenticated;
 
