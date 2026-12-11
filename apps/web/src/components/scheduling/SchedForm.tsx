@@ -8,6 +8,9 @@ import { FormMessage } from '@/components/auth/FormParts';
 import { buttonClass, type ButtonTone } from '@/components/ui/Button';
 import type { SchedActionState } from '@/lib/scheduling/actions';
 
+/** Errors that may mean the request never arrived: retry with the same ids (OFF-004). */
+const RETRYABLE = new Set(['tryAgain', 'rateLimited']);
+
 function newIds(names: readonly string[]): Record<string, string> {
   return Object.fromEntries(names.map((n) => [n, crypto.randomUUID()]));
 }
@@ -40,8 +43,15 @@ export function SchedForm({
   const current = useRef<Record<string, string> | null>(null);
   const [state, run, pending] = useActionState(
     async (prev: SchedActionState, form: FormData): Promise<SchedActionState> => {
-      const result = await action(prev, form);
-      if (result.done) current.current = null;
+      let result: SchedActionState;
+      try {
+        result = await action(prev, form);
+      } catch {
+        // No answer (network lost): keep the same ids so the retry is recognised.
+        return { error: 'tryAgain' };
+      }
+      // A success or a final refusal from the database: the next attempt is a new request with new ids.
+      if (result.done || (result.error && !RETRYABLE.has(result.error))) current.current = null;
       return result;
     },
     {},

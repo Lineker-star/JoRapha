@@ -63,7 +63,7 @@ const availabilitySchema = z
       .number()
       .int()
       .refine((n) => (SLOT_MINUTES as readonly number[]).includes(n)),
-    price: z.coerce.number().int().min(0).max(1_000_000).optional(),
+    price: z.coerce.number().int().min(1).max(1_000_000).optional(),
     validFrom: dateInput,
     validTo: dateInput.optional(),
   })
@@ -125,7 +125,9 @@ export async function decideAvailability(
   form: FormData,
 ): Promise<SchedActionState> {
   const id = uuid.safeParse(field(form, 'ruleId'));
-  const approve = field(form, 'decision') === 'approve';
+  const decision = z.enum(['approve', 'reject']).safeParse(field(form, 'decision'));
+  if (!decision.success) return { error: 'invalid' };
+  const approve = decision.data === 'approve';
   const note = noteSchema.safeParse(field(form, 'note') ?? '');
   if (!id.success || !note.success) return { error: 'invalid' };
   if (!approve && note.data.length < 5) return { error: 'reasonRequired' };
@@ -146,6 +148,7 @@ const STEP_FN = {
   complete: 'complete_appointment',
   noShow: 'mark_no_show',
   cancel: 'cancel_appointment',
+  patientLeft: 'cancel_appointment',
 } as const;
 
 /** One step of an appointment by the clinician (or a cancellation by the patient side). */
@@ -160,7 +163,11 @@ export async function appointmentStep(
   const note = noteSchema.safeParse(field(form, 'note') ?? '');
   if (!id.success || !step.success || !note.success) return { error: 'invalid' };
   const args: Record<string, unknown> = { p_appointment_id: id.data };
-  if ((step.data === 'cancel' || step.data === 'decline') && note.data) args.p_note = note.data;
+  // Only "patient left" keeps a note (0028 stores it with reason patient_left); it needs at least 5 characters.
+  if (step.data === 'patientLeft') {
+    if (note.data.length < 5) return { error: 'reasonRequired' };
+    args.p_note = note.data;
+  }
   const result = await call(STEP_FN[step.data], args);
   if (result.done) refresh(localeOf(form), '/clinician/schedule', '/patient/appointments');
   return result;
@@ -203,7 +210,10 @@ export async function requestAppointment(
   if (error) return { error: schedulingErrorKey(error) };
   const result = bookingResult.safeParse(data);
   if (!result.success) return { error: 'tryAgain' };
-  if (result.data.outcome === 'refused') return { error: refusalKey(result.data.code ?? '') };
+  if (result.data.outcome === 'refused') {
+    refresh(localeOf(form), '/patient/book');
+    return { error: refusalKey(result.data.code ?? '') };
+  }
   refresh(localeOf(form), '/patient/appointments', '/patient/book');
   return { done: true };
 }

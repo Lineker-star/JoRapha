@@ -4,7 +4,12 @@
     "tagline": "Connected healthcare for East, Adamawa and North Cameroon.",
     "language": "Language",
     "underConstruction": "This area is under construction.",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "error": {
+      "title": "This page could not be loaded",
+      "text": "Nothing was changed. Check your connection and try again.",
+      "retry": "Try again"
+    }
   },
   "locales": {
     "fr": "Français",
@@ -1512,7 +1517,12 @@
       "allFacilities": "All facilities",
       "empty": "No free time in the next 14 days",
       "emptyText": "Try another type of consultation, or find a facility in the directory.",
-      "directory": "Find a health facility"
+      "directory": "Find a health facility",
+      "sentFor": "Request sent for {name}",
+      "for": "For: {name}",
+      "choosePerson": "Choose a person",
+      "asOf": "Free times as of {time} (Cameroon time), from hours approved by each facility.",
+      "refresh": "Refresh"
     },
     "schedule": {
       "title": "My appointments",
@@ -1531,8 +1541,15 @@
       "complete": "End consultation",
       "noShow": "Did not come",
       "cancel": "Cancel",
-      "note": "Short note for the record (optional, 500 characters)",
-      "back": "Back"
+      "back": "Back",
+      "patientLeft": "Patient left",
+      "leftReason": "Why the visit did not take place (kept with the appointment, at least 5 characters)",
+      "ask": {
+        "decline": "Decline this request? The patient will be told.",
+        "cancel": "Cancel this appointment? The patient will be told.",
+        "noShow": "Record that the patient did not come? This ends your access to the record for this visit.",
+        "patientLeft": "Record that the patient left before the consultation?"
+      }
     },
     "availability": {
       "title": "My availability",
@@ -1557,7 +1574,7 @@
       "start": "From",
       "end": "To",
       "price": "Price (FCFA, paid at the facility)",
-      "priceHint": "Leave empty if patients should ask the facility.",
+      "priceHint": "At least 1 FCFA. Leave empty if patients should ask the facility.",
       "validFrom": "Starting on",
       "validTo": "Until (optional)",
       "validToHint": "Leave empty to keep these hours.",
@@ -1572,7 +1589,9 @@
       "ownRule": "You proposed these hours: another facility admin must decide.",
       "approve": "Approve",
       "reject": "Refuse",
-      "reason": "Reason (the clinician will read it)"
+      "reason": "Reason (the clinician will read it)",
+      "until": "until {date}",
+      "noEnd": "no end date"
     },
     "facilitySchedule": {
       "title": "Facility schedule",

@@ -102,6 +102,13 @@ export default async function FacilityApprovalsPage({ params }: LocaleParams) {
                             dateStyle: 'medium',
                           }),
                         })}
+                        {r.valid_to
+                          ? ` · ${t('approvals.until', {
+                              date: format.dateTime(new Date(`${r.valid_to}T12:00:00Z`), {
+                                dateStyle: 'medium',
+                              }),
+                            })}`
+                          : ` · ${t('approvals.noEnd')}`}
                         {r.channel === 'in_person'
                           ? ` · ${
                               r.price_xaf === null

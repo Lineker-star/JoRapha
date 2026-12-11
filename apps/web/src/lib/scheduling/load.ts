@@ -17,7 +17,8 @@ const linksSchema = z.object({
 
 export interface PatientChoice {
   patientId: string;
-  /** null for the signed-in person's own record. */
+  /** The signed-in person's own record (shown as "Myself"). */
+  isSelf: boolean;
   name: string | null;
   canBook: boolean;
 }
@@ -45,7 +46,7 @@ export async function myPatientChoices(userId: string): Promise<PatientChoice[]>
       .eq('status', 'active')
       .maybeSingle();
     if (own.error) throw new Error('could not read the record');
-    if (own.data) choices.push({ patientId: own.data.id, name: null, canBook: true });
+    if (own.data) choices.push({ patientId: own.data.id, isSelf: true, name: null, canBook: true });
   }
   const links = await supabase.schema('api').rpc('my_care_links');
   if (links.error) throw new Error('could not read the record');
@@ -56,7 +57,7 @@ export async function myPatientChoices(userId: string): Promise<PatientChoice[]>
     const canBook = link.scopes.includes('book_appointments');
     if (!canBook && !link.scopes.includes('view_record')) continue;
     if (choices.some((c) => c.patientId === link.patient_id)) continue;
-    choices.push({ patientId: link.patient_id, name: link.name, canBook });
+    choices.push({ patientId: link.patient_id, isSelf: false, name: link.name, canBook });
   }
   return choices;
 }

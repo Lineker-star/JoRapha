@@ -31,25 +31,116 @@ describe('Cameroon time', () => {
 
 describe('clinician steps', () => {
   const now = new Date('2026-12-11T10:00:00Z');
-  it('offers confirm or decline for a request', () => {
-    expect(clinicianActions('requested', '2026-12-12T10:00:00Z', now)).toEqual([
-      'confirm',
-      'decline',
-    ]);
+  const at = (startsAt: string, endsAt: string) => ({ startsAt, endsAt });
+  it('offers confirm or decline for a live request, nothing once the hold ran out', () => {
+    expect(
+      clinicianActions(
+        {
+          status: 'requested',
+          channel: 'video',
+          ...at('2026-12-12T10:00:00Z', '2026-12-12T10:30:00Z'),
+          holdExpiresAt: '2026-12-11T12:00:00Z',
+        },
+        now,
+      ),
+    ).toEqual(['confirm', 'decline']);
+    expect(
+      clinicianActions(
+        {
+          status: 'requested',
+          channel: 'video',
+          ...at('2026-12-12T10:00:00Z', '2026-12-12T10:30:00Z'),
+          holdExpiresAt: '2026-12-11T09:59:00Z',
+        },
+        now,
+      ),
+    ).toEqual([]);
   });
-  it('offers no-show only after the start of a confirmed visit', () => {
-    expect(clinicianActions('confirmed', '2026-12-12T10:00:00Z', now)).toEqual([
-      'checkIn',
-      'cancel',
-    ]);
-    expect(clinicianActions('confirmed', '2026-12-11T09:00:00Z', now)).toEqual([
-      'checkIn',
-      'noShow',
-    ]);
+  it('offers check-in only from 2 h before an in-person visit', () => {
+    expect(
+      clinicianActions(
+        {
+          status: 'confirmed',
+          channel: 'in_person',
+          ...at('2026-12-12T10:00:00Z', '2026-12-12T10:30:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['cancel']);
+    expect(
+      clinicianActions(
+        {
+          status: 'confirmed',
+          channel: 'in_person',
+          ...at('2026-12-11T11:30:00Z', '2026-12-11T12:00:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['checkIn', 'cancel']);
   });
-  it('never offers cancellation once the consultation started', () => {
-    expect(clinicianActions('in_progress', '2026-12-11T09:00:00Z', now)).toEqual(['complete']);
-    expect(clinicianActions('completed', '2026-12-11T09:00:00Z', now)).toEqual([]);
+  it('starts remote visits from confirmed, from 15 min before', () => {
+    expect(
+      clinicianActions(
+        {
+          status: 'confirmed',
+          channel: 'video',
+          ...at('2026-12-11T10:10:00Z', '2026-12-11T10:40:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['start', 'cancel']);
+    expect(
+      clinicianActions(
+        {
+          status: 'confirmed',
+          channel: 'audio',
+          ...at('2026-12-11T11:00:00Z', '2026-12-11T11:30:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['cancel']);
+  });
+  it('offers no-show only after the start, and never cancellation once the consultation started', () => {
+    expect(
+      clinicianActions(
+        {
+          status: 'confirmed',
+          channel: 'in_person',
+          ...at('2026-12-11T09:00:00Z', '2026-12-11T09:30:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['noShow']);
+    expect(
+      clinicianActions(
+        {
+          status: 'checked_in',
+          channel: 'in_person',
+          ...at('2026-12-11T09:50:00Z', '2026-12-11T10:20:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['start', 'patientLeft']);
+    expect(
+      clinicianActions(
+        {
+          status: 'in_progress',
+          channel: 'in_person',
+          ...at('2026-12-11T09:00:00Z', '2026-12-11T09:30:00Z'),
+        },
+        now,
+      ),
+    ).toEqual(['complete']);
+    expect(
+      clinicianActions(
+        {
+          status: 'completed',
+          channel: 'in_person',
+          ...at('2026-12-11T09:00:00Z', '2026-12-11T09:30:00Z'),
+        },
+        now,
+      ),
+    ).toEqual([]);
   });
 });
 

@@ -12,6 +12,7 @@ import { myPatientChoices } from '@/lib/scheduling/load';
 import {
   type AppointmentStatus,
   type Channel,
+  holdExpired,
   type ReasonCode,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
@@ -47,10 +48,8 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
   const choices = await myPatientChoices(userId ?? '');
   const supabase = await createSupabaseServerClient();
   const results = await Promise.all(
-    choices.map((c, i) =>
-      supabase
-        .schema('api')
-        .rpc('my_appointments', i === 0 && c.name === null ? {} : { p_patient_id: c.patientId }),
+    choices.map((c) =>
+      supabase.schema('api').rpc('my_appointments', c.isSelf ? {} : { p_patient_id: c.patientId }),
     ),
   );
   if (results.some((r) => r.error)) throw new Error('could not read the appointments');
@@ -84,7 +83,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
       startsAt={r.starts_at}
       endsAt={r.ends_at}
       status={r.status}
-      reasonCode={r.reason_code}
+      reasonCode={holdExpired(r.status, r.hold_expires_at) ? 'not_answered' : r.reason_code}
       channel={r.channel}
       title={r.practitioner_name ?? t('book.clinician')}
       lines={[
@@ -93,7 +92,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         t('appointments.for', { name: r.patient_name ?? '' }) +
           (r.booked_by_me ? '' : ` · ${t('appointments.bookedByOther')}`),
         price(r),
-        r.status === 'requested'
+        r.status === 'requested' && !holdExpired(r.status, r.hold_expires_at)
           ? t('appointments.waiting', {
               time: format.dateTime(new Date(r.hold_expires_at), {
                 dateStyle: 'medium',

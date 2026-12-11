@@ -55,8 +55,8 @@ export async function AppointmentCard({
           </p>
           {lines
             .filter((l): l is string => Boolean(l))
-            .map((l) => (
-              <p key={l} className="text-sm text-ink-600">
+            .map((l, i) => (
+              <p key={i} className="text-sm text-ink-600">
                 {l}
               </p>
             ))}

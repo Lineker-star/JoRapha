@@ -107,7 +107,7 @@ export function AvailabilityForm({ roles, today }: { roles: RoleChoice[]; today:
           label={t('price')}
           name="price"
           type="number"
-          min={0}
+          min={1}
           max={1000000}
           step={1}
           inputMode="numeric"

@@ -35,7 +35,10 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
   const t = useTranslations('scheduling');
   const format = useFormatter();
   const [chosen, setChosen] = useState<SlotRow | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  // With several people, nobody is chosen in advance: the person must pick (wrong-patient risk).
+  const [patientId, setPatientId] = useState(bookFor.length === 1 ? bookFor[0]!.patientId : '');
+  const chosenFor = bookFor.find((b) => b.patientId === patientId);
   const time = (iso: string) =>
     format.dateTime(new Date(iso), { timeStyle: 'short', timeZone: TIME_ZONE });
   const day = (iso: string) =>
@@ -46,7 +49,7 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
       <div className="rounded-2xl border border-brand-200 bg-brand-50 p-6">
         <p className="flex items-center gap-2 font-semibold text-brand-900">
           <Icon name="check" />
-          {t('book.sent')}
+          {t('book.sentFor', { name: sent })}
         </p>
         <p className="mt-2 text-sm text-brand-900">{t('book.sentText')}</p>
         <Link
@@ -162,9 +165,11 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
                 <p className="text-sm text-ink-600">{t('book.noPatient')}</p>
               ) : (
                 <SchedForm
+                  // New ids for every slot and every person: a key is never reused for a different request.
+                  key={`${chosen.slot_id}:${patientId}`}
                   action={async (prev, form) => {
                     const result = await requestAppointment(prev, form);
-                    if (result.done) setSent(true);
+                    if (result.done) setSent(chosenFor?.label ?? '');
                     return result;
                   }}
                   submitLabel={t('book.submit')}
@@ -175,15 +180,19 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
                     price: chosen.price_xaf === null ? '' : String(chosen.price_xaf),
                   }}
                 >
-                  {bookFor.length === 1 ? (
-                    <input type="hidden" name="patientId" value={bookFor[0]!.patientId} />
-                  ) : (
+                  <input type="hidden" name="patientId" value={patientId} />
+                  {bookFor.length > 1 ? (
                     <label className="block">
                       <span className="text-sm font-medium">{t('book.forWhom')}</span>
                       <select
-                        name="patientId"
+                        required
+                        value={patientId}
+                        onChange={(e) => setPatientId(e.target.value)}
                         className="mt-1 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3"
                       >
+                        <option value="" disabled>
+                          {t('book.choosePerson')}
+                        </option>
                         {bookFor.map((b) => (
                           <option key={b.patientId} value={b.patientId}>
                             {b.label}
@@ -191,7 +200,12 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
                         ))}
                       </select>
                     </label>
-                  )}
+                  ) : null}
+                  {chosenFor ? (
+                    <p className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-900">
+                      {t('book.for', { name: chosenFor.label })}
+                    </p>
+                  ) : null}
                   <p className="text-xs text-ink-600">{t('book.confirmNote')}</p>
                 </SchedForm>
               )}

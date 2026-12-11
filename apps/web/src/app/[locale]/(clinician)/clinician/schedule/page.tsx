@@ -12,6 +12,7 @@ import {
   clinicianActions,
   doualaToday,
   groupByDay,
+  holdExpired,
   type ReasonCode,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
@@ -75,19 +76,26 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
               </h2>
               <ul className="mt-3 space-y-3">
                 {list.map((r) => {
-                  const steps = clinicianActions(r.status, r.starts_at);
+                  const steps = clinicianActions({
+                    status: r.status,
+                    channel: r.channel,
+                    startsAt: r.starts_at,
+                    endsAt: r.ends_at,
+                    holdExpiresAt: r.hold_expires_at,
+                  });
+                  const expired = holdExpired(r.status, r.hold_expires_at);
                   return (
                     <AppointmentCard
                       key={r.appointment_id}
                       startsAt={r.starts_at}
                       endsAt={r.ends_at}
                       status={r.status}
-                      reasonCode={r.reason_code}
+                      reasonCode={expired ? 'not_answered' : r.reason_code}
                       channel={r.channel}
                       title={r.patient_name ?? t('schedule.patient')}
                       lines={[
                         [r.organization_name, r.location_name].filter(Boolean).join(' · '),
-                        r.status === 'requested'
+                        r.status === 'requested' && !expired
                           ? t('schedule.answerBy', {
                               time: format.dateTime(new Date(r.hold_expires_at), {
                                 dateStyle: 'medium',

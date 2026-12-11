@@ -1,4 +1,4 @@
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { BookingPanel, type SlotRow } from '@/components/scheduling/BookingPanel';
 import { buttonClass } from '@/components/ui/Button';
@@ -7,7 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
 import { myPatientChoices } from '@/lib/scheduling/load';
-import { CHANNELS, type Channel, doualaToday } from '@/lib/scheduling/rules';
+import { CHANNELS, type Channel, doualaToday, TIME_ZONE } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 type Props = LocaleParams & {
@@ -44,7 +44,9 @@ export default async function BookPage({ params, searchParams }: Props) {
   const shown = org ? all.filter((s) => s.organization_id === org) : all;
   const bookFor = choices
     .filter((c) => c.canBook)
-    .map((c) => ({ patientId: c.patientId, label: c.name ?? t('book.myself') }));
+    .map((c) => ({ patientId: c.patientId, label: c.isSelf ? t('book.myself') : (c.name ?? '') }));
+  const format = await getFormatter();
+  const asOf = format.dateTime(new Date(), { timeStyle: 'short', timeZone: TIME_ZONE });
 
   const filterHref = (next: { org?: string | null; channel?: string | null }) => {
     const q = new URLSearchParams();
@@ -99,6 +101,15 @@ export default async function BookPage({ params, searchParams }: Props) {
             </div>
           ) : null}
         </nav>
+        <p
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-600"
+          role="status"
+        >
+          {t('book.asOf', { time: asOf })}
+          <Link href={filterHref({})} className="font-semibold text-brand-700 hover:underline">
+            {t('book.refresh')}
+          </Link>
+        </p>
         {shown.length === 0 ? (
           <EmptyState
             icon="calendar"

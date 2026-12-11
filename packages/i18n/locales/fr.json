@@ -4,7 +4,12 @@
     "tagline": "Des soins de santé connectés pour l'Est, l'Adamaoua et le Nord du Cameroun.",
     "language": "Langue",
     "underConstruction": "Cet espace est en cours de construction.",
-    "backHome": "Retour à l'accueil"
+    "backHome": "Retour à l'accueil",
+    "error": {
+      "title": "Cette page n’a pas pu être chargée",
+      "text": "Rien n’a été modifié. Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer"
+    }
   },
   "locales": {
     "fr": "Français",
@@ -1512,7 +1517,12 @@
       "allFacilities": "Tous les établissements",
       "empty": "Aucun créneau libre dans les 14 prochains jours",
       "emptyText": "Essayez un autre type de consultation ou trouvez un établissement dans l’annuaire.",
-      "directory": "Trouver un établissement de santé"
+      "directory": "Trouver un établissement de santé",
+      "sentFor": "Demande envoyée pour {name}",
+      "for": "Pour : {name}",
+      "choosePerson": "Choisissez une personne",
+      "asOf": "Créneaux libres à {time} (heure du Cameroun), selon les heures approuvées par chaque établissement.",
+      "refresh": "Actualiser"
     },
     "schedule": {
       "title": "Mes rendez-vous",
@@ -1531,8 +1541,15 @@
       "complete": "Terminer la consultation",
       "noShow": "Absent",
       "cancel": "Annuler",
-      "note": "Courte note pour le dossier (facultative, 500 caractères)",
-      "back": "Retour"
+      "back": "Retour",
+      "patientLeft": "Patient parti",
+      "leftReason": "Pourquoi la consultation n’a pas eu lieu (gardé avec le rendez-vous, au moins 5 caractères)",
+      "ask": {
+        "decline": "Refuser cette demande ? Le patient sera prévenu.",
+        "cancel": "Annuler ce rendez-vous ? Le patient sera prévenu.",
+        "noShow": "Indiquer que le patient n’est pas venu ? Cela met fin à votre accès au dossier pour cette consultation.",
+        "patientLeft": "Indiquer que le patient est parti avant la consultation ?"
+      }
     },
     "availability": {
       "title": "Mes disponibilités",
@@ -1557,7 +1574,7 @@
       "start": "De",
       "end": "À",
       "price": "Prix (FCFA, payés à l’établissement)",
-      "priceHint": "Laissez vide si les patients doivent demander à l’établissement.",
+      "priceHint": "Au moins 1 FCFA. Laissez vide si les patients doivent demander à l’établissement.",
       "validFrom": "À partir du",
       "validTo": "Jusqu’au (facultatif)",
       "validToHint": "Laissez vide pour garder ces heures.",
@@ -1572,7 +1589,9 @@
       "ownRule": "Vous avez proposé ces heures : un autre administrateur doit décider.",
       "approve": "Approuver",
       "reject": "Refuser",
-      "reason": "Raison (le clinicien la lira)"
+      "reason": "Raison (le clinicien la lira)",
+      "until": "jusqu’au {date}",
+      "noEnd": "sans date de fin"
     },
     "facilitySchedule": {
       "title": "Planning de l’établissement",

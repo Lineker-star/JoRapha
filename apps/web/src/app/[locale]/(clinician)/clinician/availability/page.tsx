@@ -8,6 +8,7 @@ import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { STAFF_ROLES } from '@/lib/credentialing/rules';
 import { withdrawAvailability } from '@/lib/scheduling/actions';
 import { type Channel, doualaToday } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -39,6 +40,7 @@ const TONE = {
 export default async function ClinicianAvailabilityPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('scheduling');
+  const tr = await getTranslations('credentialing.roles');
   const format = await getFormatter();
   const supabase = await createSupabaseServerClient();
 
@@ -50,6 +52,10 @@ export default async function ClinicianAvailabilityPage({ params }: LocaleParams
   const practitioner = (mine.data as { id: string; can_practise: boolean }[])[0];
 
   // My active roles and the places of their facilities (the database checks again when I propose).
+  const roleLabel = (code: string) =>
+    (STAFF_ROLES as readonly string[]).includes(code)
+      ? tr(code as (typeof STAFF_ROLES)[number])
+      : code;
   let roles: RoleChoice[] = [];
   if (practitioner?.can_practise) {
     const r = await supabase
@@ -78,7 +84,7 @@ export default async function ClinicianAvailabilityPage({ params }: LocaleParams
     if (orgs.error || places.error) throw new Error('could not read the facilities');
     roles = r.data.map((x) => ({
       id: x.id as string,
-      label: `${(orgs.data as { id: string; name: string }[]).find((o) => o.id === x.organization_id)?.name ?? ''} · ${x.role_code as string}`,
+      label: `${(orgs.data as { id: string; name: string }[]).find((o) => o.id === x.organization_id)?.name ?? ''} · ${roleLabel(x.role_code as string)}`,
       locations: (places.data as { id: string; name: string; organization_id: string }[])
         .filter((p) => p.organization_id === x.organization_id)
         .map((p) => ({ id: p.id, name: p.name })),

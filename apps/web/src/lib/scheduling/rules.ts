@@ -110,25 +110,60 @@ export function groupByDay<T extends { starts_at: string }>(rows: readonly T[]):
   return [...days.entries()];
 }
 
-/** Which clinician actions make sense for an appointment now (the database still decides). */
+export type ClinicianStep =
+  'confirm' | 'decline' | 'checkIn' | 'start' | 'complete' | 'noShow' | 'cancel' | 'patientLeft';
+
+const HOUR = 3_600_000;
+
+/**
+ * Which clinician steps the database will accept now (migration 0028), so the screen never offers a step that is
+ * bound to fail: check-in from 2 h before the start until the end (in person only), start from 15 min before the
+ * start until 1 h after the end (remote visits start straight from "confirmed"), no-show only after the start, and
+ * nothing on a request whose hold has run out (the sweep cancels it within 5 minutes).
+ */
 export function clinicianActions(
-  status: AppointmentStatus,
-  startsAt: string,
+  a: {
+    status: AppointmentStatus;
+    channel: Channel;
+    startsAt: string;
+    endsAt: string;
+    holdExpiresAt?: string;
+  },
   now: Date = new Date(),
-): ('confirm' | 'decline' | 'checkIn' | 'start' | 'complete' | 'noShow' | 'cancel')[] {
-  const started = new Date(startsAt).getTime() <= now.getTime();
-  switch (status) {
+): ClinicianStep[] {
+  const t = now.getTime();
+  const start = new Date(a.startsAt).getTime();
+  const end = new Date(a.endsAt).getTime();
+  const canStart = t >= start - HOUR / 4 && t < end + HOUR;
+  switch (a.status) {
     case 'requested':
-      return ['confirm', 'decline'];
-    case 'confirmed':
-      return started ? ['checkIn', 'noShow'] : ['checkIn', 'cancel'];
+      return a.holdExpiresAt && new Date(a.holdExpiresAt).getTime() <= t
+        ? []
+        : ['confirm', 'decline'];
+    case 'confirmed': {
+      const steps: ClinicianStep[] = [];
+      if (a.channel === 'in_person') {
+        if (t >= start - 2 * HOUR && t < end) steps.push('checkIn');
+      } else if (canStart) steps.push('start');
+      steps.push(t >= start ? 'noShow' : 'cancel');
+      return steps;
+    }
     case 'checked_in':
-      return ['start', 'cancel'];
+      return canStart ? ['start', 'patientLeft'] : ['patientLeft'];
     case 'in_progress':
       return ['complete'];
     default:
       return [];
   }
+}
+
+/** A request whose hold has run out is shown as "no answer in time" even before the sweep closes it. */
+export function holdExpired(
+  status: AppointmentStatus,
+  holdExpiresAt: string,
+  now: Date = new Date(),
+): boolean {
+  return status === 'requested' && new Date(holdExpiresAt).getTime() <= now.getTime();
 }
 
 export function statusTone(
