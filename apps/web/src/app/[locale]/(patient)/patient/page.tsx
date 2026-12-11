@@ -165,7 +165,7 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:py-10">
       <Notices />
-      <div className="flex items-center gap-4 rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-lift">
+      <div className="flex items-center gap-4 rounded-3xl bg-gradient-to-r from-brand-600 via-brand-600 to-brand-400 p-6 text-white shadow-lift">
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
           <Icon name="user" className="h-7 w-7" />
         </span>
