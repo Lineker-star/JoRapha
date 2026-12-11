@@ -1780,7 +1780,11 @@
       "asOf": "Record as of {time}.",
       "refresh": "Refresh",
       "mfaTitle": "Two-step verification needed",
-      "mfaAction": "Verify my sign-in"
+      "mfaAction": "Verify my sign-in",
+      "remote": {
+        "title": "Remote consultation ({channel})",
+        "text": "Open the call or the message thread of this appointment. Messages are not part of the signed note: record what matters in the note."
+      }
     },
     "list": {
       "title": "My consultations",

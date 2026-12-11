@@ -1780,7 +1780,11 @@
       "asOf": "Dossier à jour à {time}.",
       "refresh": "Actualiser",
       "mfaTitle": "Vérification en deux étapes requise",
-      "mfaAction": "Vérifier ma connexion"
+      "mfaAction": "Vérifier ma connexion",
+      "remote": {
+        "title": "Consultation à distance ({channel})",
+        "text": "Ouvrez l’appel ou les messages de ce rendez-vous. Les messages ne font pas partie de la note signée : notez l’essentiel dans la note."
+      }
     },
     "list": {
       "title": "Mes consultations",
