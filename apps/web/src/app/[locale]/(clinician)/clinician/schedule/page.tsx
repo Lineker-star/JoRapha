@@ -29,12 +29,14 @@ interface Row {
   patient_name: string | null;
   organization_name: string;
   location_name: string | null;
+  encounter_id: string | null;
 }
 
 /** The clinician's appointments for the next 14 days (Cameroon time), with the next step for each one. */
 export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('scheduling');
+  const tc = await getTranslations('clinical');
   const format = await getFormatter();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
@@ -108,6 +110,14 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                     >
                       {steps.length > 0 ? (
                         <StepButtons appointmentId={r.appointment_id} steps={steps} />
+                      ) : null}
+                      {r.encounter_id ? (
+                        <Link
+                          href={`/clinician/consultations/${r.encounter_id}`}
+                          className={`${buttonClass('primary')} mt-3`}
+                        >
+                          {tc('consultation.open')}
+                        </Link>
                       ) : null}
                     </AppointmentCard>
                   );

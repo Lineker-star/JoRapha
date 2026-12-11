@@ -1610,5 +1610,196 @@
       "cancelConfirm": "Yes, cancel",
       "cancelQuestion": "Cancel this appointment?"
     }
+  },
+  "clinical": {
+    "banner": {
+      "label": "Patient identification",
+      "noName": "Name not recorded",
+      "age": "{age} years",
+      "ageAbout": "About {age} years",
+      "ageUnknown": "Age unknown",
+      "noId": "none",
+      "noAllergies": "Allergies: none recorded (ask the patient)",
+      "allergies": "ALLERGIES: {list}"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "resolved": "Resolved",
+      "confirmed": "Confirmed",
+      "provisional": "Provisional",
+      "differential": "Possible (differential)",
+      "unconfirmed": "Not confirmed",
+      "completed": "Given",
+      "not_done": "Not given",
+      "stopped": "Stopped",
+      "on_hold": "On hold",
+      "high": "High risk",
+      "low": "Low risk",
+      "unable_to_assess": "Risk not assessed",
+      "in_progress": "In progress",
+      "finished": "Finished",
+      "entered_in_error": "Entered in error",
+      "unknown": "Unknown"
+    },
+    "chart": {
+      "allergies": "Allergies",
+      "noAllergies": "No allergy recorded. This does not mean there is none: ask the patient.",
+      "conditions": "Conditions",
+      "conditionsPlain": "Health problems",
+      "medications": "Current medications",
+      "medicationsPlain": "Medicines",
+      "observations": "Latest observations",
+      "observationsPlain": "Measurements and test results",
+      "noneRecorded": "Nothing recorded yet.",
+      "since": "since {date}",
+      "by": "Recorded by {name}",
+      "correctedBecause": "Correction: {reason}",
+      "measure": "Measure",
+      "value": "Value",
+      "when": "When",
+      "actions": "Actions",
+      "immunizations": "Vaccinations",
+      "dose": "dose {n}",
+      "documents": "Documents",
+      "noDocuments": "No document yet.",
+      "encounters": "Consultations",
+      "noEncounters": "No consultation yet.",
+      "amendments": "Correction history",
+      "noAmendments": "No correction.",
+      "reason": "Reason: {reason}"
+    },
+    "notes": {
+      "title": "Consultation note",
+      "draft": "Draft",
+      "signedOn": "Signed {date}",
+      "amended": "Amended",
+      "inError": "Entered in error",
+      "history": "{count, plural, one {See the earlier version} other {See the # earlier versions}}",
+      "saveDraft": "Save draft",
+      "sign": "Sign the note",
+      "saved": "Saved.",
+      "body": "Note",
+      "signHint": "Once signed, a note can no longer be changed: corrections are added as amendments with a reason.",
+      "amend": "Save the amendment"
+    },
+    "amendment": {
+      "correction": "Corrected",
+      "entered_in_error": "Entered in error"
+    },
+    "entity": {
+      "observation": "Observation",
+      "condition": "Condition",
+      "allergy_intolerance": "Allergy",
+      "medication_statement": "Medication",
+      "immunization": "Vaccination",
+      "document_reference": "Document",
+      "note": "Note"
+    },
+    "identity": {
+      "title": "Confirm who the patient is",
+      "intro": "Check the name, age, sex and JoRapha ID above with the patient before recording anything.",
+      "method": "How did you check?",
+      "methods": {
+        "photo_id": "Photo identity document",
+        "jorapha_id_and_birth_date": "JoRapha ID and date of birth",
+        "known_to_clinician": "I know this patient",
+        "caregiver_confirmed": "Confirmed by the caregiver",
+        "video_visual": "Seen and confirmed on video"
+      },
+      "confirm": "I confirm this is the patient shown above.",
+      "submit": "Confirm identity"
+    },
+    "common": {
+      "choose": "Choose…"
+    },
+    "entry": {
+      "title": "Add to the record",
+      "add": {
+        "observation": "Add an observation",
+        "condition": "Add a condition",
+        "allergy": "Add an allergy",
+        "medication": "Add a medication",
+        "immunization": "Add a vaccination"
+      },
+      "code": {
+        "observation": "Observation",
+        "condition": "Condition (ICD-10)",
+        "allergy": "Allergen",
+        "medication": "Medicine (essential medicines list)",
+        "immunization": "Vaccine"
+      },
+      "value": "Value ({unit})",
+      "range": "Accepted range: {min} to {max}",
+      "result": "Result",
+      "results": {
+        "positive": "Positive",
+        "negative": "Negative",
+        "invalid": "Invalid test"
+      },
+      "verification": "Certainty",
+      "onset": "Since (optional)",
+      "criticality": "Risk",
+      "reaction": "Reaction (optional)",
+      "dosage": "Dose and frequency (optional)",
+      "occurrence": "Date given",
+      "doseNumber": "Dose number (optional)",
+      "note": "Comment (optional)",
+      "noteHint": "Free text is kept beside the code, never instead of it.",
+      "reason": "Reason (at least 5 characters)",
+      "saveCorrection": "Save the correction",
+      "saved": "Recorded.",
+      "markInError": "Mark as entered in error",
+      "correct": "Correct…",
+      "documentsLater": "Adding files (lab reports, letters) opens once uploads are checked for viruses."
+    },
+    "consultation": {
+      "title": "Consultation",
+      "open": "Open the consultation",
+      "back": "← My consultations",
+      "breadcrumb": "Breadcrumb",
+      "started": "Started {when}",
+      "finish": "End the consultation",
+      "notAllowed": "Not available",
+      "notAllowedText": "This consultation does not exist or you are not allowed to open it. Your attempt was recorded.",
+      "needMfa": "Sign in again with two-step verification to record anything.",
+      "closed": "This consultation ended more than 24 hours ago: it can be read, not changed.",
+      "document": "Documentation",
+      "loading": "Loading the record…"
+    },
+    "list": {
+      "title": "My consultations",
+      "intro": "Consultations you started today or yesterday. Notes can be completed up to 24 hours after the end.",
+      "empty": "No consultation in progress",
+      "emptyText": "Start a consultation from your appointments."
+    },
+    "health": {
+      "title": "My health record",
+      "intro": "What your clinicians recorded about your health.",
+      "explain": "This is a copy of what your clinicians wrote. If something looks wrong, tell your clinician: they will correct it, and the correction will appear here with its reason.",
+      "noRecord": "No record yet",
+      "noRecordText": "Create your patient record first.",
+      "whose": "Whose record",
+      "myself": "Myself",
+      "someone": "Someone I care for",
+      "notAllowed": "Not available",
+      "notAllowedText": "You are not allowed to see this record."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "roleNotBookable": "Your role or facility is not active and verified.",
+      "encounterClosed": "This consultation is closed.",
+      "identityNotConfirmed": "Confirm the patient's identity first.",
+      "invalid": "Check what you entered.",
+      "valueInvalid": "Enter a value or a result.",
+      "valueOutOfRange": "This value is outside the accepted range. Check it.",
+      "codeInvalid": "Choose an item from the list.",
+      "reasonRequired": "Give a reason of at least 5 characters.",
+      "alreadyAmended": "This was already corrected. Reload the page and correct the latest version.",
+      "notSigned": "Only a signed note can be amended: edit the draft instead.",
+      "signedNoteImmutable": "This note is signed and can no longer be changed. Add an amendment.",
+      "tryAgain": "Something went wrong. Try again.",
+      "rateLimited": "Too many attempts. Wait a moment and try again."
+    }
   }
 }

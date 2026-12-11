@@ -1610,5 +1610,196 @@
       "cancelConfirm": "Oui, annuler",
       "cancelQuestion": "Annuler ce rendez-vous ?"
     }
+  },
+  "clinical": {
+    "banner": {
+      "label": "Identification du patient",
+      "noName": "Nom non enregistré",
+      "age": "{age} ans",
+      "ageAbout": "Environ {age} ans",
+      "ageUnknown": "Âge inconnu",
+      "noId": "aucun",
+      "noAllergies": "Allergies : aucune enregistrée (demandez au patient)",
+      "allergies": "ALLERGIES : {list}"
+    },
+    "status": {
+      "active": "Actif",
+      "inactive": "Inactif",
+      "resolved": "Résolu",
+      "confirmed": "Confirmé",
+      "provisional": "Provisoire",
+      "differential": "Possible (diagnostic différentiel)",
+      "unconfirmed": "Non confirmé",
+      "completed": "Administré",
+      "not_done": "Non administré",
+      "stopped": "Arrêté",
+      "on_hold": "Suspendu",
+      "high": "Risque élevé",
+      "low": "Risque faible",
+      "unable_to_assess": "Risque non évalué",
+      "in_progress": "En cours",
+      "finished": "Terminée",
+      "entered_in_error": "Saisi par erreur",
+      "unknown": "Inconnu"
+    },
+    "chart": {
+      "allergies": "Allergies",
+      "noAllergies": "Aucune allergie enregistrée. Cela ne veut pas dire qu'il n'y en a pas : demandez au patient.",
+      "conditions": "Problèmes de santé",
+      "conditionsPlain": "Problèmes de santé",
+      "medications": "Traitements en cours",
+      "medicationsPlain": "Médicaments",
+      "observations": "Dernières observations",
+      "observationsPlain": "Mesures et résultats d'examens",
+      "noneRecorded": "Rien d'enregistré pour l'instant.",
+      "since": "depuis le {date}",
+      "by": "Enregistré par {name}",
+      "correctedBecause": "Correction : {reason}",
+      "measure": "Mesure",
+      "value": "Valeur",
+      "when": "Quand",
+      "actions": "Actions",
+      "immunizations": "Vaccinations",
+      "dose": "dose {n}",
+      "documents": "Documents",
+      "noDocuments": "Aucun document pour l'instant.",
+      "encounters": "Consultations",
+      "noEncounters": "Aucune consultation pour l'instant.",
+      "amendments": "Historique des corrections",
+      "noAmendments": "Aucune correction.",
+      "reason": "Motif : {reason}"
+    },
+    "notes": {
+      "title": "Note de consultation",
+      "draft": "Brouillon",
+      "signedOn": "Signée le {date}",
+      "amended": "Modifiée",
+      "inError": "Saisie par erreur",
+      "history": "{count, plural, one {Voir la version précédente} other {Voir les # versions précédentes}}",
+      "saveDraft": "Enregistrer le brouillon",
+      "sign": "Signer la note",
+      "saved": "Enregistré.",
+      "body": "Note",
+      "signHint": "Une fois signée, une note ne peut plus être modifiée : les corrections sont ajoutées comme avenants, avec un motif.",
+      "amend": "Enregistrer l'avenant"
+    },
+    "amendment": {
+      "correction": "Corrigé",
+      "entered_in_error": "Saisi par erreur"
+    },
+    "entity": {
+      "observation": "Observation",
+      "condition": "Problème de santé",
+      "allergy_intolerance": "Allergie",
+      "medication_statement": "Traitement",
+      "immunization": "Vaccination",
+      "document_reference": "Document",
+      "note": "Note"
+    },
+    "identity": {
+      "title": "Confirmez l'identité du patient",
+      "intro": "Vérifiez avec le patient le nom, l'âge, le sexe et l'identifiant JoRapha ci-dessus avant d'enregistrer quoi que ce soit.",
+      "method": "Comment avez-vous vérifié ?",
+      "methods": {
+        "photo_id": "Pièce d'identité avec photo",
+        "jorapha_id_and_birth_date": "Identifiant JoRapha et date de naissance",
+        "known_to_clinician": "Je connais ce patient",
+        "caregiver_confirmed": "Confirmé par l'aidant",
+        "video_visual": "Vu et confirmé en vidéo"
+      },
+      "confirm": "Je confirme qu'il s'agit du patient affiché ci-dessus.",
+      "submit": "Confirmer l'identité"
+    },
+    "common": {
+      "choose": "Choisir…"
+    },
+    "entry": {
+      "title": "Ajouter au dossier",
+      "add": {
+        "observation": "Ajouter une observation",
+        "condition": "Ajouter un problème de santé",
+        "allergy": "Ajouter une allergie",
+        "medication": "Ajouter un traitement",
+        "immunization": "Ajouter une vaccination"
+      },
+      "code": {
+        "observation": "Observation",
+        "condition": "Problème de santé (CIM-10)",
+        "allergy": "Allergène",
+        "medication": "Médicament (liste des médicaments essentiels)",
+        "immunization": "Vaccin"
+      },
+      "value": "Valeur ({unit})",
+      "range": "Plage acceptée : {min} à {max}",
+      "result": "Résultat",
+      "results": {
+        "positive": "Positif",
+        "negative": "Négatif",
+        "invalid": "Test invalide"
+      },
+      "verification": "Certitude",
+      "onset": "Depuis (facultatif)",
+      "criticality": "Risque",
+      "reaction": "Réaction (facultatif)",
+      "dosage": "Dose et fréquence (facultatif)",
+      "occurrence": "Date d'administration",
+      "doseNumber": "Numéro de dose (facultatif)",
+      "note": "Commentaire (facultatif)",
+      "noteHint": "Le texte libre accompagne le code, il ne le remplace jamais.",
+      "reason": "Motif (au moins 5 caractères)",
+      "saveCorrection": "Enregistrer la correction",
+      "saved": "Enregistré.",
+      "markInError": "Marquer comme saisi par erreur",
+      "correct": "Corriger…",
+      "documentsLater": "L'ajout de fichiers (résultats, lettres) ouvrira quand les envois seront analysés contre les virus."
+    },
+    "consultation": {
+      "title": "Consultation",
+      "open": "Ouvrir la consultation",
+      "back": "← Mes consultations",
+      "breadcrumb": "Fil d'Ariane",
+      "started": "Commencée le {when}",
+      "finish": "Terminer la consultation",
+      "notAllowed": "Non disponible",
+      "notAllowedText": "Cette consultation n'existe pas ou vous n'êtes pas autorisé à l'ouvrir. Votre tentative a été enregistrée.",
+      "needMfa": "Reconnectez-vous avec la vérification en deux étapes pour enregistrer quoi que ce soit.",
+      "closed": "Cette consultation s'est terminée il y a plus de 24 heures : elle peut être lue, pas modifiée.",
+      "document": "Documentation",
+      "loading": "Chargement du dossier…"
+    },
+    "list": {
+      "title": "Mes consultations",
+      "intro": "Les consultations commencées aujourd'hui ou hier. Les notes peuvent être complétées jusqu'à 24 heures après la fin.",
+      "empty": "Aucune consultation en cours",
+      "emptyText": "Commencez une consultation depuis vos rendez-vous."
+    },
+    "health": {
+      "title": "Mon dossier de santé",
+      "intro": "Ce que vos soignants ont enregistré sur votre santé.",
+      "explain": "Voici une copie de ce que vos soignants ont écrit. Si quelque chose vous semble faux, dites-le à votre soignant : il le corrigera, et la correction apparaîtra ici avec son motif.",
+      "noRecord": "Pas encore de dossier",
+      "noRecordText": "Créez d'abord votre dossier patient.",
+      "whose": "Dossier de",
+      "myself": "Moi-même",
+      "someone": "Une personne dont je m'occupe",
+      "notAllowed": "Non disponible",
+      "notAllowedText": "Vous n'êtes pas autorisé à voir ce dossier."
+    },
+    "errors": {
+      "notAllowed": "Vous n'êtes pas autorisé à faire cela.",
+      "roleNotBookable": "Votre rôle ou votre établissement n'est pas actif et vérifié.",
+      "encounterClosed": "Cette consultation est close.",
+      "identityNotConfirmed": "Confirmez d'abord l'identité du patient.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "valueInvalid": "Saisissez une valeur ou un résultat.",
+      "valueOutOfRange": "Cette valeur est hors de la plage acceptée. Vérifiez-la.",
+      "codeInvalid": "Choisissez un élément de la liste.",
+      "reasonRequired": "Donnez un motif d'au moins 5 caractères.",
+      "alreadyAmended": "Ceci a déjà été corrigé. Rechargez la page et corrigez la dernière version.",
+      "notSigned": "Seule une note signée peut recevoir un avenant : modifiez plutôt le brouillon.",
+      "signedNoteImmutable": "Cette note est signée et ne peut plus être modifiée. Ajoutez un avenant.",
+      "tryAgain": "Une erreur s'est produite. Réessayez.",
+      "rateLimited": "Trop de tentatives. Patientez un instant puis réessayez."
+    }
   }
 }
