@@ -390,7 +390,7 @@ create index if not exists note_encounter_idx on clinical.note (encounter_id);
 create unique index if not exists note_one_amendment on clinical.note (amends_id) where amends_id is not null;
 select private.add_row_triggers('clinical.note', array['status', 'body', 'signed_at']);
 
--- A signed note never changes, whoever asks (RULE-04). Runs after the generic guard, before the stamp.
+-- A signed note never changes, whoever asks (RULE-04). Runs after the stamp and the generic guard (a_, b_).
 create or replace function private.guard_signed_note()
 returns trigger
 language plpgsql
@@ -537,6 +537,8 @@ begin
 end;
 $$;
 
+revoke execute on function private.clinical_entry(text, uuid) from public, anon, authenticated;
+
 -- Storage path of a clinical document: <patient_id>/<document_id>.<pdf|jpg|png>.
 create or replace function private.clinical_document_patient(p_name text)
 returns uuid
@@ -549,6 +551,26 @@ as $$
 $$;
 revoke execute on function private.clinical_document_patient(text) from public, anon;
 grant execute on function private.clinical_document_patient(text) to authenticated;
+
+-- Upload of a clinical document: only by the clinician of an encounter in progress for that patient, after the
+-- identity check (the same conditions as any other entry).
+create or replace function private.can_upload_clinical_document(p_patient_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select p_patient_id is not null and identity.aal2() and private.caller_active()
+    and private.has_care_relationship(p_patient_id)
+    and exists (
+      select 1 from clinical.encounter as e
+      join clinical.identity_check as i on i.encounter_id = e.id
+      where e.patient_id = p_patient_id and e.status = 'in_progress'
+        and private.owns_practitioner_role(e.practitioner_role_id) and private.role_bookable(e.practitioner_role_id));
+$;
+revoke execute on function private.can_upload_clinical_document(uuid) from public, anon;
+grant execute on function private.can_upload_clinical_document(uuid) to authenticated;
 
 -- ── Write API ──────────────────────────────────────────────────────────────────────────────────────
 create or replace function api.confirm_patient_identity(p_encounter_id uuid, p_method text)
@@ -891,6 +913,8 @@ as $$
   from content.code_system as c where c.system = p_system and c.code = p_code;
 $$;
 
+revoke execute on function private.code_json(text, text) from public, anon, authenticated;
+
 create or replace function private.role_display(p_role_id uuid)
 returns text
 language sql
@@ -901,6 +925,8 @@ as $$
   select pr.display_name from provider.practitioner_role as r
   join provider.practitioner as pr on pr.id = r.practitioner_id where r.id = p_role_id;
 $$;
+
+revoke execute on function private.role_display(uuid) from public, anon, authenticated;
 
 /*
  * The patient's chart. Caller: the patient (purpose own_record), a caregiver with view_record (caregiver), or a
@@ -1072,6 +1098,45 @@ $$;
 revoke execute on function api.clinical_entry_history(text, uuid) from public, anon;
 grant execute on function api.clinical_entry_history(text, uuid) to authenticated;
 
+/*
+ * The encounter a clinician opens on the consultation screen: its patient, state and whether it can still be
+ * documented. Only the clinician who holds the encounter's role, with a consented care relationship. A refusal is
+ * logged without confirming that the encounter exists.
+ */
+create or replace function api.encounter_context(p_encounter_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_e clinical.encounter;
+begin
+  if auth.uid() is null or not private.caller_active() then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  select * into v_e from clinical.encounter as e where e.id = p_encounter_id;
+  if v_e.id is null or not private.owns_practitioner_role(v_e.practitioner_role_id)
+     or not private.has_care_relationship(v_e.patient_id) then
+    perform private.log_event('read', 'clinical', 'encounter', null, p_outcome => 'denied', p_purpose_of_use => 'care');
+    return jsonb_build_object('error', 'not_allowed');
+  end if;
+  return jsonb_build_object(
+    'encounter_id', v_e.id,
+    'patient_id', v_e.patient_id,
+    'status', v_e.status,
+    'started_at', v_e.started_at,
+    'ended_at', v_e.ended_at,
+    'identity_method', (select ic.method from clinical.identity_check as ic where ic.encounter_id = v_e.id),
+    'open', v_e.status = 'in_progress' or (v_e.status = 'finished' and v_e.ended_at > now() - interval '24 hours'),
+    'mfa', identity.aal2()
+  );
+end;
+$$;
+revoke execute on function api.encounter_context(uuid) from public, anon;
+grant execute on function api.encounter_context(uuid) to authenticated;
+
 -- ── Private storage for clinical documents ─────────────────────────────────────────────────────────
 do $do$
 begin
@@ -1090,10 +1155,10 @@ begin
     create policy clinical_documents_insert on storage.objects for insert to authenticated
     with check (
       bucket_id = 'clinical-documents'
-      and private.clinical_document_patient(name) is not null
-      and private.has_care_relationship(private.clinical_document_patient(name))
+      and private.can_upload_clinical_document(private.clinical_document_patient(name))
     )$p$;
-  -- Read: whoever may read the patient's clinical record. No update or delete policy (append-only).
+  -- Read: whoever may read the patient's clinical record, and only files recorded as a document (an upload never
+  -- recorded stays unreadable). No update or delete policy (append-only).
   execute 'drop policy if exists clinical_documents_select on storage.objects';
   execute $p$
     create policy clinical_documents_select on storage.objects for select to authenticated
@@ -1101,6 +1166,7 @@ begin
       bucket_id = 'clinical-documents'
       and private.clinical_document_patient(name) is not null
       and private.can_read_clinical(private.clinical_document_patient(name))
+      and exists (select 1 from clinical.document_reference as d where d.storage_path = name)
     )$p$;
 end;
 $do$;
