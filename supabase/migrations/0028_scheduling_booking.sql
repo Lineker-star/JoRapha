@@ -179,12 +179,14 @@ select private.add_row_triggers('scheduling.availability_rule',
 create or replace trigger c_status_transition before update on scheduling.availability_rule
   for each row execute function private.guard_status_transition('status',
     'pending>approved', 'pending>rejected', 'pending>withdrawn', 'approved>withdrawn');
-select private.add_row_triggers('scheduling.slot', array['status']);
+-- "period" is generated from the fixed start and end: NEW holds no value for it in a BEFORE trigger, so the
+-- append-only guard must not compare it.
+select private.add_row_triggers('scheduling.slot', array['status', 'period']);
 create or replace trigger c_status_transition before update on scheduling.slot
   for each row execute function private.guard_status_transition('status', 'open>withdrawn');
 select private.add_row_triggers('scheduling.appointment',
   array['status', 'reason_code', 'note', 'care_relationship_id', 'encounter_id', 'status_changed_at',
-        'status_changed_by']);
+        'status_changed_by', 'period']);
 create or replace trigger c_status_transition before update on scheduling.appointment
   for each row execute function private.guard_status_transition('status',
     'requested>confirmed', 'requested>declined', 'requested>cancelled',
