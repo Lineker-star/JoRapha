@@ -315,7 +315,8 @@
       "tryAgain": "Une erreur est survenue. Réessayez dans un instant.",
       "passwordLength": "Le mot de passe doit contenir entre 12 et 200 caractères.",
       "passwordMismatch": "Les deux mots de passe sont différents.",
-      "linkInvalid": "Ce lien n'est pas valide ou a déjà été utilisé. Demandez-en un nouveau."
+      "linkInvalid": "Ce lien n'est pas valide ou a déjà été utilisé. Demandez-en un nouveau.",
+      "signInAgain": "Pour votre sécurité, reconnectez-vous avec un nouveau lien e-mail, puis choisissez votre mot de passe tout de suite."
     },
     "signUp": {
       "title": "Créer un compte",

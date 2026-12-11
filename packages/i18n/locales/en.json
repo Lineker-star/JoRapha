@@ -315,7 +315,8 @@
       "tryAgain": "Something went wrong. Please try again in a moment.",
       "passwordLength": "The password must have between 12 and 200 characters.",
       "passwordMismatch": "The two passwords are different.",
-      "linkInvalid": "This link is not valid or has already been used. Please ask for a new one."
+      "linkInvalid": "This link is not valid or has already been used. Please ask for a new one.",
+      "signInAgain": "For your security, sign in again with a new e-mail link, then set your password straight away."
     },
     "signUp": {
       "title": "Create an account",

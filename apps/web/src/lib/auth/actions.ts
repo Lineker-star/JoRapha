@@ -126,7 +126,7 @@ export async function requestPasswordReset(_prev: FormState, form: FormData): Pr
   return { sent: true };
 }
 
-/** New password after a recovery link (the recovery session is already in the cookies). */
+/** New password: after a recovery link, or from My account (secure_password_change needs a recent sign-in). */
 export async function updatePassword(_prev: FormState, form: FormData): Promise<FormState> {
   const locale = localeOf(form);
   const password = String(form.get('password') ?? '');
@@ -134,7 +134,8 @@ export async function updatePassword(_prev: FormState, form: FormData): Promise<
   if (password !== String(form.get('confirm') ?? '')) return { error: 'passwordMismatch' };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: 'tryAgain' };
+  if (error)
+    return { error: error.code === 'reauthentication_needed' ? 'signInAgain' : 'tryAgain' };
   redirect(`/${locale}/account`);
   return {};
 }
