@@ -193,9 +193,8 @@ reset role;
 -- ── Public verification (QR code) ────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '', true);
 set local role anon;
-select is((select array_agg(k order by k) from jsonb_object_keys(api.verify_prescription(
-  (select verification_code from clinical.medication_request where false))) as k), array['found'],
-  'an unknown code says only "not found"');
+select is((select array_agg(k order by k) from jsonb_object_keys(api.verify_prescription(null)) as k), array['found'],
+  'a missing code says only "not found"');
 reset role;
 select set_config('tap.code', (select verification_code from clinical.medication_request
   where id = '00000000-0000-4000-8000-800000000011'), true);
@@ -228,9 +227,10 @@ alter table clinical.medication_request disable trigger b_guard_immutable;
 update clinical.medication_request set created_at = now() - interval '91 days'
   where id = '00000000-0000-4000-8000-800000000010';
 alter table clinical.medication_request enable trigger b_guard_immutable;
+select set_config('tap.code', (select verification_code from clinical.medication_request
+  where id = '00000000-0000-4000-8000-800000000010'), true);
 set local role anon;
-select is(api.verify_prescription((select verification_code from clinical.medication_request
-  where id = '00000000-0000-4000-8000-800000000010')) - 'issued_on' - 'prescriber',
+select is(api.verify_prescription(current_setting('tap.code')) - 'issued_on' - 'prescriber',
   '{"found": true, "valid": false, "status": "expired"}'::jsonb, 'after 90 days a prescription shows as expired');
 reset role;
 
