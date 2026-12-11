@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(39);
 
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
@@ -89,7 +89,8 @@ select is(current_setting('tap.first')::jsonb -> 'results' -> 1 ->> 'remedy', 's
 select is((current_setting('tap.first')::jsonb -> 'results' -> 0 ->> 'row_version')::int, 1,
   'an accepted operation returns its server version');
 
-select lives_ok($$select api.sync_batch('00000000-0000-4000-8000-c7d000000001', (select b from tap_batch))$$, 'replay 2');
+select lives_ok($$select api.sync_batch('00000000-0000-4000-8000-c7d000000001', (select b from tap_batch))$$,
+  'replay 2 (including the malformed operation) does not abort the batch');
 select set_config('tap.third', api.sync_batch('00000000-0000-4000-8000-c7d000000001', (select b from tap_batch))::text, true);
 select is((select count(*)::int from jsonb_array_elements(current_setting('tap.third')::jsonb -> 'results') as r
   where r ->> 'status' = 'duplicate'), 4, 'replays answer "duplicate" with the first answer');
@@ -131,6 +132,18 @@ select is(api.sync_batch('00000000-0000-4000-8000-c7d000000001',
      "entity":"household","action":"field_update","base_row_version":1,
      "payload":{"id":"00000000-0000-4000-8000-c78000000001","member_count":7}}]') -> 'results' -> 0 ->> 'reason_code',
   'IDEMPOTENCY_MISMATCH', 'the same key with a different payload is refused, never reported as applied');
+select is(api.sync_batch('00000000-0000-4000-8000-c7d000000001',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000013","idempotency_key":"sync-key-0013","local_seq":13,"schema_version":1,
+     "entity":"household","action":"request","payload":{"id":"00000000-0000-4000-8000-c78000000001"}}]')
+  -> 'results' -> 0 ->> 'reason_code', 'UNSUPPORTED_OP', 'a known entity with the wrong action gets UNSUPPORTED_OP');
+select lives_ok($$select api.sync_batch('00000000-0000-4000-8000-c7d000000001',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000014","idempotency_key":"sync-key-0014","local_seq":14,"schema_version":1,
+     "entity":"household","action":"insert","payload":{"name_or_head":"no id"}}]')$$,
+  'a malformed operation with a valid op_id is rejected');
+select is(api.sync_batch('00000000-0000-4000-8000-c7d000000001',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000014","idempotency_key":"sync-key-0014","local_seq":14,"schema_version":1,
+     "entity":"household","action":"insert","payload":{"name_or_head":"no id"}}]') -> 'results' -> 0 ->> 'op_id',
+  '00000000-0000-4000-8000-c79000000014', 'and resending it does not abort the batch; the device gets its own id back');
 reset role;
 select is((select member_count from community.household where id = '00000000-0000-4000-8000-c78000000001'), 5,
   'the conflicting value was not applied');
@@ -143,24 +156,46 @@ set local role authenticated;
 select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
   '[{"op_id":"00000000-0000-4000-8000-c79000000021","idempotency_key":"sync-key-0021","local_seq":1,"schema_version":1,
      "entity":"patient_profile","action":"field_update",
-     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","phone":"+237690000001","village_or_quarter":"Mokolo"}}]')
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","phone":"+237690000001","village_or_quarter":"Mokolo","district":"Lom-et-Djerem",
+       "previous":{"phone":null,"village_or_quarter":null,"district":null}}}]')
   -> 'results' -> 0 ->> 'status', 'accepted', 'contact fields are merged');
 select set_config('tap.identity', api.sync_batch('00000000-0000-4000-8000-c7d000000003',
   '[{"op_id":"00000000-0000-4000-8000-c79000000022","idempotency_key":"sync-key-0022","local_seq":2,"schema_version":1,
      "entity":"patient_profile","action":"field_update",
-     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","family_name":"Changed","district":"Lom-et-Djerem"}}]')::text, true);
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","family_name":"Changed"}}]')::text, true);
 select is(current_setting('tap.identity')::jsonb -> 'results' -> 0 ->> 'reason_code', 'IDENTITY_REVIEW',
   'an identity-critical change is a conflict for review');
 select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
   '[{"op_id":"00000000-0000-4000-8000-c79000000023","idempotency_key":"sync-key-0023","local_seq":3,"schema_version":1,
      "entity":"patient_profile","action":"field_update",
-     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000004","phone":"+237690000002"}}]')
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000004","phone":"+237690000002","previous":{"phone":null}}}]')
   -> 'results' -> 0 ->> 'reason_code', 'NOT_ALLOWED', 'another patient''s profile is refused');
+select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000025","idempotency_key":"sync-key-0025","local_seq":6,"schema_version":1,
+     "entity":"patient_profile","action":"field_update",
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f0000000ff","phone":"+237690000003","previous":{"phone":null}}}]')
+  -> 'results' -> 0 ->> 'reason_code', 'NOT_ALLOWED', 'an unknown patient is refused like any other, without aborting');
 select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
   '[{"op_id":"00000000-0000-4000-8000-c79000000024","idempotency_key":"sync-key-0024","local_seq":4,"schema_version":1,
      "entity":"patient_profile","action":"field_update",
-     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","phone":"12345"}}]')
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","phone":"12345","previous":{"phone":null}}}]')
   -> 'results' -> 0 ->> 'reason_code', 'PHONE_INVALID', 'a malformed phone number is refused');
+select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000026","idempotency_key":"sync-key-0026","local_seq":7,"schema_version":1,
+     "entity":"patient_profile","action":"field_update",
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","phone":"+237690000009","previous":{"phone":"+237699999999"}}}]')
+  -> 'results' -> 0 ->> 'reason_code', 'STALE_VERSION',
+  'a contact field changed on the server since the phone saw it is a conflict, not overwritten');
+select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000027","idempotency_key":"sync-key-0027","local_seq":8,"schema_version":1,
+     "entity":"patient_profile","action":"field_update",
+     "payload":{"patient_id":"00000000-0000-4000-8000-c7f000000003","sex":"male","region":"Est","previous":{"region":null}}}]')
+  -> 'results' -> 0 ->> 'reason_code', 'MIXED_PROFILE_CHANGE', 'identity and contact changes travel separately');
+select is(api.sync_batch('00000000-0000-4000-8000-c7d000000003',
+  '[{"op_id":"00000000-0000-4000-8000-c79000000028","idempotency_key":"sync-key-0028","local_seq":9,"schema_version":1,
+     "entity":"household","action":"insert",
+     "payload":{"id":"00000000-0000-4000-8000-c78000000028","catchment_id":"00000000-0000-4000-8000-c7c000000001"}}]')
+  -> 'results' -> 0 ->> 'reason_code', 'NOT_ALLOWED', 'households cannot be sent from a patient-app device');
 reset role;
 select is((select family_name || '|' || phone || '|' || village_or_quarter || '|' || district from identity.person
   where id = '00000000-0000-4000-8000-c7e000000003'), 'Sync|+237690000001|Mokolo|Lom-et-Djerem',

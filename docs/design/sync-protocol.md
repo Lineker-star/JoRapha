@@ -40,9 +40,9 @@ once when the record is saved on the phone and never change on retry (OFF-004).
 | `conflict`  | not applied as sent; `server_version`, maybe `review_id`           | conflict    |
 
 Whole-batch answers: `401` sign in again · `403 DEVICE_REVOKED` wipe local data and keys, sign out ·
-`403 DEVICE_UNKNOWN` re-register the device · `400`/`413` client bug or too large (queue kept, shown) · `503` retry
+`403 DEVICE_UNKNOWN` re-register the device · `413` too large: send it again in two halves · `400` client bug (queue kept, shown) · `503` retry
 with backoff (5 s doubling, max 15 min). Nothing is removed from the phone's queue until an answer for that operation
-arrives.
+arrives, and an operation the answer does not mention stays pending (`applyResults`).
 
 ## Entities and conflict policy (TA §7.3)
 
@@ -61,3 +61,11 @@ Server time is `received_at`; the device clock is kept as `client_created_at` on
 - Attachments (resumable upload with a signed URL and SHA-256 check): waits for the malware scanner.
 - CHW visits, members and screening observations: Step 4.3, with versioned form definitions.
 - The Step 1.4 household endpoint (protocol v1) stays until the CHW app moves to v2 (Step 4.2).
+
+## Device and fingerprint rules
+
+- Households come only from CHW-app devices; profiles and booking requests only from patient-app devices.
+- Patient profile contact fields carry the `previous` values the phone saw: unchanged on the server → applied, changed since → conflict (the phone keeps its value). Identity fields are sent as a separate operation (`splitProfileChange`).
+- The idempotency fingerprint covers entity, action, payload and base version (not the envelope). A mismatch answer also gives `first_status`.
+- A malformed operation is logged under server-made ids, so resending it never blocks the queue. An applied change that cannot be logged aborts the batch, and the resend then gets `duplicate`.
+- Conflict values stay on the phone until resolved; the server keeps only which fields conflicted.

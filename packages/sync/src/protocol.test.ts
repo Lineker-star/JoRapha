@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyResults,
   createOperation,
   interpretResponse,
   isAllowed,
   localStateFor,
   makeBatches,
   nextRetryDelayMs,
+  splitProfileChange,
   SYNC_ENTITIES,
   SYNC_LIMITS,
   type SyncOperation,
@@ -113,6 +115,7 @@ describe('sync protocol v2', () => {
     expect(interpretResponse(503, { error: 'RETRY_LATER' }).kind).toBe('retry');
     expect(interpretResponse(0, null).kind).toBe('retry');
     expect(interpretResponse(400, { error: 'INVALID_ENVELOPE' }).kind).toBe('blocked');
+    expect(interpretResponse(413, { error: 'BATCH_TOO_LARGE' }).kind).toBe('split');
   });
 
   it('backs off exponentially, capped at 15 minutes', () => {
@@ -136,5 +139,46 @@ describe('sync protocol v2', () => {
     }
     expect(edge).toContain(`maxOps: ${SYNC_LIMITS.maxOps}`);
     expect(edge).toContain('maxBytes: 1_048_576');
+  });
+
+  it('keeps an operation with no answer pending', () => {
+    const a = op(1);
+    const b = op(2);
+    const states = applyResults(
+      [a, b],
+      [{ op_id: a.op_id, status: 'accepted', reason_code: null, remedy: null }],
+    );
+    expect(states.get(a.op_id)?.state).toBe('synced');
+    expect(states.get(b.op_id)?.state).toBe('pending');
+  });
+
+  it('splits a profile edit into contact (with previous values) and identity operations', () => {
+    const ops = splitProfileChange({
+      patientId: 'p',
+      changes: { phone: '+237690000001', family_name: 'New' },
+      previous: { phone: '+237690000000' },
+      reason: 'typo',
+    });
+    expect(ops).toEqual([
+      { patient_id: 'p', phone: '+237690000001', previous: { phone: '+237690000000' } },
+      { patient_id: 'p', family_name: 'New', reason: 'typo' },
+    ]);
+  });
+
+  it('has a FR/EN remedy text for every code the database can send', () => {
+    const sql = readFileSync(
+      new URL('../../../supabase/migrations/0032_sync_protocol.sql', import.meta.url),
+      'utf8',
+    );
+    const list = /= any \(array\[([^\]]+)\]\)/.exec(sql)?.[1] ?? '';
+    const codes = [...list.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]!);
+    expect(codes.length).toBeGreaterThan(20);
+    for (const lang of ['en', 'fr']) {
+      const json = JSON.parse(
+        readFileSync(new URL(`../../i18n/locales/${lang}.json`, import.meta.url), 'utf8'),
+      ) as { sync: { remedy: Record<string, string> } };
+      for (const code of [...codes, 'WRONG_DEVICE'])
+        expect(json.sync.remedy[code], `${lang} ${code}`).toBeTruthy();
+    }
   });
 });

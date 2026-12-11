@@ -99,12 +99,12 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await supabase.auth.getUser(authorization.slice(7));
   if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
 
-  const declared = Number(req.headers.get('content-length') ?? '0');
-  if (declared > SYNC_LIMITS.maxBytes) return json(413, { error: 'BATCH_TOO_LARGE' });
-  const text = await req.text();
-  if (new TextEncoder().encode(text).length > SYNC_LIMITS.maxBytes) {
+  const header = req.headers.get('content-length');
+  if (header !== null && (!/^\d+$/.test(header) || Number(header) > SYNC_LIMITS.maxBytes)) {
     return json(413, { error: 'BATCH_TOO_LARGE' });
   }
+  const text = await readLimited(req, SYNC_LIMITS.maxBytes);
+  if (text === null) return json(413, { error: 'BATCH_TOO_LARGE' });
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -227,4 +227,29 @@ async function handleV2(
   }, {});
   console.log(`sync-ingest v2: ${final.length} ops ${JSON.stringify(counts)}`);
   return json(200, { results: final });
+}
+
+/** Reads the body, stopping as soon as it passes the limit (a chunked upload has no Content-Length). */
+async function readLimited(req: Request, limit: number): Promise<string | null> {
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    all.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
 }

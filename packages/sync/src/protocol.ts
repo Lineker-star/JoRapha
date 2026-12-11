@@ -149,6 +149,7 @@ export function localStateFor(result: SyncResult): LocalSyncState {
 export type BatchOutcome =
   | { kind: 'results'; results: SyncResult[] }
   | { kind: 'retry' } // network or server trouble: keep the queue, back off
+  | { kind: 'split' } // 413: send the batch again in two halves (one operation alone that is too big is "oversized")
   | { kind: 'reregister' } // DEVICE_UNKNOWN
   | { kind: 'wipe' } // DEVICE_REVOKED: erase local data and keys, sign out
   | { kind: 'signin' } // 401
@@ -167,7 +168,8 @@ export function interpretResponse(status: number, body: unknown): BatchOutcome {
   if (status === 401) return { kind: 'signin' };
   if (status === 403 && error === 'DEVICE_REVOKED') return { kind: 'wipe' };
   if (status === 403 && error === 'DEVICE_UNKNOWN') return { kind: 'reregister' };
-  if (status === 403 || status === 400 || status === 413) return { kind: 'blocked' };
+  if (status === 413) return { kind: 'split' };
+  if (status === 403 || status === 400) return { kind: 'blocked' };
   return { kind: 'retry' };
 }
 
@@ -175,4 +177,68 @@ export function interpretResponse(status: number, body: unknown): BatchOutcome {
 export function nextRetryDelayMs(attempt: number, random: () => number = Math.random): number {
   const base = Math.min(5_000 * 2 ** Math.max(0, attempt), 15 * 60_000);
   return Math.round(base * (0.75 + random() * 0.5));
+}
+
+/**
+ * The state of every SENT operation after an answer. An operation the answer does not mention stays "pending": it is
+ * never treated as received (OFF-006).
+ */
+export function applyResults(
+  sent: readonly SyncOperation[],
+  results: readonly SyncResult[],
+): Map<string, { state: LocalSyncState; result: SyncResult | null }> {
+  const byId = new Map(results.map((r) => [r.op_id, r]));
+  return new Map(
+    sent.map((op) => {
+      const r = byId.get(op.op_id) ?? null;
+      return [op.op_id, { state: r ? localStateFor(r) : 'pending', result: r }];
+    }),
+  );
+}
+
+export const CONTACT_FIELDS = [
+  'phone',
+  'preferred_language',
+  'village_or_quarter',
+  'district',
+  'region',
+] as const;
+export const IDENTITY_FIELDS = [
+  'family_name',
+  'given_names',
+  'birth_date',
+  'birth_date_precision',
+  'sex',
+] as const;
+
+/**
+ * A profile edit becomes up to two operations: contact fields (merged on the server against the values this phone
+ * last saw, given in `previous`) and identity fields (always reviewed by records reviewers, never applied directly).
+ */
+export function splitProfileChange(input: {
+  patientId: string;
+  changes: Record<string, unknown>;
+  previous: Record<string, unknown>;
+  reason?: string;
+}): Record<string, unknown>[] {
+  const pick = (keys: readonly string[]) =>
+    Object.fromEntries(Object.entries(input.changes).filter(([k]) => keys.includes(k)));
+  const contact = pick(CONTACT_FIELDS);
+  const identity = pick(IDENTITY_FIELDS);
+  const out: Record<string, unknown>[] = [];
+  if (Object.keys(contact).length) {
+    out.push({
+      patient_id: input.patientId,
+      ...contact,
+      previous: Object.fromEntries(Object.keys(contact).map((k) => [k, input.previous[k] ?? null])),
+    });
+  }
+  if (Object.keys(identity).length) {
+    out.push({
+      patient_id: input.patientId,
+      ...identity,
+      ...(input.reason ? { reason: input.reason } : {}),
+    });
+  }
+  return out;
 }
