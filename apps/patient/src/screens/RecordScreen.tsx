@@ -14,6 +14,7 @@ import {
   type RecordError,
   recordErrorKey,
 } from '../lib/record';
+import { readRecordCopy, saveRecordCopy } from '../lib/recordCopyStore';
 import { supabase } from '../lib/supabase';
 
 /*
@@ -136,6 +137,8 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
   /** saved: the server confirmed. unconfirmed: the answer was lost, so it may or may not be saved. */
   const [writeState, setWriteState] = useState<'saved' | 'unconfirmed' | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Set when the screen shows the offline copy instead of the server's answer: the date it was read. */
+  const [copyDate, setCopyDate] = useState<Date | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -192,17 +195,29 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
         contacts = e.data;
         links = l.data as Loaded['links'];
       }
-      setData({
+      const loaded: Loaded = {
         policy: policy.data,
         person: person.data,
         patient: patient.data,
         consent,
         contacts,
         links,
-      });
+      };
+      setData(loaded);
+      setCopyDate(null);
       setLoadState(null);
+      void saveRecordCopy(userId, loaded);
     } catch (failure) {
-      setLoadState(isNetworkError(failure) ? 'offline' : 'failed');
+      const offline = isNetworkError(failure);
+      setLoadState(offline ? 'offline' : 'failed');
+      if (offline) {
+        // Offline: show the last copy read online, with its date, never as current (Step 4.2).
+        const copy = await readRecordCopy<Loaded>(userId);
+        if (copy) {
+          setData(copy.data);
+          setCopyDate(copy.savedAt);
+        }
+      }
     }
   }, [userId]);
 
@@ -249,6 +264,16 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
       {loadState ? (
         <Message tone="error">
           {t(loadState === 'offline' ? 'mobile.record.offline' : 'mobile.record.loadFailed')}
+        </Message>
+      ) : null}
+      {copyDate ? (
+        <Message tone="info">
+          {t('sync.offlineCopy', {
+            date: copyDate.toLocaleString(i18n.language, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+          })}
         </Message>
       ) : null}
       {loadState && data ? (

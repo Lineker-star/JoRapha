@@ -33,9 +33,12 @@ const STATE_STYLE: Record<SyncState, string> = {
 export function HouseholdsScreen({
   onSignOut,
   onEnrol,
+  onSyncNow,
 }: {
   onSignOut: () => void;
   onEnrol: () => void;
+  /** Manual "Sync now": ends any back-off and reconnects (Step 4.2). */
+  onSyncNow: () => void;
 }) {
   const { t } = useTranslation();
   const db = usePowerSync();
@@ -179,6 +182,13 @@ export function HouseholdsScreen({
                 <Text className="text-brand-700">{t('chw.households.signOut')}</Text>
               </Pressable>
             </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onSyncNow}
+              className="min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5"
+            >
+              <Text className="text-lg font-semibold text-white">{t('sync.syncNow')}</Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={onEnrol}

@@ -3,16 +3,18 @@ import type { Session } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getDeviceId } from '../src/lib/deviceIdentity';
 import { markStartup } from '../src/metrics';
 import { readStoredUserId, supabase } from '../src/lib/supabase';
-import { SupabaseConnector } from '../src/powersync/connector';
+import { shouldLockOnReturn } from '../src/lib/idleLock';
+import { resetBackoff, SupabaseConnector } from '../src/powersync/connector';
 import { ensureOwner, openDatabase, purgeDatabase } from '../src/powersync/database';
 import { EnrolScreen } from '../src/screens/EnrolScreen';
 import { HouseholdsScreen } from '../src/screens/HouseholdsScreen';
+import { LockScreen } from '../src/screens/LockScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
 async function registerDevice(deviceId: string): Promise<void> {
@@ -35,6 +37,11 @@ export default function ChwHome() {
   const [fatal, setFatal] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [otherUserPending, setOtherUserPending] = useState(false);
+  // Locked at every start and after 5 minutes away; the phone's own PIN or fingerprint unlocks (Step 4.2).
+  const [locked, setLocked] = useState(true);
+  const backgroundedAt = useRef<number | null>(null);
+  const connectorRef = useRef<SupabaseConnector | null>(null);
+  const dbRef = useRef<PowerSyncDatabase | null>(null);
   // Once any auth event arrived, the slower stored-session read must not overwrite it.
   const authEventSeen = useRef(false);
 
@@ -102,19 +109,40 @@ export default function ChwHome() {
       // Best effort: if registration fails, the first upload answers DEVICE_UNKNOWN and the connector registers
       // again before retrying; nothing is purged.
       void registerDevice(deviceId).catch(() => undefined);
-      void database
-        .connect(
-          new SupabaseConnector(deviceId, {
-            onDeviceRevoked,
-            registerDevice: () => registerDevice(deviceId),
-          }),
-        )
-        .catch(() => undefined); // connection errors surface in the sync status on screen
+      const connector = new SupabaseConnector(deviceId, {
+        onDeviceRevoked,
+        registerDevice: () => registerDevice(deviceId),
+      });
+      connectorRef.current = connector;
+      dbRef.current = database;
+      void database.connect(connector).catch(() => undefined); // errors surface in the sync status on screen
     })();
     return () => {
       cancelled = true;
     };
   }, [userId, onDeviceRevoked]);
+
+  /** "Sync now" and coming back to the screen: end any back-off and reconnect (uploads, then downloads). */
+  const syncNow = useCallback(() => {
+    const database = dbRef.current;
+    const connector = connectorRef.current;
+    if (!database || !connector) return;
+    resetBackoff();
+    void database.connect(connector).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') {
+        backgroundedAt.current ??= Date.now();
+        return;
+      }
+      if (shouldLockOnReturn(backgroundedAt.current, Date.now())) setLocked(true);
+      backgroundedAt.current = null;
+      syncNow();
+    });
+    return () => subscription.remove();
+  }, [syncNow]);
 
   // The households screen allows this only when the upload queue is empty. Sign out first (see onDeviceRevoked).
   async function signOut() {
@@ -153,13 +181,18 @@ export default function ChwHome() {
     );
   }
   if (!userId || !db) return <SignInScreen />;
+  if (locked) return <LockScreen onUnlocked={() => setLocked(false)} />;
 
   return (
     <PowerSyncContext.Provider value={db}>
       {enrolling ? (
         <EnrolScreen onBack={() => setEnrolling(false)} />
       ) : (
-        <HouseholdsScreen onSignOut={() => void signOut()} onEnrol={() => setEnrolling(true)} />
+        <HouseholdsScreen
+          onSignOut={() => void signOut()}
+          onEnrol={() => setEnrolling(true)}
+          onSyncNow={syncNow}
+        />
       )}
     </PowerSyncContext.Provider>
   );

@@ -169,7 +169,7 @@
     "pendingNotice": "{{count}} enregistrement(s) en attente : pas encore reçu(s) par le serveur.",
     "lastSync": "Dernière synchronisation : {{time}}",
     "never": "jamais",
-    "syncNow": "Synchroniser maintenant",
+    "syncNow": "Synchroniser",
     "offline": "Hors connexion",
     "online": "En ligne",
     "failing": "La synchronisation échoue : rien n’est envoyé ni reçu. Vos fiches restent sur ce téléphone, en attente, et seront envoyées dès que la synchronisation fonctionnera.",
@@ -208,6 +208,19 @@
       "savedLocally": "Enregistré sur ce téléphone – pas encore envoyé",
       "notConfirmed": "Réception non confirmée",
       "duplicate": "Déjà reçu"
+    },
+    "last": {
+      "never": "Jamais synchronisé",
+      "justNow": "Synchronisé à l’instant",
+      "minutes": "Synchronisé il y a {{count}} min",
+      "hours": "Synchronisé il y a {{count}} h",
+      "days": "Synchronisé il y a {{count}} jours"
+    },
+    "offlineCopy": "Copie hors ligne du {{date}}. Elle n’est mise à jour qu’en ligne.",
+    "lock": {
+      "title": "Déverrouillez avec le code ou l’empreinte du téléphone",
+      "unlock": "Déverrouiller",
+      "noScreenLock": "Activez un verrouillage d’écran (code, schéma ou empreinte) sur ce téléphone pour utiliser l’application."
     }
   },
   "chw": {

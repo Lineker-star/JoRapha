@@ -208,6 +208,19 @@
       "savedLocally": "Saved on this phone – not yet sent",
       "notConfirmed": "Not confirmed as received",
       "duplicate": "Already received"
+    },
+    "last": {
+      "never": "Never synced",
+      "justNow": "Synced just now",
+      "minutes": "Synced {{count}} min ago",
+      "hours": "Synced {{count}} h ago",
+      "days": "Synced {{count}} days ago"
+    },
+    "offlineCopy": "Offline copy from {{date}}. It is not updated until you are online.",
+    "lock": {
+      "title": "Unlock with your phone PIN or fingerprint",
+      "unlock": "Unlock",
+      "noScreenLock": "Set a screen lock (PIN, pattern or fingerprint) on this phone to use the app."
     }
   },
   "chw": {
