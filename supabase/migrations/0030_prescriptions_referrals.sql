@@ -9,11 +9,13 @@
 --      outcome_recorded -> closed, plus expired (unanswered or unused) and cancelled (withdrawn by the referrer).
 --      Each step is allowed to one side only (referring clinician / receiving facility), recorded in
 --      referral.referral_event, audited and notified (ids only). Sending needs the patient's care consent.
---   3. pg_cron every 15 minutes: referrals not accepted within 48 h alert the referring clinician once; referrals
---      past their expiry are expired. api.open_referrals_report gives facility admins their open referrals.
+--   3. pg_cron every 15 minutes: referrals not accepted in time (emergency 1 h, urgent 4 h, routine 48 h) alert the
+--      referring clinician and the receiving facility once; referrals past their expiry are expired. Both are
+--      audited. api.open_referrals_report gives facility admins their open referrals.
 --
--- DRAFT content for clinical governance: the allergen -> medicine list, the 90-day prescription validity and the
--- 30-day referral expiry (docs/build-status.md).
+-- DRAFT content for clinical governance: the allergen -> medicine list, the same-ingredient match for allergies
+-- recorded against a medicine, the 90-day prescription validity, the alert delays and the 30-day referral expiry
+-- (docs/build-status.md).
 
 -- ── 0. Allergen -> medicine list (governed content) ─────────────────────────────────────────────
 create table if not exists content.allergen_medicine (
@@ -117,11 +119,19 @@ set search_path = ''
 as $$
   select distinct a.code, c.display_fr, c.display_en, a.criticality
   from clinical.allergy_intolerance as a
-  join content.allergen_medicine as am on am.allergen_code = a.code and a.code_system = 'jorapha-allergen'
   join content.code_system as c on c.system = a.code_system and c.code = a.code
-  where a.patient_id = p_patient_id and am.medicine_code = p_medicine_code and a.clinical_status = 'active'
+  where a.patient_id = p_patient_id and a.clinical_status = 'active'
     and not exists (select 1 from clinical.amendment as m
-                    where m.entity_table = 'allergy_intolerance' and m.target_id = a.id);
+                    where m.entity_table = 'allergy_intolerance' and m.target_id = a.id)
+    and (
+      -- an allergen class mapped to this medicine (content.allergen_medicine)
+      (a.code_system = 'jorapha-allergen'
+       and exists (select 1 from content.allergen_medicine as am
+                   where am.allergen_code = a.code and am.medicine_code = p_medicine_code))
+      -- an allergy recorded against a medicine: the same medicine, or one sharing its first ingredient word
+      -- (amoxicillin-500-cap and amoxicillin-250-susp). DRAFT rule for clinical governance.
+      or (a.code_system = 'jorapha-eml'
+          and (a.code = p_medicine_code or split_part(a.code, '-', 1) = split_part(p_medicine_code, '-', 1))));
 $$;
 revoke execute on function private.allergy_conflicts(uuid, text) from public, anon, authenticated;
 
@@ -332,7 +342,11 @@ begin
     return jsonb_build_object('error', 'not_allowed');
   end if;
   perform private.log_event('export', 'clinical', 'medication_request', p_id, v_m.patient_id,
-    p_reason => 'print', p_purpose_of_use => 'care');
+    p_reason => 'print',
+    p_actor_role => case when private.is_self_patient(v_m.patient_id) then 'patient'
+                         when private.is_caregiver_of(v_m.patient_id, 'view_record') then 'caregiver'
+                         else 'clinician' end,
+    p_purpose_of_use => 'care');
   return (
     select jsonb_build_object(
       'id', v_m.id, 'code', private.code_json(v_m.code_system, v_m.code), 'dose', v_m.dose, 'route', v_m.route,
@@ -377,6 +391,7 @@ create table if not exists referral.referral (
   appointment_id uuid references scheduling.appointment (id),
   decline_reason text check (char_length(decline_reason) between 5 and 500),
   outcome text check (char_length(outcome) between 5 and 2000),
+  outcome_role_id uuid references provider.practitioner_role (id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   created_by uuid references identity.user_account (id),
@@ -389,7 +404,7 @@ create index if not exists referral_patient_idx on referral.referral (patient_id
 create index if not exists referral_to_idx on referral.referral (to_organization_id, status);
 create index if not exists referral_from_idx on referral.referral (created_by, status);
 select private.add_row_triggers('referral.referral', array['status', 'status_changed_at', 'sent_at', 'expires_at',
-  'alerted_at', 'appointment_id', 'decline_reason', 'outcome']);
+  'alerted_at', 'appointment_id', 'decline_reason', 'outcome', 'outcome_role_id']);
 
 create table if not exists referral.referral_event (
   id uuid primary key default gen_random_uuid(),
@@ -423,17 +438,33 @@ $$;
 revoke execute on function private.receives_referrals_for(uuid) from public, anon;
 grant execute on function private.receives_referrals_for(uuid) to authenticated;
 
+-- The receiving side for one patient: also needs the patient's care consent covering that facility, so a withdrawn
+-- consent ends the facility's view of the summary and its steps.
+create or replace function private.receives_referral(p_organization_id uuid, p_patient_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.receives_referrals_for(p_organization_id)
+    and private.has_active_consent(p_patient_id, 'platform_care', p_organization_id, null);
+$$;
+revoke execute on function private.receives_referral(uuid, uuid) from public, anon;
+grant execute on function private.receives_referral(uuid, uuid) to authenticated;
+
 alter table referral.referral enable row level security;
 alter table referral.referral force row level security;
 revoke all on referral.referral from public, anon, authenticated;
 grant select on referral.referral to authenticated, service_role;
 drop policy if exists referral_select on referral.referral;
--- The referring clinician, the receiving facility (except drafts), the patient and caregivers with view_record.
+-- The referring clinician; once sent (a withdrawn draft never was): the receiving facility while the patient's
+-- consent covers it, the patient and caregivers with view_record.
 create policy referral_select on referral.referral for select to authenticated
-  using ((created_by = auth.uid() and identity.aal2())
-         or (status <> 'draft' and private.receives_referrals_for(to_organization_id))
-         or private.is_self_patient(patient_id)
-         or private.is_caregiver_of(patient_id, 'view_record'));
+  using ((created_by = auth.uid() and identity.aal2() and private.caller_active())
+         or (sent_at is not null and (private.receives_referral(to_organization_id, patient_id)
+                                      or private.is_self_patient(patient_id)
+                                      or private.is_caregiver_of(patient_id, 'view_record'))));
 
 alter table referral.referral_event enable row level security;
 alter table referral.referral_event force row level security;
@@ -586,6 +617,7 @@ declare
   v_from text[];
   v_to text;
   v_note text := nullif(trim(p_note), '');
+  v_outcome_role uuid;
 begin
   if auth.uid() is null or not private.caller_active() or not identity.aal2() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
@@ -609,11 +641,28 @@ begin
                               or not private.owns_practitioner_role(v_r.from_role_id)) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  if v_side = 'receiver' and (v_r.status = 'draft' or not private.receives_referrals_for(v_r.to_organization_id)) then
+  -- Sending shares the summary: the referrer must still practise and still treat the patient.
+  if p_step = 'send' and (not private.role_bookable(v_r.from_role_id)
+                          or not private.has_care_relationship(v_r.patient_id)) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  if p_step = 'outcome' and not identity.has_role('clinician', v_r.to_organization_id) then
+  if v_side = 'receiver' and (v_r.sent_at is null
+                              or not private.receives_referral(v_r.to_organization_id, v_r.patient_id)) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  -- The outcome is clinical: only a clinician with an active, verified role at the receiving facility records it.
+  if p_step = 'outcome' then
+    select r.id into v_outcome_role
+    from provider.practitioner_role as r
+    join provider.practitioner as pr on pr.id = r.practitioner_id
+    join identity.person as pe on pe.id = pr.person_id
+    where pe.user_account_id = auth.uid() and r.organization_id = v_r.to_organization_id
+      and private.role_bookable(r.id)
+    order by r.valid_from desc
+    limit 1;
+    if v_outcome_role is null then
+      raise exception 'NOT_ALLOWED' using errcode = '42501';
+    end if;
   end if;
   if v_r.status = v_to then
     return v_r.status; -- receipt
@@ -641,7 +690,8 @@ begin
     expires_at = case when v_to = 'sent' then now() + interval '30 days' else expires_at end,
     appointment_id = case when p_step = 'book' then p_appointment_id else appointment_id end,
     decline_reason = case when p_step = 'decline' then v_note else decline_reason end,
-    outcome = case when p_step = 'outcome' then v_note else outcome end
+    outcome = case when p_step = 'outcome' then v_note else outcome end,
+    outcome_role_id = case when p_step = 'outcome' then v_outcome_role else outcome_role_id end
   where id = p_id
   returning * into v_r;
   insert into referral.referral_event (referral_id, from_status, to_status, note, actor_side)
@@ -669,7 +719,8 @@ set search_path = ''
 as $$
   select o.id, o.name, o.kind
   from provider.organization as o
-  where identity.has_role('clinician') and o.status = 'active' and o.verification_status = 'verified'
+  where identity.has_role('clinician') and identity.aal2() and private.caller_active()
+    and o.status = 'active' and o.verification_status = 'verified'
     and o.kind <> 'platform'
     and (p_query is null or length(trim(p_query)) = 0
          or o.name ilike '%' || replace(replace(trim(p_query), '%', ''), '_', '') || '%')
@@ -691,33 +742,48 @@ volatile
 security definer
 set search_path = ''
 as $$
+declare
+  v_rows jsonb;
 begin
   if auth.uid() is null or not private.caller_active() or not identity.aal2()
      or p_direction not in ('outgoing', 'incoming') then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  perform private.log_event('read', 'referral', 'referral', null, p_reason => p_direction,
-    p_purpose_of_use => 'referral');
-  return coalesce((
-    select jsonb_agg(jsonb_build_object(
+  with mine as (
+    select r.*, (p_direction = 'outgoing' or identity.has_role('clinician', r.to_organization_id)) as clinical
+    from referral.referral as r
+    where (p_direction = 'outgoing' and r.created_by = auth.uid())
+       or (p_direction = 'incoming' and r.sent_at is not null
+           and private.receives_referral(r.to_organization_id, r.patient_id))
+  ), logged as (
+    -- One audit row per referral shown, with its patient, so the patient's access history lists it.
+    select m.*, private.log_event('read', 'referral', 'referral', m.id, m.patient_id, p_reason => p_direction,
+      p_actor_role => case when p_direction = 'outgoing' then 'referrer'
+                           when m.clinical then 'receiving_clinician' else 'receiving_admin' end,
+      p_purpose_of_use => 'referral') as audit_id
+    from mine as m
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
       'id', r.id, 'status', r.status, 'urgency', r.urgency, 'reason', r.reason,
-      'clinical_summary', r.clinical_summary, 'patient_instructions', r.patient_instructions,
+      -- Facility admins organise the referral: they see the reason, not the clinical summary or the outcome.
+      'clinical_summary', case when r.clinical then r.clinical_summary end,
+      'patient_instructions', r.patient_instructions,
       'from_organization', fo.name, 'to_organization', tor.name, 'referrer', private.role_display(r.from_role_id),
       'sent_at', r.sent_at, 'expires_at', r.expires_at, 'status_changed_at', r.status_changed_at,
-      'decline_reason', r.decline_reason, 'outcome', r.outcome, 'created_at', r.created_at,
-      'can_record_outcome', p_direction = 'incoming' and identity.has_role('clinician', r.to_organization_id),
+      'decline_reason', r.decline_reason, 'outcome', case when r.clinical then r.outcome end,
+      'created_at', r.created_at, 'shows_clinical', r.clinical,
+      'can_record_outcome', p_direction = 'incoming' and r.clinical,
       'patient', jsonb_build_object('family_name', pe.family_name, 'given_names', pe.given_names,
         'birth_date', pe.birth_date, 'birth_date_precision', pe.birth_date_precision, 'sex', pe.sex,
         'jorapha_id', pa.jorapha_id))
-      order by (r.urgency = 'emergency') desc, (r.urgency = 'urgent') desc, r.status_changed_at desc)
-    from referral.referral as r
-    join provider.organization as fo on fo.id = r.from_organization_id
-    join provider.organization as tor on tor.id = r.to_organization_id
-    join patient.patient as pa on pa.id = r.patient_id
-    join identity.person as pe on pe.id = pa.person_id
-    where (p_direction = 'outgoing' and r.created_by = auth.uid())
-       or (p_direction = 'incoming' and r.status <> 'draft' and private.receives_referrals_for(r.to_organization_id))
-  ), '[]'::jsonb);
+      order by (r.urgency = 'emergency') desc, (r.urgency = 'urgent') desc, r.status_changed_at desc), '[]'::jsonb)
+  into v_rows
+  from logged as r
+  join provider.organization as fo on fo.id = r.from_organization_id
+  join provider.organization as tor on tor.id = r.to_organization_id
+  join patient.patient as pa on pa.id = r.patient_id
+  join identity.person as pe on pe.id = pa.person_id;
+  return v_rows;
 end;
 $$;
 revoke execute on function api.my_referrals(text) from public, anon;
@@ -760,7 +826,7 @@ begin
     from referral.referral as r
     join provider.organization as fo on fo.id = r.from_organization_id
     join provider.organization as tor on tor.id = r.to_organization_id
-    where r.patient_id = p_patient_id and r.status <> 'draft'), '[]'::jsonb);
+    where r.patient_id = p_patient_id and r.sent_at is not null), '[]'::jsonb);
 end;
 $$;
 revoke execute on function api.patient_referrals(uuid) from public, anon;
@@ -808,12 +874,17 @@ as $$
 declare
   v_r referral.referral;
 begin
+  -- Not accepted in time: emergency 1 h, urgent 4 h, routine 48 h (DRAFT delays for clinical governance).
   for v_r in
     update referral.referral set alerted_at = now()
-    where status = 'sent' and alerted_at is null and sent_at < now() - interval '48 hours'
+    where status = 'sent' and alerted_at is null
+      and sent_at < now() - case urgency when 'emergency' then interval '1 hour'
+                                         when 'urgent' then interval '4 hours' else interval '48 hours' end
     returning *
   loop
     perform private.notify_referral_parties(v_r, 'referral_unanswered_48h', false, true, true);
+    perform private.log_event('amend', 'referral', 'referral', v_r.id, v_r.patient_id,
+      p_reason => 'not accepted in time (alert)', p_actor_role => 'system', p_purpose_of_use => 'referral');
   end loop;
   for v_r in
     update referral.referral set status = 'expired', status_changed_at = now()
@@ -823,6 +894,8 @@ begin
     insert into referral.referral_event (referral_id, from_status, to_status, actor_side)
     values (v_r.id, (select e.to_status from referral.referral_event as e where e.referral_id = v_r.id
                      order by e.seq desc limit 1), 'expired', 'system');
+    perform private.log_event('amend', 'referral', 'referral', v_r.id, v_r.patient_id,
+      p_reason => 'expired', p_actor_role => 'system', p_purpose_of_use => 'referral');
     perform private.notify_referral_parties(v_r, 'referral_status', true, true, false);
   end loop;
 end;
