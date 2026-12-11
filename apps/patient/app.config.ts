@@ -1,8 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
-// Public identifier of the EAS project @rektech/jorapha-patient (not a secret). Empty until the owner runs
-// `npx eas-cli init` in apps/patient once (docs/ops/mobile-release.md); builds refuse to start while it is empty.
-const EAS_PROJECT_ID = '';
+// Public identifier of the EAS project @rektech/jorapha-patient (not a secret), linked by the owner with
+// `npx eas-cli init` in apps/patient (docs/ops/mobile-release.md).
+const EAS_PROJECT_ID = '2bc99098-7b56-4c3f-8012-a9a1620f0e24';
 
 const config: ExpoConfig = {
   name: 'JoRapha',
