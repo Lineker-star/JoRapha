@@ -5,14 +5,15 @@ import type {
   PowerSyncCredentials,
 } from '@powersync/react-native';
 import {
-  type IngestOperation,
-  type IngestResult,
-  stateFromResult,
+  applyResults,
+  interpretResponse,
+  nextRetryDelayMs,
+  SYNC_PROTOCOL_VERSION,
+  type SyncOperation,
   type SyncState,
-  toIngestOperation,
+  toSyncOperation,
   UnsupportedOperationError,
 } from '@jorapha/sync';
-import * as Crypto from 'expo-crypto';
 
 import { isAuthRefreshDiscardedError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
@@ -60,6 +61,13 @@ export class SessionInvalidError extends Error {
 const MIN_REFRESH_INTERVAL_MS = 60_000;
 const uploadFetch = fetchWithTimeout(45_000);
 let lastIssuedToken: string | null = null;
+// Refused or failed batches back off (5 s doubling, max 15 min) instead of PowerSync's fixed short retry.
+let failedAttempts = 0;
+let nextUploadAt = 0;
+function backOff(): void {
+  nextUploadAt = Date.now() + nextRetryDelayMs(failedAttempts);
+  failedAttempts += 1;
+}
 let lastRefreshAt: number | null = null;
 
 /**
@@ -156,19 +164,15 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   }
 
   async uploadData(db: AbstractPowerSyncDatabase): Promise<void> {
+    if (Date.now() < nextUploadAt) throw new Error('sync backing off after a refused batch');
     const batch = await db.getCrudBatch(50);
     if (!batch) return;
 
-    const ops: IngestOperation[] = [];
+    const ops: SyncOperation[] = [];
     const unsupported: CrudEntry[] = [];
     for (const entry of batch.crud) {
       try {
-        ops.push(
-          toIngestOperation(entry, {
-            deviceId: this.deviceId,
-            newOperationId: () => Crypto.randomUUID(),
-          }),
-        );
+        ops.push(toSyncOperation(entry, { deviceId: this.deviceId }));
       } catch (e) {
         if (e instanceof UnsupportedOperationError) unsupported.push(entry);
         else throw e;
@@ -179,9 +183,10 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       await batch.complete();
       return;
     }
+    const entityOf = new Map(ops.map((op) => [op.op_id, String(op.payload.id)]));
 
     const backToPending = async (reason: string | null = null) => {
-      for (const op of ops) await setStatus(db, op.entity_id, 'pending', reason);
+      for (const op of ops) await setStatus(db, String(op.payload.id), 'pending', reason);
     };
 
     const { data } = await supabase.auth.getSession();
@@ -192,18 +197,18 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       );
     }
 
-    for (const op of ops) await setStatus(db, op.entity_id, 'syncing');
+    for (const op of ops) await setStatus(db, String(op.payload.id), 'syncing');
 
     let response: Response;
     try {
-      // A stalled upload is abandoned and retried; the server de-duplicates by idempotency key.
+      // A stalled upload is abandoned and retried; the server de-duplicates by op id and idempotency key.
       response = await uploadFetch(syncIngestUrl, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           Authorization: `Bearer ${data.session.access_token}`,
         },
-        body: JSON.stringify({ device_id: this.deviceId, ops }),
+        body: JSON.stringify({ protocol: SYNC_PROTOCOL_VERSION, device_id: this.deviceId, ops }),
       });
     } catch (networkError) {
       await backToPending();
@@ -212,37 +217,66 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     }
     logUpload(ops.length, `HTTP ${response.status}`);
 
-    if (response.status === 403) {
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      if (body.error === 'DEVICE_REVOKED') {
+    const answer: unknown = await response.json().catch(() => null);
+    const outcome = interpretResponse(response.status, answer);
+    switch (outcome.kind) {
+      case 'wipe':
         this.hooks.onDeviceRevoked();
         throw new Error('DEVICE_REVOKED');
-      }
-      if (body.error === 'DEVICE_UNKNOWN') {
+      case 'reregister':
         await backToPending();
         await this.hooks.registerDevice();
         throw new Error('DEVICE_UNKNOWN: registered again, retrying');
-      }
-      await backToPending('FORBIDDEN');
-      throw new Error('FORBIDDEN');
-    }
-    if (!response.ok) {
-      // 400 (client bug), 401, 503 or anything else: keep the queue, retry later.
-      await backToPending();
-      // 401: the token was expired by the server's clock; refresh so the retry does not loop on it.
-      if (response.status === 401) await accessToken(true).catch(() => null);
-      throw new Error(`sync-ingest HTTP ${response.status}`);
+      case 'signin':
+        // The token was expired by the server's clock; refresh so the retry does not loop on it.
+        await backToPending();
+        await accessToken(true).catch(() => null);
+        throw new Error('sync-ingest HTTP 401');
+      case 'blocked':
+        backOff();
+        await backToPending(response.status === 403 ? 'FORBIDDEN' : null);
+        throw new Error(`sync-ingest refused the batch (HTTP ${response.status})`);
+      case 'split':
+      case 'retry':
+        backOff();
+        // Households are small: a 413 cannot come from 50 of them; keep the queue and retry later.
+        await backToPending();
+        throw new Error(`sync-ingest HTTP ${response.status}`);
+      case 'results':
+        break;
     }
 
-    const { results } = (await response.json()) as { results: IngestResult[] };
-    const answered = new Map(results.map((r) => [r.entity_id, r]));
-    if (results.length !== ops.length || ops.some((op) => !answered.has(op.entity_id))) {
-      await backToPending();
+    // Each sent operation takes the state of its answer; one without an answer stays pending and the batch
+    // is not completed, so nothing is ever shown as received before the server said so (OFF-006).
+    const states = applyResults(ops, outcome.results);
+    let allAnswered = true;
+    for (const [opId, { state, result }] of states) {
+      const entityId = entityOf.get(opId) ?? '';
+      if (state === 'pending') allAnswered = false;
+      await setStatus(db, entityId, state, result?.reason_code ?? null);
+      if (state === 'conflict') {
+        const sent = ops.find((op) => op.op_id === opId);
+        await db.execute(
+          `INSERT INTO sync_conflict_copy (id, entity, entity_id, payload, reason_code, created_at)
+           SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM sync_conflict_copy WHERE id = ?)`,
+          [
+            opId,
+            sent?.entity ?? 'household',
+            entityId,
+            JSON.stringify(sent?.payload ?? {}),
+            result?.reason_code ?? null,
+            new Date().toISOString(),
+            opId,
+          ],
+        );
+      }
+    }
+    if (!allAnswered) {
+      backOff();
       throw new Error('incomplete answer from sync-ingest; retrying');
     }
-    for (const result of results) {
-      await setStatus(db, result.entity_id, stateFromResult(result), result.reason_code);
-    }
+    failedAttempts = 0;
+    nextUploadAt = 0;
     await batch.complete();
   }
 }
