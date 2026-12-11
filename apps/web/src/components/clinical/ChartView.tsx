@@ -138,13 +138,28 @@ export async function ChartView({
   const corrections = new Map(
     chart.amendments.filter((a) => a.replacement_id).map((a) => [a.replacement_id!, a]),
   );
+  const inError = new Map(
+    chart.amendments.filter((a) => a.kind === 'entered_in_error').map((a) => [a.target_id, a]),
+  );
   const corrected = (id: string) => {
     const a = corrections.get(id);
-    return a ? (
+    const e = inError.get(id);
+    return a || e ? (
       <p className="mt-1 text-sm text-amber-900">
-        {t('chart.correctedBecause', { reason: a.reason })}
+        {a ? t('chart.correctedBecause', { reason: a.reason }) : null}
+        {e ? t('chart.inErrorBecause', { reason: e.reason }) : null}
       </p>
     ) : null;
+  };
+  const allNotes = chart.encounters.flatMap((e) => e.notes);
+  const targetText = (target: Chart['amendments'][number]['target']) => {
+    if (!target) return null;
+    if (target.body !== undefined) return target.body;
+    const value =
+      target.value_quantity !== null && target.value_quantity !== undefined
+        ? `${String(target.value_quantity)} ${target.unit ?? ''}`
+        : (target.value_result ?? null);
+    return [codeText(target.code ?? null, locale), value].filter(Boolean).join(' : ');
   };
   const by = (name: string | null | undefined) =>
     name ? <span className="text-sm text-ink-600">{t('chart.by', { name })}</span> : null;
@@ -236,6 +251,7 @@ export async function ChartView({
                       ? `${String(o.value_quantity)} ${o.unit ?? ''}`
                       : (o.value_result ?? '')}
                     {corrected(o.id)}
+                    {by(o.recorded_by)}
                   </td>
                   <td className="py-2 pr-4 text-ink-700">{when(o.effective_time)}</td>
                   {actions ? <td className="py-2">{actions('observation', o.id)}</td> : null}
@@ -264,6 +280,7 @@ export async function ChartView({
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
+                {by(i.recorded_by)}
                 {corrected(i.id)}
                 {actions ? actions('immunization', i.id) : null}
               </li>
@@ -284,6 +301,7 @@ export async function ChartView({
                   {' · '}
                   {when(d.recorded_at)}
                 </p>
+                {by(d.recorded_by)}
               </li>
             ))}
           </ul>
@@ -307,7 +325,7 @@ export async function ChartView({
                 {[e.clinician, t(`status.${statusKey(e.status)}`)].filter(Boolean).join(' · ')}
               </p>
               <ul className="mt-2 space-y-2">
-                {noteVersions(e.notes).map(({ note, history }) => (
+                {noteVersions(e.notes, allNotes).map(({ note, history }) => (
                   <li key={note.id} className="rounded-lg bg-surface-muted px-3 py-2">
                     <p className="flex flex-wrap items-center gap-2 text-sm text-ink-600">
                       {note.status === 'draft' ? (
@@ -373,6 +391,11 @@ export async function ChartView({
                 {' · '}
                 {t(`entity.${a.entity_table as 'note'}`)}
               </p>
+              {targetText(a.target) ? (
+                <p className="mt-1 line-clamp-3 rounded bg-surface-muted px-2 py-1 whitespace-pre-wrap text-ink-700">
+                  {t('chart.was', { text: targetText(a.target) ?? '' })}
+                </p>
+              ) : null}
               <p className="text-ink-800">{t('chart.reason', { reason: a.reason })}</p>
               <p className="text-ink-600">
                 {when(a.at)}

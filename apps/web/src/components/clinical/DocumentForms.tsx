@@ -207,6 +207,7 @@ export function InErrorForm({
       action={markEnteredInError}
       submitLabel={t('entry.markInError')}
       tone="danger"
+      ids={['amendmentId']}
       hidden={{ kind, targetId, encounterId }}
       className="space-y-3"
     >

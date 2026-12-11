@@ -1,7 +1,7 @@
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
 import { Icon } from '@/components/ui/Icon';
-import { ageInYears, ageIsApproximate, type Chart, codeText } from '@/lib/clinical/rules';
+import { ageLabel, type Chart, codeText } from '@/lib/clinical/rules';
 import { birthLabel } from '@/lib/registration/birth';
 
 const SEXES = new Set(['female', 'male', 'other', 'unknown']);
@@ -22,7 +22,7 @@ export async function PatientBanner({
   const locale = await getLocale();
   const tr = await getTranslations('registration');
   const format = await getFormatter();
-  const age = ageInYears(patient.birth_date, patient.birth_date_precision);
+  const age = ageLabel(patient.birth_date, patient.birth_date_precision);
   const born = birthLabel(patient.birth_date, patient.birth_date_precision, (d, o) =>
     format.dateTime(d, o),
   );
@@ -40,11 +40,9 @@ export async function PatientBanner({
           {name || t('banner.noName')}
         </p>
         <p className="text-sm">
-          {age === null
+          {age.unit === 'unknown'
             ? t('banner.ageUnknown')
-            : ageIsApproximate(patient.birth_date_precision)
-              ? t('banner.ageAbout', { age })
-              : t('banner.age', { age })}
+            : t(`banner.${age.unit}`, { age: age.value, about: age.approximate ? 'yes' : 'no' })}
         </p>
         <p className="text-sm">{tr(`sex.${sex as 'female' | 'male' | 'other' | 'unknown'}`)}</p>
         <p className="text-sm">{tr(born.key, born.values)}</p>

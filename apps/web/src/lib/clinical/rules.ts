@@ -86,9 +86,45 @@ export function ageInYears(
   return age < 0 ? null : age;
 }
 
-/** Whether a chart age is approximate (year-only or estimated birth date). */
+/** Whether a chart age is approximate (birth date known only to the month, the year, or estimated). */
 export function ageIsApproximate(precision: string | null | undefined): boolean {
-  return precision === 'year' || precision === 'estimated';
+  return precision === 'year_month' || precision === 'year' || precision === 'estimated';
+}
+
+export type AgeLabel =
+  { unit: 'years' | 'months' | 'weeks'; value: number; approximate: boolean } | { unit: 'unknown' };
+
+const DAY = 86_400_000;
+
+/**
+ * The age shown on the patient banner: weeks under 2 months and months under 2 years (an infant is never "0 years"),
+ * years after that. Weeks and months need an exact birth date (months also accept month precision).
+ */
+export function ageLabel(
+  birthDate: string | null | undefined,
+  precision: string | null | undefined,
+  today: Date = new Date(),
+): AgeLabel {
+  const years = ageInYears(birthDate, precision, today);
+  if (years === null || !birthDate) return { unit: 'unknown' };
+  const approximate = ageIsApproximate(precision);
+  if (years >= 2 || (precision !== 'exact' && precision !== 'year_month')) {
+    return { unit: 'years', value: years, approximate };
+  }
+  const born = new Date(`${birthDate.slice(0, 10)}T00:00:00Z`);
+  let months =
+    (today.getUTCFullYear() - born.getUTCFullYear()) * 12 +
+    today.getUTCMonth() -
+    born.getUTCMonth();
+  if (precision === 'exact' && today.getUTCDate() < born.getUTCDate()) months -= 1;
+  if (precision === 'exact' && months < 2) {
+    return {
+      unit: 'weeks',
+      value: Math.max(0, Math.floor((today.getTime() - born.getTime()) / (7 * DAY))),
+      approximate,
+    };
+  }
+  return { unit: 'months', value: Math.max(0, months), approximate };
 }
 
 const code = z
@@ -200,6 +236,16 @@ export const chartSchema = z.object({
       reason: z.string(),
       author: z.string().nullable(),
       at: z.string(),
+      target: z
+        .object({
+          code: code.optional(),
+          value_quantity: z.number().nullable().optional(),
+          unit: z.string().nullable().optional(),
+          value_result: z.string().nullable().optional(),
+          body: z.string().optional(),
+        })
+        .nullable()
+        .optional(),
     }),
   ),
 });
@@ -224,8 +270,12 @@ export function codeText(c: Chart['conditions'][number]['code'], locale: string)
 }
 
 /** Notes shown in an encounter: the latest version of each, with the versions it replaced. */
-export function noteVersions(notes: Chart['encounters'][number]['notes']) {
-  const byId = new Map(notes.map((n) => [n.id, n]));
+export function noteVersions(
+  notes: Chart['encounters'][number]['notes'],
+  allNotes: Chart['encounters'][number]['notes'] = notes,
+) {
+  // Versions are linked across consultations: a note corrected later, elsewhere, is no longer current here.
+  const byId = new Map(allNotes.map((n) => [n.id, n]));
   const current = notes.filter((n) => !n.amended_by || !byId.has(n.amended_by));
   return current.map((n) => {
     const history: typeof notes = [];

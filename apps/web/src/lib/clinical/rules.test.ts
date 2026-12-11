@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ageInYears,
+  ageLabel,
   ageIsApproximate,
   type Chart,
   clinicalErrorKey,
@@ -87,5 +88,39 @@ describe('noteVersions', () => {
   it('keeps a note marked in error visible (it has no replacement)', () => {
     const result = noteVersions([note('x', { entered_in_error: true })]);
     expect(result).toHaveLength(1);
+  });
+});
+
+describe('ageLabel', () => {
+  const today = new Date('2026-12-11T10:00:00Z');
+  it('never shows an infant as 0 years', () => {
+    expect(ageLabel('2026-11-20', 'exact', today)).toEqual({
+      unit: 'weeks',
+      value: 3,
+      approximate: false,
+    });
+    expect(ageLabel('2026-03-15', 'exact', today)).toEqual({
+      unit: 'months',
+      value: 8,
+      approximate: false,
+    });
+    expect(ageLabel('2025-06-01', 'year_month', today)).toEqual({
+      unit: 'months',
+      value: 18,
+      approximate: true,
+    });
+  });
+  it('uses years from 2 years, approximate when the date is not exact', () => {
+    expect(ageLabel('2020-01-01', 'exact', today)).toEqual({
+      unit: 'years',
+      value: 6,
+      approximate: false,
+    });
+    expect(ageLabel('2026-01-01', 'year', today)).toEqual({
+      unit: 'years',
+      value: 0,
+      approximate: true,
+    });
+    expect(ageLabel(null, 'exact', today)).toEqual({ unit: 'unknown' });
   });
 });

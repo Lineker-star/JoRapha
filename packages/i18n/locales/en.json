@@ -1615,12 +1615,13 @@
     "banner": {
       "label": "Patient identification",
       "noName": "Name not recorded",
-      "age": "{age} years",
-      "ageAbout": "About {age} years",
       "ageUnknown": "Age unknown",
       "noId": "none",
       "noAllergies": "Allergies: none recorded (ask the patient)",
-      "allergies": "ALLERGIES: {list}"
+      "allergies": "ALLERGIES: {list}",
+      "years": "{about, select, yes {About } other {}}{age, plural, one {# year} other {# years}}",
+      "months": "{about, select, yes {About } other {}}{age, plural, one {# month} other {# months}}",
+      "weeks": "{age, plural, one {# week} other {# weeks}}"
     },
     "status": {
       "active": "Active",
@@ -1667,7 +1668,9 @@
       "noEncounters": "No consultation yet.",
       "amendments": "Correction history",
       "noAmendments": "No correction.",
-      "reason": "Reason: {reason}"
+      "reason": "Reason: {reason}",
+      "inErrorBecause": "Entered in error: {reason}",
+      "was": "Was: {text}"
     },
     "notes": {
       "title": "Consultation note",
@@ -1765,7 +1768,11 @@
       "needMfa": "Sign in again with two-step verification to record anything.",
       "closed": "This consultation ended more than 24 hours ago: it can be read, not changed.",
       "document": "Documentation",
-      "loading": "Loading the record…"
+      "loading": "Loading the record…",
+      "asOf": "Record as of {time}.",
+      "refresh": "Refresh",
+      "mfaTitle": "Two-step verification needed",
+      "mfaAction": "Verify my sign-in"
     },
     "list": {
       "title": "My consultations",

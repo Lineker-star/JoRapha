@@ -13,7 +13,7 @@ import {
   type EntryKind,
 } from './rules';
 
-export type Loaded<T> = { ok: true; value: T } | { ok: false; reason: 'notAllowed' };
+export type Loaded<T> = { ok: true; value: T } | { ok: false; reason: 'notAllowed' | 'mfa' };
 
 /** The encounter a clinician opens, or "not allowed" (the database logs the refusal). Throws on a failed read. */
 export async function loadEncounterContext(encounterId: string): Promise<Loaded<EncounterContext>> {
@@ -23,8 +23,12 @@ export async function loadEncounterContext(encounterId: string): Promise<Loaded<
     .schema('api')
     .rpc('encounter_context', { p_encounter_id: encounterId });
   if (error) throw new Error('could not read the encounter');
-  if (data && typeof data === 'object' && 'error' in data)
-    return { ok: false, reason: 'notAllowed' };
+  if (data && typeof data === 'object' && 'error' in data) {
+    return {
+      ok: false,
+      reason: (data as { error: string }).error === 'mfa_required' ? 'mfa' : 'notAllowed',
+    };
+  }
   return { ok: true, value: contextSchema.parse(data) };
 }
 

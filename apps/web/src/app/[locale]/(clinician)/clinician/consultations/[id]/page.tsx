@@ -10,6 +10,7 @@ import {
   NoteEditor,
 } from '@/components/clinical/DocumentForms';
 import { PatientBanner } from '@/components/clinical/PatientBanner';
+import { buttonClass } from '@/components/ui/Button';
 import { Card, EmptyState } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
@@ -37,11 +38,30 @@ export default async function ConsultationPage({
   params: Promise<{ locale: string; id: string }>;
 }) {
   const { id } = await params;
-  await resolveLocaleParam(params);
+  const locale = await resolveLocaleParam(params);
   const t = await getTranslations('clinical');
   const format = await getFormatter();
 
   const context = await loadEncounterContext(id);
+  if (!context.ok && context.reason === 'mfa') {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        <EmptyState
+          icon="lock"
+          title={t('consultation.mfaTitle')}
+          text={t('consultation.needMfa')}
+        />
+        <p className="mt-4 text-center">
+          <Link
+            href={`/mfa?next=${encodeURIComponent(`/${locale}/clinician/consultations/${id}`)}`}
+            className={buttonClass('primary')}
+          >
+            {t('consultation.mfaAction')}
+          </Link>
+        </p>
+      </div>
+    );
+  }
   if (!context.ok) {
     return (
       <NotAvailable title={t('consultation.notAllowed')} text={t('consultation.notAllowedText')} />
@@ -119,6 +139,17 @@ export default async function ConsultationPage({
               })}
               {' · '}
               {t(`status.${ctx.status}`)}
+            </p>
+            <p className="text-sm text-ink-600">
+              {t('consultation.asOf', {
+                time: format.dateTime(new Date(), { timeStyle: 'short', timeZone: TIME_ZONE }),
+              })}{' '}
+              <Link
+                href={`/clinician/consultations/${ctx.encounter_id}`}
+                className="font-medium text-brand-700 underline"
+              >
+                {t('consultation.refresh')}
+              </Link>
             </p>
           </div>
           {canDocument && ctx.status === 'in_progress' ? (

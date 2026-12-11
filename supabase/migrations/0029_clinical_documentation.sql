@@ -731,7 +731,7 @@ grant execute on function api.record_clinical_entry(text, uuid, uuid, jsonb, uui
 
 -- An entry (or a signed note) recorded by mistake: kept, but marked "entered in error" with a reason.
 create or replace function api.mark_entered_in_error(p_kind text, p_target_id uuid, p_encounter_id uuid,
-  p_reason text)
+  p_reason text, p_amendment_id uuid default null)
 returns void
 language plpgsql
 security definer
@@ -756,18 +756,22 @@ begin
   if v_table = 'note' and not exists (select 1 from clinical.note as n where n.id = p_target_id and n.status = 'signed') then
     raise exception 'NOT_SIGNED' using errcode = '22023';
   end if;
+  if p_amendment_id is not null and exists (select 1 from clinical.amendment as a where a.id = p_amendment_id
+      and a.target_id = p_target_id and a.created_by = auth.uid()) then
+    return; -- receipt: sent again after a lost answer (OFF-004)
+  end if;
   if v_target.amended then
     raise exception 'ALREADY_AMENDED' using errcode = '22023';
   end if;
   insert into clinical.amendment (id, patient_id, encounter_id, entity_table, target_id, kind, reason, author_role_id)
-  values (gen_random_uuid(), v_e.patient_id, v_e.id, v_table, p_target_id, 'entered_in_error', trim(p_reason),
+  values (coalesce(p_amendment_id, gen_random_uuid()), v_e.patient_id, v_e.id, v_table, p_target_id, 'entered_in_error', trim(p_reason),
     v_e.practitioner_role_id);
   perform private.log_event('amend', 'clinical', v_table, p_target_id, v_e.patient_id,
     p_reason => 'entered_in_error', p_actor_role => 'clinician', p_purpose_of_use => 'care');
 end;
 $$;
-revoke execute on function api.mark_entered_in_error(text, uuid, uuid, text) from public, anon;
-grant execute on function api.mark_entered_in_error(text, uuid, uuid, text) to authenticated;
+revoke execute on function api.mark_entered_in_error(text, uuid, uuid, text, uuid) from public, anon;
+grant execute on function api.mark_entered_in_error(text, uuid, uuid, text, uuid) to authenticated;
 
 -- Notes: create or update one's own draft (the id comes from the device), then sign it.
 create or replace function api.save_note_draft(p_note_id uuid, p_encounter_id uuid, p_body text)
@@ -791,6 +795,8 @@ begin
       p_actor_role => 'clinician', p_purpose_of_use => 'care');
   elsif v_n.encounter_id <> v_e.id or v_n.created_by is distinct from auth.uid() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
+  elsif v_n.status = 'signed' and v_n.body = p_body then
+    return p_note_id; -- receipt: "save and sign" sent again after a lost answer (OFF-004)
   elsif v_n.status = 'signed' then
     raise exception 'SIGNED_NOTE_IMMUTABLE' using errcode = '42501';
   elsif v_n.body is distinct from p_body then
@@ -928,6 +934,33 @@ $$;
 
 revoke execute on function private.role_display(uuid) from public, anon, authenticated;
 
+-- What an amendment changed, for the correction history: the code and value of an entry, or the text of a note
+-- (RULE-04: a corrected or removed entry stays visible as history). Called only inside api.patient_chart.
+create or replace function private.amendment_target(p_table text, p_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v jsonb;
+begin
+  if p_table = 'note' then
+    select jsonb_build_object('body', n.body, 'signed_at', n.signed_at) into v from clinical.note as n where n.id = p_id;
+  elsif p_table = 'observation' then
+    select jsonb_build_object('code', private.code_json(o.code_system, o.code), 'value_quantity', o.value_quantity,
+      'unit', o.unit, 'value_result', o.value_result, 'at', o.effective_time)
+      into v from clinical.observation as o where o.id = p_id;
+  elsif p_table in ('condition', 'allergy_intolerance', 'medication_statement', 'immunization', 'document_reference') then
+    execute format('select jsonb_build_object(''code'', private.code_json(t.code_system, t.code)) from clinical.%I as t '
+      'where t.id = $1', p_table) into v using p_id;
+  end if;
+  return v;
+end;
+$$;
+revoke execute on function private.amendment_target(text, uuid) from public, anon, authenticated;
+
 /*
  * The patient's chart. Caller: the patient (purpose own_record), a caregiver with view_record (caregiver), or a
  * clinician with a consented care relationship (care, or emergency during break-glass). Every read is logged; a
@@ -1051,7 +1084,8 @@ begin
       from clinical.encounter as e where e.patient_id = pa.id), '[]'::jsonb),
     'amendments', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'entity_table', m.entity_table,
         'target_id', m.target_id, 'replacement_id', m.replacement_id, 'kind', m.kind, 'reason', m.reason,
-        'author', private.role_display(m.author_role_id), 'at', m.created_at) order by m.created_at desc)
+        'author', private.role_display(m.author_role_id), 'at', m.created_at,
+        'target', private.amendment_target(m.entity_table, m.target_id)) order by m.created_at desc)
       from clinical.amendment as m where m.patient_id = pa.id), '[]'::jsonb)
   )
   into v_result
@@ -1117,6 +1151,10 @@ begin
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   select * into v_e from clinical.encounter as e where e.id = p_encounter_id;
+  -- The encounter's own clinician without two-step sign-in is told so (nothing about the patient is returned).
+  if v_e.id is not null and private.owns_practitioner_role(v_e.practitioner_role_id) and not identity.aal2() then
+    return jsonb_build_object('error', 'mfa_required');
+  end if;
   if v_e.id is null or not private.owns_practitioner_role(v_e.practitioner_role_id)
      or not private.has_care_relationship(v_e.patient_id) then
     perform private.log_event('read', 'clinical', 'encounter', null, p_outcome => 'denied', p_purpose_of_use => 'care');

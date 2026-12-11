@@ -139,7 +139,6 @@ export async function recordEntry(_: ClinActionState, form: FormData): Promise<C
     p_data: payload,
     p_amends_id: ids.data.amendsId ?? null,
     p_reason: ids.data.amendsId ? ids.data.reason?.trim() : null,
-    p_client_created_at: new Date().toISOString(),
   });
   if (result.done) refresh(form, ids.data.encounterId);
   return result;
@@ -153,6 +152,7 @@ export async function markEnteredInError(
     .object({
       encounterId: uuid,
       targetId: uuid,
+      amendmentId: uuid,
       kind: z.enum([...ENTRY_KINDS, 'note']),
       reason,
     })
@@ -161,6 +161,7 @@ export async function markEnteredInError(
   const result = await rpc('mark_entered_in_error', {
     p_kind: parsed.data.kind,
     p_target_id: parsed.data.targetId,
+    p_amendment_id: parsed.data.amendmentId,
     p_encounter_id: parsed.data.encounterId,
     p_reason: parsed.data.reason,
   });

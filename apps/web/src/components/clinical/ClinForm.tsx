@@ -63,6 +63,10 @@ export function ClinForm({
     <form
       ref={formRef}
       className={className}
+      // Changing what was typed makes it a new write: it must not reuse the ids of an earlier attempt (OFF-004).
+      onChange={() => {
+        if (!pending) current.current = null;
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (pending) return;

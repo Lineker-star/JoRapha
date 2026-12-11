@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(83);
+select plan(88);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -88,6 +88,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a00000
 set local role authenticated;
 select throws_ok($$select api.confirm_patient_identity('00000000-0000-4000-8000-7f0000000001', 'photo_id')$$,
   '42501', 'NOT_ALLOWED', 'documenting needs two-step sign-in');
+select is(api.encounter_context('00000000-0000-4000-8000-7f0000000001'), '{"error":"mfa_required"}'::jsonb,
+  'the encounter''s clinician is told to use two-step sign-in, and sees nothing of the patient');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal2"}', true);
@@ -170,6 +172,9 @@ select isnt(api.sign_note('00000000-0000-4000-8000-700000000050'), null, 'the au
 select throws_ok($$select api.save_note_draft('00000000-0000-4000-8000-700000000050',
   '00000000-0000-4000-8000-7f0000000001', 'Changed after signing')$$, '42501', 'SIGNED_NOTE_IMMUTABLE',
   'a signed note cannot be edited through the API');
+select is(api.save_note_draft('00000000-0000-4000-8000-700000000050', '00000000-0000-4000-8000-7f0000000001',
+  'Fever for 2 days. No danger signs.'), '00000000-0000-4000-8000-700000000050'::uuid,
+  '"save and sign" sent again after a lost answer gets a receipt (OFF-004)');
 select is(api.save_note_draft('00000000-0000-4000-8000-700000000051', '00000000-0000-4000-8000-7f0000000001',
   'Unfinished draft'), '00000000-0000-4000-8000-700000000051'::uuid, 'a second draft stays unsigned');
 reset role;
@@ -204,7 +209,14 @@ select lives_ok($$select api.record_clinical_entry('condition', '00000000-0000-4
   '00000000-0000-4000-8000-7f0000000001', '{"code":"B50.9"}', '00000000-0000-4000-8000-700000000010',
   'RDT positive for falciparum')$$, 'a condition is corrected by a new entry');
 select lives_ok($$select api.mark_entered_in_error('observation', '00000000-0000-4000-8000-700000000001',
-  '00000000-0000-4000-8000-7f0000000001', 'Recorded for the wrong time')$$, 'an observation is marked entered in error');
+  '00000000-0000-4000-8000-7f0000000001', 'Recorded for the wrong time', '00000000-0000-4000-8000-700000000070')$$,
+  'an observation is marked entered in error');
+select lives_ok($$select api.mark_entered_in_error('observation', '00000000-0000-4000-8000-700000000001',
+  '00000000-0000-4000-8000-7f0000000001', 'Recorded for the wrong time', '00000000-0000-4000-8000-700000000070')$$,
+  'sending it again with the same id gets a receipt (OFF-004)');
+select throws_ok($$select api.mark_entered_in_error('observation', '00000000-0000-4000-8000-700000000001',
+  '00000000-0000-4000-8000-7f0000000001', 'Recorded for the wrong time', '00000000-0000-4000-8000-700000000071')$$,
+  '22023', 'ALREADY_AMENDED', 'a new request for an entry already marked is refused');
 
 select is((api.encounter_context('00000000-0000-4000-8000-7f0000000001') ->> 'patient_id'),
   '00000000-0000-4000-8000-7d0000000001', 'the clinician opens their encounter');
@@ -220,6 +232,9 @@ select is(jsonb_array_length(api.patient_chart('00000000-0000-4000-8000-7d000000
   'an entry in error leaves the chart');
 select is(jsonb_array_length(api.patient_chart('00000000-0000-4000-8000-7d0000000001', 'care') -> 'amendments'), 3,
   'and the amendment history keeps all three corrections');
+select is((select a -> 'target' -> 'code' ->> 'code'
+  from jsonb_array_elements(api.patient_chart('00000000-0000-4000-8000-7d0000000001', 'care') -> 'amendments') as a
+  where a ->> 'entity_table' = 'observation'), 'temperature', 'with what each correction changed');
 select is(array[(select count(*) from clinical.observation), (select count(*) from clinical.condition),
   (select count(*) from clinical.allergy_intolerance), (select count(*) from clinical.medication_statement),
   (select count(*) from clinical.immunization), (select count(*) from clinical.document_reference),

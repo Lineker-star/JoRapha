@@ -1615,12 +1615,13 @@
     "banner": {
       "label": "Identification du patient",
       "noName": "Nom non enregistré",
-      "age": "{age} ans",
-      "ageAbout": "Environ {age} ans",
       "ageUnknown": "Âge inconnu",
       "noId": "aucun",
       "noAllergies": "Allergies : aucune enregistrée (demandez au patient)",
-      "allergies": "ALLERGIES : {list}"
+      "allergies": "ALLERGIES : {list}",
+      "years": "{about, select, yes {Environ } other {}}{age, plural, one {# an} other {# ans}}",
+      "months": "{about, select, yes {Environ } other {}}{age} mois",
+      "weeks": "{age, plural, one {# semaine} other {# semaines}}"
     },
     "status": {
       "active": "Actif",
@@ -1667,7 +1668,9 @@
       "noEncounters": "Aucune consultation pour l'instant.",
       "amendments": "Historique des corrections",
       "noAmendments": "Aucune correction.",
-      "reason": "Motif : {reason}"
+      "reason": "Motif : {reason}",
+      "inErrorBecause": "Saisi par erreur : {reason}",
+      "was": "Était : {text}"
     },
     "notes": {
       "title": "Note de consultation",
@@ -1765,7 +1768,11 @@
       "needMfa": "Reconnectez-vous avec la vérification en deux étapes pour enregistrer quoi que ce soit.",
       "closed": "Cette consultation s'est terminée il y a plus de 24 heures : elle peut être lue, pas modifiée.",
       "document": "Documentation",
-      "loading": "Chargement du dossier…"
+      "loading": "Chargement du dossier…",
+      "asOf": "Dossier à jour à {time}.",
+      "refresh": "Actualiser",
+      "mfaTitle": "Vérification en deux étapes requise",
+      "mfaAction": "Vérifier ma connexion"
     },
     "list": {
       "title": "Mes consultations",
