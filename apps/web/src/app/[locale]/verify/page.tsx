@@ -1,9 +1,16 @@
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
 import { VerifyPanel } from '@/components/orders/VerifyPanel';
 import { buttonClass } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/Card';
 import { resolveLocaleParam } from '@/i18n/params';
+
+// Codes are not for search engines, and the code is not sent on to other sites.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+  referrer: 'no-referrer',
+};
 
 /** Public prescription check for pharmacists, without an account: type the code printed under the QR code. */
 export default async function VerifyPage({

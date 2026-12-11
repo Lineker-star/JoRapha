@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(122);
+select plan(131);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -99,9 +99,14 @@ select throws_ok($$select api.prescribe('00000000-0000-4000-8000-800000000010', 
   '{"code":"amoxicillin-500-cap","dose":"500 mg","route":"oral","frequency":"3 times a day","duration_days":7,
     "quantity":21,"quantity_unit":"capsules"}', 'no')$$, '22023', 'ALLERGY_CONFLICT',
   'an override needs a real reason');
+select throws_ok($$select api.prescribe('00000000-0000-4000-8000-800000000010', '00000000-0000-4000-8000-8f0000000001',
+  '{"code":"amoxicillin-500-cap","dose":"500 mg","route":"oral","frequency":"3 times a day","duration_days":7,
+    "quantity":21,"quantity_unit":"capsules"}', 'Tolerated amoxicillin in 2025, reaction was a mild rash')$$,
+  '22023', 'ALLERGY_CONFLICT', 'a reason alone does not override: the allergies shown must be acknowledged');
 select ok((api.prescribe('00000000-0000-4000-8000-800000000010', '00000000-0000-4000-8000-8f0000000001',
   '{"code":"amoxicillin-500-cap","dose":"500 mg","route":"oral","frequency":"3 times a day","duration_days":7,
-    "quantity":21,"quantity_unit":"capsules"}', 'Tolerated amoxicillin in 2025, reaction was a mild rash')
+    "quantity":21,"quantity_unit":"capsules"}', 'Tolerated amoxicillin in 2025, reaction was a mild rash',
+  array['penicillins'])
   ->> 'verification_code') ~ '^[A-Z2-9]{12}$', 'with a reason the prescription is made, with a verification code');
 select is((select allergy_override_reason from clinical.medication_request
   where id = '00000000-0000-4000-8000-800000000010'), 'Tolerated amoxicillin in 2025, reaction was a mild rash',
@@ -137,6 +142,9 @@ select lives_ok($$select api.record_clinical_entry('allergy', '00000000-0000-400
 select ok('amoxicillin-500-cap' = any (select allergen_code from api.prescription_allergy_check(
   '00000000-0000-4000-8000-8f0000000001', 'amoxicillin-250-susp')),
   'a medicine with the same first ingredient (amoxicillin suspension) is flagged too');
+select ok('amoxicillin-500-cap' = any (select allergen_code from api.prescription_allergy_check(
+  '00000000-0000-4000-8000-8f0000000001', 'ceftriaxone-1g-inj')),
+  'and so is a medicine of the same allergen class (amoxicillin -> penicillins -> ceftriaxone)');
 reset role;
 
 select throws_ok($$update clinical.medication_request set dose = '2 g' where id = '00000000-0000-4000-8000-800000000011'$$,
@@ -200,10 +208,13 @@ select set_config('tap.code', (select verification_code from clinical.medication
   where id = '00000000-0000-4000-8000-800000000011'), true);
 set local role anon;
 select is(api.verify_prescription(current_setting('tap.code')) - 'issued_on',
-  '{"found": true, "valid": true, "status": "active", "prescriber": "Dr Dee Rx"}'::jsonb,
-  'anyone can check a code: valid, status and prescriber only');
+  '{"found": true, "valid": true, "status": "active", "prescriber": "Dr Dee Rx", "quantity": 12,
+    "quantity_unit": "tablets", "medicine": {"display_en": "Paracetamol 500 mg tablet",
+    "display_fr": "Paracétamol 500 mg, comprimé"}}'::jsonb,
+  'anyone can check a code: validity, prescriber, medicine and quantity');
 select is((select array_agg(k order by k) from jsonb_object_keys(api.verify_prescription(current_setting('tap.code'))) as k),
-  array['found', 'issued_on', 'prescriber', 'status', 'valid'], 'and nothing about the patient or the medicine');
+  array['found', 'issued_on', 'medicine', 'prescriber', 'quantity', 'quantity_unit', 'status', 'valid'],
+  'and nothing about the patient');
 select is(api.verify_prescription('not a code!'), '{"found": false}'::jsonb, 'a malformed code finds nothing');
 select throws_ok($$select count(*) from clinical.medication_request$$, '42501', null,
   'anonymous visitors cannot read prescriptions');
@@ -232,7 +243,8 @@ alter table clinical.medication_request enable trigger a_stamp_row;
 select set_config('tap.code', (select verification_code from clinical.medication_request
   where id = '00000000-0000-4000-8000-800000000010'), true);
 set local role anon;
-select is(api.verify_prescription(current_setting('tap.code')) - 'issued_on' - 'prescriber',
+select is(api.verify_prescription(current_setting('tap.code')) - 'issued_on' - 'prescriber' - 'medicine' - 'quantity'
+  - 'quantity_unit',
   '{"found": true, "valid": false, "status": "expired"}'::jsonb, 'after 90 days a prescription shows as expired');
 reset role;
 
@@ -376,6 +388,28 @@ select is((select count(*)::int from referral.referral), 0, 'and reads no referr
 select is((select count(*)::int from referral.referral_event), 0, 'nor its history');
 reset role;
 
+-- ── Validity in the list, cancel by another treating clinician, notice ───────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select e ->> 'status' from jsonb_array_elements(api.patient_prescriptions('00000000-0000-4000-8000-8d0000000001')) as e
+  where e ->> 'id' = '00000000-0000-4000-8000-800000000010'), 'expired',
+  'the patient''s list shows a prescription older than 90 days as expired, like the public check');
+reset role;
+insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to) values
+  ('00000000-0000-4000-8000-8d0000000001', '00000000-0000-4000-8000-8e0000000004', 'appointment', now() + interval '1 day');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000032","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.cancel_prescription('00000000-0000-4000-8000-800000000010', 'Patient reports reaction, stop')$$,
+  'another clinician treating the patient at the same facility can stop a prescription');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000033","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.cancel_prescription('00000000-0000-4000-8000-800000000010', 'Not my facility')$$,
+  '42501', 'NOT_ALLOWED', 'a clinician of another facility cannot');
+reset role;
+select ok((select count(*) from notification.outbox where template_code = 'prescription_cancelled'
+  and recipient_user_id = '00000000-0000-4000-8000-8a0000000001') >= 1, 'the patient is told it was cancelled');
+
 -- ── More steps by the wrong side, decline, cancel of a sent referral, consent at sending ───────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000031","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
@@ -426,6 +460,8 @@ select is(api.create_referral('00000000-0000-4000-8000-800000000027', '00000000-
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000034","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
+select throws_ok($$select api.referral_step('00000000-0000-4000-8000-800000000027', 'decline', 'No beds tonight')$$,
+  '42501', 'NOT_ALLOWED', 'a facility admin cannot decline an emergency referral (a clinician must)');
 select is(api.referral_step('00000000-0000-4000-8000-800000000027', 'accept'), 'accepted', 'and accepted');
 select throws_ok($$select api.referral_step('00000000-0000-4000-8000-800000000027', 'book', null,
   '00000000-0000-4000-8000-800000000099')$$, '22023', 'APPOINTMENT_INVALID',
@@ -443,7 +479,7 @@ select set_config('request.jwt.claims', '', true);
 update referral.referral set sent_at = now() - interval '49 hours' where id = '00000000-0000-4000-8000-800000000023';
 select private.referral_sweep();
 select private.referral_sweep();
-select is((select count(*)::int from notification.outbox where template_code = 'referral_unanswered_48h'
+select is((select count(*)::int from notification.outbox where template_code = 'referral_unanswered'
   and recipient_user_id = '00000000-0000-4000-8000-8a0000000031'), 1,
   'a referral unanswered for 48 hours alerts the referring clinician once');
 select ok((select count(*) from audit.audit_event where entity_table = 'referral' and actor_role = 'system'
@@ -459,6 +495,18 @@ update referral.referral set sent_at = now() - interval '61 minutes' where id = 
 select private.referral_sweep();
 select ok((select alerted_at is not null from referral.referral where id = '00000000-0000-4000-8000-800000000028'),
   'an emergency referral unanswered for one hour already raises the alert');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select ok(exists (select 1 from jsonb_array_elements(api.my_referrals('outgoing')) as e
+  where e ->> 'id' = '00000000-0000-4000-8000-800000000028' and (e ->> 'overdue')::boolean),
+  'the referring clinician sees it flagged as not answered in time');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-8a0000000034","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((api.open_referrals_report('00000000-0000-4000-8000-8b0000000002') -> 'overdue' ->> 'emergency')::int, 1,
+  'the facility report counts overdue referrals per urgency');
+reset role;
+select set_config('request.jwt.claims', '', true);
 update referral.referral set expires_at = now() - interval '1 minute' where id = '00000000-0000-4000-8000-800000000023';
 select private.referral_sweep();
 select is((select status from referral.referral where id = '00000000-0000-4000-8000-800000000023'), 'expired',

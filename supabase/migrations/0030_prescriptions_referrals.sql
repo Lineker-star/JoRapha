@@ -4,7 +4,8 @@
 --      identity-checked encounter (an active verified clinician: the same rules as any chart entry, 0029). The
 --      medicine is checked against the patient's recorded allergies (content.allergen_medicine): a match needs an
 --      explicit override reason. Each prescription has a random verification code for the QR code; the public check
---      (api.verify_prescription) shows only validity, prescriber and date, never the patient or a diagnosis.
+--      (api.verify_prescription) shows validity, prescriber, date, medicine and quantity, never the patient or a
+--      diagnosis.
 --   2. referral.referral: draft -> sent -> accepted | declined -> appointment_booked -> attended ->
 --      outcome_recorded -> closed, plus expired (unanswered or unused) and cancelled (withdrawn by the referrer).
 --      Each step is allowed to one side only (referring clinician / receiving facility), recorded in
@@ -131,7 +132,11 @@ as $$
       -- an allergy recorded against a medicine: the same medicine, or one sharing its first ingredient word
       -- (amoxicillin-500-cap and amoxicillin-250-susp). DRAFT rule for clinical governance.
       or (a.code_system = 'jorapha-eml'
-          and (a.code = p_medicine_code or split_part(a.code, '-', 1) = split_part(p_medicine_code, '-', 1))));
+          and (a.code = p_medicine_code or split_part(a.code, '-', 1) = split_part(p_medicine_code, '-', 1)
+               -- and through the allergen classes of that medicine (amoxicillin -> penicillins -> ceftriaxone)
+               or exists (select 1 from content.allergen_medicine as m1
+                          join content.allergen_medicine as m2 on m2.allergen_code = m1.allergen_code
+                          where m1.medicine_code = a.code and m2.medicine_code = p_medicine_code))));
 $$;
 revoke execute on function private.allergy_conflicts(uuid, text) from public, anon, authenticated;
 
@@ -158,7 +163,7 @@ grant execute on function api.prescription_allergy_check(uuid, text) to authenti
  * prescription (OFF-004).
  */
 create or replace function api.prescribe(p_id uuid, p_encounter_id uuid, p_data jsonb,
-  p_allergy_override_reason text default null)
+  p_allergy_override_reason text default null, p_acknowledged_allergens text[] default null)
 returns jsonb
 language plpgsql
 security definer
@@ -188,7 +193,11 @@ begin
     raise exception 'CODE_INVALID' using errcode = '22023';
   end if;
   v_has_conflict := exists (select 1 from private.allergy_conflicts(v_e.patient_id, v_code));
-  if v_has_conflict and char_length(coalesce(v_override, '')) < 5 then
+  -- An override counts only with a reason AND the list of allergies the clinician was shown: every current
+  -- conflict must be in it, so a reason typed in advance never silently overrides an allergy nobody saw.
+  if v_has_conflict and (char_length(coalesce(v_override, '')) < 5
+      or exists (select 1 from private.allergy_conflicts(v_e.patient_id, v_code) as c
+                 where not c.allergen_code = any (coalesce(p_acknowledged_allergens, '{}'::text[])))) then
     raise exception 'ALLERGY_CONFLICT' using errcode = '22023';
   end if;
   loop
@@ -213,8 +222,8 @@ begin
   return jsonb_build_object('id', p_id, 'verification_code', v_verification);
 end;
 $$;
-revoke execute on function api.prescribe(uuid, uuid, jsonb, text) from public, anon;
-grant execute on function api.prescribe(uuid, uuid, jsonb, text) to authenticated;
+revoke execute on function api.prescribe(uuid, uuid, jsonb, text, text[]) from public, anon;
+grant execute on function api.prescribe(uuid, uuid, jsonb, text, text[]) to authenticated;
 
 -- The prescriber cancels an active prescription, with a reason (kept; RULE-04). Sent again: a receipt.
 create or replace function api.cancel_prescription(p_id uuid, p_reason text)
@@ -230,8 +239,15 @@ begin
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   select * into v_m from clinical.medication_request as m where m.id = p_id for update;
-  if v_m.id is null or v_m.created_by is distinct from auth.uid()
-     or not private.owns_practitioner_role(v_m.authorized_by_role_id) then
+  -- The prescriber, or another clinician who treats the patient with an active role at the same facility (so a
+  -- dangerous prescription can be stopped when the prescriber has left). The canceller is in the audit trail.
+  if v_m.id is null or not (
+       (v_m.created_by = auth.uid() and private.owns_practitioner_role(v_m.authorized_by_role_id))
+       or (private.has_care_relationship(v_m.patient_id)
+           and exists (select 1 from provider.practitioner_role as r
+                       join provider.practitioner_role as mine on mine.organization_id = r.organization_id
+                       where r.id = v_m.authorized_by_role_id and private.owns_practitioner_role(mine.id)
+                         and private.role_bookable(mine.id)))) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   if v_m.status = 'cancelled' then
@@ -248,15 +264,18 @@ begin
   where id = p_id;
   perform private.log_event('amend', 'clinical', 'medication_request', p_id, v_m.patient_id, p_reason => 'cancelled',
     p_actor_role => 'clinician', p_purpose_of_use => 'care');
+  -- The patient and caregivers may hold a printed copy: tell them (ids and a template only).
+  perform private.notify_patient_side(v_m.patient_id, 'prescription_cancelled', 'clinical.medication_request', p_id);
 end;
 $$;
 revoke execute on function api.cancel_prescription(uuid, text) from public, anon;
 grant execute on function api.cancel_prescription(uuid, text) to authenticated;
 
 /*
- * Public check behind the QR code (anyone, signed in or not, for example a pharmacist): only whether the
- * prescription is valid, its status, the prescriber's name and the date. Never the patient, the medicine or a
- * diagnosis. Valid: active and less than 90 days old (DRAFT rule, clinical governance to confirm).
+ * Public check behind the QR code (anyone, signed in or not, for example a pharmacist): whether the prescription is
+ * valid, its status, the prescriber's name, the date, and the medicine and quantity (to catch a code copied onto a
+ * forged paper). Never the patient or a diagnosis. Valid: active and less than 90 days old (DRAFT rule, clinical
+ * governance to confirm).
  */
 create or replace function api.verify_prescription(p_code text)
 returns jsonb
@@ -272,8 +291,13 @@ as $$
         'status', case when m.status = 'active' and m.created_at <= now() - interval '90 days' then 'expired'
                        else m.status end,
         'prescriber', pr.display_name,
-        'issued_on', (m.created_at at time zone 'Africa/Douala')::date)
+        'issued_on', (m.created_at at time zone 'Africa/Douala')::date,
+        -- The medicine and quantity, so a code copied onto a forged paper for another medicine is caught. They are
+        -- already printed on the paper; nothing identifies the patient.
+        'medicine', jsonb_build_object('display_fr', c.display_fr, 'display_en', c.display_en),
+        'quantity', m.quantity, 'quantity_unit', m.quantity_unit)
      from clinical.medication_request as m
+     join content.code_system as c on c.system = m.code_system and c.code = m.code
      join provider.practitioner_role as r on r.id = m.authorized_by_role_id
      join provider.practitioner as pr on pr.id = r.practitioner_id
      where p_code ~ '^[A-Z2-9]{12}$' and m.verification_code = p_code),
@@ -313,7 +337,12 @@ begin
       'id', m.id, 'encounter_id', m.encounter_id, 'code', private.code_json(m.code_system, m.code),
       'dose', m.dose, 'route', m.route, 'frequency', m.frequency, 'duration_days', m.duration_days,
       'quantity', m.quantity, 'quantity_unit', m.quantity_unit, 'instructions', m.instructions,
-      'allergy_override', m.allergy_override_reason is not null, 'status', m.status, 'status_reason', m.status_reason,
+      'allergy_override', m.allergy_override_reason is not null,
+      'status', case when m.status = 'active' and m.created_at <= now() - interval '90 days' then 'expired'
+                     else m.status end,
+      'valid', m.status = 'active' and m.created_at > now() - interval '90 days',
+      'valid_until', ((m.created_at + interval '90 days') at time zone 'Africa/Douala')::date,
+      'status_reason', m.status_reason,
       'verification_code', m.verification_code, 'prescriber', private.role_display(m.authorized_by_role_id),
       'mine', m.created_by = auth.uid(), 'created_at', m.created_at) order by m.created_at desc)
     from clinical.medication_request as m where m.patient_id = p_patient_id), '[]'::jsonb);
@@ -351,7 +380,11 @@ begin
     select jsonb_build_object(
       'id', v_m.id, 'code', private.code_json(v_m.code_system, v_m.code), 'dose', v_m.dose, 'route', v_m.route,
       'frequency', v_m.frequency, 'duration_days', v_m.duration_days, 'quantity', v_m.quantity,
-      'quantity_unit', v_m.quantity_unit, 'instructions', v_m.instructions, 'status', v_m.status,
+      'quantity_unit', v_m.quantity_unit, 'instructions', v_m.instructions,
+      'status', case when v_m.status = 'active' and v_m.created_at <= now() - interval '90 days' then 'expired'
+                     else v_m.status end,
+      'valid', v_m.status = 'active' and v_m.created_at > now() - interval '90 days',
+      'valid_until', ((v_m.created_at + interval '90 days') at time zone 'Africa/Douala')::date,
       'verification_code', v_m.verification_code, 'created_at', v_m.created_at,
       'prescriber', pr.display_name, 'organization', o.name,
       'patient', jsonb_build_object('family_name', pe.family_name, 'given_names', pe.given_names,
@@ -369,6 +402,8 @@ revoke execute on function api.prescription_for_print(uuid) from public, anon;
 grant execute on function api.prescription_for_print(uuid) to authenticated;
 
 -- ── 2. Referrals ────────────────────────────────────────────────────────────────────────────────
+-- The referral schema must stay out of config.toml [api].schemas: all reads go through the api functions, which hide
+-- the clinical summary and outcome from facility admins and audit every read. The table policies alone do not.
 grant usage on schema referral to authenticated, service_role;
 
 create table if not exists referral.referral (
@@ -483,13 +518,38 @@ alter table notification.outbox add constraint outbox_template_code_check check 
   'directory_restored', 'caregiver_requested', 'caregiver_decided', 'identity_correction_decided',
   'availability_requested', 'availability_decided', 'appointment_requested', 'appointment_confirmed',
   'appointment_declined', 'appointment_cancelled', 'appointment_reminder_24h', 'appointment_reminder_1h',
-  'referral_received', 'referral_status', 'referral_unanswered_48h'));
+  'referral_received', 'referral_status', 'referral_unanswered', 'prescription_cancelled'));
 alter table notification.outbox drop constraint if exists outbox_entity_table_check;
 alter table notification.outbox add constraint outbox_entity_table_check check (entity_table in (
   'provider.credential', 'provider.practitioner', 'provider.verification_review', 'provider.affiliation',
   'provider.practitioner_role', 'provider.directory_state', 'provider.directory_removal',
   'patient.related_person', 'patient.identity_correction', 'patient.access_request',
-  'scheduling.availability_rule', 'scheduling.appointment', 'referral.referral'));
+  'scheduling.availability_rule', 'scheduling.appointment', 'referral.referral', 'clinical.medication_request'));
+
+-- The patient and the caregivers who receive notifications (verified, in force, with receive_notifications).
+create or replace function private.notify_patient_side(p_patient_id uuid, p_template text, p_entity_table text,
+  p_entity_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select private.notify(u.user_id, p_template, p_entity_table, p_entity_id, private.douala_date(now()))
+  from (
+    select pe.user_account_id as user_id
+    from patient.patient as pa join identity.person as pe on pe.id = pa.person_id
+    where pa.id = p_patient_id and pa.status = 'active' and pe.user_account_id is not null
+    union
+    select pe.user_account_id
+    from patient.related_person as rp join identity.person as pe on pe.id = rp.person_id
+    where rp.patient_id = p_patient_id and pe.user_account_id is not null
+      and rp.verification_status = 'verified' and rp.valid_from <= now()
+      and (rp.valid_to is null or rp.valid_to > now())
+      and 'receive_notifications' = any (rp.authority_scope)
+      and private.caregiver_link_effective(rp.id)
+  ) as u;
+$$;
+revoke execute on function private.notify_patient_side(uuid, text, text, uuid) from public, anon, authenticated;
 
 -- The patient and caregivers who receive notifications, for a referral. The outbox keeps one notice per
 -- recipient/template/entity/day, so the referral's status changes on one day give one notice.
@@ -502,20 +562,7 @@ set search_path = ''
 as $$
 begin
   if p_patient then
-    perform private.notify(u.user_id, p_template, 'referral.referral', p_referral.id, private.douala_date(now()))
-    from (
-      select pe.user_account_id as user_id
-      from patient.patient as pa join identity.person as pe on pe.id = pa.person_id
-      where pa.id = p_referral.patient_id and pa.status = 'active' and pe.user_account_id is not null
-      union
-      select pe.user_account_id
-      from patient.related_person as rp join identity.person as pe on pe.id = rp.person_id
-      where rp.patient_id = p_referral.patient_id and pe.user_account_id is not null
-        and rp.verification_status = 'verified' and rp.valid_from <= now()
-        and (rp.valid_to is null or rp.valid_to > now())
-        and 'receive_notifications' = any (rp.authority_scope)
-        and private.caregiver_link_effective(rp.id)
-    ) as u;
+    perform private.notify_patient_side(p_referral.patient_id, p_template, 'referral.referral', p_referral.id);
   end if;
   if p_referrer and p_referral.created_by is not null then
     perform private.notify(p_referral.created_by, p_template, 'referral.referral', p_referral.id,
@@ -650,8 +697,9 @@ begin
                               or not private.receives_referral(v_r.to_organization_id, v_r.patient_id)) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  -- The outcome is clinical: only a clinician with an active, verified role at the receiving facility records it.
-  if p_step = 'outcome' then
+  -- Clinical decisions on the receiving side need a clinician with an active, verified role there: the outcome, and
+  -- declining an urgent or emergency referral (an admin cannot see the clinical summary).
+  if p_step = 'outcome' or (p_step = 'decline' and v_r.urgency <> 'routine') then
     select r.id into v_outcome_role
     from provider.practitioner_role as r
     join provider.practitioner as pr on pr.id = r.practitioner_id
@@ -772,11 +820,14 @@ begin
       'sent_at', r.sent_at, 'expires_at', r.expires_at, 'status_changed_at', r.status_changed_at,
       'decline_reason', r.decline_reason, 'outcome', case when r.clinical then r.outcome end,
       'created_at', r.created_at, 'shows_clinical', r.clinical,
+      'overdue', r.status = 'sent' and r.alerted_at is not null, 'alerted_at', r.alerted_at,
       'can_record_outcome', p_direction = 'incoming' and r.clinical,
       'patient', jsonb_build_object('family_name', pe.family_name, 'given_names', pe.given_names,
         'birth_date', pe.birth_date, 'birth_date_precision', pe.birth_date_precision, 'sex', pe.sex,
         'jorapha_id', pa.jorapha_id))
-      order by (r.urgency = 'emergency') desc, (r.urgency = 'urgent') desc, r.status_changed_at desc), '[]'::jsonb)
+      order by (r.status in ('draft', 'sent', 'accepted', 'appointment_booked', 'attended', 'outcome_recorded',
+                             'declined')) desc,
+               (r.urgency = 'emergency') desc, (r.urgency = 'urgent') desc, r.status_changed_at desc), '[]'::jsonb)
   into v_rows
   from logged as r
   join provider.organization as fo on fo.id = r.from_organization_id
@@ -832,7 +883,8 @@ $$;
 revoke execute on function api.patient_referrals(uuid) from public, anon;
 grant execute on function api.patient_referrals(uuid) to authenticated;
 
--- Open referrals of a facility (as sender or receiver), for its admins: counts by status and how many wait > 48 h.
+-- Open referrals of a facility (as sender or receiver), for its admins: counts by status and, per urgency, how many
+-- were not accepted in time.
 create or replace function api.open_referrals_report(p_organization_id uuid)
 returns jsonb
 language plpgsql
@@ -855,9 +907,11 @@ begin
         where r.from_organization_id = p_organization_id
           and r.status in ('sent', 'accepted', 'appointment_booked', 'attended', 'outcome_recorded', 'declined')
         group by r.status) as s), '{}'::jsonb),
-    'waiting_over_48h', (select count(*) from referral.referral as r
-        where r.to_organization_id = p_organization_id and r.status = 'sent'
-          and r.sent_at < now() - interval '48 hours'),
+    -- Not accepted in time (the sweep's alert delays by urgency), per urgency.
+    'overdue', coalesce((select jsonb_object_agg(s.urgency, s.n) from (
+        select r.urgency, count(*) as n from referral.referral as r
+        where r.to_organization_id = p_organization_id and r.status = 'sent' and r.alerted_at is not null
+        group by r.urgency) as s), '{}'::jsonb),
     'as_of', now());
 end;
 $$;
@@ -882,7 +936,7 @@ begin
                                          when 'urgent' then interval '4 hours' else interval '48 hours' end
     returning *
   loop
-    perform private.notify_referral_parties(v_r, 'referral_unanswered_48h', false, true, true);
+    perform private.notify_referral_parties(v_r, 'referral_unanswered', false, true, true);
     perform private.log_event('amend', 'referral', 'referral', v_r.id, v_r.patient_id,
       p_reason => 'not accepted in time (alert)', p_actor_role => 'system', p_purpose_of_use => 'referral');
   end loop;

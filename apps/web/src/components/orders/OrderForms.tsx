@@ -27,6 +27,25 @@ export function PrescribeForm({
       hidden={{ encounterId }}
       submitLabel={t('orders.prescribe.submit')}
       doneMessage={t('orders.prescribe.done')}
+      renderState={(state) =>
+        state.conflicts?.length ? (
+          <div className="rounded-lg border-2 border-red-600 bg-red-50/60 p-3">
+            <p className="font-semibold text-red-900">{t('orders.prescribe.overrideTitle')}</p>
+            <p className="mt-1 text-sm text-ink-800">{t('orders.prescribe.overrideText')}</p>
+            <input
+              type="hidden"
+              name="acknowledged"
+              value={state.conflicts.map((c) => c.code).join(',')}
+            />
+            <TextArea
+              label={t('orders.prescribe.overrideReason')}
+              name="override"
+              rows={2}
+              maxLength={500}
+            />
+          </div>
+        ) : null
+      }
     >
       <SelectField
         label={t('orders.prescribe.medicine')}
@@ -86,18 +105,6 @@ export function PrescribeForm({
         rows={2}
         maxLength={500}
       />
-      <details className="rounded-lg border border-red-200 bg-red-50/40 p-3">
-        <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-red-900">
-          {t('orders.prescribe.overrideTitle')}
-        </summary>
-        <p className="mt-1 text-sm text-ink-700">{t('orders.prescribe.overrideText')}</p>
-        <TextArea
-          label={t('orders.prescribe.overrideReason')}
-          name="override"
-          rows={2}
-          maxLength={500}
-        />
-      </details>
     </ClinForm>
   );
 }
@@ -186,6 +193,9 @@ export function ReferralForm({
         maxLength={500}
       />
       <p className="text-sm text-ink-600">{t('orders.refer.consentNote')}</p>
+      <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">
+        {t('orders.refer.emergencyNotice')}
+      </p>
     </ClinForm>
   );
 }

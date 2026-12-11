@@ -7,7 +7,7 @@ import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
 import { loadMyReferrals, loadReferralReport } from '@/lib/orders/load';
-import { REFERRAL_STATUSES } from '@/lib/orders/rules';
+import { REFERRAL_STATUSES, URGENCIES } from '@/lib/orders/rules';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 import { myAdminFacilities } from '@/lib/scheduling/facilities';
 
@@ -66,14 +66,18 @@ export default async function FacilityReferralsPage({ params }: LocaleParams) {
               <p className="text-sm text-ink-600">
                 {t('orders.facility.reportAsOf', { time: when(report.as_of) })}
               </p>
-              {report.waiting_over_48h > 0 ? (
+              {URGENCIES.filter((u) => (report.overdue[u] ?? 0) > 0).map((u) => (
                 <p
+                  key={u}
                   role="alert"
-                  className="mt-3 rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-900"
+                  className={`mt-3 rounded-lg px-3 py-2 font-semibold ${u === 'routine' ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-900'}`}
                 >
-                  {t('orders.facility.waiting', { count: report.waiting_over_48h })}
+                  {t('orders.facility.overdue', {
+                    count: report.overdue[u] ?? 0,
+                    urgency: t(`orders.urgency.${u}`),
+                  })}
                 </p>
-              ) : null}
+              ))}
               {rows.length === 0 ? (
                 <p className="mt-3 text-ink-700">{t('orders.facility.noOpen')}</p>
               ) : (

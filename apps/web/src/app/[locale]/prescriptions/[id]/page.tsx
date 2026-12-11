@@ -1,5 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { PatientIdentity } from '@/components/orders/PatientIdentity';
 import { PrintButton } from '@/components/orders/PrintButton';
 import { QrCode } from '@/components/orders/QrCode';
 import { EmptyState } from '@/components/ui/Card';
@@ -46,8 +47,7 @@ export default async function PrescriptionPrintPage({
   }
   const p = loaded.value;
   const verifyUrl = `${await publicOrigin()}/${locale}/verify/${p.verification_code}`;
-  const valid = p.status === 'active';
-  const name = [p.patient.given_names, p.patient.family_name].filter(Boolean).join(' ');
+  const valid = p.valid;
   const medicine = p.code ? (locale === 'fr' ? p.code.display_fr : p.code.display_en) : '';
 
   return (
@@ -96,14 +96,7 @@ export default async function PrescriptionPrintPage({
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-600">
             {t('orders.print.patient')}
           </h2>
-          <p className="text-lg font-bold text-ink-900">{name}</p>
-          <p className="text-ink-800">
-            {t('orders.referral.patientLine', {
-              id: p.patient.jorapha_id ?? '—',
-              born: p.patient.birth_date ?? '—',
-              sex: p.patient.sex ?? '—',
-            })}
-          </p>
+          <PatientIdentity person={p.patient} />
         </section>
 
         <section className="mt-4 rounded-xl bg-slate-50 p-4 print:bg-white">
@@ -128,6 +121,15 @@ export default async function PrescriptionPrintPage({
         <footer className="mt-6 border-t border-slate-200 pt-4 text-sm text-ink-700">
           <p>
             {t('orders.print.forPharmacist', { url: `${verifyUrl.split('/verify/')[0]}/verify` })}
+          </p>
+          <p className="mt-1 font-semibold text-ink-900">
+            {valid
+              ? t('orders.print.validUntil', {
+                  when: format.dateTime(new Date(`${p.valid_until}T12:00:00Z`), {
+                    dateStyle: 'long',
+                  }),
+                })
+              : t('orders.print.notValidFooter')}
           </p>
           <p className="mt-1">{t('orders.print.validity')}</p>
         </footer>

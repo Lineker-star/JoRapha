@@ -1,4 +1,4 @@
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
 import { Icon } from '@/components/ui/Icon';
 import { verifyPrescription } from '@/lib/orders/load';
@@ -16,6 +16,7 @@ import {
 export async function VerifyPanel({ code: raw }: { code: string }) {
   const t = await getTranslations('clinical');
   const format = await getFormatter();
+  const locale = await getLocale();
   const code = normaliseVerificationCode(raw);
   const result = isVerificationCode(code)
     ? await verifyPrescription(code)
@@ -56,6 +57,17 @@ export async function VerifyPanel({ code: raw }: { code: string }) {
         <div className="flex flex-wrap gap-2">
           <dt className="font-semibold">{t('orders.verify.prescriber')}</dt>
           <dd>{result.prescriber ?? t('orders.unknown')}</dd>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <dt className="font-semibold">{t('orders.verify.medicine')}</dt>
+          <dd>
+            {locale === 'fr' ? result.medicine.display_fr : result.medicine.display_en}
+            {' · '}
+            {t('orders.prescriptions.quantity', {
+              quantity: result.quantity,
+              unit: result.quantity_unit,
+            })}
+          </dd>
         </div>
         <div className="flex flex-wrap gap-2">
           <dt className="font-semibold">{t('orders.verify.issued')}</dt>

@@ -91,7 +91,11 @@ export default async function MyHealthPage({
               <div className="mt-3">
                 {prescriptions.ok ? (
                   <PrescriptionList prescriptions={prescriptions.value} mode="patient" />
-                ) : null}
+                ) : (
+                  <p role="alert" className="text-ink-700">
+                    {t('orders.loadFailed')}
+                  </p>
+                )}
               </div>
             </Card>
             <Card>
@@ -99,7 +103,13 @@ export default async function MyHealthPage({
                 {t('orders.patientReferrals.title')}
               </h2>
               <div className="mt-3">
-                {referrals.ok ? <PatientReferralList referrals={referrals.value} /> : null}
+                {referrals.ok ? (
+                  <PatientReferralList referrals={referrals.value} />
+                ) : (
+                  <p role="alert" className="text-ink-700">
+                    {t('orders.loadFailed')}
+                  </p>
+                )}
               </div>
             </Card>
           </div>

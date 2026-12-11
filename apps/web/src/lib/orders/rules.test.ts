@@ -34,6 +34,12 @@ describe('referral steps', () => {
     expect(stepsFor('attended', 'receiver', true)).toEqual(['outcome']);
   });
 
+  it('lets only a clinician decline an urgent or emergency referral', () => {
+    expect(stepsFor('sent', 'receiver', false, 'routine')).toEqual(['accept', 'decline']);
+    expect(stepsFor('sent', 'receiver', false, 'emergency')).toEqual(['accept']);
+    expect(stepsFor('sent', 'receiver', true, 'urgent')).toEqual(['accept', 'decline']);
+  });
+
   it('colours waiting amber, refused red and finished neutral', () => {
     expect(referralTone('sent')).toBe('warning');
     expect(referralTone('declined')).toBe('danger');
@@ -57,7 +63,7 @@ describe('verification codes', () => {
     expect(formatVerificationCode('ABCDEFGHJKMN')).toBe('ABCD-EFGH-JKMN');
   });
 
-  it('parses only the public answer: validity, status, prescriber and date', () => {
+  it('parses only the public answer: validity, prescriber, date, medicine and quantity', () => {
     expect(verifySchema.parse({ found: false })).toEqual({ found: false });
     const ok = verifySchema.parse({
       found: true,
@@ -65,6 +71,9 @@ describe('verification codes', () => {
       status: 'active',
       prescriber: 'Dr Test',
       issued_on: '2026-12-01',
+      medicine: { display_fr: 'Paracétamol', display_en: 'Paracetamol' },
+      quantity: 12,
+      quantity_unit: 'tablets',
       patient: 'must not survive parsing',
     });
     expect(ok).not.toHaveProperty('patient');

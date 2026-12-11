@@ -26,6 +26,7 @@ export function ClinForm({
   hidden = {},
   extraSubmit,
   resetOnDone = true,
+  renderState,
   children,
 }: {
   action: (prev: ClinActionState, form: FormData) => Promise<ClinActionState>;
@@ -37,6 +38,8 @@ export function ClinForm({
   hidden?: Record<string, string>;
   extraSubmit?: { label: string; name: string; value: string; tone?: ButtonTone } | undefined;
   resetOnDone?: boolean;
+  /** Extra fields that depend on the last answer (for example a field shown only after a refusal). */
+  renderState?: ((state: ClinActionState) => ReactNode) | undefined;
   children?: ReactNode;
 }) {
   const t = useTranslations('clinical');
@@ -83,6 +86,7 @@ export function ClinForm({
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {children}
+      {renderState ? renderState(state) : null}
       <div aria-live="polite">
         {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
         {state.conflicts?.length ? (

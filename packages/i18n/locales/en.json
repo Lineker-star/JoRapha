@@ -1811,7 +1811,7 @@
       "signedNoteImmutable": "This note is signed and can no longer be changed. Add an amendment.",
       "tryAgain": "Something went wrong. Try again.",
       "rateLimited": "Too many attempts. Wait a moment and try again.",
-      "allergyConflict": "This medicine matches a recorded allergy. Choose another medicine, or give a reason to prescribe it anyway.",
+      "allergyConflict": "This medicine matches a recorded allergy (listed below). Choose another medicine, or give a reason to prescribe it anyway.",
       "destinationInvalid": "This facility cannot receive referrals (not verified or not active).",
       "consentRequired": "The patient’s consent does not cover this facility. Nothing was sent; you can keep it as a draft.",
       "notNow": "This step is not possible at this stage. Reload the page.",
@@ -1843,7 +1843,7 @@
         "sent": "Sent – waiting for answer",
         "accepted": "Accepted",
         "declined": "Declined",
-        "appointment_booked": "Appointment booked",
+        "appointment_booked": "Appointment arranged",
         "attended": "Patient attended",
         "outcome_recorded": "Outcome recorded",
         "closed": "Closed",
@@ -1862,7 +1862,7 @@
         "sent": "Sent to the facility, waiting for their answer",
         "accepted": "Accepted by the facility",
         "declined": "Declined by the facility – your clinician will tell you what to do next",
-        "appointment_booked": "Appointment booked",
+        "appointment_booked": "Appointment arranged: the facility will tell you the date",
         "attended": "You were seen",
         "outcome_recorded": "The facility sent its report to your clinician",
         "closed": "Completed",
@@ -1875,7 +1875,7 @@
         "close": "Close",
         "accept": "Accept",
         "decline": "Decline",
-        "book": "Appointment booked",
+        "book": "Appointment arranged",
         "attend": "Patient attended",
         "outcome": "Record the outcome"
       },
@@ -1914,7 +1914,9 @@
         "print": "Print or share",
         "cancel": "Cancel this prescription",
         "cancelled": "Prescription cancelled.",
-        "cancelReason": "Why? (at least 5 characters)"
+        "cancelReason": "Why? (at least 5 characters)",
+        "cancelledNotice": "Cancelled: do not use this prescription, even if you have a printed copy.",
+        "validUntil": "Valid until {when}"
       },
       "refer": {
         "title": "Refer",
@@ -1928,10 +1930,10 @@
         "summaryHint": "Only what the receiving team needs: the facility does not get access to the full record.",
         "instructions": "Instructions for the patient (optional)",
         "consentNote": "Sending needs the patient’s care consent covering that facility.",
-        "noDestination": "No verified facility is available to receive referrals yet."
+        "noDestination": "No verified facility is available to receive referrals yet.",
+        "emergencyNotice": "For an emergency, this referral does not replace direct contact: call the receiving facility and arrange the transfer according to your protocol."
       },
       "referral": {
-        "patientLine": "JoRapha ID {id} · born {born} · sex {sex}",
         "from": "From",
         "to": "To",
         "reason": "Reason",
@@ -1943,7 +1945,9 @@
         "sentAt": "Sent {when}",
         "notSent": "Not sent",
         "changedAt": "last change {when}",
-        "expiresAt": "expires {when}"
+        "expiresAt": "expires {when}",
+        "overdue": "Not answered in time",
+        "adminUrgent": "Urgent or emergency referral: only a clinician of your facility can decline it. Accept it or pass it to a clinician now."
       },
       "referrals": {
         "title": "Referrals",
@@ -1961,10 +1965,11 @@
         "to": "Referral to {place}",
         "why": "Why: {reason}",
         "urgency": {
-          "urgent": "Urgent: go as soon as you can.",
-          "emergency": "Emergency: go today. If you have danger signs, go to the nearest health facility now."
+          "urgent": "Marked urgent by your clinician: follow their instructions about when to go.",
+          "emergency": "Marked as an emergency by your clinician: follow their instructions."
         },
-        "by": "Referred by {who}, {place}"
+        "by": "Referred by {who}, {place}",
+        "notEmergency": "JoRapha is not an emergency service. If you have danger signs, go to the nearest health facility."
       },
       "patientPrescriptions": {
         "title": "My prescriptions",
@@ -1982,8 +1987,10 @@
         "notValid": "NOT VALID – {status}",
         "patient": "Patient",
         "medicine": "Medicine",
-        "forPharmacist": "Pharmacist: scan the QR code or type the code at {url}. The check shows only validity, prescriber and date.",
-        "validity": "Valid for 90 days unless cancelled (test rule, awaiting clinical governance)."
+        "forPharmacist": "Pharmacist: scan the QR code or type the code at {url}. Check that the medicine and quantity shown match this paper.",
+        "validity": "Valid for 90 days unless cancelled (test rule, awaiting clinical governance).",
+        "validUntil": "Valid until {when}",
+        "notValidFooter": "This prescription is not valid: do not dispense."
       },
       "verify": {
         "title": "Check a prescription",
@@ -1998,21 +2005,23 @@
         "code": "Code:",
         "prescriber": "Prescriber:",
         "issued": "Issued on:",
-        "privacy": "This check never shows the patient, the medicine or a diagnosis. Compare the paper with the patient in front of you.",
-        "another": "Check another code"
+        "privacy": "Check that the medicine and quantity match the paper. This check never shows the patient or a diagnosis: compare the paper with the person in front of you.",
+        "another": "Check another code",
+        "medicine": "Medicine:"
       },
       "facility": {
         "title": "Referrals",
         "intro": "Referrals sent to your facility. Accept or decline them, then record the appointment and attendance; your clinicians record the outcome.",
         "reportAsOf": "Open referrals as of {time}",
-        "waiting": "{count, plural, one {# referral has} other {# referrals have}} waited more than 48 hours for an answer.",
         "noOpen": "No open referral.",
         "reportCaption": "Open referrals by status",
         "status": "Status",
         "received": "Received",
         "sent": "Sent",
-        "inbox": "Inbox"
-      }
+        "inbox": "Inbox",
+        "overdue": "{urgency}: {count, plural, one {# referral was} other {# referrals were}} not answered in time."
+      },
+      "loadFailed": "Could not load this list. Reload the page before relying on it."
     }
   }
 }

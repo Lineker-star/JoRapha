@@ -57,6 +57,8 @@ const prescribeSchema = z.object({
   quantity_unit: z.string().trim().min(1).max(30),
   instructions: optional(500),
   override: optional(500),
+  // Allergy codes the clinician was shown (comma-separated): an override counts only for these.
+  acknowledged: optional(1000),
 });
 
 /** A prescription from the essential-medicines list. A recorded allergy stops it unless a reason is given. */
@@ -78,7 +80,10 @@ export async function prescribe(_: ClinActionState, form: FormData): Promise<Cli
       quantity_unit: d.quantity_unit,
       instructions: d.instructions ?? null,
     },
-    p_allergy_override_reason: d.override ?? null,
+    p_allergy_override_reason: d.acknowledged ? (d.override ?? null) : null,
+    p_acknowledged_allergens: d.acknowledged
+      ? d.acknowledged.split(',').filter((c) => /^[a-z0-9-]{1,64}$/.test(c))
+      : null,
   });
   if (error) {
     const key = clinicalErrorKey(error);

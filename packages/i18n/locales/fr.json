@@ -1811,7 +1811,7 @@
       "signedNoteImmutable": "Cette note est signée et ne peut plus être modifiée. Ajoutez un avenant.",
       "tryAgain": "Une erreur s'est produite. Réessayez.",
       "rateLimited": "Trop de tentatives. Patientez un instant puis réessayez.",
-      "allergyConflict": "Ce médicament correspond à une allergie enregistrée. Choisissez un autre médicament ou donnez une raison pour le prescrire quand même.",
+      "allergyConflict": "Ce médicament correspond à une allergie enregistrée (voir ci-dessous). Choisissez un autre médicament ou donnez une raison pour le prescrire quand même.",
       "destinationInvalid": "Cet établissement ne peut pas recevoir d’orientation (non vérifié ou inactif).",
       "consentRequired": "Le consentement du patient ne couvre pas cet établissement. Rien n’a été envoyé ; vous pouvez la garder en brouillon.",
       "notNow": "Cette étape n’est pas possible à ce stade. Rechargez la page.",
@@ -1843,7 +1843,7 @@
         "sent": "Envoyée – en attente de réponse",
         "accepted": "Acceptée",
         "declined": "Refusée",
-        "appointment_booked": "Rendez-vous fixé",
+        "appointment_booked": "Rendez-vous organisé",
         "attended": "Patient venu",
         "outcome_recorded": "Résultat enregistré",
         "closed": "Clôturée",
@@ -1862,7 +1862,7 @@
         "sent": "Envoyée à l’établissement, en attente de sa réponse",
         "accepted": "Acceptée par l’établissement",
         "declined": "Refusée par l’établissement – votre soignant vous dira quoi faire ensuite",
-        "appointment_booked": "Rendez-vous fixé",
+        "appointment_booked": "Rendez-vous organisé : l’établissement vous indiquera la date",
         "attended": "Vous avez été reçu(e)",
         "outcome_recorded": "L’établissement a envoyé son compte rendu à votre soignant",
         "closed": "Terminée",
@@ -1875,7 +1875,7 @@
         "close": "Clôturer",
         "accept": "Accepter",
         "decline": "Refuser",
-        "book": "Rendez-vous fixé",
+        "book": "Rendez-vous organisé",
         "attend": "Patient venu",
         "outcome": "Enregistrer le résultat"
       },
@@ -1914,7 +1914,9 @@
         "print": "Imprimer ou partager",
         "cancel": "Annuler cette prescription",
         "cancelled": "Prescription annulée.",
-        "cancelReason": "Pourquoi ? (au moins 5 caractères)"
+        "cancelReason": "Pourquoi ? (au moins 5 caractères)",
+        "cancelledNotice": "Annulée : n’utilisez pas cette prescription, même si vous en avez une copie imprimée.",
+        "validUntil": "Valable jusqu’au {when}"
       },
       "refer": {
         "title": "Orienter",
@@ -1928,10 +1930,10 @@
         "summaryHint": "Seulement ce dont l’équipe qui reçoit a besoin : l’établissement n’a pas accès au dossier complet.",
         "instructions": "Consignes pour le patient (facultatif)",
         "consentNote": "L’envoi nécessite un consentement aux soins du patient couvrant cet établissement.",
-        "noDestination": "Aucun établissement vérifié ne peut encore recevoir d’orientation."
+        "noDestination": "Aucun établissement vérifié ne peut encore recevoir d’orientation.",
+        "emergencyNotice": "En cas d’urgence vitale, cette orientation ne remplace pas un contact direct : appelez l’établissement qui reçoit et organisez le transfert selon votre protocole."
       },
       "referral": {
-        "patientLine": "ID JoRapha {id} · né(e) le {born} · sexe {sex}",
         "from": "De",
         "to": "Vers",
         "reason": "Motif",
@@ -1943,7 +1945,9 @@
         "sentAt": "Envoyée le {when}",
         "notSent": "Non envoyée",
         "changedAt": "dernier changement le {when}",
-        "expiresAt": "expire le {when}"
+        "expiresAt": "expire le {when}",
+        "overdue": "Pas de réponse dans le délai",
+        "adminUrgent": "Orientation urgente ou vitale : seul un soignant de votre établissement peut la refuser. Acceptez-la ou transmettez-la tout de suite à un soignant."
       },
       "referrals": {
         "title": "Orientations",
@@ -1961,10 +1965,11 @@
         "to": "Orientation vers {place}",
         "why": "Pourquoi : {reason}",
         "urgency": {
-          "urgent": "Urgent : allez-y dès que possible.",
-          "emergency": "Urgence : allez-y aujourd’hui. Si vous avez des signes de danger, allez tout de suite au centre de santé le plus proche."
+          "urgent": "Marquée urgente par votre soignant : suivez ses consignes sur le moment où y aller.",
+          "emergency": "Marquée comme urgence vitale par votre soignant : suivez ses consignes."
         },
-        "by": "Orienté(e) par {who}, {place}"
+        "by": "Orienté(e) par {who}, {place}",
+        "notEmergency": "JoRapha n’est pas un service d’urgence. Si vous avez des signes de danger, allez au centre de santé le plus proche."
       },
       "patientPrescriptions": {
         "title": "Mes prescriptions",
@@ -1982,8 +1987,10 @@
         "notValid": "NON VALABLE – {status}",
         "patient": "Patient",
         "medicine": "Médicament",
-        "forPharmacist": "Pharmacien : scannez le code QR ou saisissez le code sur {url}. La vérification indique seulement la validité, le prescripteur et la date.",
-        "validity": "Valable 90 jours sauf annulation (règle de test, en attente de la gouvernance clinique)."
+        "forPharmacist": "Pharmacien : scannez le code QR ou saisissez le code sur {url}. Vérifiez que le médicament et la quantité affichés correspondent à ce papier.",
+        "validity": "Valable 90 jours sauf annulation (règle de test, en attente de la gouvernance clinique).",
+        "validUntil": "Valable jusqu’au {when}",
+        "notValidFooter": "Cette ordonnance n’est pas valable : ne pas délivrer."
       },
       "verify": {
         "title": "Vérifier une ordonnance",
@@ -1998,21 +2005,23 @@
         "code": "Code :",
         "prescriber": "Prescripteur :",
         "issued": "Émise le :",
-        "privacy": "Cette vérification n’indique jamais le patient, le médicament ni un diagnostic. Comparez le papier avec le patient en face de vous.",
-        "another": "Vérifier un autre code"
+        "privacy": "Vérifiez que le médicament et la quantité correspondent au papier. Cette vérification n’indique jamais le patient ni un diagnostic : comparez le papier avec la personne en face de vous.",
+        "another": "Vérifier un autre code",
+        "medicine": "Médicament :"
       },
       "facility": {
         "title": "Orientations",
         "intro": "Les orientations envoyées à votre établissement. Acceptez-les ou refusez-les, puis indiquez le rendez-vous et la venue ; vos soignants enregistrent le résultat.",
         "reportAsOf": "Orientations en cours à {time}",
-        "waiting": "{count, plural, one {# orientation attend} other {# orientations attendent}} une réponse depuis plus de 48 heures.",
         "noOpen": "Aucune orientation en cours.",
         "reportCaption": "Orientations en cours par statut",
         "status": "Statut",
         "received": "Reçues",
         "sent": "Envoyées",
-        "inbox": "Boîte de réception"
-      }
+        "inbox": "Boîte de réception",
+        "overdue": "{urgency} : {count, plural, one {# orientation n’a pas eu} other {# orientations n’ont pas eu}} de réponse dans le délai."
+      },
+      "loadFailed": "Impossible de charger cette liste. Rechargez la page avant de vous y fier."
     }
   }
 }

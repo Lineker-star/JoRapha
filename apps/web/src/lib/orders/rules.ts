@@ -65,18 +65,23 @@ const RECEIVER_STEPS: Record<string, ReferralStep[]> = {
 
 /**
  * The steps a side may take now, mirroring api.referral_step: the referrer sends, withdraws and closes; the receiving
- * facility accepts, declines, books and marks attendance; only a clinician there records the outcome.
+ * facility accepts, declines, books and marks attendance. Clinical decisions need a clinician there: recording the
+ * outcome, and declining an urgent or emergency referral.
  */
 export function stepsFor(
   status: string,
   side: 'referrer' | 'receiver',
-  canRecordOutcome = false,
+  clinician = false,
+  urgency = 'routine',
 ): ReferralStep[] {
   const steps = (side === 'referrer' ? REFERRER_STEPS : RECEIVER_STEPS)[status] ?? [];
-  return steps.filter((s) => s !== 'outcome' || canRecordOutcome);
+  return steps.filter(
+    (s) =>
+      (s !== 'outcome' || clinician) && (s !== 'decline' || clinician || urgency === 'routine'),
+  );
 }
 
-/** Codes printed on prescriptions: 12 characters without 0, 1, I, O (easy to read out and type). */
+/** Codes printed on prescriptions: 12 characters from A–Z and 2–9 without I, L, O, U (easy to read out and type). */
 export function isVerificationCode(value: string): boolean {
   return /^[A-Z2-9]{12}$/.test(value);
 }
@@ -108,6 +113,8 @@ export const prescriptionSchema = z.object({
   instructions: z.string().nullable(),
   allergy_override: z.boolean(),
   status: z.string(),
+  valid: z.boolean(),
+  valid_until: z.string(),
   status_reason: z.string().nullable(),
   verification_code: z.string(),
   prescriber: z.string().nullable(),
@@ -137,6 +144,8 @@ export const printSchema = z.object({
   quantity_unit: z.string(),
   instructions: z.string().nullable(),
   status: z.string(),
+  valid: z.boolean(),
+  valid_until: z.string(),
   verification_code: z.string(),
   created_at: z.string(),
   prescriber: z.string().nullable(),
@@ -153,6 +162,9 @@ export const verifySchema = z.union([
     status: z.string(),
     prescriber: z.string().nullable(),
     issued_on: z.string(),
+    medicine: z.object({ display_fr: z.string(), display_en: z.string() }),
+    quantity: z.number(),
+    quantity_unit: z.string(),
   }),
 ]);
 export type VerifyResult = z.infer<typeof verifySchema>;
@@ -174,6 +186,7 @@ export const staffReferralSchema = z.object({
   outcome: z.string().nullable(),
   created_at: z.string(),
   shows_clinical: z.boolean(),
+  overdue: z.boolean(),
   can_record_outcome: z.boolean(),
   patient: personSchema,
 });
@@ -199,7 +212,7 @@ export const patientReferralListSchema = z.array(patientReferralSchema);
 export const reportSchema = z.object({
   incoming: z.record(z.string(), z.number()),
   outgoing: z.record(z.string(), z.number()),
-  waiting_over_48h: z.number(),
+  overdue: z.record(z.string(), z.number()),
   as_of: z.string(),
 });
 export type ReferralReport = z.infer<typeof reportSchema>;
@@ -251,7 +264,8 @@ function oneOf<T extends string>(list: readonly T[], value: string, fallback: T)
 
 /** Values from the database narrowed to the labels the screens know (unknown values get a safe label). */
 export const asRoute = (v: string): Route => oneOf(ROUTES, v, 'other');
-export const asUrgency = (v: string): Urgency => oneOf(URGENCIES, v, 'routine');
+// An unknown urgency shows as urgent, never as less urgent than it may be.
+export const asUrgency = (v: string): Urgency => oneOf(URGENCIES, v, 'urgent');
 export const asReferralStatus = (v: string): ReferralStatus => oneOf(REFERRAL_STATUSES, v, 'sent');
 export const asPrescriptionStatus = (v: string): PrescriptionStatus =>
   oneOf(PRESCRIPTION_STATUSES, v, 'cancelled');

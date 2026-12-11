@@ -18,6 +18,7 @@ import {
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
 import { CancelPrescriptionForm, ReferralStepForm } from './OrderForms';
+import { PatientIdentity } from './PatientIdentity';
 
 function medicineName(code: Prescription['code'], locale: string): string {
   if (!code) return '';
@@ -48,11 +49,11 @@ export async function PrescriptionList({
       {prescriptions.map((p) => (
         <li
           key={p.id}
-          className={`rounded-xl border p-4 ${p.status === 'active' ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50'}`}
+          className={`rounded-xl border p-4 ${p.valid ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50'}`}
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="text-lg font-bold text-ink-900">{medicineName(p.code, locale)}</p>
-            <Badge tone={p.status === 'active' ? 'brand' : 'neutral'}>
+            <Badge tone={p.valid ? 'brand' : p.status === 'cancelled' ? 'danger' : 'neutral'}>
               {t(`orders.prescriptionStatus.${asPrescriptionStatus(p.status)}`)}
             </Badge>
           </div>
@@ -74,9 +75,26 @@ export async function PrescriptionList({
               {t('orders.prescriptions.overridden')}
             </p>
           ) : null}
+          {p.status === 'cancelled' ? (
+            <p
+              role="note"
+              className="mt-2 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-900"
+            >
+              {t('orders.prescriptions.cancelledNotice')}
+            </p>
+          ) : null}
           {p.status_reason ? (
             <p className="mt-1 text-sm text-ink-700">
               {t('orders.prescriptions.because', { reason: p.status_reason })}
+            </p>
+          ) : null}
+          {p.valid ? (
+            <p className="mt-1 text-sm text-ink-700">
+              {t('orders.prescriptions.validUntil', {
+                when: format.dateTime(new Date(`${p.valid_until}T12:00:00Z`), {
+                  dateStyle: 'medium',
+                }),
+              })}
             </p>
           ) : null}
           <p className="mt-2 text-sm text-ink-600">
@@ -115,10 +133,6 @@ export async function PrescriptionList({
   );
 }
 
-function personName(p: StaffReferral['patient']): string {
-  return [p.given_names, p.family_name].filter(Boolean).join(' ');
-}
-
 /**
  * One referral for staff: who the patient is (name, birth date, JoRapha ID), urgency first, then the reason and, for
  * clinicians only, the clinical summary and outcome. The buttons are the steps this side may take now.
@@ -136,7 +150,7 @@ export async function StaffReferralCard({
   const format = await getFormatter();
   const when = (v: string) =>
     format.dateTime(new Date(v), { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE });
-  const steps = stepsFor(r.status, side, r.can_record_outcome);
+  const steps = stepsFor(r.status, side, r.can_record_outcome, r.urgency);
   const urgent = r.urgency !== 'routine';
   return (
     <article
@@ -156,16 +170,21 @@ export async function StaffReferralCard({
           {t(`orders.status.${asReferralStatus(r.status)}`)}
         </Badge>
       </div>
-      <h3 className="mt-2 text-lg font-bold text-ink-900">
-        {personName(r.patient) || t('orders.unknown')}
-      </h3>
-      <p className="text-sm text-ink-700">
-        {t('orders.referral.patientLine', {
-          id: r.patient.jorapha_id ?? '—',
-          born: r.patient.birth_date ?? '—',
-          sex: r.patient.sex ?? '—',
-        })}
-      </p>
+      {r.overdue ? (
+        <p role="alert" className="mt-2 flex items-center gap-2 font-bold text-red-800">
+          <Icon name="alert" className="h-5 w-5" />
+          {t('orders.referral.overdue')}
+        </p>
+      ) : null}
+      <PatientIdentity person={r.patient} className="mt-2" />
+      {side === 'receiver' &&
+      !r.can_record_outcome &&
+      r.urgency !== 'routine' &&
+      r.status === 'sent' ? (
+        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+          {t('orders.referral.adminUrgent')}
+        </p>
+      ) : null}
       <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <div>
           <dt className="font-semibold text-ink-900">{t('orders.referral.from')}</dt>
@@ -244,53 +263,58 @@ export async function PatientReferralList({
     return <EmptyState icon="arrowRight" title={t('orders.patientReferrals.none')} />;
   }
   return (
-    <ul className="space-y-3">
-      {referrals.map((r) => (
-        <li key={r.id} className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="text-lg font-bold text-ink-900">
-              {t('orders.patientReferrals.to', { place: r.to_organization ?? '' })}
+    <>
+      <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+        {t('orders.patientReferrals.notEmergency')}
+      </p>
+      <ul className="space-y-3">
+        {referrals.map((r) => (
+          <li key={r.id} className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="text-lg font-bold text-ink-900">
+                {t('orders.patientReferrals.to', { place: r.to_organization ?? '' })}
+              </p>
+              <Badge tone={referralTone(r.status)}>
+                {t(`orders.patientStatus.${asReferralStatus(r.status)}`)}
+              </Badge>
+            </div>
+            <p className="mt-1 text-ink-800">
+              {t('orders.patientReferrals.why', { reason: r.reason })}
             </p>
-            <Badge tone={referralTone(r.status)}>
-              {t(`orders.patientStatus.${asReferralStatus(r.status)}`)}
-            </Badge>
-          </div>
-          <p className="mt-1 text-ink-800">
-            {t('orders.patientReferrals.why', { reason: r.reason })}
-          </p>
-          {r.urgency === 'urgent' || r.urgency === 'emergency' ? (
-            <p className="mt-1 font-semibold text-red-800">
-              {t(`orders.patientReferrals.urgency.${r.urgency}`)}
+            {r.urgency === 'urgent' || r.urgency === 'emergency' ? (
+              <p className="mt-1 font-semibold text-red-800">
+                {t(`orders.patientReferrals.urgency.${r.urgency}`)}
+              </p>
+            ) : null}
+            {r.patient_instructions ? (
+              <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-ink-900">
+                {r.patient_instructions}
+              </p>
+            ) : null}
+            <p className="mt-2 text-sm text-ink-600">
+              {t('orders.patientReferrals.by', {
+                who: r.referrer ?? t('orders.unknown'),
+                place: r.from_organization ?? '',
+              })}
             </p>
-          ) : null}
-          {r.patient_instructions ? (
-            <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-ink-900">
-              {r.patient_instructions}
-            </p>
-          ) : null}
-          <p className="mt-2 text-sm text-ink-600">
-            {t('orders.patientReferrals.by', {
-              who: r.referrer ?? t('orders.unknown'),
-              place: r.from_organization ?? '',
-            })}
-          </p>
-          {r.events.length ? (
-            <ol className="mt-3 space-y-1 border-l-2 border-brand-200 pl-4 text-sm">
-              {r.events.map((e, i) => (
-                <li key={`${e.to_status}-${String(i)}`} className="text-ink-800">
-                  {format.dateTime(new Date(e.at), {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                    timeZone: TIME_ZONE,
-                  })}
-                  {' — '}
-                  {t(`orders.patientStatus.${asReferralStatus(e.to_status)}`)}
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+            {r.events.length ? (
+              <ol className="mt-3 space-y-1 border-l-2 border-brand-200 pl-4 text-sm">
+                {r.events.map((e, i) => (
+                  <li key={`${e.to_status}-${String(i)}`} className="text-ink-800">
+                    {format.dateTime(new Date(e.at), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: TIME_ZONE,
+                    })}
+                    {' — '}
+                    {t(`orders.patientStatus.${asReferralStatus(e.to_status)}`)}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
