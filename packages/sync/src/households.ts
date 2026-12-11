@@ -1,6 +1,8 @@
 // Household offline sync (Step 1.4 spike, ADR-002). Platform-agnostic: no React Native imports, so the
 // mapping and state rules are unit-tested here and reused by apps/chw.
 
+import type { SyncOperation } from './protocol';
+
 /** The five states the UI may show for an offline record (PRD OFF-006, BRS RULE-03). Never "received". */
 export type SyncState = 'pending' | 'syncing' | 'synced' | 'rejected' | 'conflict';
 
@@ -132,4 +134,28 @@ export function reasonKey(code: string | null): string | null {
   return (KNOWN_REASON_CODES as readonly string[]).includes(code)
     ? `sync.reason.${code}`
     : 'sync.reason.UNKNOWN';
+}
+
+/**
+ * Protocol v2 (Step 4.1): the same queued entry as a v2 operation. The op id and idempotency key are the ones
+ * persisted at write time (identical to v1), so a resend is recognised whichever protocol carried it.
+ */
+export function toSyncOperation(
+  entry: CrudEntryLike,
+  ctx: { deviceId: string; now?: () => Date },
+): SyncOperation {
+  const v1 = toIngestOperation(entry, { deviceId: ctx.deviceId, newOperationId: () => '' });
+  return {
+    op_id: v1.op_id,
+    device_id: ctx.deviceId,
+    idempotency_key: v1.idempotency_key,
+    local_seq: v1.local_sequence,
+    schema_version: 1,
+    entity: 'household',
+    action: v1.op,
+    payload: { id: entry.id, ...v1.data },
+    // Not part of the idempotency fingerprint, so a missing device time never turns a resend into a mismatch.
+    client_created_at: v1.client_created_at ?? (ctx.now ?? (() => new Date()))().toISOString(),
+    ...(typeof v1.base_row_version === 'number' ? { base_row_version: v1.base_row_version } : {}),
+  };
 }

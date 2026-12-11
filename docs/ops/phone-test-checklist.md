@@ -172,3 +172,20 @@ Use the test project with registration opened from Admin → Test environment, a
 - [ ] Tap Save twice quickly on a slow connection: only one record, contact or child is created.
 - [ ] CHW app → Enrol a person: search a seeded name in your catchment; similar records appear; a name outside it does not.
 - [ ] CHW app in airplane mode: the search says nothing was sent; the enrolment section says it cannot be completed yet.
+
+## Step 4.2 — sync protocol v2 on a real Android phone (owner)
+
+CHW app build from `main` after PR "Step 4.2 CHW app on sync protocol v2". Synthetic households only.
+
+1. Sign in as a test CHW with an active catchment. Wait until the household list shows **Synced** everywhere.
+2. Turn on **airplane mode**. Create 5 households. Each shows **Saved on this phone – not yet sent** (pending).
+3. **Restart the phone.** Open the app: the 5 households are still there, still pending. Nothing says received.
+4. Turn airplane mode **off**. Within **60 seconds** all 5 show **Synced**. Note the time it took.
+5. Turn airplane mode on again, edit one household's member count, then ask a second person to edit the same household
+   on another phone (online). Turn airplane mode off: the first phone shows **Conflict** with "Your version stays on
+   this phone until it is reviewed", and the household keeps the server's value.
+6. Revoke the phone from the admin area (Admin → devices). Open the app: the local data is erased and the CHW is
+   signed out.
+
+Pass: no household lost or duplicated (check the server list), every badge honest at each step, step 4 under 60 s.
+Record the result, the phone model and the Android version in `docs/field/`.

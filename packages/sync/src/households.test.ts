@@ -6,6 +6,7 @@ import {
   reasonKey,
   stateFromResult,
   toIngestOperation,
+  toSyncOperation,
   UnsupportedOperationError,
 } from './households';
 
@@ -121,5 +122,53 @@ describe('reasonKey', () => {
     expect(reasonKey('NOT_IN_CATCHMENT')).toBe('sync.reason.NOT_IN_CATCHMENT');
     expect(reasonKey('SOMETHING_NEW')).toBe('sync.reason.UNKNOWN');
     expect(reasonKey(null)).toBeNull();
+  });
+});
+
+describe('household operations for protocol v2', () => {
+  const device = '00000000-0000-4000-8000-0000000000d1';
+  const id = '00000000-0000-4000-8000-0000000000a1';
+  const opId = '00000000-0000-4000-8000-0000000000b1';
+
+  it('keeps the op id and idempotency key persisted at write time', () => {
+    const op = toSyncOperation(
+      {
+        op: 'PATCH',
+        table: 'households',
+        id,
+        clientId: 7,
+        opData: {
+          op_id: opId,
+          base_row_version: 3,
+          member_count: 4,
+          client_created_at: '2026-12-01T08:00:00Z',
+        },
+      },
+      { deviceId: device },
+    );
+    expect(op).toEqual({
+      op_id: opId,
+      device_id: device,
+      idempotency_key: `${device}:${opId}`,
+      local_seq: 7,
+      schema_version: 1,
+      entity: 'household',
+      action: 'field_update',
+      payload: { id, member_count: 4 },
+      client_created_at: '2026-12-01T08:00:00Z',
+      base_row_version: 3,
+    });
+  });
+
+  it('refuses deletes and writes without an op id, like v1', () => {
+    expect(() =>
+      toSyncOperation({ op: 'DELETE', table: 'households', id, clientId: 1 }, { deviceId: device }),
+    ).toThrow(UnsupportedOperationError);
+    expect(() =>
+      toSyncOperation(
+        { op: 'PUT', table: 'households', id, clientId: 1, opData: {} },
+        { deviceId: device },
+      ),
+    ).toThrow(UnsupportedOperationError);
   });
 });
