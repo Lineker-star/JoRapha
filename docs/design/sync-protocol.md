@@ -46,12 +46,13 @@ arrives, and an operation the answer does not mention stays pending (`applyResul
 
 ## Entities and conflict policy (TA §7.3)
 
-| entity                | actions              | rule                                                                                        |
-| --------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
-| `household`           | insert, field_update | CHW catchment only; stale `base_row_version` or catchment change → conflict                 |
-| `patient_profile`     | field_update         | contact fields merged field by field; names, birth date, sex → identity-correction review   |
-| `appointment_request` | request              | through `api.request_appointment`: a request, never a confirmed booking                     |
-| anything else         | —                    | `UNSUPPORTED_ENTITY` (signed notes web-only; stock, payments, consent server-authoritative) |
+| entity                | actions              | rule                                                                                                                                                                      |
+| --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `household`           | insert, field_update | CHW catchment only; stale `base_row_version` or catchment change → conflict                                                                                               |
+| `patient_profile`     | field_update         | contact fields merged field by field; names, birth date, sex → identity-correction review                                                                                 |
+| `appointment_request` | request              | through `api.request_appointment`: a request, never a confirmed booking                                                                                                   |
+| `visit`               | insert               | CHW app only; household in the catchment, activity assigned and approved, form approved; answers checked against the form; danger signs computed on the server (Step 4.3) |
+| anything else         | —                    | `UNSUPPORTED_ENTITY` (signed notes web-only; stock, payments, consent server-authoritative)                                                                               |
 
 Server time is `received_at`; the device clock is kept as `client_created_at` only. Every operation is stored in
 `sync.operation` (payload hash, never the payload) and in the audit trail.

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
@@ -133,9 +133,13 @@ describe('sync protocol v2', () => {
       new URL('../../../supabase/migrations/0032_sync_protocol.sql', import.meta.url),
       'utf8',
     );
+    const visitSql = readFileSync(
+      new URL('../../../supabase/migrations/0034_chw_visits.sql', import.meta.url),
+      'utf8',
+    );
     for (const [entity, actions] of Object.entries(SYNC_ENTITIES)) {
       expect(edge).toContain(`${entity}: [${actions.map((a) => `'${a}'`).join(', ')}]`);
-      expect(sql).toContain(`v_entity = '${entity}'`);
+      expect(sql + visitSql).toContain(`v_entity = '${entity}'`);
     }
     expect(edge).toContain(`maxOps: ${SYNC_LIMITS.maxOps}`);
     expect(edge).toContain('maxBytes: 1_048_576');
@@ -166,10 +170,15 @@ describe('sync protocol v2', () => {
   });
 
   it('has a FR/EN remedy text for every code the database can send', () => {
-    const sql = readFileSync(
-      new URL('../../../supabase/migrations/0032_sync_protocol.sql', import.meta.url),
-      'utf8',
-    );
+    // The newest migration that defines private.sync_reason holds the current list.
+    const dir = new URL('../../../supabase/migrations/', import.meta.url);
+    const latest = readdirSync(dir)
+      .filter((name) => name.endsWith('.sql'))
+      .sort()
+      .map((name) => readFileSync(new URL(name, dir), 'utf8'))
+      .filter((text) => text.includes('function private.sync_reason'))
+      .pop();
+    const sql = latest ?? '';
     const list = /= any \(array\[([^\]]+)\]\)/.exec(sql)?.[1] ?? '';
     const codes = [...list.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]!);
     expect(codes.length).toBeGreaterThan(20);
