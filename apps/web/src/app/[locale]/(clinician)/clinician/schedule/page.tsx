@@ -2,6 +2,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
 import { StepButtons } from '@/components/scheduling/StepButtons';
+import { RemoteLinks } from '@/components/teleconsult/RemoteLinks';
 import { buttonClass } from '@/components/ui/Button';
 import { EmptyState, PageHeader } from '@/components/ui/Card';
 import { Link } from '@/i18n/navigation';
@@ -111,6 +112,14 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                       {steps.length > 0 ? (
                         <StepButtons appointmentId={r.appointment_id} steps={steps} />
                       ) : null}
+                      <RemoteLinks
+                        base="/clinician/schedule"
+                        appointmentId={r.appointment_id}
+                        channel={r.channel}
+                        status={r.status}
+                        startsAt={r.starts_at}
+                        endsAt={r.ends_at}
+                      />
                       {r.encounter_id ? (
                         <Link
                           href={`/clinician/consultations/${r.encounter_id}`}
