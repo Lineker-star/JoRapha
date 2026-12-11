@@ -23,7 +23,7 @@ export default async function PrivacyPage({ params }: LocaleParams) {
 
   return (
     <article className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
       <p className="rounded-lg bg-amber-50 px-4 py-3 font-medium text-amber-900">
         {t('draft', { version })}
       </p>

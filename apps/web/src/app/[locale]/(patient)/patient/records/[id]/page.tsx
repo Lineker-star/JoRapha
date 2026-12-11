@@ -86,7 +86,7 @@ export default async function PatientRecordPage({
     const version = policy.data?.privacy_notice_version;
     if (link) {
       consentPart = (
-        <section className="space-y-4 rounded-2xl border border-slate-200 p-5">
+        <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
           <h2 className="text-xl font-semibold">{t('record.consentTitle')}</h2>
           <p className="text-sm text-ink-600">{t('consent.legalReview')}</p>
           <p>{t('consent.explain')}</p>
@@ -129,10 +129,10 @@ export default async function PatientRecordPage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">{t('record.title')}</h1>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('record.title')}</h1>
       {patient.data && person.data && born ? (
         <>
-          <section className="space-y-2 rounded-2xl border border-slate-200 p-5">
+          <section className="space-y-2 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
             <h2 className="text-xl font-semibold">{t('record.details')}</h2>
             <p className="text-lg font-medium" data-testid="record-name">
               {`${person.data.given_names} ${person.data.family_name}`}

@@ -1,22 +1,50 @@
 import { getTranslations } from 'next-intl/server';
 
-import { AreaPlaceholder } from '@/components/AreaPlaceholder';
-import { Notices } from '@/components/credentialing/Notices';
-import { Link } from '@/i18n/navigation';
+import { AreaHome } from '@/components/AreaHome';
+import { DashboardTile } from '@/components/ui/DashboardTile';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 
 export default async function ClinicianAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
-  const t = await getTranslations('credentialing');
+  const t = await getTranslations();
+  const soon = t('dashboard.soon');
   return (
-    <>
-      <Notices />
-      <div className="mx-auto max-w-5xl px-4 pt-8">
-        <Link href="/apply" className="font-medium text-brand-700 hover:underline">
-          {t('apply.mine')}
-        </Link>
-      </div>
-      <AreaPlaceholder area="clinician" />
-    </>
+    <AreaHome
+      title={t('areas.clinician.title')}
+      intro={t('dashboard.clinician.intro')}
+      eyebrow={t('dashboard.greeting')}
+      icon="stethoscope"
+    >
+      <DashboardTile
+        href="/apply"
+        icon="badgeCheck"
+        title={t('dashboard.clinician.application.title')}
+        text={t('dashboard.clinician.application.text')}
+      />
+      <DashboardTile
+        icon="calendar"
+        title={t('dashboard.clinician.schedule.title')}
+        text={t('dashboard.clinician.schedule.text')}
+        soon={soon}
+      />
+      <DashboardTile
+        icon="clock"
+        title={t('dashboard.clinician.availability.title')}
+        text={t('dashboard.clinician.availability.text')}
+        soon={soon}
+      />
+      <DashboardTile
+        icon="file"
+        title={t('dashboard.clinician.consult.title')}
+        text={t('dashboard.clinician.consult.text')}
+        soon={soon}
+      />
+      <DashboardTile
+        icon="arrowRight"
+        title={t('dashboard.clinician.referrals.title')}
+        text={t('dashboard.clinician.referrals.text')}
+        soon={soon}
+      />
+    </AreaHome>
   );
 }

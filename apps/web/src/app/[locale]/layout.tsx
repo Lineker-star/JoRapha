@@ -1,16 +1,19 @@
 import type { Metadata, Viewport } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
+import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 
-import { AccountLink } from '@/components/auth/AccountLink';
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ServiceWorkerRegistration } from '@/components/pwa/Pwa';
-import { Link } from '@/i18n/navigation';
+import { SiteFooter } from '@/components/site/SiteFooter';
+import { SiteHeader } from '@/components/site/SiteHeader';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { routing } from '@/i18n/routing';
 
 import '../globals.css';
+
+// Self-hosted at build time by next/font: no request to Google from the visitor's browser.
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 
 export const dynamicParams = false;
 
@@ -43,25 +46,14 @@ export default async function LocaleLayout({
   params,
 }: LocaleParams & { children: ReactNode }) {
   const locale = await resolveLocaleParam(params);
-  const t = await getTranslations();
-
   return (
-    <html lang={locale}>
-      <body className="min-h-screen font-sans antialiased">
+    <html lang={locale} className={inter.variable}>
+      <body className="flex min-h-screen flex-col font-sans antialiased">
         <NextIntlClientProvider>
           <ServiceWorkerRegistration />
-          <header className="border-b border-slate-200">
-            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-              <Link href="/" className="text-lg font-semibold text-brand-700">
-                {t('common.appName')}
-              </Link>
-              <div className="flex items-center gap-2">
-                <AccountLink />
-                <LocaleSwitcher />
-              </div>
-            </div>
-          </header>
-          <main>{children}</main>
+          <SiteHeader />
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
         </NextIntlClientProvider>
       </body>
     </html>

@@ -169,7 +169,7 @@ export default async function ApplyPage({ params }: LocaleParams) {
       <Notices />
       <section className="mx-auto max-w-2xl space-y-6 px-4 py-10">
         <h1 className="text-2xl font-semibold tracking-tight">{t('apply.mine')}</h1>
-        <div className="space-y-2 rounded-2xl border border-slate-200 p-5">
+        <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
           <p className="font-semibold">{t(`status.${status}`)}</p>
           <p className="text-ink-600">
             {status === 'active' && places.length === 0
@@ -216,7 +216,10 @@ export default async function ApplyPage({ params }: LocaleParams) {
           <InfoResponseForm credentials={reviewable.map((c) => ({ id: c.id, label: label(c) }))} />
         ) : null}
         {invitations.map((i) => (
-          <div key={i.id} className="space-y-3 rounded-2xl border border-slate-200 p-4">
+          <div
+            key={i.id}
+            className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4"
+          >
             <p className="font-medium">
               {t('affiliation.invitation', {
                 facility: i.organization_name,
@@ -251,7 +254,7 @@ export default async function ApplyPage({ params }: LocaleParams) {
         {reviews.length > 0 ? (
           <div className="space-y-3">
             <h2 className="text-lg font-semibold">{t('apply.history')}</h2>
-            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
               {reviews.map((r) => (
                 <li key={r.id} className="space-y-1 p-4 text-sm">
                   <p className="font-medium">

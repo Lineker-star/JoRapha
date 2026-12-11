@@ -173,7 +173,10 @@ export default async function StaffPage({ params, searchParams }: Props) {
             {affiliations
               .filter((a) => a.organization_id === org.id)
               .map((a) => (
-                <div key={a.id} className="space-y-3 rounded-2xl border border-slate-200 p-4">
+                <div
+                  key={a.id}
+                  className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4"
+                >
                   <p className="font-medium">
                     {a.initiated_by === 'facility'
                       ? t('affiliation.sent', {
@@ -200,7 +203,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
             {members.length === 0 ? (
               <p className="text-ink-600">{t('staff.empty')}</p>
             ) : (
-              <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+              <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
                 {members.map((m) => (
                   <li key={m.id} className="space-y-3 p-4">
                     <p className="font-medium">

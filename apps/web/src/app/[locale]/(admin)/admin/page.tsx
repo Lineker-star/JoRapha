@@ -1,8 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
-import { AreaPlaceholder } from '@/components/AreaPlaceholder';
-import { Notices } from '@/components/credentialing/Notices';
-import { Link } from '@/i18n/navigation';
+import { AreaHome } from '@/components/AreaHome';
+import { DashboardTile } from '@/components/ui/DashboardTile';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
 
@@ -10,33 +9,56 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
   const { roles } = await getAuthState();
+  const platform = roles.includes('platform_admin');
+  const records = roles.includes('records_reviewer');
   return (
-    <>
-      <Notices />
-      {roles.includes('platform_admin') ? (
-        <div className="mx-auto flex max-w-5xl flex-wrap gap-6 px-4 pt-8">
-          <Link href="/admin/verification" className="font-medium text-brand-700 hover:underline">
-            {t('credentialing.queue.title')}
-          </Link>
-          <Link href="/admin/directory" className="font-medium text-brand-700 hover:underline">
-            {t('directoryAdmin.title')}
-          </Link>
-          <Link href="/admin/break-glass" className="font-medium text-brand-700 hover:underline">
-            {t('breakGlass.title')}
-          </Link>
-          <Link href="/admin/test" className="font-medium text-brand-700 hover:underline">
-            {t('testEnv.title')}
-          </Link>
-        </div>
+    <AreaHome
+      title={t('areas.admin.title')}
+      intro={t('dashboard.admin.intro')}
+      eyebrow={t('dashboard.greeting')}
+      icon="settings"
+    >
+      {platform ? (
+        <>
+          <DashboardTile
+            href="/admin/verification"
+            icon="badgeCheck"
+            title={t('credentialing.queue.title')}
+            text={t('dashboard.admin.verification.text')}
+          />
+          <DashboardTile
+            href="/admin/directory"
+            icon="mapPin"
+            title={t('directoryAdmin.title')}
+            text={t('dashboard.admin.directory.text')}
+          />
+          <DashboardTile
+            href="/admin/break-glass"
+            icon="alert"
+            title={t('breakGlass.title')}
+            text={t('dashboard.admin.breakGlass.text')}
+          />
+          <DashboardTile
+            href="/admin/test"
+            icon="settings"
+            title={t('testEnv.title')}
+            text={t('dashboard.admin.test.text')}
+          />
+        </>
       ) : null}
-      {roles.includes('records_reviewer') ? (
-        <div className="mx-auto flex max-w-5xl flex-wrap gap-6 px-4 pt-8">
-          <Link href="/admin/records" className="font-medium text-brand-700 hover:underline">
-            {t('records.title')}
-          </Link>
-        </div>
+      {records ? (
+        <DashboardTile
+          href="/admin/records"
+          icon="file"
+          title={t('records.title')}
+          text={t('dashboard.admin.records.text')}
+        />
       ) : null}
-      <AreaPlaceholder area="admin" />
-    </>
+      {platform || records ? null : (
+        <p className="rounded-2xl border border-slate-200/80 bg-white shadow-card p-5 text-ink-600 sm:col-span-2 lg:col-span-3">
+          {t('dashboard.admin.noRole')}
+        </p>
+      )}
+    </AreaHome>
   );
 }

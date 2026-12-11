@@ -44,7 +44,7 @@ export default async function AccountPage({ params }: LocaleParams) {
         {devices.length === 0 ? (
           <p className="text-ink-600">{t('noDevices')}</p>
         ) : (
-          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
             {devices.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
@@ -87,7 +87,7 @@ export default async function AccountPage({ params }: LocaleParams) {
         <p className="text-ink-600">{t('passwordIntro')}</p>
         <Link
           href="/account/password"
-          className="inline-flex min-h-12 items-center rounded-lg border border-slate-300 px-4 font-medium hover:bg-surface-muted"
+          className="inline-flex min-h-12 items-center rounded-lg border border-slate-300 bg-white px-4 font-medium hover:bg-surface-muted"
         >
           {t('setPassword')}
         </Link>
@@ -100,7 +100,7 @@ export default async function AccountPage({ params }: LocaleParams) {
             <input type="hidden" name="locale" value={locale} />
             <button
               type="submit"
-              className="min-h-12 rounded-lg border border-slate-300 px-4 font-medium hover:bg-surface-muted"
+              className="min-h-12 rounded-lg border border-slate-300 bg-white px-4 font-medium hover:bg-surface-muted"
             >
               {t('signOut')}
             </button>

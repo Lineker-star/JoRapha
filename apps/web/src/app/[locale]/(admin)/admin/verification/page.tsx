@@ -144,7 +144,7 @@ async function Queue() {
     items.length === 0 ? null : (
       <div key={title} className="space-y-3">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
           {items.map((r) => (
             <li key={r.id}>
               <Link
@@ -193,7 +193,7 @@ async function Queue() {
     return (
       <div key={status} className="space-y-3">
         <h2 className="text-lg font-semibold">{t(`status.${status}`)}</h2>
-        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
           {inStatus.map((r) => (
             <li key={r.id}>
               {/* No prefetch: opening an application is an audited read. */}
@@ -426,7 +426,10 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         <h3 className="text-lg font-semibold">{t('review.credentials')}</h3>
         <ul className="space-y-3">
           {(credentials.data as CredentialRow[]).map((c) => (
-            <li key={c.id} className="space-y-3 rounded-2xl border border-slate-200 p-4">
+            <li
+              key={c.id}
+              className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4"
+            >
               <p className="font-medium">{t(`kinds.${c.kind}`)}</p>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
                 <dt className="text-ink-600">{t('review.issuer')}</dt>
@@ -454,7 +457,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
       <div className="space-y-3">
         <h3 className="text-lg font-semibold">{t('review.title')}</h3>
         {renewal && renewed ? (
-          <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4 sm:grid-cols-2">
             <p>
               {t('renewal.current', {
                 label: credentialLabel(renewed),
@@ -509,7 +512,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
         </div>
       ) : null}
 
-      <details className="rounded-2xl border border-slate-200 p-4">
+      <details className="rounded-2xl border border-slate-200/80 bg-white shadow-card p-4">
         <summary className="min-h-12 cursor-pointer py-3 font-semibold">
           {t('uploadReset.title')}
         </summary>
@@ -519,7 +522,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
       {(matchReviews.data as MatchReviewRow[]).length > 0 ? (
         <div className="space-y-3">
           <h3 className="text-lg font-semibold">{t('review.matchHistory')}</h3>
-          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
             {(matchReviews.data as MatchReviewRow[]).map((r) => (
               <li key={r.id} className="space-y-1 p-4 text-sm">
                 <p className="font-medium">
@@ -549,7 +552,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
       {verifications.length > 0 ? (
         <div className="space-y-3">
           <h3 className="text-lg font-semibold">{t('profession.history')}</h3>
-          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
             {verifications.map((v, i) => (
               <li key={v.id} className="space-y-1 p-4 text-sm">
                 <p className="font-medium">
@@ -571,7 +574,7 @@ async function Review({ practitionerId }: { practitionerId: string }) {
 
       <div className="space-y-3">
         <h3 className="text-lg font-semibold">{t('review.history')}</h3>
-        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white shadow-card">
           {(reviews.data as ReviewRow[]).map((r) => (
             <li key={r.id} className="space-y-1 p-4 text-sm">
               <p className="font-medium">

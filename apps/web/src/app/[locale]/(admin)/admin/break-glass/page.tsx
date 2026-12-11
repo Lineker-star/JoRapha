@@ -33,14 +33,14 @@ export default async function BreakGlassReviewPage({ params }: LocaleParams) {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
       <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
         <p className="text-ink-600">{t('intro')}</p>
       </div>
       {queue.length === 0 ? <p>{t('none')}</p> : null}
       {queue.map((q) => (
         <article
           key={q.care_relationship_id}
-          className="space-y-3 rounded-2xl border border-slate-200 p-5"
+          className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5"
         >
           <p className="font-medium">
             {t('item', {
