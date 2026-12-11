@@ -7,6 +7,7 @@ import {
   stateFromResult,
   toIngestOperation,
   toSyncOperation,
+  toVisitOperation,
   UnsupportedOperationError,
 } from './households';
 
@@ -174,6 +175,68 @@ describe('household operations for protocol v2', () => {
     expect(() =>
       toSyncOperation(
         { op: 'PUT', table: 'households', id, clientId: 1, opData: { op_id: opId } },
+        { deviceId: device },
+      ),
+    ).toThrow(UnsupportedOperationError);
+  });
+});
+
+describe('visit operations for protocol v2', () => {
+  const device = '00000000-0000-4000-8000-0000000000d1';
+  const id = '00000000-0000-4000-8000-0000000000e1';
+  const opId = '00000000-0000-4000-8000-0000000000f1';
+  const base = {
+    op_id: opId,
+    client_created_at: '2026-12-11T08:00:00Z',
+    household_id: 'h1',
+    activity_code: 'household_visit',
+    form_id: 'f1',
+    answers: '{"convulsions":true}',
+    referral_requested: 1,
+    visited_at: '2026-12-11T08:00:00Z',
+  };
+
+  it('maps a queued visit with its answers, never danger signs from the phone', () => {
+    const op = toVisitOperation(
+      { op: 'PUT', table: 'visits', id, clientId: 3, opData: base },
+      { deviceId: device },
+    );
+    expect(op.entity).toBe('visit');
+    expect(op.idempotency_key).toBe(`${device}:${opId}`);
+    expect(op.payload).toEqual({
+      id,
+      household_id: 'h1',
+      activity_code: 'household_visit',
+      form_id: 'f1',
+      answers: { convulsions: true },
+      referral_requested: true,
+      visited_at: '2026-12-11T08:00:00Z',
+    });
+    expect('danger_signs' in op.payload).toBe(false);
+  });
+
+  it('refuses changes, deletes and rows without op id or device time', () => {
+    expect(() =>
+      toVisitOperation(
+        { op: 'PATCH', table: 'visits', id, clientId: 1, opData: base },
+        { deviceId: device },
+      ),
+    ).toThrow(UnsupportedOperationError);
+    expect(() =>
+      toVisitOperation(
+        { op: 'PUT', table: 'visits', id, clientId: 1, opData: { ...base, op_id: undefined } },
+        { deviceId: device },
+      ),
+    ).toThrow(UnsupportedOperationError);
+    expect(() =>
+      toVisitOperation(
+        {
+          op: 'PUT',
+          table: 'visits',
+          id,
+          clientId: 1,
+          opData: { ...base, client_created_at: undefined },
+        },
         { deviceId: device },
       ),
     ).toThrow(UnsupportedOperationError);

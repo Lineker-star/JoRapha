@@ -138,6 +138,12 @@ export async function expireConflictCopies(
 ): Promise<void> {
   const cutoff = new Date(now.getTime() - CONFLICT_COPY_DAYS * 86_400_000).toISOString();
   await db.execute('DELETE FROM sync_conflict_copy WHERE created_at < ?', [cutoff]);
+  // The local log of visits (what this CHW recorded) follows the same 30-day limit.
+  await db.execute('DELETE FROM visit_log WHERE created_at < ?', [cutoff]);
+  await db.execute(
+    'DELETE FROM visit_sync_status WHERE id NOT IN (SELECT id FROM visit_log) AND updated_at < ?',
+    [cutoff],
+  );
 }
 
 /**

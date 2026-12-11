@@ -46,11 +46,54 @@ const sync_conflict_copy = new Table(
   { localOnly: true },
 );
 
+// Step 4.3. Insert-only: a visit goes to the (encrypted) upload queue and is never downloaded back; the server
+// checks it and computes the danger signs itself.
+const visits = new Table(
+  {
+    household_id: column.text,
+    activity_code: column.text,
+    form_id: column.text,
+    answers: column.text, // JSON
+    referral_requested: column.integer,
+    referral_facility_id: column.text,
+    visited_at: column.text,
+    client_created_at: column.text,
+    op_id: column.text,
+  },
+  { insertOnly: true },
+);
+
+// Local-only: what this CHW recorded (plan and recent visits; kept 30 days) and each visit's sync state.
+const visit_log = new Table(
+  {
+    household_id: column.text,
+    household_name: column.text,
+    activity_code: column.text,
+    danger_signs: column.text, // JSON list, computed on the phone to warn before syncing
+    created_at: column.text,
+  },
+  { localOnly: true },
+);
+const visit_sync_status = new Table(
+  { state: column.text, reason_code: column.text, label: column.text, updated_at: column.text },
+  { localOnly: true },
+);
+
+// Local-only: forms, activities, facility phones and review states from api.chw_reference (one row, id 'current').
+const reference_cache = new Table(
+  { json: column.text, saved_at: column.text },
+  { localOnly: true },
+);
+
 export const AppSchema = new Schema({
   catchments,
   households,
   household_sync_status,
   sync_conflict_copy,
+  visits,
+  visit_log,
+  visit_sync_status,
+  reference_cache,
 });
 
 export type HouseholdRow = {

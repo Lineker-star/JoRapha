@@ -15,6 +15,8 @@ import { ensureOwner, openDatabase, purgeDatabase } from '../src/powersync/datab
 import { EnrolScreen } from '../src/screens/EnrolScreen';
 import { HouseholdsScreen } from '../src/screens/HouseholdsScreen';
 import { LockScreen } from '../src/screens/LockScreen';
+import { type VisitHousehold, VisitScreen } from '../src/screens/VisitScreen';
+import { refreshReference } from '../src/lib/reference';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
 async function registerDevice(deviceId: string): Promise<void> {
@@ -36,6 +38,7 @@ export default function ChwHome() {
   const [revoked, setRevoked] = useState(false);
   const [fatal, setFatal] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
+  const [visiting, setVisiting] = useState<VisitHousehold | null>(null);
   const [otherUserPending, setOtherUserPending] = useState(false);
   // Locked at every start and after 5 minutes away; the phone's own PIN or fingerprint unlocks (Step 4.2).
   const [locked, setLocked] = useState(true);
@@ -136,6 +139,8 @@ export default function ChwHome() {
     if (!database || !connector) return;
     resetBackoff();
     void database.connect(connector).catch(() => undefined);
+    // Forms, activities and facility phones too (best effort; the previous copy stays when offline).
+    void refreshReference(database).catch(() => false);
   }, []);
 
   useEffect(() => {
@@ -204,13 +209,16 @@ export default function ChwHome() {
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       >
         <PowerSyncContext.Provider value={db}>
-          {enrolling ? (
+          {visiting ? (
+            <VisitScreen household={visiting} onDone={() => setVisiting(null)} />
+          ) : enrolling ? (
             <EnrolScreen onBack={() => setEnrolling(false)} />
           ) : (
             <HouseholdsScreen
               onSignOut={() => void signOut()}
               onEnrol={() => setEnrolling(true)}
               onSyncNow={syncNow}
+              onVisit={setVisiting}
             />
           )}
         </PowerSyncContext.Provider>
