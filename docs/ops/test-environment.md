@@ -38,7 +38,18 @@ Then deploy the Edge Functions used by the apps:
 ```sh
 pnpm supabase functions deploy sync-ingest --project-ref okniddsbpzjflpdgtyax
 pnpm supabase functions deploy credential-documents --project-ref okniddsbpzjflpdgtyax
+pnpm supabase functions deploy livekit-token --project-ref okniddsbpzjflpdgtyax
 ```
+
+Video and audio calls need a LiveKit Cloud project (ADR-007). Create it in your own LiveKit account, then set its
+three values as **Edge Function secrets** (never in a file, chat or commit). Without them the call screen says
+"not set up yet" and messages still work:
+
+```sh
+pnpm supabase secrets set --project-ref okniddsbpzjflpdgtyax LIVEKIT_URL=wss://<project>.livekit.cloud LIVEKIT_API_KEY=<key> LIVEKIT_API_SECRET=<secret>
+```
+
+In LiveKit Cloud, leave recording (Egress) off.
 
 ## 2. Hosted Auth settings (Supabase dashboard)
 

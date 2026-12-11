@@ -1374,6 +1374,10 @@
       "referrals": {
         "title": "Referrals",
         "text": "Refer a patient to another facility."
+      },
+      "queue": {
+        "title": "Waiting room",
+        "text": "Who is waiting now, by channel."
       }
     },
     "facility": {
@@ -2022,6 +2026,106 @@
         "overdue": "{urgency}: {count, plural, one {# referral was} other {# referrals were}} not answered in time."
       },
       "loadFailed": "Could not load this list. Reload the page before relying on it."
+    }
+  },
+  "teleconsult": {
+    "links": {
+      "join": "Join the call",
+      "messages": "Messages",
+      "back": "Back to appointments"
+    },
+    "banner": {
+      "notEmergency": "This is not an emergency service. If you have danger signs, go to the nearest health facility.",
+      "facility": "Facility {name}:"
+    },
+    "thread": {
+      "title": "Messages",
+      "intro": "{clinician} · {organization}",
+      "notLive": "Messages are not a live consultation: an answer can take time. For anything urgent, use the call or go to a health facility.",
+      "label": "Messages of this appointment",
+      "empty": "No messages yet.",
+      "you": "You",
+      "side": {
+        "patient": "Patient",
+        "caregiver": "Caregiver",
+        "clinician": "Clinician"
+      },
+      "openFile": "Open {name} ({size} KB)",
+      "closed": "This conversation is closed. Messages can be sent up to 72 hours after the consultation."
+    },
+    "compose": {
+      "label": "Your message",
+      "file": "Attach a file (PDF, JPEG or PNG, up to 10 MB)",
+      "fileHint": "Files are sent only when you press Send.",
+      "uploadsClosed": "Sending files is not open yet: files are checked for viruses first, and that check is not in place.",
+      "largeFile": "This file is large and your connection looks slow, metered or in data-saving mode. Send it now or wait for Wi-Fi.",
+      "sendAnyway": "Send now",
+      "later": "Wait for Wi-Fi",
+      "send": "Send",
+      "sending": "Sending…",
+      "unconfirmed": "Not confirmed as received. It will be sent again with the same id when you retry.",
+      "retry": "Retry"
+    },
+    "errors": {
+      "notAllowed": "You cannot write in this conversation.",
+      "notNow": "This conversation is closed.",
+      "uploadsClosed": "Sending files is not open yet.",
+      "fileMissing": "The file did not arrive. Choose it again.",
+      "invalid": "Check the message: it must not be empty, and files must be PDF, JPEG or PNG up to 10 MB.",
+      "tryAgain": "Something went wrong. Try again."
+    },
+    "call": {
+      "titleVideo": "Video consultation",
+      "titleAudio": "Audio consultation",
+      "ready": "Ready when you are.",
+      "connecting": "Connecting…",
+      "waiting": "Waiting for the other person to join.",
+      "audioOnly": "Sound only.",
+      "ended": "You left the call.",
+      "join": "Join",
+      "rejoin": "Join again",
+      "mute": "Mute microphone",
+      "unmute": "Turn microphone on",
+      "videoOff": "Turn camera off",
+      "videoOn": "Turn camera on",
+      "switchToAudio": "Switch to audio",
+      "leave": "Leave",
+      "continueByChat": "Continue by chat",
+      "reconnecting": "Connection lost, reconnecting…",
+      "yourVideo": "Your camera",
+      "noRecording": "Calls are never recorded. On a weak network the call starts with sound only.",
+      "quality": {
+        "excellent": "Connection: excellent",
+        "good": "Connection: good",
+        "poor": "Connection: weak",
+        "lost": "Connection: lost",
+        "unknown": "Connection: checking"
+      },
+      "errors": {
+        "notAllowed": "You cannot join this call.",
+        "notNow": "The call opens 15 minutes before the appointment and closes 30 minutes after it.",
+        "wrongChannel": "This appointment has no call.",
+        "notConfigured": "Video calls are not set up yet on this platform. Use the messages.",
+        "tryAgain": "Could not connect. Check your connection and try again.",
+        "devices": "Your microphone or camera could not be used. Check the browser permissions."
+      }
+    },
+    "queue": {
+      "title": "Waiting room",
+      "intro": "Today's patients: who arrived or is in the call, and for how long.",
+      "refresh": "Refresh",
+      "empty": "Nobody is waiting.",
+      "emptyText": "Confirmed appointments of today appear here.",
+      "asOf": "As of {time}",
+      "waiting": "Waiting {minutes} min",
+      "inRoom": "in the call",
+      "toSchedule": "Open the schedule"
+    },
+    "load": {
+      "notAllowed": "You cannot open this appointment.",
+      "tryAgain": "This page could not be loaded.",
+      "text": "Go back to your appointments and try again.",
+      "loading": "Loading…"
     }
   }
 }

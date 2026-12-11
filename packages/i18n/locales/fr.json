@@ -1374,6 +1374,10 @@
       "referrals": {
         "title": "Références",
         "text": "Référer un patient vers un autre établissement."
+      },
+      "queue": {
+        "title": "Salle d’attente",
+        "text": "Qui attend maintenant, par canal."
       }
     },
     "facility": {
@@ -2022,6 +2026,106 @@
         "overdue": "{urgency} : {count, plural, one {# orientation n’a pas eu} other {# orientations n’ont pas eu}} de réponse dans le délai."
       },
       "loadFailed": "Impossible de charger cette liste. Rechargez la page avant de vous y fier."
+    }
+  },
+  "teleconsult": {
+    "links": {
+      "join": "Rejoindre l’appel",
+      "messages": "Messages",
+      "back": "Retour aux rendez-vous"
+    },
+    "banner": {
+      "notEmergency": "Ceci n’est pas un service d’urgence. En cas de signes de danger, rendez-vous dans la formation sanitaire la plus proche.",
+      "facility": "Formation sanitaire {name} :"
+    },
+    "thread": {
+      "title": "Messages",
+      "intro": "{clinician} · {organization}",
+      "notLive": "Les messages ne sont pas une consultation en direct : la réponse peut prendre du temps. Pour une urgence, utilisez l’appel ou allez dans une formation sanitaire.",
+      "label": "Messages de ce rendez-vous",
+      "empty": "Aucun message pour l’instant.",
+      "you": "Vous",
+      "side": {
+        "patient": "Patient",
+        "caregiver": "Aidant",
+        "clinician": "Soignant"
+      },
+      "openFile": "Ouvrir {name} ({size} Ko)",
+      "closed": "Cette conversation est fermée. Les messages sont possibles jusqu’à 72 heures après la consultation."
+    },
+    "compose": {
+      "label": "Votre message",
+      "file": "Joindre un fichier (PDF, JPEG ou PNG, 10 Mo au plus)",
+      "fileHint": "Le fichier n’est envoyé que lorsque vous appuyez sur Envoyer.",
+      "uploadsClosed": "L’envoi de fichiers n’est pas encore ouvert : les fichiers doivent d’abord être analysés contre les virus, et cette analyse n’est pas en place.",
+      "largeFile": "Ce fichier est lourd et votre connexion semble lente, payante ou en mode économie de données. Envoyez-le maintenant ou attendez le Wi-Fi.",
+      "sendAnyway": "Envoyer maintenant",
+      "later": "Attendre le Wi-Fi",
+      "send": "Envoyer",
+      "sending": "Envoi…",
+      "unconfirmed": "Réception non confirmée. Il sera renvoyé avec le même identifiant si vous réessayez.",
+      "retry": "Réessayer"
+    },
+    "errors": {
+      "notAllowed": "Vous ne pouvez pas écrire dans cette conversation.",
+      "notNow": "Cette conversation est fermée.",
+      "uploadsClosed": "L’envoi de fichiers n’est pas encore ouvert.",
+      "fileMissing": "Le fichier n’est pas arrivé. Choisissez-le à nouveau.",
+      "invalid": "Vérifiez le message : il ne doit pas être vide, et les fichiers doivent être PDF, JPEG ou PNG de 10 Mo au plus.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    },
+    "call": {
+      "titleVideo": "Consultation vidéo",
+      "titleAudio": "Consultation audio",
+      "ready": "Prêt quand vous l’êtes.",
+      "connecting": "Connexion…",
+      "waiting": "En attente de l’autre personne.",
+      "audioOnly": "Son uniquement.",
+      "ended": "Vous avez quitté l’appel.",
+      "join": "Rejoindre",
+      "rejoin": "Rejoindre à nouveau",
+      "mute": "Couper le micro",
+      "unmute": "Activer le micro",
+      "videoOff": "Couper la caméra",
+      "videoOn": "Activer la caméra",
+      "switchToAudio": "Passer en audio",
+      "leave": "Quitter",
+      "continueByChat": "Continuer par message",
+      "reconnecting": "Connexion perdue, reconnexion…",
+      "yourVideo": "Votre caméra",
+      "noRecording": "Les appels ne sont jamais enregistrés. Sur un réseau faible, l’appel commence avec le son seul.",
+      "quality": {
+        "excellent": "Connexion : excellente",
+        "good": "Connexion : bonne",
+        "poor": "Connexion : faible",
+        "lost": "Connexion : perdue",
+        "unknown": "Connexion : vérification"
+      },
+      "errors": {
+        "notAllowed": "Vous ne pouvez pas rejoindre cet appel.",
+        "notNow": "L’appel ouvre 15 minutes avant le rendez-vous et ferme 30 minutes après.",
+        "wrongChannel": "Ce rendez-vous n’a pas d’appel.",
+        "notConfigured": "Les appels vidéo ne sont pas encore configurés sur la plateforme. Utilisez les messages.",
+        "tryAgain": "Connexion impossible. Vérifiez votre connexion et réessayez.",
+        "devices": "Votre micro ou votre caméra n’a pas pu être utilisé. Vérifiez les autorisations du navigateur."
+      }
+    },
+    "queue": {
+      "title": "Salle d’attente",
+      "intro": "Les patients du jour : qui est arrivé ou dans l’appel, et depuis combien de temps.",
+      "refresh": "Actualiser",
+      "empty": "Personne n’attend.",
+      "emptyText": "Les rendez-vous confirmés du jour apparaissent ici.",
+      "asOf": "À {time}",
+      "waiting": "Attend depuis {minutes} min",
+      "inRoom": "dans l’appel",
+      "toSchedule": "Ouvrir l’agenda"
+    },
+    "load": {
+      "notAllowed": "Vous ne pouvez pas ouvrir ce rendez-vous.",
+      "tryAgain": "Cette page n’a pas pu être chargée.",
+      "text": "Revenez à vos rendez-vous et réessayez.",
+      "loading": "Chargement…"
     }
   }
 }

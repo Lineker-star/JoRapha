@@ -2,6 +2,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
 import { CancelForm } from '@/components/scheduling/CancelForm';
+import { RemoteLinks } from '@/components/teleconsult/RemoteLinks';
 import { buttonClass } from '@/components/ui/Button';
 import { EmptyState, PageHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -103,6 +104,14 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
           : null,
       ]}
     >
+      <RemoteLinks
+        base="/patient/appointments"
+        appointmentId={r.appointment_id}
+        channel={r.channel}
+        status={r.status}
+        startsAt={r.starts_at}
+        endsAt={r.ends_at}
+      />
       {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}
     </AppointmentCard>
   );
