@@ -14,7 +14,9 @@ export async function loadOverview(): Promise<Loaded<Overview>> {
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, reason: 'tryAgain' };
 }
 
-export async function loadVisits(status: 'submitted' | 'all'): Promise<Loaded<Visit[]>> {
+export async function loadVisits(
+  status: 'open' | 'all',
+): Promise<Loaded<{ visits: Visit[]; total: number; hasMore: boolean }>> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .schema('api')
@@ -22,7 +24,14 @@ export async function loadVisits(status: 'submitted' | 'all'): Promise<Loaded<Vi
   if (error) return { ok: false, reason: error.code === '42501' ? 'notAllowed' : 'tryAgain' };
   const parsed = visitsSchema.safeParse(data);
   return parsed.success
-    ? { ok: true, value: parsed.data.visits }
+    ? {
+        ok: true,
+        value: {
+          visits: parsed.data.visits,
+          total: parsed.data.total,
+          hasMore: parsed.data.has_more,
+        },
+      }
     : { ok: false, reason: 'tryAgain' };
 }
 

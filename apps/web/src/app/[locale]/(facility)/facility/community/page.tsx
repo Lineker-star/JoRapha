@@ -98,6 +98,7 @@ export default async function CommunityPage({ params }: LocaleParams) {
                             }}
                             submitLabel={t(active ? 'overview.stop' : 'overview.allow', {
                               activity: locale === 'fr' ? a.label_fr : a.label_en,
+                              name: c.chw_name ?? t('overview.unnamed'),
                             })}
                           />
                         );

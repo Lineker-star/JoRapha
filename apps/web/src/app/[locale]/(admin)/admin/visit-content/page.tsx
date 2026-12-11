@@ -59,9 +59,31 @@ export default async function VisitContentPage({ params }: LocaleParams) {
                       )}
                     </Badge>
                   </div>
-                  <p className="text-sm text-ink-600">
-                    {t('content.fieldCount', { count: f.fields.length })}
-                  </p>
+                  {/* The questions and their danger rules, to compare with the governance record before recording. */}
+                  <details className="mt-2 text-sm">
+                    <summary className="min-h-12 cursor-pointer font-semibold text-brand-700">
+                      {t('content.fieldCount', { count: f.fields.length })}
+                    </summary>
+                    <ul className="mt-2 space-y-1 text-ink-800">
+                      {(
+                        f.fields as {
+                          key: string;
+                          type: string;
+                          label_fr: string;
+                          label_en: string;
+                          danger?: Record<string, unknown>;
+                        }[]
+                      ).map((q) => (
+                        <li key={q.key}>
+                          {locale === 'fr' ? q.label_fr : q.label_en}
+                          {` (${q.type})`}
+                          {q.danger
+                            ? ` — ${t('content.dangerRule', { rule: JSON.stringify(q.danger) })}`
+                            : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                   {f.status === 'draft' ? approveForm('form', f.id) : null}
                 </Card>
               ))}

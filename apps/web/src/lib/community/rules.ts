@@ -43,6 +43,7 @@ export type Overview = z.infer<typeof overviewSchema>;
 
 export const visitSchema = z.object({
   id: z.guid(),
+  household_id: z.guid(),
   household: z.string().nullable(),
   village: z.string().nullable(),
   catchment: z.string(),
@@ -64,9 +65,29 @@ export const visitSchema = z.object({
   review_status: z.enum(REVIEW_STATUSES),
   review_note: z.string().nullable(),
   reviewed_at: z.string().nullable(),
+  reviews: z
+    .array(
+      z.object({
+        decision: z.enum(['approved', 'follow_up']),
+        note: z.string().nullable(),
+        at: z.string(),
+        by: z.string().nullable(),
+      }),
+    )
+    .default([]),
 });
 export type Visit = z.infer<typeof visitSchema>;
-export const visitsSchema = z.object({ as_of: z.string(), visits: z.array(visitSchema) });
+export const visitsSchema = z.object({
+  as_of: z.string(),
+  visits: z.array(visitSchema),
+  total: z.number().default(0),
+  has_more: z.boolean().default(false),
+});
+
+/** A short household reference, so two households with the same head's name are told apart. */
+export function shortRef(id: string): string {
+  return id.replace(/-/g, '').slice(-6).toUpperCase();
+}
 
 /** Sync health of a CHW from the last sync of their phones (thresholds DRAFT, for the programme). */
 export function syncHealth(

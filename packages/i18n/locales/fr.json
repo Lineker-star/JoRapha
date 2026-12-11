@@ -2267,8 +2267,8 @@
       "danger": "Signes de danger : {count}",
       "toReview": "À revoir : {count}",
       "refused": "Envois refusés (7 jours) : {count}",
-      "allow": "Autoriser : {activity}",
-      "stop": "Arrêter : {activity}",
+      "allow": "Autoriser {activity} pour {name}",
+      "stop": "Arrêter {activity} pour {name}",
       "noActivityTypes": "Aucune activité approuvée pour l’instant (gouvernance clinique)."
     },
     "health": {
@@ -2292,12 +2292,20 @@
       "yes": "Oui",
       "no": "Non",
       "observation": "(observation de l’ASC, pas un constat clinique)",
-      "lastNote": "Dernière note de revue : {note}",
       "follow_up": "Demander un suivi",
       "approved": "Valider",
       "note": "Note (facultative)",
       "noteRequired": "Note (obligatoire : ce qui a été fait ou décidé)",
-      "saved": "Revue enregistrée."
+      "saved": "Revue enregistrée.",
+      "more": "{shown} sur {total} affichées. Revoyez-les d’abord ; les autres apparaîtront ensuite.",
+      "ref": "réf. {ref}",
+      "visited": "visitée {time} (heure du téléphone)",
+      "referralTo": "Orientation vers {facility}",
+      "noReferral": "Signes de danger – aucune orientation notée",
+      "dangerList": "Signes de danger : {list}",
+      "dangerMark": "signe de danger",
+      "history": "Historique des revues",
+      "historyLine": "{decision} par {by}, {time}"
     },
     "status": {
       "submitted": "À revoir",
@@ -2317,7 +2325,8 @@
         "draft": "Brouillon",
         "approved": "Approuvé",
         "retired": "Retiré"
-      }
+      },
+      "dangerRule": "règle de danger {rule}"
     },
     "load": {
       "notAllowed": "Vous ne pouvez pas ouvrir cette page.",

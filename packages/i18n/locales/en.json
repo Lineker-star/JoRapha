@@ -2267,8 +2267,8 @@
       "danger": "Danger signs: {count}",
       "toReview": "To review: {count}",
       "refused": "Refused syncs (7 days): {count}",
-      "allow": "Allow {activity}",
-      "stop": "Stop {activity}",
+      "allow": "Allow {activity} for {name}",
+      "stop": "Stop {activity} for {name}",
       "noActivityTypes": "No approved activity yet (clinical governance)."
     },
     "health": {
@@ -2292,12 +2292,20 @@
       "yes": "Yes",
       "no": "No",
       "observation": "(CHW observation, not a clinical finding)",
-      "lastNote": "Last review note: {note}",
       "follow_up": "Ask for follow-up",
       "approved": "Approve",
       "note": "Note (optional)",
       "noteRequired": "Note (required: what was done or decided)",
-      "saved": "Review saved."
+      "saved": "Review saved.",
+      "more": "Showing {shown} of {total}. Review these first; the rest appear as they are decided.",
+      "ref": "ref. {ref}",
+      "visited": "visited {time} (phone clock)",
+      "referralTo": "Referral to {facility}",
+      "noReferral": "Danger signs – no referral recorded",
+      "dangerList": "Danger signs: {list}",
+      "dangerMark": "danger sign",
+      "history": "Review history",
+      "historyLine": "{decision} by {by}, {time}"
     },
     "status": {
       "submitted": "Waiting for review",
@@ -2317,7 +2325,8 @@
         "draft": "Draft",
         "approved": "Approved",
         "retired": "Retired"
-      }
+      },
+      "dangerRule": "danger rule {rule}"
     },
     "load": {
       "notAllowed": "You cannot open this page.",
