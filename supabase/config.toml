@@ -446,6 +446,24 @@ enabled = true
 [remotes.dev]
 project_id = "okniddsbpzjflpdgtyax"
 
+# Hosted dev only: the Vercel addresses of this project, exact (no wildcard: a pattern on the team suffix could match
+# someone else's deployment). The main branch deploys as a preview while production builds are blocked on purpose.
+[remotes.dev.auth]
+site_url = "https://jo-rapha-git-main-megajtechnologies-3208s-projects.vercel.app"
+additional_redirect_urls = [
+  "https://jo-rapha-git-main-megajtechnologies-3208s-projects.vercel.app/**",
+  "https://jo-rapha-megajtechnologies-3208s-projects.vercel.app/**",
+  "jorapha-patient://**",
+  "jorapha-chw://**",
+]
+
+# Vector buckets are a local-only experiment.
+[remotes.dev.storage.vector]
+enabled = false
+
+# Phone sign-in stays off on hosted dev. The CLI cannot remove the local test code ([auth.sms.test_otp]) from a
+# remote, so a push copies it, but it cannot be used while phone sign-in is off. Never enable it here without first
+# removing that code from the hosted settings.
 [remotes.dev.auth.sms]
 enabled = false
 
