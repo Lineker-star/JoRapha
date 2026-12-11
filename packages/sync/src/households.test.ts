@@ -170,5 +170,12 @@ describe('household operations for protocol v2', () => {
         { deviceId: device },
       ),
     ).toThrow(UnsupportedOperationError);
+    // No device time recorded at write time: never invented at send time.
+    expect(() =>
+      toSyncOperation(
+        { op: 'PUT', table: 'households', id, clientId: 1, opData: { op_id: opId } },
+        { deviceId: device },
+      ),
+    ).toThrow(UnsupportedOperationError);
   });
 });

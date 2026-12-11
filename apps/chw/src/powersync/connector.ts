@@ -7,6 +7,7 @@ import type {
 import {
   applyResults,
   interpretResponse,
+  nextRetryDelayMs,
   SYNC_PROTOCOL_VERSION,
   type SyncOperation,
   type SyncState,
@@ -60,6 +61,13 @@ export class SessionInvalidError extends Error {
 const MIN_REFRESH_INTERVAL_MS = 60_000;
 const uploadFetch = fetchWithTimeout(45_000);
 let lastIssuedToken: string | null = null;
+// Refused or failed batches back off (5 s doubling, max 15 min) instead of PowerSync's fixed short retry.
+let failedAttempts = 0;
+let nextUploadAt = 0;
+function backOff(): void {
+  nextUploadAt = Date.now() + nextRetryDelayMs(failedAttempts);
+  failedAttempts += 1;
+}
 let lastRefreshAt: number | null = null;
 
 /**
@@ -156,6 +164,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   }
 
   async uploadData(db: AbstractPowerSyncDatabase): Promise<void> {
+    if (Date.now() < nextUploadAt) throw new Error('sync backing off after a refused batch');
     const batch = await db.getCrudBatch(50);
     if (!batch) return;
 
@@ -224,10 +233,12 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         await accessToken(true).catch(() => null);
         throw new Error('sync-ingest HTTP 401');
       case 'blocked':
+        backOff();
         await backToPending(response.status === 403 ? 'FORBIDDEN' : null);
         throw new Error(`sync-ingest refused the batch (HTTP ${response.status})`);
       case 'split':
       case 'retry':
+        backOff();
         // Households are small: a 413 cannot come from 50 of them; keep the queue and retry later.
         await backToPending();
         throw new Error(`sync-ingest HTTP ${response.status}`);
@@ -260,7 +271,12 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         );
       }
     }
-    if (!allAnswered) throw new Error('incomplete answer from sync-ingest; retrying');
+    if (!allAnswered) {
+      backOff();
+      throw new Error('incomplete answer from sync-ingest; retrying');
+    }
+    failedAttempts = 0;
+    nextUploadAt = 0;
     await batch.complete();
   }
 }

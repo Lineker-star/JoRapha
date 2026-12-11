@@ -119,10 +119,25 @@ export function getCipherVersion(): string | null {
   return cipherVersion;
 }
 
-/** Count of local writes not yet accepted by the server (PowerSync upload queue). */
+/**
+ * Count of local writes not yet accepted by the server (PowerSync upload queue) plus conflicting changes kept on
+ * this phone: both block sign-out and a hand-over wipe, so a CHW's values are never erased silently.
+ */
 export async function pendingUploads(db: PowerSyncDatabase): Promise<number> {
-  const row = await db.get<{ n: number }>('SELECT count(*) AS n FROM ps_crud');
+  const row = await db.get<{ n: number }>(
+    'SELECT (SELECT count(*) FROM ps_crud) + (SELECT count(*) FROM sync_conflict_copy) AS n',
+  );
   return row.n;
+}
+
+/** Conflict copies are kept at most 30 days (minimum sensitive data on the phone), then removed. */
+export const CONFLICT_COPY_DAYS = 30;
+export async function expireConflictCopies(
+  db: PowerSyncDatabase,
+  now: Date = new Date(),
+): Promise<void> {
+  const cutoff = new Date(now.getTime() - CONFLICT_COPY_DAYS * 86_400_000).toISOString();
+  await db.execute('DELETE FROM sync_conflict_copy WHERE created_at < ?', [cutoff]);
 }
 
 /**
@@ -133,6 +148,7 @@ export async function pendingUploads(db: PowerSyncDatabase): Promise<number> {
 export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promise<boolean> {
   const decision = ownershipDecision(await getDatabaseOwner(), userId, await pendingUploads(db));
   if (decision === 'blocked') return false;
+  await expireConflictCopies(db);
   if (decision === 'wipe-then-claim') await db.disconnectAndClear();
   if (decision !== 'use') await setDatabaseOwner(userId);
   return true;

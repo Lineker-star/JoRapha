@@ -75,6 +75,9 @@ export class UnsupportedOperationError extends Error {
 /** Every local write must set op_id (a fresh UUID) in the same statement; a write without it is a bug. */
 export class MissingOperationIdError extends UnsupportedOperationError {}
 
+/** v2 needs the device time recorded at write time; inventing it at send time would change on every retry. */
+export class MissingDeviceTimeError extends UnsupportedOperationError {}
+
 /**
  * Maps a PowerSync CRUD entry to an ingest operation.
  * The idempotency key is derived from the device id and PowerSync's per-device clientId, so re-sending the
@@ -140,11 +143,9 @@ export function reasonKey(code: string | null): string | null {
  * Protocol v2 (Step 4.1): the same queued entry as a v2 operation. The op id and idempotency key are the ones
  * persisted at write time (identical to v1), so a resend is recognised whichever protocol carried it.
  */
-export function toSyncOperation(
-  entry: CrudEntryLike,
-  ctx: { deviceId: string; now?: () => Date },
-): SyncOperation {
+export function toSyncOperation(entry: CrudEntryLike, ctx: { deviceId: string }): SyncOperation {
   const v1 = toIngestOperation(entry, { deviceId: ctx.deviceId, newOperationId: () => '' });
+  if (v1.client_created_at === undefined) throw new MissingDeviceTimeError(entry);
   return {
     op_id: v1.op_id,
     device_id: ctx.deviceId,
@@ -154,8 +155,7 @@ export function toSyncOperation(
     entity: 'household',
     action: v1.op,
     payload: { id: entry.id, ...v1.data },
-    // Not part of the idempotency fingerprint, so a missing device time never turns a resend into a mismatch.
-    client_created_at: v1.client_created_at ?? (ctx.now ?? (() => new Date()))().toISOString(),
+    client_created_at: v1.client_created_at,
     ...(typeof v1.base_row_version === 'number' ? { base_row_version: v1.base_row_version } : {}),
   };
 }

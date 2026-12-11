@@ -78,7 +78,10 @@ export function HouseholdsScreen({
   // No network is normal in the field: a calm notice, not the red failure banner.
   const offlineOnly = isNetworkError(syncError);
   const noCatchment = catchments.length === 0;
-  const { data: queue } = useQuery<{ n: number }>('SELECT count(*) AS n FROM ps_crud');
+  // Unsent writes and kept conflict copies both block sign-out (see pendingUploads).
+  const { data: queue } = useQuery<{ n: number }>(
+    'SELECT (SELECT count(*) FROM ps_crud) + (SELECT count(*) FROM sync_conflict_copy) AS n',
+  );
   const queued = queue[0]?.n ?? 0;
   const [signOutBlocked, setSignOutBlocked] = useState(false);
 

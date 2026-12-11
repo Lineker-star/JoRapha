@@ -187,5 +187,8 @@ CHW app build from `main` after PR "Step 4.2 CHW app on sync protocol v2". Synth
 6. Revoke the phone from the admin area (Admin → devices). Open the app: the local data is erased and the CHW is
    signed out.
 
+7. **Upgrade:** on a phone with the previous build, create a household in airplane mode, force-close the app,
+   install the new build, then go online: the household shows **Synced** (not rejected) and exists once on the server.
+
 Pass: no household lost or duplicated (check the server list), every badge honest at each step, step 4 under 60 s.
 Record the result, the phone model and the Android version in `docs/field/`.
