@@ -22,11 +22,11 @@ pnpm supabase db push --remote                 # never pass --include-seed
 Supabase database pooler (this happens on some connections in Cameroon). Use the GitHub workflow instead, which runs
 the same `supabase db push` from GitHub:
 
-1. GitHub → Settings → Environments → **New environment** `dev-database`. Deployment branches: **main only**. Required
-   reviewers: you.
-2. Supabase → Account → Access Tokens → generate a token named `github-dev-database`. In the `dev-database`
-   environment, add it as the secret `SUPABASE_ACCESS_TOKEN` (never in a file, chat or commit). Delete the token when
-   testing ends: it can reach every project of your account.
+1. GitHub → Settings → Environments → **New environment** `dev-database`. Set its rules **before** adding the secret:
+   deployment branches **main only**, required reviewer **you**.
+2. Supabase → project `okniddsbpzjflpdgtyax` → **Connect** → Session pooler → copy the URI and put your database password
+   in it. In the `dev-database` environment, add it as the secret `DEV_DB_URL` (never in a file, chat or commit). It
+   reaches only the dev database, not staging, production or your Supabase account.
 3. Actions → **Dev database push** → Run workflow on `main`, type `okniddsbpzjflpdgtyax` in the confirm box, leave
    "Apply" unticked first: the log lists what would be applied. Run it again with "Apply" ticked.
 
