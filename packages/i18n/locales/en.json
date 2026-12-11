@@ -202,7 +202,10 @@
       "BIRTH_DATE_INVALID": "Check the birth date.",
       "NOTHING_TO_CHANGE": "Nothing was changed.",
       "SEX_INVALID": "Check the sex.",
-      "MIXED_PROFILE_CHANGE": "Send name, birth date or sex changes on their own. Update the app if this keeps happening."
+      "MIXED_PROFILE_CHANGE": "Send name, birth date or sex changes on their own. Update the app if this keeps happening.",
+      "ACTIVITY_NOT_ASSIGNED": "This activity is not assigned to you here. Ask your supervisor.",
+      "FORM_NOT_APPROVED": "This form is no longer in use. Sync, then fill in the current form.",
+      "ANSWERS_INVALID": "Some answers do not fit the form. Open the visit and check them."
     },
     "label": {
       "savedLocally": "Saved on this phone – not yet sent",

@@ -7,6 +7,7 @@ export const SYNC_ENTITIES = {
   household: ['insert', 'field_update'],
   patient_profile: ['field_update'],
   appointment_request: ['request'],
+  visit: ['insert'],
 } as const;
 
 const uuid = z.guid();

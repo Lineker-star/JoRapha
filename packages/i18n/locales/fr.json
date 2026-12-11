@@ -202,7 +202,10 @@
       "BIRTH_DATE_INVALID": "Vérifiez la date de naissance.",
       "NOTHING_TO_CHANGE": "Rien n’a été modifié.",
       "SEX_INVALID": "Vérifiez le sexe.",
-      "MIXED_PROFILE_CHANGE": "Envoyez séparément les changements de nom, de date de naissance ou de sexe. Mettez l’application à jour si cela se répète."
+      "MIXED_PROFILE_CHANGE": "Envoyez séparément les changements de nom, de date de naissance ou de sexe. Mettez l’application à jour si cela se répète.",
+      "ACTIVITY_NOT_ASSIGNED": "Cette activité ne vous est pas confiée ici. Demandez à votre superviseur.",
+      "FORM_NOT_APPROVED": "Ce formulaire n’est plus utilisé. Synchronisez, puis remplissez le formulaire actuel.",
+      "ANSWERS_INVALID": "Certaines réponses ne correspondent pas au formulaire. Ouvrez la visite et vérifiez-les."
     },
     "label": {
       "savedLocally": "Enregistré sur ce téléphone – pas encore envoyé",
