@@ -5,3 +5,4 @@
 export const PACKAGE_NAME = '@jorapha/sync' as const;
 
 export * from './households';
+export * from './protocol';

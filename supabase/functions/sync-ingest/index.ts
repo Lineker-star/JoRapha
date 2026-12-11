@@ -1,4 +1,10 @@
-// sync-ingest — Step 1.4 offline spike (ADR-002). Receives one batch of offline operations from a device.
+// sync-ingest — receives one batch of offline operations from a device (ADR-002).
+//
+//   Protocol v2 (Step 4.1, body { protocol: 2, device_id, ops }) → api.sync_batch (migration 0032):
+//   households, patient profile (field-level merge; identity-critical fields to review), appointment requests.
+//   Answers per operation: accepted / duplicate / rejected (reason + remedy key) / conflict (server version).
+//   Body at most 1 MB and 100 operations.
+//   Protocol v1 (no 'protocol' field, Step 1.4 spike) → api.sync_household_batch, kept for the current CHW app.
 //
 // 1. Verifies the caller's JWT with Supabase Auth (no service_role key is used for writes).
 // 2. Validates the envelope; each operation is validated on its own: an invalid one is rejected in the
@@ -18,6 +24,8 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
+
+import { checkOperation, envelopeV2, type ResultV2, SYNC_LIMITS } from './protocol.ts';
 
 const uuid = z.string().uuid();
 
@@ -91,12 +99,20 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await supabase.auth.getUser(authorization.slice(7));
   if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
 
+  const header = req.headers.get('content-length');
+  if (header !== null && (!/^\d+$/.test(header) || Number(header) > SYNC_LIMITS.maxBytes)) {
+    return json(413, { error: 'BATCH_TOO_LARGE' });
+  }
+  const text = await readLimited(req, SYNC_LIMITS.maxBytes);
+  if (text === null) return json(413, { error: 'BATCH_TOO_LARGE' });
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(text);
   } catch {
     return json(400, { error: 'INVALID_JSON' });
   }
+
+  if (field(body, 'protocol') !== undefined) return handleV2(supabase, body);
 
   const parsed = envelope.safeParse(body);
   if (!parsed.success) {
@@ -157,3 +173,83 @@ Deno.serve(async (req) => {
   console.log(`sync-ingest: ${final.length} ops ${JSON.stringify(counts)}`);
   return json(200, { results: final });
 });
+
+function refusal(error: { code?: string; message: string }): Response {
+  if (error.code === '42501') {
+    const reason = error.message.includes('DEVICE_REVOKED')
+      ? 'DEVICE_REVOKED'
+      : error.message.includes('DEVICE_UNKNOWN')
+        ? 'DEVICE_UNKNOWN'
+        : 'FORBIDDEN';
+    console.warn(`sync-ingest: batch refused (${reason})`);
+    return json(403, { error: reason });
+  }
+  if (error.code === '22023') return json(400, { error: 'INVALID_ENVELOPE' });
+  console.error(`sync-ingest: database error ${error.code ?? 'unknown'}; client will retry`);
+  return json(503, { error: 'RETRY_LATER' });
+}
+
+// Protocol v2: each operation is checked here, then the valid ones go to the database AS THE CALLER in one call.
+async function handleV2(
+  supabase: ReturnType<typeof createClient>,
+  body: unknown,
+): Promise<Response> {
+  const parsed = envelopeV2.safeParse(body);
+  if (!parsed.success) return json(400, { error: 'INVALID_ENVELOPE' });
+  const results: (ResultV2 | null)[] = parsed.data.ops.map(() => null);
+  const valid: { index: number; op: unknown }[] = [];
+  parsed.data.ops.forEach((raw, index) => {
+    const reason = checkOperation(raw, parsed.data.device_id);
+    if (reason === null) valid.push({ index, op: raw });
+    else
+      results[index] = {
+        op_id: field(raw, 'op_id') ?? null,
+        status: 'rejected',
+        reason_code: reason,
+        remedy: `sync.remedy.${reason}`,
+      };
+  });
+  if (valid.length > 0) {
+    const { data, error } = await supabase.schema('api').rpc('sync_batch', {
+      p_device_id: parsed.data.device_id,
+      p_ops: valid.map((v) => v.op),
+    });
+    if (error) return refusal(error);
+    const serverResults = (data as { results: ResultV2[] }).results;
+    valid.forEach((v, i) => {
+      results[v.index] = serverResults[i] ?? null;
+    });
+  }
+  const final = results.filter((r): r is ResultV2 => r !== null);
+  const counts = final.reduce<Record<string, number>>((acc, r) => {
+    acc[r.status] = (acc[r.status] ?? 0) + 1;
+    return acc;
+  }, {});
+  console.log(`sync-ingest v2: ${final.length} ops ${JSON.stringify(counts)}`);
+  return json(200, { results: final });
+}
+
+/** Reads the body, stopping as soon as it passes the limit (a chunked upload has no Content-Length). */
+async function readLimited(req: Request, limit: number): Promise<string | null> {
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    all.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
