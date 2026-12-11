@@ -54,7 +54,21 @@ for round in $(seq 1 "$ROUNDS"); do
     where id in (select md5('hh-$round-' || n)::uuid from generate_series(1, 10) as n)")
   operations=$(psql "$DB" -Atq -c "select count(*) from sync.operation
     where id in (select md5('op-$round-' || n)::uuid from generate_series(1, 10) as n)")
-  answered="$(cat "$out_a" "$out_b" | tr '\n' ' ')"
+  # Only the counts (the set_config line also prints its value).
+  answered="$(grep -hE '^[0-9]+
+  if [ "$households" != "10" ] || [ "$operations" != "10" ] || [ "$answered" != "10 10 " ]; then
+    echo "round $round: households $households, operations $operations, answered [$answered] (expected 10, 10, [10 10])" >&2
+    failures=$((failures + 1))
+  fi
+  rm -f "$out_a" "$out_b"
+done
+
+if [ "$failures" -gt 0 ]; then
+  echo "concurrent delivery: $failures of $ROUNDS rounds failed" >&2
+  exit 1
+fi
+echo "concurrent delivery: $ROUNDS rounds, each record exactly once"
+ "$out_a" "$out_b" | tr '\n' ' ')"
   if [ "$households" != "10" ] || [ "$operations" != "10" ] || [ "$answered" != "10 10 " ]; then
     echo "round $round: households $households, operations $operations, answered [$answered] (expected 10, 10, [10 10])" >&2
     failures=$((failures + 1))
