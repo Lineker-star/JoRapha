@@ -1501,6 +1501,10 @@
       "referrals": {
         "title": "Orientations",
         "text": "Orientations reçues, avec le point des orientations en cours."
+      },
+      "community": {
+        "title": "Santé communautaire",
+        "text": "ASC, activités et visites à revoir."
       }
     },
     "admin": {
@@ -1520,7 +1524,11 @@
       "records": {
         "text": "Corrections, doublons et fusions."
       },
-      "noRole": "Votre compte n’a pas de rôle d’administration."
+      "noRole": "Votre compte n’a pas de rôle d’administration.",
+      "visitContent": {
+        "title": "Formulaires de visite",
+        "text": "Enregistrer les approbations des formulaires ASC."
+      }
     }
   },
   "scheduling": {
@@ -2245,6 +2253,84 @@
     "who": {
       "patient": "Patient",
       "for": "Rendez-vous pour"
+    }
+  },
+  "community": {
+    "notEmergency": "Cette file n’est pas une réponse d’urgence. Un ASC qui voit des signes de danger oriente aussitôt la personne vers une formation sanitaire ; la revue ici vient après.",
+    "overview": {
+      "title": "Agents de santé communautaires",
+      "intro": "Activités, état de la synchronisation et visites à revoir.",
+      "toQueue": "Revoir les visites",
+      "empty": "Aucun agent de santé communautaire à superviser.",
+      "emptyText": "Les ASC affectés aux aires de votre organisation apparaissent ici.",
+      "unnamed": "ASC sans nom",
+      "danger": "Signes de danger : {count}",
+      "toReview": "À revoir : {count}",
+      "refused": "Envois refusés (7 jours) : {count}",
+      "allow": "Autoriser : {activity}",
+      "stop": "Arrêter : {activity}",
+      "noActivityTypes": "Aucune activité approuvée pour l’instant (gouvernance clinique)."
+    },
+    "health": {
+      "ok": "Synchronisé {time}",
+      "late": "Dernière synchro {time}",
+      "stale": "Pas de synchro depuis {time}",
+      "never": "Jamais synchronisé"
+    },
+    "queue": {
+      "title": "Visites à revoir",
+      "intro": "Signes de danger d’abord, puis demandes d’orientation. Chaque consultation est enregistrée.",
+      "showAll": "Voir toutes les visites récentes",
+      "onlyWaiting": "Seulement les visites à revoir",
+      "empty": "Rien à revoir.",
+      "emptyText": "Les nouvelles visites apparaissent ici après la synchronisation du téléphone de l’ASC.",
+      "household": "Ménage",
+      "by": "Par {name} · {catchment}",
+      "received": "reçue {time}",
+      "dangerCount": "Signes de danger : {count}",
+      "referral": "Orientation demandée",
+      "yes": "Oui",
+      "no": "Non",
+      "observation": "(observation de l’ASC, pas un constat clinique)",
+      "lastNote": "Dernière note de revue : {note}",
+      "follow_up": "Demander un suivi",
+      "approved": "Valider",
+      "note": "Note (facultative)",
+      "noteRequired": "Note (obligatoire : ce qui a été fait ou décidé)",
+      "saved": "Revue enregistrée."
+    },
+    "status": {
+      "submitted": "À revoir",
+      "approved": "Validée",
+      "follow_up": "Suivi demandé"
+    },
+    "content": {
+      "title": "Formulaires de visite et activités",
+      "intro": "Enregistrez la décision de la gouvernance clinique avec sa référence. Seuls les formulaires approuvés sont utilisables par les ASC.",
+      "forms": "Formulaires",
+      "activities": "Activités",
+      "approve": "Enregistrer l’approbation",
+      "approved": "Approbation enregistrée.",
+      "reference": "Référence de la décision de gouvernance",
+      "fieldCount": "{count} questions",
+      "status": {
+        "draft": "Brouillon",
+        "approved": "Approuvé",
+        "retired": "Retiré"
+      }
+    },
+    "load": {
+      "notAllowed": "Vous ne pouvez pas ouvrir cette page.",
+      "tryAgain": "Cette page n’a pas pu être chargée.",
+      "text": "Vérifiez que vous êtes connecté avec la vérification en deux étapes, puis réessayez."
+    },
+    "errors": {
+      "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
+      "noteRequired": "Indiquez ce qui a été fait ou décidé.",
+      "alreadyDecided": "Cette visite est déjà validée.",
+      "referenceRequired": "Indiquez la référence de la décision de gouvernance.",
+      "formNotApproved": "Approuvez d’abord le formulaire.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
     }
   }
 }

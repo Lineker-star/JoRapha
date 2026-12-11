@@ -39,6 +39,12 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
             text={t('dashboard.admin.breakGlass.text')}
           />
           <DashboardTile
+            href="/admin/visit-content"
+            icon="clipboard"
+            title={t('dashboard.admin.visitContent.title')}
+            text={t('dashboard.admin.visitContent.text')}
+          />
+          <DashboardTile
             href="/admin/test"
             icon="settings"
             title={t('testEnv.title')}
