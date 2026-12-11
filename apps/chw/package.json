@@ -13,6 +13,7 @@
     "test": "vitest run --fsModuleCachePath ./node_modules/.vitest-cache"
   },
   "dependencies": {
+    "@jorapha/domain": "workspace:*",
     "@jorapha/i18n": "workspace:*",
     "@jorapha/sync": "workspace:*",
     "@jorapha/ui": "workspace:*",

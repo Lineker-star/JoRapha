@@ -285,6 +285,50 @@
         "date": "Écrivez la date au format AAAA-MM-JJ, ou laissez-la vide."
       },
       "open": "Inscrire une personne"
+    },
+    "visit": {
+      "open": "Enregistrer une visite",
+      "title": "Visite",
+      "household": "Ménage : {{name}}",
+      "chooseActivity": "Activité",
+      "noActivity": "Aucune activité ne vous est confiée dans cette aire. Demandez à votre superviseur, puis actualisez les formulaires.",
+      "noReference": "Les formulaires ne sont pas encore sur ce téléphone. Connectez-vous à Internet et touchez « Actualiser les formulaires ».",
+      "refresh": "Actualiser les formulaires",
+      "refreshing": "Actualisation…",
+      "refreshFailed": "Impossible d’actualiser les formulaires. Ils le seront dès que vous serez en ligne.",
+      "formsAsOf": "Formulaires et contacts du {{date}}",
+      "yes": "Oui",
+      "no": "Non",
+      "notAsked": "Non demandé",
+      "unit": "en {{unit}}",
+      "noteScope": "Notez seulement ce que vous avez vu ou entendu. Pas de diagnostic ni de médicament.",
+      "referral": "Demander à la formation sanitaire de voir cette personne",
+      "invalid": "Vérifiez les réponses : certaines ne correspondent pas au formulaire.",
+      "save": "Enregistrer la visite",
+      "saved": "Visite enregistrée sur ce téléphone – pas encore envoyée.",
+      "education": "Conseils de santé à partager",
+      "back": "Retour",
+      "today": "Visites enregistrées aujourd’hui : {{count}}",
+      "recent": "Mes visites récentes",
+      "review": {
+        "submitted": "En attente de revue",
+        "approved": "Validée par le superviseur",
+        "follow_up": "Le superviseur demande un suivi"
+      },
+      "dangerFound": "Signes de danger",
+      "dangerSign": "Signe de danger : {{label}}"
+    },
+    "escalation": {
+      "title": "Signes de danger : agissez maintenant",
+      "intro": "Cette personne présente des signes de danger. Suivez les étapes d’alerte apprises en formation.",
+      "go": "Aidez la personne à aller MAINTENANT à la formation sanitaire. N’attendez pas l’envoi ni la revue de la visite.",
+      "notEmergency": "L’envoi de cette visite n’est pas une réponse d’urgence : personne n’est alerté par l’application.",
+      "facility": "Formation sanitaire : {{name}}",
+      "call": "Appeler le {{phone}}",
+      "phoneAsOf": "Numéro mis à jour le {{date}}",
+      "noPhone": "Aucun numéro de la formation sanitaire sur ce téléphone. Allez-y directement ou demandez à votre superviseur.",
+      "national": "Les numéros d’urgence nationaux apparaîtront ici une fois approuvés.",
+      "continue": "J’ai compris – enregistrer la visite"
     }
   },
   "auth": {

@@ -159,3 +159,46 @@ export function toSyncOperation(entry: CrudEntryLike, ctx: { deviceId: string })
     ...(typeof v1.base_row_version === 'number' ? { base_row_version: v1.base_row_version } : {}),
   };
 }
+
+/** Insert-only PowerSync table of visits recorded on the CHW app (Step 4.3); never downloaded back. */
+export const VISIT_TABLE = 'visits';
+
+/**
+ * A queued visit as a v2 operation. The op id and device time are written with the row; answers are stored as JSON
+ * text in the local table. Only a new visit (PUT) exists: visits are never changed or deleted from a phone.
+ */
+export function toVisitOperation(entry: CrudEntryLike, ctx: { deviceId: string }): SyncOperation {
+  if (entry.table !== VISIT_TABLE || entry.op !== 'PUT') throw new UnsupportedOperationError(entry);
+  const d = entry.opData ?? {};
+  const opId = typeof d.op_id === 'string' ? d.op_id : null;
+  if (opId === null) throw new MissingOperationIdError(entry);
+  if (typeof d.client_created_at !== 'string') throw new MissingDeviceTimeError(entry);
+  let answers: unknown;
+  try {
+    answers = typeof d.answers === 'string' ? JSON.parse(d.answers) : null;
+  } catch {
+    answers = null;
+  }
+  return {
+    op_id: opId,
+    device_id: ctx.deviceId,
+    idempotency_key: `${ctx.deviceId}:${opId}`,
+    local_seq: entry.clientId,
+    schema_version: 1,
+    entity: 'visit',
+    action: 'insert',
+    payload: {
+      id: entry.id,
+      household_id: d.household_id,
+      activity_code: d.activity_code,
+      form_id: d.form_id,
+      answers: answers ?? {},
+      referral_requested: d.referral_requested === 1 || d.referral_requested === true,
+      ...(typeof d.referral_facility_id === 'string'
+        ? { referral_facility_id: d.referral_facility_id }
+        : {}),
+      ...(typeof d.visited_at === 'string' ? { visited_at: d.visited_at } : {}),
+    },
+    client_created_at: d.client_created_at,
+  };
+}

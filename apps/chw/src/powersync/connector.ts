@@ -12,7 +12,9 @@ import {
   type SyncOperation,
   type SyncState,
   toSyncOperation,
+  toVisitOperation,
   UnsupportedOperationError,
+  VISIT_TABLE,
 } from '@jorapha/sync';
 
 import { isAuthRefreshDiscardedError, isAuthRetryableFetchError } from '@supabase/supabase-js';
@@ -27,28 +29,35 @@ interface Executor {
   execute(sql: string, params?: unknown[]): Promise<unknown>;
 }
 
+export type StatusTable = 'household_sync_status' | 'visit_sync_status';
+
 export async function setStatus(
   db: Executor,
   id: string,
   state: SyncState,
   reasonCode: string | null = null,
   label: string | null = null,
+  table: StatusTable = 'household_sync_status',
 ): Promise<void> {
   // PowerSync exposes every table (local-only ones too) as a SQLite VIEW, and SQLite refuses
   // INSERT … ON CONFLICT on a view: the upsert made every household save fail and roll back (emulator,
   // 2026-11-27). Insert-if-missing then update works through the views' INSTEAD OF triggers.
   const now = new Date().toISOString();
   await db.execute(
-    `INSERT INTO household_sync_status (id, state, reason_code, label, updated_at)
-     SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM household_sync_status WHERE id = ?)`,
+    `INSERT INTO ${table} (id, state, reason_code, label, updated_at)
+     SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?)`,
     [id, state, reasonCode, label, now, id],
   );
   await db.execute(
-    `UPDATE household_sync_status
+    `UPDATE ${table}
         SET state = ?, reason_code = ?, label = coalesce(?, label), updated_at = ?
       WHERE id = ?`,
     [state, reasonCode, label, now, id],
   );
+}
+
+function statusTableOf(table: string): StatusTable {
+  return table === VISIT_TABLE ? 'visit_sync_status' : 'household_sync_status';
 }
 
 /** The refresh token was rejected by the server: the user must sign in again (the local queue is kept). */
@@ -177,21 +186,32 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     const unsupported: CrudEntry[] = [];
     for (const entry of batch.crud) {
       try {
-        ops.push(toSyncOperation(entry, { deviceId: this.deviceId }));
+        ops.push(
+          entry.table === VISIT_TABLE
+            ? toVisitOperation(entry, { deviceId: this.deviceId })
+            : toSyncOperation(entry, { deviceId: this.deviceId }),
+        );
       } catch (e) {
         if (e instanceof UnsupportedOperationError) unsupported.push(entry);
         else throw e;
       }
     }
-    for (const entry of unsupported) await setStatus(db, entry.id, 'rejected', 'UNSUPPORTED_OP');
+    for (const entry of unsupported) {
+      await setStatus(db, entry.id, 'rejected', 'UNSUPPORTED_OP', null, statusTableOf(entry.table));
+    }
     if (ops.length === 0) {
       await batch.complete();
       return;
     }
     const entityOf = new Map(ops.map((op) => [op.op_id, String(op.payload.id)]));
+    const tableOf = (op: SyncOperation): StatusTable =>
+      op.entity === 'visit' ? 'visit_sync_status' : 'household_sync_status';
+    const tableById = new Map(ops.map((op) => [op.op_id, tableOf(op)]));
 
     const backToPending = async (reason: string | null = null) => {
-      for (const op of ops) await setStatus(db, String(op.payload.id), 'pending', reason);
+      for (const op of ops) {
+        await setStatus(db, String(op.payload.id), 'pending', reason, null, tableOf(op));
+      }
     };
 
     const { data } = await supabase.auth.getSession();
@@ -202,7 +222,9 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       );
     }
 
-    for (const op of ops) await setStatus(db, String(op.payload.id), 'syncing');
+    for (const op of ops) {
+      await setStatus(db, String(op.payload.id), 'syncing', null, null, tableOf(op));
+    }
 
     let response: Response;
     try {
@@ -258,7 +280,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     for (const [opId, { state, result }] of states) {
       const entityId = entityOf.get(opId) ?? '';
       if (state === 'pending') allAnswered = false;
-      await setStatus(db, entityId, state, result?.reason_code ?? null);
+      await setStatus(db, entityId, state, result?.reason_code ?? null, null, tableById.get(opId));
       if (state === 'conflict') {
         const sent = ops.find((op) => op.op_id === opId);
         await db.execute(

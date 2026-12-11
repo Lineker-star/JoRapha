@@ -163,6 +163,9 @@ importers:
 
   apps/chw:
     dependencies:
+      '@jorapha/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@jorapha/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

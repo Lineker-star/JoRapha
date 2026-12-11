@@ -285,6 +285,50 @@
         "date": "Write the date as YYYY-MM-DD, or leave it empty."
       },
       "open": "Enrol a person"
+    },
+    "visit": {
+      "open": "Record a visit",
+      "title": "Visit",
+      "household": "Household: {{name}}",
+      "chooseActivity": "Activity",
+      "noActivity": "No activity is assigned to you in this catchment. Ask your supervisor, then refresh the forms.",
+      "noReference": "The forms are not on this phone yet. Connect to the internet and tap \"Refresh forms\".",
+      "refresh": "Refresh forms",
+      "refreshing": "Refreshing…",
+      "refreshFailed": "Could not refresh the forms. They will be refreshed when you are online.",
+      "formsAsOf": "Forms and contacts from {{date}}",
+      "yes": "Yes",
+      "no": "No",
+      "notAsked": "Not asked",
+      "unit": "in {{unit}}",
+      "noteScope": "Write only what you saw or were told. No diagnosis and no medicine.",
+      "referral": "Ask the health facility to see this person",
+      "invalid": "Check the answers: some do not fit the form.",
+      "save": "Save the visit",
+      "saved": "Visit saved on this phone – not yet sent.",
+      "education": "Health advice to share",
+      "back": "Back",
+      "today": "Visits recorded today: {{count}}",
+      "recent": "My recent visits",
+      "review": {
+        "submitted": "Waiting for review",
+        "approved": "Approved by supervisor",
+        "follow_up": "Supervisor asks for follow-up"
+      },
+      "dangerFound": "Danger signs",
+      "dangerSign": "Danger sign: {{label}}"
+    },
+    "escalation": {
+      "title": "Danger signs: act now",
+      "intro": "This person shows danger signs. Follow the escalation steps you were trained on.",
+      "go": "Help the person go to the health facility NOW. Do not wait for the visit to be sent or reviewed.",
+      "notEmergency": "Sending this visit is not an emergency response: nobody is alerted by the app.",
+      "facility": "Health facility: {{name}}",
+      "call": "Call {{phone}}",
+      "phoneAsOf": "Number updated on {{date}}",
+      "noPhone": "No phone number on this phone for the facility. Go there directly or ask your supervisor.",
+      "national": "National emergency numbers will appear here once approved.",
+      "continue": "I understand – save the visit"
     }
   },
   "auth": {

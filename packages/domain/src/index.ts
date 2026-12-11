@@ -7,3 +7,4 @@ export { isAcceptablePin, MAX_PIN_ATTEMPTS, RELOCK_AFTER_MS, shouldLock } from '
 export { normalizeCameroonPhone } from './phone';
 export * from './directory';
 export * from './joraphaId';
+export * from './visitForm';

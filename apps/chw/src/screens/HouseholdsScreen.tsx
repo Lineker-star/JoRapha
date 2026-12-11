@@ -11,9 +11,11 @@ import { isNetworkError } from '../lib/syncErrors';
 import { markListVisible } from '../metrics';
 import { setStatus } from '../powersync/connector';
 import { getCipherVersion } from '../powersync/database';
+import type { VisitHousehold } from './VisitScreen';
 
 type Row = {
   id: string;
+  catchment_id: string | null;
   name_or_head: string | null;
   village: string | null;
   member_count: number | null;
@@ -34,9 +36,12 @@ export function HouseholdsScreen({
   onSignOut,
   onEnrol,
   onSyncNow,
+  onVisit,
 }: {
   onSignOut: () => void;
   onEnrol: () => void;
+  /** Step 4.3: record a visit for this household. */
+  onVisit: (household: VisitHousehold) => void;
   /** Manual "Sync now": ends any back-off and reconnects (Step 4.2). */
   onSyncNow: () => void;
 }) {
@@ -50,7 +55,7 @@ export function HouseholdsScreen({
   // A row still in PowerSync's upload queue (ps_crud) is never shown as synced, whatever its status row says;
   // only rows the server sent us (not in the queue, no status) default to "synced".
   const { data: rows } = useQuery<Row>(
-    `SELECT h.id, h.name_or_head, h.village, h.member_count, h.lat,
+    `SELECT h.id, h.catchment_id, h.name_or_head, h.village, h.member_count, h.lat,
             CASE
               WHEN EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = h.id)
                 THEN CASE WHEN s.state IN ('syncing', 'rejected', 'conflict') THEN s.state ELSE 'pending' END
@@ -59,11 +64,15 @@ export function HouseholdsScreen({
             s.reason_code
        FROM households h LEFT JOIN household_sync_status s ON s.id = h.id
      UNION ALL
-     SELECT s.id, s.label, NULL, NULL, NULL, s.state, s.reason_code
+     SELECT s.id, NULL, s.label, NULL, NULL, NULL, s.state, s.reason_code
        FROM household_sync_status s WHERE s.id NOT IN (SELECT id FROM households)
      ORDER BY 1`,
   );
 
+  // Today's plan: what this CHW recorded today (local log), shown at the top.
+  const { data: today } = useQuery<{ n: number }>(
+    "SELECT count(*) AS n FROM visit_log WHERE date(created_at, 'localtime') = date('now', 'localtime')",
+  );
   const [chosenCatchmentId, setCatchmentId] = useState<string | null>(null);
   const catchmentId = chosenCatchmentId ?? catchments[0]?.id ?? null;
   const [name, setName] = useState('');
@@ -189,6 +198,9 @@ export function HouseholdsScreen({
             >
               <Text className="text-lg font-semibold text-white">{t('sync.syncNow')}</Text>
             </Pressable>
+            <Text className="rounded-lg bg-brand-50 p-3 text-lg text-brand-900">
+              {t('chw.visit.today', { count: today[0]?.n ?? 0 })}
+            </Text>
             <Pressable
               accessibilityRole="button"
               onPress={onEnrol}
@@ -341,6 +353,21 @@ export function HouseholdsScreen({
                 </Text>
               ) : null}
               {reason ? <Text className="text-red-800">{t(`sync.reason.${reason}`)}</Text> : null}
+              {item.catchment_id ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    onVisit({
+                      id: item.id,
+                      name: item.name_or_head,
+                      catchment_id: item.catchment_id!,
+                    })
+                  }
+                  className="mt-2 min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5"
+                >
+                  <Text className="text-lg font-semibold text-white">{t('chw.visit.open')}</Text>
+                </Pressable>
+              ) : null}
             </View>
           );
         }}

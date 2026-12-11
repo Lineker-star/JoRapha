@@ -47,6 +47,15 @@ repository is public, so anyone can download this file: never build it against r
 GitHub → Actions → **Android test build** → Run workflow (branch `main`). It takes about 15–30 minutes. When it is
 green, the landing page button downloads the new version. The release page also shows its SHA-256.
 
+## The CHW app test build (Step 4.3)
+
+GitHub → Actions → **Android test build** → Run workflow → app **chw**. It publishes
+`https://github.com/Lineker-star/JoRapha/releases/download/android-preview/jorapha-chw.apk` (not linked from the landing
+page). Before the first run, on expo.dev open the project **@rektech/jorapha-chw** → Environment variables → **preview**
+and add `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (same values as the patient app) and
+`EXPO_PUBLIC_POWERSYNC_URL` (your PowerSync instance URL, connected to the dev Supabase project). The phone needs a
+screen lock (PIN, pattern or fingerprint): the CHW app refuses to open without one.
+
 ## Installing on a phone
 
 1. Open the landing page on the phone and tap **Download for Android (.apk)**.
