@@ -68,10 +68,10 @@ export default async function QueuePage({ params }: LocaleParams) {
                       {ts(`channel.${q.channel}`)}
                       {' · '}
                       {time(q.starts_at)}
-                      {q.patient_in_room ? (
+                      {q.patient_joined_at ? (
                         <>
                           {' · '}
-                          {t('queue.inRoom')}
+                          {t('queue.joinedAt', { time: time(q.patient_joined_at) })}
                         </>
                       ) : null}
                     </p>

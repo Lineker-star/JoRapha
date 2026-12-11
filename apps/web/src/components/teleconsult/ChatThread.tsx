@@ -70,8 +70,24 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [thread.messages.length]);
 
-  const sideLabel = (side: Thread['messages'][number]['sender_side'], mine: boolean) =>
-    mine ? t('thread.you') : t(`thread.side.${side}`);
+  const RELATIONSHIPS = new Set([
+    'parent',
+    'legal_guardian',
+    'spouse',
+    'child',
+    'sibling',
+    'other',
+  ]);
+  const sideLabel = (m: Thread['messages'][number]) => {
+    if (m.mine) return t('thread.you');
+    const role =
+      m.sender_side === 'caregiver' && m.relationship && RELATIONSHIPS.has(m.relationship)
+        ? t('thread.caregiverOf', {
+            relationship: t(`thread.relationship.${m.relationship as 'parent'}`),
+          })
+        : t(`thread.side.${m.sender_side}`);
+    return m.sender_name ? `${m.sender_name} (${role})` : role;
+  };
 
   async function send(approved: boolean) {
     const text = body.trim();
@@ -152,7 +168,7 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
                 }`}
               >
                 <p className={`text-xs font-semibold ${m.mine ? 'text-brand-50' : 'text-ink-600'}`}>
-                  {sideLabel(m.sender_side, m.mine)}
+                  {sideLabel(m)}
                   {' · '}
                   {format.dateTime(new Date(m.created_at), {
                     dateStyle: 'short',
@@ -201,6 +217,9 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
             rows={3}
             onChange={(e) => setBody(e.target.value)}
             disabled={state.kind === 'sending'}
+            // After an unconfirmed send, the retry must be the very same message (same id, same text).
+            readOnly={state.kind === 'unconfirmed'}
+            aria-describedby={state.kind === 'unconfirmed' ? 'message-unconfirmed' : undefined}
             className="w-full rounded-xl border border-slate-300 p-3 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
           />
           {thread.uploads_open ? (
@@ -247,7 +266,11 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
             </div>
           ) : null}
           {state.kind === 'unconfirmed' ? (
-            <p role="alert" className="text-sm font-semibold text-amber-800">
+            <p
+              id="message-unconfirmed"
+              role="alert"
+              className="text-sm font-semibold text-amber-800"
+            >
               {t('compose.unconfirmed')}
             </p>
           ) : null}

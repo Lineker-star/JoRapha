@@ -2035,13 +2035,13 @@
       "back": "Back to appointments"
     },
     "banner": {
-      "notEmergency": "This is not an emergency service. If you have danger signs, go to the nearest health facility.",
+      "notEmergency": "JoRapha is not an emergency service. If you have danger signs, go to the nearest health facility.",
       "facility": "Facility {name}:"
     },
     "thread": {
       "title": "Messages",
       "intro": "{clinician} · {organization}",
-      "notLive": "Messages are not a live consultation: an answer can take time. For anything urgent, use the call or go to a health facility.",
+      "notLive": "Messages are not a live consultation and may not be read quickly: clinicians read them around the appointment time. If you have danger signs, go to the nearest health facility now.",
       "label": "Messages of this appointment",
       "empty": "No messages yet.",
       "you": "You",
@@ -2051,7 +2051,16 @@
         "clinician": "Clinician"
       },
       "openFile": "Open {name} ({size} KB)",
-      "closed": "This conversation is closed. Messages can be sent up to 72 hours after the consultation."
+      "closed": "This conversation is closed. Messages can be sent up to 72 hours after the consultation.",
+      "caregiverOf": "caregiver, {relationship}",
+      "relationship": {
+        "parent": "parent",
+        "legal_guardian": "legal guardian",
+        "spouse": "spouse",
+        "child": "child",
+        "sibling": "brother or sister",
+        "other": "other"
+      }
     },
     "compose": {
       "label": "Your message",
@@ -2118,14 +2127,18 @@
       "emptyText": "Confirmed appointments of today appear here.",
       "asOf": "As of {time}",
       "waiting": "Waiting {minutes} min",
-      "inRoom": "in the call",
-      "toSchedule": "Open the schedule"
+      "toSchedule": "Open the schedule",
+      "joinedAt": "joined the call at {time}"
     },
     "load": {
       "notAllowed": "You cannot open this appointment.",
       "tryAgain": "This page could not be loaded.",
       "text": "Go back to your appointments and try again.",
       "loading": "Loading…"
+    },
+    "who": {
+      "patient": "Patient",
+      "for": "Appointment for"
     }
   }
 }

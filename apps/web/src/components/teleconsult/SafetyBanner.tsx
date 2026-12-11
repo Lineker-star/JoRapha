@@ -1,4 +1,5 @@
-import { getTranslations } from 'next-intl/server';
+import { emergencyNotice } from '@jorapha/i18n';
+import { getLocale, getTranslations } from 'next-intl/server';
 
 import { Icon } from '@/components/ui/Icon';
 
@@ -14,6 +15,9 @@ export async function SafetyBanner({
   phone: string | null;
 }) {
   const t = await getTranslations('teleconsult');
+  const locale = await getLocale();
+  // The approved, versioned notice once clinical governance signs it; until then the platform's fixed sentence.
+  const approved = emergencyNotice(locale === 'en' ? 'en' : 'fr');
   return (
     <div
       role="note"
@@ -21,7 +25,7 @@ export async function SafetyBanner({
     >
       <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" />
       <div className="space-y-1 text-sm">
-        <p className="font-semibold">{t('banner.notEmergency')}</p>
+        <p className="font-semibold">{approved ?? t('banner.notEmergency')}</p>
         {phone ? (
           <p>
             {t('banner.facility', { name: organization ?? '' })}{' '}

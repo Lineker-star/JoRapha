@@ -72,14 +72,19 @@ Deno.serve(async (req) => {
     .rpc('consultation_join', { p_appointment_id: parsed.data.appointmentId });
   if (error) {
     if (error.code === '42501') return refuse(403, 'NOT_ALLOWED');
-    if (error.message === 'NOT_NOW' || error.message === 'WRONG_CHANNEL') return refuse(409, error.message);
+    if (error.message === 'NOT_NOW' || error.message === 'WRONG_CHANNEL')
+      return refuse(409, error.message);
     return refuse(503, 'RETRY_LATER');
   }
+  if (data && typeof data === 'object' && 'error' in data) return refuse(403, 'NOT_ALLOWED');
   const room = joined.safeParse(data);
   if (!room.success) return refuse(503, 'RETRY_LATER');
 
   const now = Math.floor(Date.now() / 1000);
-  const expiresAt = Math.min(Math.floor(Date.parse(room.data.expires_at) / 1000), now + 2 * 60 * 60);
+  const expiresAt = Math.min(
+    Math.floor(Date.parse(room.data.expires_at) / 1000),
+    now + 2 * 60 * 60,
+  );
   if (!(expiresAt > now)) return refuse(409, 'NOT_NOW');
 
   const token = await signToken(

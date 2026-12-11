@@ -2035,13 +2035,13 @@
       "back": "Retour aux rendez-vous"
     },
     "banner": {
-      "notEmergency": "Ceci n’est pas un service d’urgence. En cas de signes de danger, rendez-vous dans la formation sanitaire la plus proche.",
+      "notEmergency": "JoRapha n’est pas un service d’urgence. Si vous avez des signes de danger, allez au centre de santé le plus proche.",
       "facility": "Formation sanitaire {name} :"
     },
     "thread": {
       "title": "Messages",
       "intro": "{clinician} · {organization}",
-      "notLive": "Les messages ne sont pas une consultation en direct : la réponse peut prendre du temps. Pour une urgence, utilisez l’appel ou allez dans une formation sanitaire.",
+      "notLive": "Les messages ne sont pas une consultation en direct et peuvent ne pas être lus rapidement : les soignants les lisent autour de l’heure du rendez-vous. En cas de signes de danger, allez tout de suite au centre de santé le plus proche.",
       "label": "Messages de ce rendez-vous",
       "empty": "Aucun message pour l’instant.",
       "you": "Vous",
@@ -2051,7 +2051,16 @@
         "clinician": "Soignant"
       },
       "openFile": "Ouvrir {name} ({size} Ko)",
-      "closed": "Cette conversation est fermée. Les messages sont possibles jusqu’à 72 heures après la consultation."
+      "closed": "Cette conversation est fermée. Les messages sont possibles jusqu’à 72 heures après la consultation.",
+      "caregiverOf": "aidant, {relationship}",
+      "relationship": {
+        "parent": "parent",
+        "legal_guardian": "tuteur légal",
+        "spouse": "conjoint",
+        "child": "enfant",
+        "sibling": "frère ou sœur",
+        "other": "autre"
+      }
     },
     "compose": {
       "label": "Votre message",
@@ -2118,14 +2127,18 @@
       "emptyText": "Les rendez-vous confirmés du jour apparaissent ici.",
       "asOf": "À {time}",
       "waiting": "Attend depuis {minutes} min",
-      "inRoom": "dans l’appel",
-      "toSchedule": "Ouvrir l’agenda"
+      "toSchedule": "Ouvrir l’agenda",
+      "joinedAt": "a rejoint l’appel à {time}"
     },
     "load": {
       "notAllowed": "Vous ne pouvez pas ouvrir ce rendez-vous.",
       "tryAgain": "Cette page n’a pas pu être chargée.",
       "text": "Revenez à vos rendez-vous et réessayez.",
       "loading": "Chargement…"
+    },
+    "who": {
+      "patient": "Patient",
+      "for": "Rendez-vous pour"
     }
   }
 }

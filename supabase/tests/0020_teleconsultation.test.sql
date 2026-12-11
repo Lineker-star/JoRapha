@@ -2,14 +2,14 @@
 -- per appointment (participants only, append-only, retries, closing), attachments behind the upload gate, and the
 -- clinician's queue.
 --   users  …7a00000000NN  01 patient P · 02 caregiver of P (view_record) · 03 other patient O ·
---          31 clinician D (facility A, all appointments) · 32 clinician E (A, not on these appointments) · 41 admin
+--          04 caregiver of P without view_record · 31 clinician D (facility A, all appointments) · 32 clinician E (A, not on these appointments) · 41 admin
 --   appointments …7f000000000N  1 video now+5 min · 2 audio in 3 h · 3 chat now+50 min · 5 video completed 4 days ago ·
---          6 video completed 1 h ago
+--          6 video completed 1 h ago · 8 in person in 6 h · 7 video still in progress, planned end 2.5 h ago
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(70);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -29,7 +29,7 @@ select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-7a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', 'tap.tc.' || n || '@jorapha.test'
-from unnest(array['01', '02', '03', '31', '32', '41']) as n;
+from unnest(array['01', '02', '03', '04', '31', '32', '41']) as n;
 
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status, phone) values
   ('00000000-0000-4000-8000-7b0000000001', 'health_centre', 'TAP Tele Centre A', 'verified',
@@ -41,14 +41,16 @@ insert into identity.membership (user_account_id, role, organization_id, granted
 insert into identity.person (id, user_account_id, family_name, given_names, sex, birth_date)
 select ('00000000-0000-4000-8000-7c00000000' || n)::uuid, ('00000000-0000-4000-8000-7a00000000' || n)::uuid,
   'Tele', 'Person ' || n, 'female', '1985-03-02'
-from unnest(array['01', '02', '03', '31', '32']) as n;
+from unnest(array['01', '02', '03', '04', '31', '32']) as n;
 insert into patient.patient (id, person_id) values
   ('00000000-0000-4000-8000-7d0000000001', '00000000-0000-4000-8000-7c0000000001'),
   ('00000000-0000-4000-8000-7d0000000003', '00000000-0000-4000-8000-7c0000000003');
 insert into patient.related_person (patient_id, person_id, relationship, authority_scope, verification_status,
   verified_by, verified_at) values
   ('00000000-0000-4000-8000-7d0000000001', '00000000-0000-4000-8000-7c0000000002', 'spouse',
-   array['view_record', 'receive_notifications'], 'verified', '00000000-0000-4000-8000-7a0000000041', now());
+   array['view_record', 'receive_notifications'], 'verified', '00000000-0000-4000-8000-7a0000000041', now()),
+  ('00000000-0000-4000-8000-7d0000000001', '00000000-0000-4000-8000-7c0000000004', 'sibling',
+   array['receive_notifications'], 'verified', '00000000-0000-4000-8000-7a0000000041', now());
 insert into provider.practitioner (id, person_id, display_name, status) values
   ('00000000-0000-4000-8000-7e0000000001', '00000000-0000-4000-8000-7c0000000031', 'Dr Dee Tele', 'active'),
   ('00000000-0000-4000-8000-7e0000000003', '00000000-0000-4000-8000-7c0000000032', 'Dr Eee Tele', 'active');
@@ -62,6 +64,8 @@ insert into provider.practitioner_role (id, practitioner_id, organization_id, ro
 
 -- One rule, then a slot and an appointment per case (inserted directly: booking itself is tested in 0017).
 select set_config('tap.t0', date_trunc('minute', now())::text, true);
+select set_config('tap.same_day', (private.douala_date(current_setting('tap.t0')::timestamptz + interval '5 minutes')
+  = private.douala_date(now()))::text, true);
 insert into scheduling.availability_rule (id, practitioner_role_id, practitioner_id, organization_id, channel, weekday,
   start_time, end_time, slot_minutes, valid_from) values
   ('00000000-0000-4000-8000-7f0000000000', '00000000-0000-4000-8000-7e0000000002',
@@ -74,7 +78,9 @@ insert into tap_appts values
   (2, 'audio', 'confirmed', current_setting('tap.t0')::timestamptz + interval '3 hours', now()),
   (3, 'chat', 'confirmed', current_setting('tap.t0')::timestamptz + interval '50 minutes', now()),
   (5, 'video', 'completed', current_setting('tap.t0')::timestamptz - interval '4 days', now() - interval '4 days'),
-  (6, 'video', 'completed', current_setting('tap.t0')::timestamptz - interval '2 hours', now() - interval '1 hour');
+  (6, 'video', 'completed', current_setting('tap.t0')::timestamptz - interval '2 hours', now() - interval '1 hour'),
+  (7, 'video', 'in_progress', current_setting('tap.t0')::timestamptz - interval '3 hours', now() - interval '3 hours'),
+  (8, 'in_person', 'confirmed', current_setting('tap.t0')::timestamptz + interval '6 hours', now());
 insert into scheduling.slot (id, rule_id, practitioner_id, starts_at, ends_at)
 select ('00000000-0000-4000-8000-7f100000000' || n)::uuid, '00000000-0000-4000-8000-7f0000000000',
   '00000000-0000-4000-8000-7e0000000001', starts_at, starts_at + interval '30 minutes'
@@ -88,6 +94,10 @@ select ('00000000-0000-4000-8000-7f000000000' || n)::uuid, gen_random_uuid(),
   '00000000-0000-4000-8000-7e0000000002', '00000000-0000-4000-8000-7b0000000001', channel, starts_at,
   starts_at + interval '30 minutes', status, starts_at, '00000000-0000-4000-8000-7a0000000001', changed_at
 from tap_appts;
+
+-- The local seed may open the upload gate: start with it closed, as on a hosted project.
+insert into provider.evidence_upload_gate (uploads_enabled) values (false)
+on conflict (singleton) do update set uploads_enabled = false;
 
 -- ── Privileges ──────────────────────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', 'api.consultation_join(uuid)', 'EXECUTE')
@@ -124,9 +134,15 @@ select throws_ok($$select api.consultation_join('00000000-0000-4000-8000-7f00000
   'an appointment in 3 hours cannot be joined yet');
 select throws_ok($$select api.consultation_join('00000000-0000-4000-8000-7f0000000006')$$, '22023', 'NOT_NOW',
   'a completed appointment cannot be joined');
+select is(api.consultation_join('00000000-0000-4000-8000-7f0000000007') ->> 'side', 'patient',
+  'a consultation still under way can be rejoined after its planned end');
 select throws_ok($$select api.consultation_join('00000000-0000-4000-8000-7f0000000003')$$, '22023', 'WRONG_CHANNEL',
   'a chat appointment has no room');
-select throws_ok($$select api.consultation_join(gen_random_uuid())$$, '42501', 'NOT_ALLOWED',
+select is(api.consultation_join('00000000-0000-4000-8000-7f0000000008') ->> 'error', 'not_allowed',
+  'an in-person appointment has no room');
+select is(api.consultation_messages('00000000-0000-4000-8000-7f0000000008') ->> 'error', 'not_allowed',
+  'nor a message thread');
+select is(api.consultation_join(gen_random_uuid()) ->> 'error', 'not_allowed',
   'an unknown appointment is refused');
 select throws_ok($$select * from scheduling.consultation_join$$, '42501', null,
   'the join log cannot be read directly');
@@ -138,9 +154,16 @@ select is(api.consultation_join('00000000-0000-4000-8000-7f0000000001') ->> 'sid
   'a caregiver with view_record joins as caregiver');
 reset role;
 
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000004","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.consultation_join('00000000-0000-4000-8000-7f0000000001') ->> 'error', 'not_allowed',
+  'a caregiver without view_record cannot join');
+select is((select count(*)::int from clinical.consultation_message), 0, 'nor read messages');
+reset role;
+
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000003","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select throws_ok($$select api.consultation_join('00000000-0000-4000-8000-7f0000000001')$$, '42501', 'NOT_ALLOWED',
+select is(api.consultation_join('00000000-0000-4000-8000-7f0000000001') ->> 'error', 'not_allowed',
   'a third user cannot obtain the room');
 reset role;
 select ok((select count(*) from audit.audit_event where action = 'read' and entity_table = 'appointment'
@@ -149,13 +172,13 @@ select ok((select count(*) from audit.audit_event where action = 'read' and enti
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000032","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.consultation_join('00000000-0000-4000-8000-7f0000000001')$$, '42501', 'NOT_ALLOWED',
+select is(api.consultation_join('00000000-0000-4000-8000-7f0000000001') ->> 'error', 'not_allowed',
   'another clinician of the same facility cannot join');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select throws_ok($$select api.consultation_join('00000000-0000-4000-8000-7f0000000001')$$, '42501', 'NOT_ALLOWED',
+select is(api.consultation_join('00000000-0000-4000-8000-7f0000000001') ->> 'error', 'not_allowed',
   'the clinician needs two-step sign-in');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal2"}', true);
@@ -168,7 +191,7 @@ select is((select count(*)::int from scheduling.consultation_join
   where appointment_id = '00000000-0000-4000-8000-7f0000000001'), 5, 'every join is recorded');
 select ok((select count(*) from audit.audit_event where entity_table = 'appointment'
   and reason = 'teleconsultation_join' and outcome = 'success'
-  and patient_id = '00000000-0000-4000-8000-7d0000000001') >= 5, 'and audited with the patient');
+  and patient_id = '00000000-0000-4000-8000-7d0000000001') >= 6, 'and audited with the patient');
 
 -- ── Messages ────────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000001","role":"authenticated","aal":"aal1"}', true);
@@ -178,6 +201,9 @@ select lives_ok($$select api.send_consultation_message('aaaaaaaa-0000-4000-8000-
 select is(api.send_consultation_message('aaaaaaaa-0000-4000-8000-0000000000a1',
   '00000000-0000-4000-8000-7f0000000001', 'Bonjour docteur') ->> 'id', 'aaaaaaaa-0000-4000-8000-0000000000a1',
   'sending the same message again returns it (retry)');
+select throws_ok($$select api.send_consultation_message('aaaaaaaa-0000-4000-8000-0000000000a1',
+  '00000000-0000-4000-8000-7f0000000001', 'Bonjour docteur, j''ai changé le texte')$$, '23505', 'ID_EXISTS',
+  'a retry with different text is refused, never reported as sent');
 select lives_ok($$select api.send_consultation_message('aaaaaaaa-0000-4000-8000-0000000000a2',
   '00000000-0000-4000-8000-7f0000000003', 'Question par chat')$$, 'a chat appointment has a thread');
 select lives_ok($$select api.send_consultation_message('aaaaaaaa-0000-4000-8000-0000000000a3',
@@ -226,8 +252,14 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a00000
 set local role authenticated;
 select is((select (api.consultation_messages('00000000-0000-4000-8000-7f0000000001') -> 'messages' -> 1 ->> 'sender_side')),
   'clinician', 'the caregiver reads the thread, oldest first');
+select is(api.consultation_messages('00000000-0000-4000-8000-7f0000000001') -> 'patient' ->> 'family_name', 'Tele',
+  'the thread names the patient (wrong-patient protection)');
+select is(api.consultation_messages('00000000-0000-4000-8000-7f0000000001') -> 'messages' -> 0 ->> 'sender_name',
+  'TELE Person 01', 'each message names its sender');
 select is((select count(*)::int from clinical.consultation_message
   where appointment_id = '00000000-0000-4000-8000-7f0000000001'), 2, 'and receives it directly (Realtime path)');
+select lives_ok($$select api.send_consultation_message('aaaaaaaa-0000-4000-8000-0000000000a5',
+  '00000000-0000-4000-8000-7f0000000003', 'Question de l''aidant')$$, 'the caregiver writes too');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000003","role":"authenticated","aal":"aal1"}', true);
@@ -266,11 +298,20 @@ select throws_ok($$insert into storage.objects (bucket_id, name, owner_id) value
   '42501', null, 'not into a closed thread');
 select is((select count(*)::int from storage.objects where bucket_id = 'consultation-attachments'), 0,
   'an uploaded file is not readable until it is attached to a message');
+select is((select count(*)::int from clinical.consultation_message
+  where appointment_id = '00000000-0000-4000-8000-7f0000000001'), 2, 'the patient reads the thread directly');
 select is(api.send_consultation_message('aaaaaaaa-0000-4000-8000-0000000000b1',
   '00000000-0000-4000-8000-7f0000000001', null, 'scan.pdf', true) ->> 'id', 'aaaaaaaa-0000-4000-8000-0000000000b1',
   'the patient sends the attachment');
 select is((select count(*)::int from storage.objects where bucket_id = 'consultation-attachments'), 1,
   'then participants can read it');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$insert into storage.objects (bucket_id, name, owner_id) values ('consultation-attachments',
+  '00000000-0000-4000-8000-7f0000000001/aaaaaaaa-0000-4000-8000-0000000000b4.png', '00000000-0000-4000-8000-7a0000000031')$$,
+  'the clinician uploads too');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000003","role":"authenticated","aal":"aal1"}', true);
@@ -287,16 +328,16 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a00000
 set local role authenticated;
 select set_config('tap.queue', api.consultation_queue()::text, true);
 select ok(exists (select 1 from jsonb_array_elements(current_setting('tap.queue')::jsonb -> 'queue') as q
-    where q ->> 'appointment_id' = '00000000-0000-4000-8000-7f0000000001' and (q ->> 'patient_in_room')::boolean
+    where q ->> 'appointment_id' = '00000000-0000-4000-8000-7f0000000001' and q ->> 'patient_joined_at' is not null
       and q -> 'patient' ->> 'family_name' = 'Tele')
-  or private.douala_date(current_setting('tap.t0')::timestamptz + interval '5 minutes') <> private.douala_date(now()),
-  'the queue shows today''s video patient, in the room, with their identity');
+  or not current_setting('tap.same_day')::boolean,
+  'the queue shows today''s video patient, when they joined, with their identity');
 select ok(not exists (select 1 from jsonb_array_elements(current_setting('tap.queue')::jsonb -> 'queue') as q
     where q ->> 'status' = 'completed'), 'completed appointments leave the queue');
 reset role;
 select ok((select count(*) from audit.audit_event where reason = 'consultation_queue'
   and actor_user_id = '00000000-0000-4000-8000-7a0000000031') >= 1
-  or private.douala_date(current_setting('tap.t0')::timestamptz + interval '5 minutes') <> private.douala_date(now()),
+  or not current_setting('tap.same_day')::boolean,
   'queue reads are audited per patient shown');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000032","role":"authenticated","aal":"aal2"}', true);

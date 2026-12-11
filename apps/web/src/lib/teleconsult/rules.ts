@@ -69,7 +69,7 @@ export function waitingMinutes(since: string, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / 60_000));
 }
 
-/** Remote appointments only. The database has the final word (72-hour window after completion). */
+/** Remote appointments only. Same rule as the database: 72 hours after the planned end once completed. */
 export function threadLinkShown(
   channel: string,
   status: string,
@@ -165,6 +165,8 @@ export const messageSchema = z.object({
   sender_side: z.enum(SIDES),
   mine: z.boolean(),
   body: z.string().nullable(),
+  sender_name: z.string().nullable(),
+  relationship: z.string().nullable(),
   attachment: z
     .object({ path: z.string(), name: z.string(), mime: z.string(), size: z.number() })
     .nullable(),
@@ -172,7 +174,17 @@ export const messageSchema = z.object({
 });
 export type ThreadMessage = z.infer<typeof messageSchema>;
 
+const personSchema = z.object({
+  family_name: z.string().nullable(),
+  given_names: z.string().nullable(),
+  birth_date: z.string().nullable(),
+  birth_date_precision: z.string().nullable(),
+  sex: z.string().nullable(),
+  jorapha_id: z.string().nullable(),
+});
+
 export const threadSchema = z.object({
+  patient: personSchema,
   side: z.enum(SIDES),
   channel: z.enum(['in_person', 'video', 'audio', 'chat']),
   status: z.string(),
@@ -195,16 +207,9 @@ export const queueEntrySchema = z.object({
   ends_at: z.string(),
   encounter_id: z.guid().nullable(),
   waiting_since: z.string().nullable(),
-  patient_in_room: z.boolean(),
+  patient_joined_at: z.string().nullable(),
   clinician_joined_at: z.string().nullable(),
-  patient: z.object({
-    family_name: z.string(),
-    given_names: z.string(),
-    birth_date: z.string().nullable(),
-    birth_date_precision: z.string(),
-    sex: z.string().nullable(),
-    jorapha_id: z.string().nullable(),
-  }),
+  patient: personSchema,
 });
 export type QueueEntry = z.infer<typeof queueEntrySchema>;
 export const queueSchema = z.object({ as_of: z.string(), queue: z.array(queueEntrySchema) });

@@ -40,7 +40,8 @@ revoke execute on function private.consultation_side(uuid) from public, anon;
 -- Used by the message and storage policies, with the caller's own privileges.
 grant execute on function private.consultation_side(uuid) to authenticated;
 
--- Messages may be written while the appointment is confirmed or under way, and for 72 hours after it is completed.
+-- Messages may be written while the appointment is confirmed or under way, and for 72 hours after its planned end
+-- once it is completed (DRAFT).
 create or replace function private.messaging_open(p_appointment_id uuid)
 returns boolean
 language sql
@@ -48,11 +49,11 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
+  select private.consultation_side(p_appointment_id) is not null and exists (
     select 1 from scheduling.appointment as a
     where a.id = p_appointment_id and a.channel <> 'in_person'
       and (a.status in ('confirmed', 'checked_in', 'in_progress')
-           or (a.status = 'completed' and a.status_changed_at > now() - interval '72 hours')));
+           or (a.status = 'completed' and a.ends_at > now() - interval '72 hours')));
 $$;
 revoke execute on function private.messaging_open(uuid) from public, anon;
 grant execute on function private.messaging_open(uuid) to authenticated;
@@ -81,7 +82,7 @@ revoke all on scheduling.consultation_join from public, anon, authenticated;
 grant select on scheduling.consultation_join to service_role;
 
 /*
- * The room of a remote appointment for its participant. Refused: anyone else (NOT_ALLOWED, audited), an in-person or
+ * The room of a remote appointment for its participant. Refused: anyone else ({"error":"not_allowed"}, audited), an in-person or
  * chat appointment (WRONG_CHANNEL), outside the window or not confirmed (NOT_NOW). The answer has no personal data:
  * a room name made from the appointment id and a participant name made from the side and a one-way hash.
  */
@@ -102,15 +103,18 @@ begin
   select * into v_a from scheduling.appointment as a where a.id = p_appointment_id;
   v_side := case when v_a.id is not null then private.consultation_side(v_a.id) end;
   if v_side is null then
+    -- Answer instead of raising, so the audit row of the refusal is kept (probing leaves a trace).
     perform private.log_event('read', 'scheduling', 'appointment', null, p_reason => 'teleconsultation_join',
       p_outcome => 'denied');
-    raise exception 'NOT_ALLOWED' using errcode = '42501';
+    return jsonb_build_object('error', 'not_allowed');
   end if;
   if v_a.channel not in ('video', 'audio') then
     raise exception 'WRONG_CHANNEL' using errcode = '22023';
   end if;
+  -- A consultation under way can always be rejoined (a dropped line, an overrun); otherwise the DRAFT window.
   if v_a.status not in ('confirmed', 'checked_in', 'in_progress')
-     or now() < v_a.starts_at - interval '15 minutes' or now() > v_a.ends_at + interval '30 minutes' then
+     or now() < v_a.starts_at - interval '15 minutes'
+     or (v_a.status <> 'in_progress' and now() > v_a.ends_at + interval '30 minutes') then
     raise exception 'NOT_NOW' using errcode = '22023';
   end if;
   insert into scheduling.consultation_join (appointment_id, side, user_id) values (v_a.id, v_side, auth.uid());
@@ -123,7 +127,8 @@ begin
     'channel', v_a.channel,
     'starts_at', v_a.starts_at,
     'ends_at', v_a.ends_at,
-    'expires_at', least(now() + interval '2 hours', v_a.ends_at + interval '30 minutes'));
+    'expires_at', case when v_a.status = 'in_progress' then now() + interval '2 hours'
+      else least(now() + interval '2 hours', v_a.ends_at + interval '30 minutes') end);
 end;
 $$;
 revoke execute on function api.consultation_join(uuid) from public, anon;
@@ -244,7 +249,10 @@ begin
   end if;
   select * into v_existing from clinical.consultation_message as m where m.id = p_id;
   if v_existing.id is not null then
-    if v_existing.sender_user_id = auth.uid() and v_existing.appointment_id = v_a.id then
+    -- A retry is the same message; different content under the same id is refused, never reported as sent.
+    if v_existing.sender_user_id = auth.uid() and v_existing.appointment_id = v_a.id
+       and v_existing.body is not distinct from v_body
+       and (v_existing.attachment_path is not null) = coalesce(p_with_attachment, false) then
       return jsonb_build_object('id', v_existing.id, 'created_at', v_existing.created_at);
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
@@ -277,6 +285,14 @@ begin
   exception
     when check_violation or not_null_violation then
       raise exception 'INVALID' using errcode = '22023';
+    when unique_violation then
+      -- Two copies of the same retry arrived together: answer like a retry if it is the same message.
+      select * into v_existing from clinical.consultation_message as m where m.id = p_id;
+      if v_existing.sender_user_id = auth.uid() and v_existing.appointment_id = v_a.id
+         and v_existing.body is not distinct from v_body then
+        return jsonb_build_object('id', v_existing.id, 'created_at', v_existing.created_at);
+      end if;
+      raise exception 'ID_EXISTS' using errcode = '23505';
   end;
   perform private.log_event('create', 'clinical', 'consultation_message', p_id, v_a.patient_id,
     p_actor_role => v_side, p_purpose_of_use => 'care');
@@ -334,9 +350,20 @@ begin
     'clinician', private.role_display(v_a.practitioner_role_id),
     'organization_phone', (select o.phone from provider.organization as o where o.id = v_a.organization_id),
     'organization', (select o.name from provider.organization as o where o.id = v_a.organization_id),
+    -- Who the appointment is for, on every screen (wrong-patient protection).
+    'patient', (select jsonb_build_object('family_name', pe.family_name, 'given_names', pe.given_names,
+        'birth_date', pe.birth_date, 'birth_date_precision', pe.birth_date_precision, 'sex', pe.sex,
+        'jorapha_id', pa.jorapha_id)
+      from patient.patient as pa join identity.person as pe on pe.id = pa.person_id where pa.id = v_a.patient_id),
     'messages', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', m.id, 'sender_side', m.sender_side, 'mine', m.sender_user_id = auth.uid(), 'body', m.body,
+        'sender_name', case when m.sender_side = 'clinician' then private.role_display(v_a.practitioner_role_id)
+          else (select concat_ws(' ', upper(pe.family_name), pe.given_names) from identity.person as pe
+                where pe.user_account_id = m.sender_user_id limit 1) end,
+        'relationship', case when m.sender_side = 'caregiver' then (
+          select rp.relationship from patient.related_person as rp join identity.person as pe on pe.id = rp.person_id
+          where rp.patient_id = v_a.patient_id and pe.user_account_id = m.sender_user_id limit 1) end,
         'attachment', case when m.attachment_path is not null then jsonb_build_object(
           'path', m.attachment_path, 'name', m.attachment_name, 'mime', m.attachment_mime,
           'size', m.attachment_size) end,
@@ -387,7 +414,8 @@ $do$;
 -- ── 4. The consultation queue ───────────────────────────────────────────────────────────────────
 /*
  * Today's remote and in-person appointments of the clinician's active roles that are confirmed, arrived or under way,
- * with who is waiting and since when: arrived (checked in) or in the video/audio room. Each patient shown is audited.
+ * with who is waiting and since when: arrived (checked in) or asked to join the video/audio room (the time of the last
+ * join, not live presence in the room). Each patient shown is audited.
  */
 create or replace function api.consultation_queue()
 returns jsonb
@@ -425,7 +453,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'appointment_id', w.id, 'channel', w.channel, 'status', w.status, 'starts_at', w.starts_at,
       'ends_at', w.ends_at, 'encounter_id', w.encounter_id, 'waiting_since', w.waiting_since,
-      'patient_in_room', w.patient_joined_at is not null and w.patient_joined_at > now() - interval '2 hours',
+      'patient_joined_at', w.patient_joined_at,
       'clinician_joined_at', w.clinician_joined_at,
       'patient', jsonb_build_object('family_name', pe.family_name, 'given_names', pe.given_names,
         'birth_date', pe.birth_date, 'birth_date_precision', pe.birth_date_precision, 'sex', pe.sex,

@@ -29,7 +29,8 @@ export function claimsFor(grant: RoomGrant, apiKey: string, now: number): Record
       roomJoin: true,
       canPublish: true,
       canSubscribe: true,
-      canPublishData: true,
+      // Messages go through the database (append-only, audited), never through LiveKit data channels.
+      canPublishData: false,
       canUpdateOwnMetadata: false,
       roomRecord: false,
       roomAdmin: false,
@@ -41,12 +42,23 @@ export function claimsFor(grant: RoomGrant, apiKey: string, now: number): Record
   };
 }
 
-export async function signToken(grant: RoomGrant, apiKey: string, apiSecret: string, now: number): Promise<string> {
+export async function signToken(
+  grant: RoomGrant,
+  apiKey: string,
+  apiSecret: string,
+  now: number,
+): Promise<string> {
   const header = base64url(encoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const payload = base64url(encoder.encode(JSON.stringify(claimsFor(grant, apiKey, now))));
-  const key = await crypto.subtle.importKey('raw', encoder.encode(apiSecret), { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-  ]);
-  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`${header}.${payload}`)));
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(apiSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign('HMAC', key, encoder.encode(`${header}.${payload}`)),
+  );
   return `${header}.${payload}.${base64url(signature)}`;
 }
