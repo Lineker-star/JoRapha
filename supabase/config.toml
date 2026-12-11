@@ -449,8 +449,9 @@ project_id = "okniddsbpzjflpdgtyax"
 # Hosted dev only: the Vercel addresses of this project, exact (no wildcard: a pattern on the team suffix could match
 # someone else's deployment). The main branch deploys as a preview while production builds are blocked on purpose.
 [remotes.dev.auth]
-site_url = "https://jo-rapha-git-main-megajtechnologies-3208s-projects.vercel.app"
+site_url = "https://jo-rapha.vercel.app"
 additional_redirect_urls = [
+  "https://jo-rapha.vercel.app/**",
   "https://jo-rapha-git-main-megajtechnologies-3208s-projects.vercel.app/**",
   "https://jo-rapha-megajtechnologies-3208s-projects.vercel.app/**",
   "jorapha-patient://**",

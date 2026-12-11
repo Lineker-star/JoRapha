@@ -56,6 +56,32 @@ describe('release check', () => {
     expect(isProductionRelease(env)).toBe(true);
   });
 
+  const dev = 'https://okniddsbpzjflpdgtyax.supabase.co';
+  const other = 'https://bqrcsazvrsyzspzpfgrb.supabase.co';
+
+  it.each([
+    [{ VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: other }],
+    [
+      {
+        VERCEL_ENV: 'production',
+        NEXT_PUBLIC_SUPABASE_URL: 'https://okniddsbpzjflpdgtyax.evil.example',
+      },
+    ],
+    [{ VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: dev, EXPO_PUBLIC_SUPABASE_URL: other }],
+    [{ VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: dev, JORAPHA_RELEASE: 'production' }],
+    [{ EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_SUPABASE_URL: 'not a url' }],
+  ])('still applies to a real release: %j', (env) => {
+    expect(isProductionRelease(env)).toBe(true);
+  });
+
+  it.each([
+    [{ VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: dev }],
+    [{ VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: ` ${dev}/ ` }],
+    [{ EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_SUPABASE_URL: dev }],
+  ])('does not stop a test deployment on the dev project: %j', (env) => {
+    expect(isProductionRelease(env)).toBe(false);
+  });
+
   it.each([[{}], [{ VERCEL_ENV: 'preview' }], [{ EAS_BUILD_PROFILE: 'preview' }]])(
     'does not apply to %j',
     (env) => {

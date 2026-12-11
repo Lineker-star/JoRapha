@@ -3,6 +3,8 @@
 //   - Vercel: VERCEL_ENV is "production"
 //   - EAS: any build profile that is not development, preview or staging
 //   - JORAPHA_RELEASE is set, or --strict is used ("pnpm release:check"): for every other kind of release
+// Vercel and EAS production builds that talk only to the dev test project (TEST_PROJECT_REFS) are test deployments
+// and are not stopped (owner decision, 2026-12-11).
 // This file always runs the check; the rules are in release-content.mjs.
 import { readFileSync } from 'node:fs';
 
