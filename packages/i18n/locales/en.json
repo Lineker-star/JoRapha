@@ -173,7 +173,36 @@
     "offline": "Offline",
     "online": "Online",
     "failing": "Sync is failing: nothing is being sent or received. Your records stay on this phone, marked pending, and will be sent once sync works again.",
-    "offlineNotice": "Offline: your records are kept on this phone, marked pending, and will be sent automatically when the network returns."
+    "offlineNotice": "Offline: your records are kept on this phone, marked pending, and will be sent automatically when the network returns.",
+    "remedy": {
+      "NOT_IN_CATCHMENT": "This household is outside your catchment. Ask your supervisor.",
+      "INVALID_PAYLOAD": "Some data could not be read. Open the record, check it and save it again.",
+      "UNSUPPORTED_SCHEMA_VERSION": "Update the app, then sync again.",
+      "UNSUPPORTED_ENTITY": "This kind of record cannot be sent from the phone. Do it online.",
+      "UNSUPPORTED_OP": "This change cannot be sent from the phone. Do it online.",
+      "IDEMPOTENCY_MISMATCH": "This record was changed after it was first sent. Create it again.",
+      "WRONG_DEVICE": "This record belongs to another phone. Sign in again.",
+      "NOT_ALLOWED": "You are not allowed to change this record.",
+      "PHONE_INVALID": "Check the phone number: +237 followed by 9 digits.",
+      "LANGUAGE_INVALID": "Choose French or English.",
+      "ID_EXISTS": "This record already exists on the server.",
+      "STALE_VERSION": "Someone changed this record in the meantime. It will be reviewed; nothing is lost.",
+      "CATCHMENT_CHANGE": "Moving a household to another catchment needs your supervisor.",
+      "IDENTITY_REVIEW": "Name, birth date or sex changes are checked by a records reviewer before they apply.",
+      "CORRECTION_PENDING": "A correction is already waiting for review. Wait for its decision.",
+      "NOT_ACCEPTED": "The request was not accepted. Open the app online to see why.",
+      "SLOT_TAKEN": "This time was taken. Choose another time.",
+      "SLOT_UNAVAILABLE": "This time is no longer offered. Choose another time.",
+      "TOO_LATE": "Too late to request this time. Choose a later time.",
+      "TOO_MANY_REQUESTS": "You already have 3 requests waiting. Wait for an answer.",
+      "PRICE_CHANGED": "The price changed. Check it and request again.",
+      "PATIENT_BUSY": "There is already an appointment at this time."
+    },
+    "label": {
+      "savedLocally": "Saved on this phone – not yet sent",
+      "notConfirmed": "Not confirmed as received",
+      "duplicate": "Already received"
+    }
   },
   "chw": {
     "signIn": {

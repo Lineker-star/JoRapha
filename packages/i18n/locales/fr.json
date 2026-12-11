@@ -173,7 +173,36 @@
     "offline": "Hors connexion",
     "online": "En ligne",
     "failing": "La synchronisation échoue : rien n’est envoyé ni reçu. Vos fiches restent sur ce téléphone, en attente, et seront envoyées dès que la synchronisation fonctionnera.",
-    "offlineNotice": "Hors ligne : vos fiches sont conservées sur ce téléphone, en attente, et seront envoyées automatiquement au retour du réseau."
+    "offlineNotice": "Hors ligne : vos fiches sont conservées sur ce téléphone, en attente, et seront envoyées automatiquement au retour du réseau.",
+    "remedy": {
+      "NOT_IN_CATCHMENT": "Ce ménage est hors de votre aire. Demandez à votre superviseur.",
+      "INVALID_PAYLOAD": "Certaines données sont illisibles. Ouvrez la fiche, vérifiez-la et enregistrez-la à nouveau.",
+      "UNSUPPORTED_SCHEMA_VERSION": "Mettez l’application à jour, puis synchronisez à nouveau.",
+      "UNSUPPORTED_ENTITY": "Ce type de fiche ne peut pas être envoyé depuis le téléphone. Faites-le en ligne.",
+      "UNSUPPORTED_OP": "Cette modification ne peut pas être envoyée depuis le téléphone. Faites-la en ligne.",
+      "IDEMPOTENCY_MISMATCH": "Cette fiche a été modifiée après son premier envoi. Créez-la à nouveau.",
+      "WRONG_DEVICE": "Cette fiche appartient à un autre téléphone. Reconnectez-vous.",
+      "NOT_ALLOWED": "Vous n’êtes pas autorisé à modifier cette fiche.",
+      "PHONE_INVALID": "Vérifiez le numéro : +237 suivi de 9 chiffres.",
+      "LANGUAGE_INVALID": "Choisissez le français ou l’anglais.",
+      "ID_EXISTS": "Cette fiche existe déjà sur le serveur.",
+      "STALE_VERSION": "Quelqu’un a modifié cette fiche entre-temps. Elle sera vérifiée ; rien n’est perdu.",
+      "CATCHMENT_CHANGE": "Déplacer un ménage vers une autre aire demande l’accord du superviseur.",
+      "IDENTITY_REVIEW": "Les changements de nom, de date de naissance ou de sexe sont vérifiés avant d’être appliqués.",
+      "CORRECTION_PENDING": "Une correction attend déjà d’être vérifiée. Attendez la décision.",
+      "NOT_ACCEPTED": "La demande n’a pas été acceptée. Ouvrez l’application en ligne pour en voir la raison.",
+      "SLOT_TAKEN": "Ce créneau a été pris. Choisissez un autre horaire.",
+      "SLOT_UNAVAILABLE": "Ce créneau n’est plus proposé. Choisissez un autre horaire.",
+      "TOO_LATE": "Trop tard pour demander ce créneau. Choisissez un horaire plus tardif.",
+      "TOO_MANY_REQUESTS": "Vous avez déjà 3 demandes en attente. Attendez une réponse.",
+      "PRICE_CHANGED": "Le prix a changé. Vérifiez-le et refaites la demande.",
+      "PATIENT_BUSY": "Il y a déjà un rendez-vous à cette heure."
+    },
+    "label": {
+      "savedLocally": "Enregistré sur ce téléphone – pas encore envoyé",
+      "notConfirmed": "Réception non confirmée",
+      "duplicate": "Déjà reçu"
+    }
   },
   "chw": {
     "signIn": {
