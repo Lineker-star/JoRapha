@@ -4,7 +4,12 @@
     "tagline": "Connected healthcare for East, Adamawa and North Cameroon.",
     "language": "Language",
     "underConstruction": "This area is under construction.",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "error": {
+      "title": "This page could not be loaded",
+      "text": "Nothing was changed. Check your connection and try again.",
+      "retry": "Try again"
+    }
   },
   "locales": {
     "fr": "Français",
@@ -1203,7 +1208,8 @@
     "record": "My record",
     "directory": "Facilities",
     "account": "Account",
-    "home": "Home"
+    "home": "Home",
+    "appointments": "Appointments"
   },
   "history": {
     "title": "Who used my record",
@@ -1408,6 +1414,201 @@
         "text": "Corrections, duplicates and merges."
       },
       "noRole": "Your account has no administration role."
+    }
+  },
+  "scheduling": {
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "roleNotBookable": "This workplace cannot take bookings now (role or facility not active and verified).",
+      "locationInvalid": "Choose a place of this facility for in-person visits.",
+      "datesInvalid": "Check the dates: the end must be after the start, and not in the past.",
+      "ruleInvalid": "Check the hours: the end must be after the start and leave room for at least one slot.",
+      "selfApproval": "You cannot approve hours you proposed yourself. Another facility admin must do it.",
+      "reasonRequired": "Give a reason of at least 5 characters.",
+      "alreadyDecided": "Someone already decided on these hours. Reload the page.",
+      "notPending": "This is no longer waiting for an answer. Reload the page.",
+      "notNow": "This cannot be done at this time of the appointment.",
+      "notStarted": "The consultation has not started yet.",
+      "tooLateToCancel": "It is too late to cancel this appointment.",
+      "useDecline": "Use \"Decline\" for a request that is not confirmed yet.",
+      "selfBooking": "You cannot confirm an appointment for yourself or someone you care for.",
+      "tryAgain": "Something went wrong. Try again.",
+      "slotUnavailable": "This time is no longer available. Choose another one.",
+      "slotTaken": "Someone has just asked for this time. Choose another one.",
+      "patientBusy": "This person already has an appointment at that time.",
+      "tooLate": "Appointments must be asked for at least 2 hours ahead.",
+      "tooManyRequests": "This person already has 3 requests waiting for an answer.",
+      "priceChanged": "The price has changed. Check the new price before asking again.",
+      "invalid": "Check what you entered.",
+      "rateLimited": "Too many attempts. Wait a moment and try again."
+    },
+    "channel": {
+      "in_person": "In person",
+      "video": "Video",
+      "audio": "Phone call",
+      "chat": "Messages"
+    },
+    "connectivity": {
+      "video_call": "Needs a good connection for video.",
+      "phone_call": "Needs a phone network.",
+      "messages": "Works with a weak connection."
+    },
+    "weekday": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "status": {
+      "requested": "Waiting for the clinician",
+      "confirmed": "Confirmed",
+      "declined": "Declined",
+      "checked_in": "Arrived",
+      "in_progress": "In consultation",
+      "completed": "Completed",
+      "no_show": "Did not come",
+      "cancelled": "Cancelled"
+    },
+    "reason": {
+      "declined": "The clinician could not accept this request.",
+      "not_answered": "No answer in time: the request was cancelled.",
+      "patient_cancelled": "Cancelled by the patient.",
+      "clinician_cancelled": "Cancelled by the clinician.",
+      "clinician_unavailable": "The clinician is no longer available.",
+      "place_unavailable": "The place is not available.",
+      "patient_left": "The patient left before the consultation."
+    },
+    "ruleStatus": {
+      "pending": "Waiting for approval",
+      "approved": "Bookable",
+      "rejected": "Refused",
+      "withdrawn": "Withdrawn"
+    },
+    "price": {
+      "free": "Free",
+      "freeSource": "Video, phone and message consultations are free during the pilot.",
+      "askFacility": "Price: ask the facility",
+      "amount": "{amount} FCFA, paid at the facility",
+      "source": "Price approved by the facility on {date}.",
+      "noSource": "No price published by the facility.",
+      "accepted": "{amount} FCFA (price accepted on {date})"
+    },
+    "book": {
+      "title": "Book an appointment",
+      "intro": "Choose a time. The clinician confirms your request; until then the time is held for you.",
+      "clinician": "Clinician",
+      "place": "Place",
+      "channel": "How",
+      "sent": "Request sent",
+      "sentText": "The clinician will confirm or decline it. You will see the answer in your appointments.",
+      "range": "{from} – {to}",
+      "noPatient": "Complete your patient record first to book.",
+      "submit": "Ask for this time",
+      "forWhom": "For whom",
+      "confirmNote": "Booking does not share your record: your sharing choices still apply.",
+      "pick": "Choose a time on the left to see the details.",
+      "emergency": "JoRapha is not an emergency service. In an emergency, go to the nearest health facility.",
+      "myself": "Myself",
+      "filters": "Filters",
+      "allChannels": "All",
+      "allFacilities": "All facilities",
+      "empty": "No free time in the next 14 days",
+      "emptyText": "Try another type of consultation, or find a facility in the directory.",
+      "directory": "Find a health facility",
+      "sentFor": "Request sent for {name}",
+      "for": "For: {name}",
+      "choosePerson": "Choose a person",
+      "asOf": "Free times as of {time} (Cameroon time), from hours approved by each facility.",
+      "refresh": "Refresh"
+    },
+    "schedule": {
+      "title": "My appointments",
+      "intro": "Requests to answer and appointments for the next 14 days, in Cameroon time.",
+      "pending": "{count, plural, one {# request waits for your answer.} other {# requests wait for your answer.}}",
+      "empty": "No appointments in the next 14 days",
+      "emptyText": "Publish your availability so patients can book.",
+      "patient": "Patient",
+      "answerBy": "Answer before {time}"
+    },
+    "steps": {
+      "confirm": "Confirm",
+      "decline": "Decline",
+      "checkIn": "Patient arrived",
+      "start": "Start consultation",
+      "complete": "End consultation",
+      "noShow": "Did not come",
+      "cancel": "Cancel",
+      "back": "Back",
+      "patientLeft": "Patient left",
+      "leftReason": "Why the visit did not take place (kept with the appointment, at least 5 characters)",
+      "ask": {
+        "decline": "Decline this request? The patient will be told.",
+        "cancel": "Cancel this appointment? The patient will be told.",
+        "noShow": "Record that the patient did not come? This ends your access to the record for this visit.",
+        "patientLeft": "Record that the patient left before the consultation?"
+      }
+    },
+    "availability": {
+      "title": "My availability",
+      "intro": "Your weekly consultation hours. A facility admin approves them before patients can book.",
+      "mine": "My hours",
+      "empty": "No hours published yet",
+      "line": "{day}, {from} – {to}",
+      "details": "Slots of {minutes} min, from {from}",
+      "note": "Facility note: {note}",
+      "withdraw": "Withdraw",
+      "add": "Add hours",
+      "noRole": "You need an active role at a verified facility before you can publish hours.",
+      "submit": "Send for approval",
+      "sent": "Sent. A facility admin will check these hours.",
+      "workplace": "Workplace",
+      "channel": "Type of consultation",
+      "place": "Place",
+      "remoteFree": "Free for patients during the pilot.",
+      "weekday": "Day",
+      "slotMinutes": "Length of each slot",
+      "minutes": "{count} min",
+      "start": "From",
+      "end": "To",
+      "price": "Price (FCFA, paid at the facility)",
+      "priceHint": "At least 1 FCFA. Leave empty if patients should ask the facility.",
+      "validFrom": "Starting on",
+      "validTo": "Until (optional)",
+      "validToHint": "Leave empty to keep these hours.",
+      "approvalNote": "Changing place, price or type later needs a new approval."
+    },
+    "approvals": {
+      "title": "Availability to approve",
+      "intro": "Check hours, place, type and price before patients can book them.",
+      "noFacility": "You are not a facility admin of any facility.",
+      "waiting": "{count} waiting",
+      "empty": "Nothing to approve",
+      "ownRule": "You proposed these hours: another facility admin must decide.",
+      "approve": "Approve",
+      "reject": "Refuse",
+      "reason": "Reason (the clinician will read it)",
+      "until": "until {date}",
+      "noEnd": "no end date"
+    },
+    "facilitySchedule": {
+      "title": "Facility schedule",
+      "intro": "Appointments at your facilities for the next 14 days. Patient names are not shown here."
+    },
+    "appointments": {
+      "title": "My appointments",
+      "intro": "Your appointments and those of the people you care for, in Cameroon time.",
+      "upcoming": "Upcoming",
+      "none": "No upcoming appointments",
+      "past": "Past",
+      "for": "For {name}",
+      "bookedByOther": "booked by someone else",
+      "waiting": "Waiting for an answer until {time}",
+      "cancel": "Cancel",
+      "cancelConfirm": "Yes, cancel",
+      "cancelQuestion": "Cancel this appointment?"
     }
   }
 }

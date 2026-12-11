@@ -16,6 +16,7 @@ import {
   RegisterForm,
   WithdrawConsentForm,
 } from '@/components/registration/PatientForms';
+import { buttonClass } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -63,6 +64,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default async function PatientAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('registration');
+  const ts = await getTranslations('scheduling');
   const format = await getFormatter();
   const date = (value: string | null | undefined) =>
     value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : '';
@@ -167,6 +169,15 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
           <Icon name="user" className="h-7 w-7" />
         </span>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link href="/patient/book" className={buttonClass('accent')}>
+          <Icon name="calendar" />
+          {ts('book.title')}
+        </Link>
+        <Link href="/patient/appointments" className={buttonClass('secondary')}>
+          {ts('appointments.title')}
+        </Link>
       </div>
       {synthetic}
 

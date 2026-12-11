@@ -4,7 +4,12 @@
     "tagline": "Des soins de santé connectés pour l'Est, l'Adamaoua et le Nord du Cameroun.",
     "language": "Langue",
     "underConstruction": "Cet espace est en cours de construction.",
-    "backHome": "Retour à l'accueil"
+    "backHome": "Retour à l'accueil",
+    "error": {
+      "title": "Cette page n’a pas pu être chargée",
+      "text": "Rien n’a été modifié. Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer"
+    }
   },
   "locales": {
     "fr": "Français",
@@ -1203,7 +1208,8 @@
     "record": "Mon dossier",
     "directory": "Structures",
     "account": "Compte",
-    "home": "Accueil"
+    "home": "Accueil",
+    "appointments": "Rendez-vous"
   },
   "history": {
     "title": "Qui a utilisé mon dossier",
@@ -1408,6 +1414,201 @@
         "text": "Corrections, doublons et fusions."
       },
       "noRole": "Votre compte n’a pas de rôle d’administration."
+    }
+  },
+  "scheduling": {
+    "errors": {
+      "notAllowed": "Vous n’avez pas le droit de faire cela.",
+      "roleNotBookable": "Ce lieu de travail ne peut pas recevoir de rendez-vous pour l’instant (rôle ou établissement non actif et vérifié).",
+      "locationInvalid": "Choisissez un lieu de cet établissement pour les consultations sur place.",
+      "datesInvalid": "Vérifiez les dates : la fin doit être après le début, et pas dans le passé.",
+      "ruleInvalid": "Vérifiez les heures : la fin doit être après le début et laisser la place à au moins un créneau.",
+      "selfApproval": "Vous ne pouvez pas approuver des heures que vous avez proposées. Un autre administrateur doit le faire.",
+      "reasonRequired": "Donnez une raison d’au moins 5 caractères.",
+      "alreadyDecided": "Quelqu’un a déjà décidé pour ces heures. Rechargez la page.",
+      "notPending": "Cette demande n’attend plus de réponse. Rechargez la page.",
+      "notNow": "Ce n’est pas possible à ce moment du rendez-vous.",
+      "notStarted": "La consultation n’a pas encore commencé.",
+      "tooLateToCancel": "Il est trop tard pour annuler ce rendez-vous.",
+      "useDecline": "Utilisez « Refuser » pour une demande pas encore confirmée.",
+      "selfBooking": "Vous ne pouvez pas confirmer un rendez-vous pour vous-même ou pour une personne dont vous vous occupez.",
+      "tryAgain": "Un problème est survenu. Réessayez.",
+      "slotUnavailable": "Ce créneau n’est plus disponible. Choisissez-en un autre.",
+      "slotTaken": "Quelqu’un vient de demander ce créneau. Choisissez-en un autre.",
+      "patientBusy": "Cette personne a déjà un rendez-vous à cette heure.",
+      "tooLate": "Les rendez-vous se demandent au moins 2 heures à l’avance.",
+      "tooManyRequests": "Cette personne a déjà 3 demandes en attente de réponse.",
+      "priceChanged": "Le prix a changé. Vérifiez le nouveau prix avant de redemander.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "rateLimited": "Trop de tentatives. Attendez un moment et réessayez."
+    },
+    "channel": {
+      "in_person": "Sur place",
+      "video": "Vidéo",
+      "audio": "Appel téléphonique",
+      "chat": "Messages"
+    },
+    "connectivity": {
+      "video_call": "Nécessite une bonne connexion pour la vidéo.",
+      "phone_call": "Nécessite un réseau téléphonique.",
+      "messages": "Fonctionne avec une connexion faible."
+    },
+    "weekday": {
+      "1": "Lundi",
+      "2": "Mardi",
+      "3": "Mercredi",
+      "4": "Jeudi",
+      "5": "Vendredi",
+      "6": "Samedi",
+      "7": "Dimanche"
+    },
+    "status": {
+      "requested": "En attente du clinicien",
+      "confirmed": "Confirmé",
+      "declined": "Refusé",
+      "checked_in": "Arrivé",
+      "in_progress": "En consultation",
+      "completed": "Terminé",
+      "no_show": "Absent",
+      "cancelled": "Annulé"
+    },
+    "reason": {
+      "declined": "Le clinicien n’a pas pu accepter cette demande.",
+      "not_answered": "Pas de réponse à temps : la demande a été annulée.",
+      "patient_cancelled": "Annulé par le patient.",
+      "clinician_cancelled": "Annulé par le clinicien.",
+      "clinician_unavailable": "Le clinicien n’est plus disponible.",
+      "place_unavailable": "Le lieu n’est pas disponible.",
+      "patient_left": "Le patient est parti avant la consultation."
+    },
+    "ruleStatus": {
+      "pending": "En attente d’approbation",
+      "approved": "Réservable",
+      "rejected": "Refusé",
+      "withdrawn": "Retiré"
+    },
+    "price": {
+      "free": "Gratuit",
+      "freeSource": "Les consultations par vidéo, téléphone et messages sont gratuites pendant le projet pilote.",
+      "askFacility": "Prix : demandez à l’établissement",
+      "amount": "{amount} FCFA, payés à l’établissement",
+      "source": "Prix approuvé par l’établissement le {date}.",
+      "noSource": "Aucun prix publié par l’établissement.",
+      "accepted": "{amount} FCFA (prix accepté le {date})"
+    },
+    "book": {
+      "title": "Prendre rendez-vous",
+      "intro": "Choisissez un créneau. Le clinicien confirme votre demande ; en attendant, le créneau vous est réservé.",
+      "clinician": "Clinicien",
+      "place": "Lieu",
+      "channel": "Comment",
+      "sent": "Demande envoyée",
+      "sentText": "Le clinicien va la confirmer ou la refuser. Vous verrez la réponse dans vos rendez-vous.",
+      "range": "{from} – {to}",
+      "noPatient": "Complétez d’abord votre dossier patient pour prendre rendez-vous.",
+      "submit": "Demander ce créneau",
+      "forWhom": "Pour qui",
+      "confirmNote": "Prendre rendez-vous ne partage pas votre dossier : vos choix de partage s’appliquent toujours.",
+      "pick": "Choisissez un créneau à gauche pour voir les détails.",
+      "emergency": "JoRapha n’est pas un service d’urgence. En cas d’urgence, rendez-vous dans la structure de santé la plus proche.",
+      "myself": "Moi-même",
+      "filters": "Filtres",
+      "allChannels": "Tous",
+      "allFacilities": "Tous les établissements",
+      "empty": "Aucun créneau libre dans les 14 prochains jours",
+      "emptyText": "Essayez un autre type de consultation ou trouvez un établissement dans l’annuaire.",
+      "directory": "Trouver un établissement de santé",
+      "sentFor": "Demande envoyée pour {name}",
+      "for": "Pour : {name}",
+      "choosePerson": "Choisissez une personne",
+      "asOf": "Créneaux libres à {time} (heure du Cameroun), selon les heures approuvées par chaque établissement.",
+      "refresh": "Actualiser"
+    },
+    "schedule": {
+      "title": "Mes rendez-vous",
+      "intro": "Demandes à traiter et rendez-vous des 14 prochains jours, à l’heure du Cameroun.",
+      "pending": "{count, plural, one {# demande attend votre réponse.} other {# demandes attendent votre réponse.}}",
+      "empty": "Aucun rendez-vous dans les 14 prochains jours",
+      "emptyText": "Publiez vos disponibilités pour que les patients puissent réserver.",
+      "patient": "Patient",
+      "answerBy": "Répondre avant {time}"
+    },
+    "steps": {
+      "confirm": "Confirmer",
+      "decline": "Refuser",
+      "checkIn": "Patient arrivé",
+      "start": "Commencer la consultation",
+      "complete": "Terminer la consultation",
+      "noShow": "Absent",
+      "cancel": "Annuler",
+      "back": "Retour",
+      "patientLeft": "Patient parti",
+      "leftReason": "Pourquoi la consultation n’a pas eu lieu (gardé avec le rendez-vous, au moins 5 caractères)",
+      "ask": {
+        "decline": "Refuser cette demande ? Le patient sera prévenu.",
+        "cancel": "Annuler ce rendez-vous ? Le patient sera prévenu.",
+        "noShow": "Indiquer que le patient n’est pas venu ? Cela met fin à votre accès au dossier pour cette consultation.",
+        "patientLeft": "Indiquer que le patient est parti avant la consultation ?"
+      }
+    },
+    "availability": {
+      "title": "Mes disponibilités",
+      "intro": "Vos heures de consultation chaque semaine. Un administrateur de l’établissement les approuve avant que les patients puissent réserver.",
+      "mine": "Mes heures",
+      "empty": "Aucune heure publiée pour l’instant",
+      "line": "{day}, {from} – {to}",
+      "details": "Créneaux de {minutes} min, à partir du {from}",
+      "note": "Note de l’établissement : {note}",
+      "withdraw": "Retirer",
+      "add": "Ajouter des heures",
+      "noRole": "Il vous faut un rôle actif dans un établissement vérifié pour publier des heures.",
+      "submit": "Envoyer pour approbation",
+      "sent": "Envoyé. Un administrateur de l’établissement va vérifier ces heures.",
+      "workplace": "Lieu de travail",
+      "channel": "Type de consultation",
+      "place": "Lieu",
+      "remoteFree": "Gratuit pour les patients pendant le projet pilote.",
+      "weekday": "Jour",
+      "slotMinutes": "Durée de chaque créneau",
+      "minutes": "{count} min",
+      "start": "De",
+      "end": "À",
+      "price": "Prix (FCFA, payés à l’établissement)",
+      "priceHint": "Au moins 1 FCFA. Laissez vide si les patients doivent demander à l’établissement.",
+      "validFrom": "À partir du",
+      "validTo": "Jusqu’au (facultatif)",
+      "validToHint": "Laissez vide pour garder ces heures.",
+      "approvalNote": "Changer plus tard de lieu, de prix ou de type demande une nouvelle approbation."
+    },
+    "approvals": {
+      "title": "Disponibilités à approuver",
+      "intro": "Vérifiez les heures, le lieu, le type et le prix avant que les patients puissent réserver.",
+      "noFacility": "Vous n’êtes administrateur d’aucun établissement.",
+      "waiting": "{count} en attente",
+      "empty": "Rien à approuver",
+      "ownRule": "Vous avez proposé ces heures : un autre administrateur doit décider.",
+      "approve": "Approuver",
+      "reject": "Refuser",
+      "reason": "Raison (le clinicien la lira)",
+      "until": "jusqu’au {date}",
+      "noEnd": "sans date de fin"
+    },
+    "facilitySchedule": {
+      "title": "Planning de l’établissement",
+      "intro": "Rendez-vous dans vos établissements pour les 14 prochains jours. Les noms des patients ne sont pas affichés ici."
+    },
+    "appointments": {
+      "title": "Mes rendez-vous",
+      "intro": "Vos rendez-vous et ceux des personnes dont vous vous occupez, à l’heure du Cameroun.",
+      "upcoming": "À venir",
+      "none": "Aucun rendez-vous à venir",
+      "past": "Passés",
+      "for": "Pour {name}",
+      "bookedByOther": "réservé par quelqu’un d’autre",
+      "waiting": "En attente de réponse jusqu’au {time}",
+      "cancel": "Annuler",
+      "cancelConfirm": "Oui, annuler",
+      "cancelQuestion": "Annuler ce rendez-vous ?"
     }
   }
 }
