@@ -89,6 +89,12 @@ jobs:
           done
           exit "$rc"
 
+      - name: Booking race (two sessions, same slot)
+        # Step 3.1 acceptance test: exactly one of two simultaneous requests for a slot succeeds, 20 rounds.
+        run: |
+          command -v psql > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          bash supabase/concurrency/booking_race.sh
+
       - name: Lint database
         run: supabase db lint --schema public,api,private,identity,patient,provider,scheduling,clinical,referral,lab,pharmacy,community,billing,content,audit,sync,notification --level warning --fail-on error # extensions (PostGIS internals) excluded: third-party false positives
 
