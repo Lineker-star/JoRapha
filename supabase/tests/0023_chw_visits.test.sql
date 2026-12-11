@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(46);
 
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
@@ -51,21 +51,43 @@ select 1, jsonb_build_object('op_id', '00000000-0000-4000-8000-c99000000001', 'i
 select is((select organization_id from community.chw_assignment where id = '00000000-0000-4000-8000-c9e000000001'),
   '00000000-0000-4000-8000-c9b000000001'::uuid, 'an assignment carries its organization (for offline downloads)');
 
+select ok(not has_table_privilege('anon', 'community.visit', 'select')
+  and not has_table_privilege('anon', 'content.form_definition', 'select')
+  and not has_table_privilege('anon', 'community.chw_activity', 'select')
+  and not has_table_privilege('anon', 'community.visit_review', 'select')
+  and not has_function_privilege('anon', 'api.chw_reference()', 'execute')
+  and not has_function_privilege('anon', 'api.review_visit(uuid, text, text)', 'execute'),
+  'anonymous visitors reach none of it');
+select throws_ok($$insert into content.form_definition (code, version, title_fr, title_en, fields) values
+  ('tap_bad', 1, 'Mauvais', 'Bad', '[{"key":"fits","type":"boolean","label_fr":"Crise","label_en":"Fits","danger":{"lte":3}}]')$$,
+  '23514', null, 'a form whose danger rule cannot fire is refused');
+
 -- ── Before approval: drafts are not usable ──────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is((select count(*)::int from content.form_definition where code = 'household_screening'), 0,
   'a draft form is invisible to CHWs');
-select is(api.sync_batch('00000000-0000-4000-8000-c9d000000001', jsonb_build_array((select body from tap_visit)))
+select is(api.sync_batch('00000000-0000-4000-8000-c9d000000001', jsonb_build_array((select jsonb_set(jsonb_set(jsonb_set(body, '{op_id}', '"00000000-0000-4000-8000-c99000000000"'),
+    '{idempotency_key}', '"visit-key-0000"'), '{payload}', body -> 'payload'
+    || '{"id":"00000000-0000-4000-8000-c98000000000"}') from tap_visit)))
   -> 'results' -> 0 ->> 'reason_code', 'ACTIVITY_NOT_ASSIGNED', 'no visit before an approved, assigned activity');
 select throws_ok($$select api.approve_visit_content('activity', 'household_visit', 'CG-2026-01')$$, '42501', null,
   'a CHW cannot approve content');
 reset role;
 
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000009","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from content.form_definition where code = 'household_screening'), 0,
+  'an admin without two-step sign-in does not see drafts');
+reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000009","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
+select is((select count(*)::int from content.form_definition where code = 'household_screening'), 1,
+  'an admin with two-step sign-in sees drafts');
 select throws_ok($$select api.approve_visit_content('activity', 'household_visit', 'x')$$, '22023',
   'REFERENCE_REQUIRED', 'an approval needs its governance reference');
+select throws_ok($$select api.approve_visit_content('activity', 'household_visit', 'TAP CG decision 1')$$, '22023',
+  'FORM_NOT_APPROVED', 'an activity is approved only after its form');
 select lives_ok($$select api.approve_visit_content('form', current_setting('tap.form'), 'TAP CG decision 1')$$,
   'the admin records the approval of the form');
 select lives_ok($$select api.approve_visit_content('activity', 'household_visit', 'TAP CG decision 1')$$,
@@ -93,6 +115,12 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is((select count(*)::int from community.chw_activity), 1, 'the CHW sees their activity');
+select is((select count(*)::int from content.form_definition where code = 'household_screening')
+  + (select count(*)::int from community.activity_type where code = 'household_visit'), 2,
+  'and the approved form and activity');
+select is((api.chw_reference() -> 'organizations' -> 0 ->> 'phone'), '+237222000009',
+  'the reference data gives the facility phone for the escalation screen');
+select ok((api.chw_reference() -> 'organizations' -> 0 ->> 'updated_at') is not null, 'with its last update');
 select is(api.sync_batch('00000000-0000-4000-8000-c9d000000001', jsonb_build_array((select body from tap_visit)))
   -> 'results' -> 0 ->> 'status', 'accepted', 'a visit on an approved, assigned activity is accepted');
 select is(api.sync_batch('00000000-0000-4000-8000-c9d000000001', jsonb_build_array((select body from tap_visit)))
@@ -131,6 +159,8 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000002","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is((select count(*)::int from community.visit), 0, 'another CHW sees no visit of catchment A');
+select is((select count(*)::int from community.chw_activity), 0, 'nor CHW 1''s activities');
+select throws_ok($$select api.supervisor_visits()$$, '42501', null, 'a CHW has no review queue');
 reset role;
 
 -- ── Supervisor review ───────────────────────────────────────────────────────────────────────────
@@ -138,15 +168,39 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a0000
 set local role authenticated;
 select is(api.supervisor_visits() -> 'visits' -> 0 ->> 'id', '00000000-0000-4000-8000-c98000000001',
   'the supervisor sees the visit with danger signs first');
+select is((select count(*)::int from community.visit) + (select count(*)::int from community.chw_activity), 2,
+  'the supervisor reads visits and activities of the organization directly');
+select throws_ok($$select api.chw_reference()$$, '42501', null, 'a supervisor without assignment has no CHW reference');
 select is((api.supervisor_overview() -> 'chws' -> 0 ->> 'danger_to_review')::int, 1,
   'the overview counts visits with danger signs waiting for review');
+select throws_ok($$select api.review_visit('00000000-0000-4000-8000-c98000000001', 'approved', null)$$, '22023',
+  'NOTE_REQUIRED', 'a visit with danger signs is never approved without saying what was done');
 select throws_ok($$select api.review_visit('00000000-0000-4000-8000-c98000000001', 'follow_up', '')$$, '22023',
   'NOTE_REQUIRED', 'a follow-up needs a note');
 select lives_ok($$select api.review_visit('00000000-0000-4000-8000-c98000000001', 'follow_up',
   'Check the child was taken to the health centre')$$, 'the supervisor asks for follow-up');
+select lives_ok($$select api.review_visit('00000000-0000-4000-8000-c98000000001', 'approved',
+  'Child seen at the health centre the same day')$$, 'and later approves it');
+select throws_ok($$select api.review_visit('00000000-0000-4000-8000-c98000000001', 'follow_up', 'again')$$, '22023',
+  'ALREADY_DECIDED', 'an approval is final');
+select lives_ok($$select api.set_chw_activity('00000000-0000-4000-8000-c9e000000001', 'household_visit', false)$$,
+  'the supervisor ends the activity while the CHW is offline');
 reset role;
-select is((select review_status from community.visit where id = '00000000-0000-4000-8000-c98000000001'), 'follow_up',
-  'the review is recorded');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.sync_batch('00000000-0000-4000-8000-c9d000000001', jsonb_build_array((select jsonb_set(jsonb_set(jsonb_set(body, '{op_id}', '"00000000-0000-4000-8000-c99000000007"'),
+    '{idempotency_key}', '"visit-key-0007"'), '{payload}', body -> 'payload'
+    || '{"id":"00000000-0000-4000-8000-c98000000007","answers":{"fever":true}}') from tap_visit)))
+  -> 'results' -> 0 ->> 'status', 'accepted', 'a visit made offline before the activity ended is still accepted');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-c9a000000005","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from community.visit), 0, 'a supervisor without two-step sign-in reads no visit');
+reset role;
+select is((select review_status from community.visit where id = '00000000-0000-4000-8000-c98000000001'), 'approved',
+  'the latest review is on the visit');
+select is((select count(*)::int from community.visit_review where visit_id = '00000000-0000-4000-8000-c98000000001'), 2,
+  'and every decision is kept');
 select ok((select count(*) from audit.audit_event where entity_table = 'visit' and reason = 'supervisor_review') >= 1,
   'review reads are audited');
 

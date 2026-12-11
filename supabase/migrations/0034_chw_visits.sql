@@ -12,10 +12,72 @@
 --      Written from the CHW app through api.sync_batch (entity "visit", action "insert").
 --   4. Supervisor functions (chw_supervisor of the catchment's organization, two-step sign-in): overview with sync
 --      health per CHW, assign activities, review queue (danger signs first), review a visit. Every read is audited.
---   5. Offline downloads (PowerSync): approved forms and activity types, the CHW's activities and own visits, the
---      facility phone of the catchment for the escalation screen (docs/clinical/escalation.md).
+--   5. api.chw_reference: what the CHW app keeps (encrypted) for offline work — approved forms, the CHW's activities,
+--      the facility phone with its last update (escalation screen, docs/clinical/escalation.md) and the review state
+--      of recent own visits. Fetched online and audited; the PowerSync publication of the Step 1.4 spike is NOT
+--      widened (its role has BYPASSRLS and REPLICATION: health data stays out of it, migration 0017).
 
 -- ── 1. Form definitions ─────────────────────────────────────────────────────────────────────────
+/*
+ * A definition must be well formed so that its danger rules can fire: unique snake_case keys, known types, labels in
+ * FR and EN, choices for a choice field, min <= max, and danger rules that fit the type (equals true/false for a
+ * boolean, equals one of the choices for a choice, lte/gte for a number). Returns null when valid.
+ */
+create or replace function private.form_definition_problem(p_fields jsonb)
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_field jsonb;
+  v_type text;
+  v_danger jsonb;
+begin
+  if jsonb_typeof(p_fields) is distinct from 'array' or jsonb_array_length(p_fields) = 0 then
+    return 'no fields';
+  end if;
+  if (select count(distinct f ->> 'key') from jsonb_array_elements(p_fields) as f) <> jsonb_array_length(p_fields) then
+    return 'duplicate keys';
+  end if;
+  for v_field in select * from jsonb_array_elements(p_fields)
+  loop
+    v_type := v_field ->> 'type';
+    v_danger := v_field -> 'danger';
+    if coalesce(v_field ->> 'key', '') !~ '^[a-z][a-z0-9_]{1,40}$' then return 'bad key'; end if;
+    if v_type is null or v_type not in ('number', 'boolean', 'choice', 'text') then return 'bad type'; end if;
+    if coalesce(char_length(v_field ->> 'label_fr'), 0) < 2 or coalesce(char_length(v_field ->> 'label_en'), 0) < 2 then
+      return 'labels required';
+    end if;
+    if v_type = 'choice' and (jsonb_typeof(v_field -> 'choices') is distinct from 'array'
+       or jsonb_array_length(v_field -> 'choices') = 0) then
+      return 'choices required';
+    end if;
+    if v_type = 'number' and v_field ? 'min' and v_field ? 'max'
+       and (v_field ->> 'min')::numeric > (v_field ->> 'max')::numeric then
+      return 'min above max';
+    end if;
+    if v_danger is not null then
+      if jsonb_typeof(v_danger) <> 'object' or (select count(*) from jsonb_object_keys(v_danger)) <> 1 then
+        return 'one danger rule per field';
+      end if;
+      if v_type = 'boolean' and jsonb_typeof(v_danger -> 'equals') is distinct from 'boolean' then
+        return 'danger rule does not fit a boolean';
+      elsif v_type = 'choice' and not exists (select 1 from jsonb_array_elements(v_field -> 'choices') as c
+            where c -> 'value' = v_danger -> 'equals') then
+        return 'danger value is not a choice';
+      elsif v_type = 'number' and not (jsonb_typeof(v_danger -> 'lte') = 'number' or jsonb_typeof(v_danger -> 'gte') = 'number') then
+        return 'danger rule does not fit a number';
+      elsif v_type = 'text' then
+        return 'text fields cannot be danger signs';
+      end if;
+    end if;
+  end loop;
+  return null;
+end;
+$$;
+revoke execute on function private.form_definition_problem(jsonb) from public, anon, authenticated;
+
 create table if not exists content.form_definition (
   id uuid primary key default gen_random_uuid(),
   code text not null check (code ~ '^[a-z][a-z0-9_]{2,40}$'),
@@ -24,7 +86,8 @@ create table if not exists content.form_definition (
   title_en text not null check (char_length(title_en) between 2 and 150),
   -- [{ key, type: number|boolean|choice|text, label_fr, label_en, required?, min?, max?, unit?,
   --    choices?: [{ value, label_fr, label_en }], danger?: { equals?, lte?, gte? } }]
-  fields jsonb not null check (jsonb_typeof(fields) = 'array' and jsonb_array_length(fields) between 1 and 60),
+  fields jsonb not null check (jsonb_typeof(fields) = 'array' and jsonb_array_length(fields) between 1 and 60
+    and private.form_definition_problem(fields) is null),
   education_fr text check (char_length(education_fr) <= 4000),
   education_en text check (char_length(education_en) <= 4000),
   status text not null default 'draft' check (status in ('draft', 'approved', 'retired')),
@@ -148,6 +211,8 @@ create table if not exists community.activity_type (
   constraint activity_type_approval check (
     status = 'draft' or (approval_reference is not null and approved_by is not null and approved_on is not null))
 );
+comment on table community.activity_type is
+  'Approved CHW activities, each with its form. Reference data without personal data: readable once approved.';
 select private.add_row_triggers('community.activity_type', array['status', 'approval_reference', 'approved_by',
   'approved_on', 'label_fr', 'label_en']);
 alter table community.activity_type enable row level security;
@@ -161,8 +226,13 @@ create policy activity_type_select on community.activity_type for select to auth
 -- The organization of an assignment, kept on the row so offline downloads can reach the facility phone.
 alter table community.chw_assignment add column if not exists organization_id uuid
   references provider.organization (id);
+-- Existing rows get it once; afterwards it never changes (the immutability guard stays as it was).
+alter table community.chw_assignment disable trigger a_stamp_row;
+alter table community.chw_assignment disable trigger b_guard_immutable;
 update community.chw_assignment as a set organization_id = c.organization_id
 from community.catchment as c where c.id = a.catchment_id and a.organization_id is null;
+alter table community.chw_assignment enable trigger a_stamp_row;
+alter table community.chw_assignment enable trigger b_guard_immutable;
 create or replace function private.chw_assignment_organization()
 returns trigger
 language plpgsql
@@ -209,16 +279,20 @@ stable
 security definer
 set search_path = ''
 as $$
+  -- Organization-wide supervision (any chw_supervisor of the catchment's active, verified organization).
   select identity.aal2() and private.caller_active() and exists (
     select 1 from community.catchment as c
-    where c.id = p_catchment_id and identity.has_role('chw_supervisor', c.organization_id));
+    join provider.organization as o on o.id = c.organization_id
+    where c.id = p_catchment_id and c.status = 'active' and o.status = 'active' and o.verification_status = 'verified'
+      and identity.has_role('chw_supervisor', c.organization_id));
 $$;
 revoke execute on function private.supervises_catchment(uuid) from public, anon;
 grant execute on function private.supervises_catchment(uuid) to authenticated;
 
 drop policy if exists chw_activity_select on community.chw_activity;
 create policy chw_activity_select on community.chw_activity for select to authenticated
-  using (chw_user_id = auth.uid() or private.supervises_catchment(catchment_id));
+  using ((chw_user_id = auth.uid() and private.covers_catchment(catchment_id))
+    or private.supervises_catchment(catchment_id));
 
 -- ── 3. Visits ───────────────────────────────────────────────────────────────────────────────────
 create table if not exists community.visit (
@@ -258,8 +332,33 @@ alter table community.visit force row level security;
 revoke all on community.visit from public, anon, authenticated;
 grant select on community.visit to authenticated, service_role;
 drop policy if exists visit_select on community.visit;
+-- A CHW reads their own visits only while still assigned to the catchment; supervisors of the organization.
 create policy visit_select on community.visit for select to authenticated
-  using (chw_user_id = auth.uid() or private.supervises_catchment(catchment_id));
+  using ((chw_user_id = auth.uid() and private.covers_catchment(catchment_id))
+    or private.supervises_catchment(catchment_id));
+
+-- Every review decision, kept (append-only): a later decision never erases an earlier one (RULE-04).
+create table if not exists community.visit_review (
+  id uuid primary key default gen_random_uuid(),
+  visit_id uuid not null references community.visit (id),
+  decision text not null check (decision in ('approved', 'follow_up')),
+  note text check (char_length(note) <= 1000),
+  reviewed_by uuid not null references identity.user_account (id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1
+);
+create index if not exists visit_review_visit_idx on community.visit_review (visit_id, created_at);
+select private.add_row_triggers('community.visit_review', '{}');
+alter table community.visit_review enable row level security;
+alter table community.visit_review force row level security;
+revoke all on community.visit_review from public, anon, authenticated;
+grant select on community.visit_review to authenticated, service_role;
+drop policy if exists visit_review_select on community.visit_review;
+create policy visit_review_select on community.visit_review for select to authenticated
+  using (exists (select 1 from community.visit as v where v.id = visit_id));
 
 -- ── 4. Sync: visits join the production protocol ────────────────────────────────────────────────
 create or replace function private.sync_reason(p_message text, p_default text)
@@ -304,15 +403,19 @@ begin
   select t.* into v_activity from community.activity_type as t
   join community.chw_activity as ca on ca.activity_code = t.code
   join community.chw_assignment as a on a.id = ca.chw_assignment_id
-  where t.code = p_payload ->> 'activity_code' and t.status = 'approved'
-    and ca.status = 'active' and ca.chw_user_id = auth.uid() and ca.catchment_id = v_household.catchment_id
+  -- An activity ended or retired after the phone downloaded it still accepts visits made before the sync: a visit
+  -- with danger signs recorded offline must never be lost (clinical-safety review). It must have been assigned to
+  -- this CHW in this catchment, under an assignment that is still active.
+  where t.code = p_payload ->> 'activity_code' and t.status in ('approved', 'retired')
+    and ca.chw_user_id = auth.uid() and ca.catchment_id = v_household.catchment_id
     and a.status = 'active' and a.user_account_id = auth.uid()
+  order by ca.status = 'active' desc
   limit 1;
   if v_activity.code is null then
     return jsonb_build_object('state', 'rejected', 'reason', 'ACTIVITY_NOT_ASSIGNED');
   end if;
   select * into v_form from content.form_definition as f
-  where f.id = (p_payload ->> 'form_id')::uuid and f.status = 'approved' and f.code = v_activity.form_code;
+  where f.id = (p_payload ->> 'form_id')::uuid and f.status in ('approved', 'retired') and f.code = v_activity.form_code;
   if v_form.id is null then
     return jsonb_build_object('state', 'rejected', 'reason', 'FORM_NOT_APPROVED');
   end if;
@@ -664,7 +767,7 @@ begin
           v_state := 'rejected';
           v_reason := case
             when v_constraint = 'identity_correction_one_pending' then 'CORRECTION_PENDING'
-            when v_constraint in ('household_pkey', 'appointment_pkey') then 'ID_EXISTS'
+            when v_constraint in ('household_pkey', 'appointment_pkey', 'visit_pkey') then 'ID_EXISTS'
             else private.sync_reason(sqlerrm, 'INVALID_PAYLOAD') end;
       end;
     end if;
@@ -876,9 +979,17 @@ begin
   if p_decision not in ('approved', 'follow_up') then
     raise exception 'INVALID' using errcode = '22023';
   end if;
-  if p_decision = 'follow_up' and char_length(coalesce(trim(p_note), '')) < 3 then
+  -- An approval is final; a follow-up can later be approved. Every decision is kept in visit_review.
+  if v_visit.review_status = 'approved' then
+    raise exception 'ALREADY_DECIDED' using errcode = '22023';
+  end if;
+  -- A follow-up, and any decision on a visit with danger signs, says what was done or decided.
+  if (p_decision = 'follow_up' or cardinality(v_visit.danger_signs) > 0)
+     and char_length(coalesce(trim(p_note), '')) < 3 then
     raise exception 'NOTE_REQUIRED' using errcode = '22023';
   end if;
+  insert into community.visit_review (visit_id, decision, note, reviewed_by)
+  values (p_visit_id, p_decision, nullif(trim(p_note), ''), auth.uid());
   update community.visit set review_status = p_decision, reviewed_by = auth.uid(), reviewed_at = now(),
     review_note = nullif(trim(p_note), '')
   where id = p_visit_id;
@@ -909,6 +1020,10 @@ begin
       approved_by = auth.uid(), approved_on = current_date
     where id = p_key::uuid and status = 'draft';
   elsif p_kind = 'activity' then
+    if not exists (select 1 from community.activity_type as t join content.form_definition as f
+                   on f.code = t.form_code and f.status = 'approved' where t.code = p_key) then
+      raise exception 'FORM_NOT_APPROVED' using errcode = '22023';
+    end if;
     update community.activity_type set status = 'approved', approval_reference = trim(p_reference),
       approved_by = auth.uid(), approved_on = current_date
     where code = p_key and status = 'draft';
@@ -950,22 +1065,51 @@ insert into community.activity_type (code, label_fr, label_en, form_code)
 values ('household_visit', 'Visite à domicile', 'Household visit', 'household_screening')
 on conflict (code) do nothing;
 
--- ── 8. Offline downloads (PowerSync; see powersync/sync-rules.yaml) ─────────────────────────────
-do $$
+-- ── 8. Reference data for the CHW app (fetched online, kept encrypted on the phone) ───────────────
+/*
+ * For a CHW with an active assignment: the approved forms, their active activities per catchment, the phone of each
+ * organization with its last update (RULE-08: the app shows how old it is; a missing number shows the fallback
+ * instruction) and the review state of their visits of the last 30 days. Audited.
+ */
+create or replace function api.chw_reference()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
 begin
-  if exists (select 1 from pg_publication where pubname = 'powersync') then
-    if not exists (select 1 from pg_publication_tables where pubname = 'powersync'
-                   and schemaname = 'content' and tablename = 'form_definition') then
-      alter publication powersync add table content.form_definition, community.activity_type,
-        community.chw_activity, community.visit, provider.organization;
-    end if;
+  if auth.uid() is null or not private.caller_active() or not exists (
+      select 1 from community.chw_assignment as a
+      where a.user_account_id = auth.uid() and a.status = 'active' and private.covers_catchment(a.catchment_id)) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  if exists (select 1 from pg_roles where rolname = 'powersync_role') then
-    grant usage on schema content, provider to powersync_role;
-    grant select on content.form_definition, community.activity_type, community.chw_activity, community.visit
-      to powersync_role;
-    -- Organizations hold no personal data; the initial replication snapshot reads whole rows.
-    grant select on provider.organization to powersync_role;
-  end if;
-end
+  perform private.log_event('read', 'community', 'chw_activity', null, p_reason => 'chw_reference',
+    p_actor_role => 'chw');
+  return jsonb_build_object(
+    'as_of', now(),
+    'forms', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'code', f.code, 'version', f.version,
+        'title_fr', f.title_fr, 'title_en', f.title_en, 'fields', f.fields, 'education_fr', f.education_fr,
+        'education_en', f.education_en) order by f.code, f.version)
+      from content.form_definition as f where f.status = 'approved'), '[]'::jsonb),
+    'activities', coalesce((select jsonb_agg(jsonb_build_object('catchment_id', ca.catchment_id,
+        'code', t.code, 'label_fr', t.label_fr, 'label_en', t.label_en, 'form_code', t.form_code)
+        order by ca.catchment_id, t.code)
+      from community.chw_activity as ca
+      join community.chw_assignment as a on a.id = ca.chw_assignment_id
+      join community.activity_type as t on t.code = ca.activity_code
+      where ca.chw_user_id = auth.uid() and ca.status = 'active' and t.status = 'approved'
+        and a.status = 'active' and a.user_account_id = auth.uid()), '[]'::jsonb),
+    'organizations', coalesce((select jsonb_agg(distinct jsonb_build_object('id', o.id, 'name', o.name,
+        'phone', o.phone, 'updated_at', o.updated_at))
+      from community.chw_assignment as a join provider.organization as o on o.id = a.organization_id
+      where a.user_account_id = auth.uid() and a.status = 'active'), '[]'::jsonb),
+    'my_visits', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'review_status', v.review_status,
+        'review_note', v.review_note, 'reviewed_at', v.reviewed_at) order by v.created_at desc)
+      from community.visit as v
+      where v.chw_user_id = auth.uid() and v.created_at > now() - interval '30 days'
+        and private.covers_catchment(v.catchment_id)), '[]'::jsonb));
+end;
 $$;
+revoke execute on function api.chw_reference() from public, anon;
+grant execute on function api.chw_reference() to authenticated;

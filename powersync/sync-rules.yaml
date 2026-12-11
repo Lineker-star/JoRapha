@@ -19,30 +19,3 @@ bucket_definitions:
                member_count, row_version, client_created_at
         FROM community.household AS households
         WHERE catchment_id = bucket.catchment_id AND status = 'active'
-
-  # Step 4.3 (migration 0034): the facility phone of the CHW's organizations (escalation screen), the approved
-  # forms and activity types, the CHW's own activities and visits. Visits are written only through sync-ingest.
-  chw_organization:
-    parameters: >-
-      SELECT organization_id FROM community.chw_assignment
-      WHERE user_account_id = request.user_id() AND status = 'active'
-    data:
-      - SELECT id, name, phone FROM provider.organization AS organizations WHERE id = bucket.organization_id AND status = 'active'
-  visit_content:
-    data:
-      - >-
-        SELECT id, code, version, title_fr, title_en, fields, education_fr, education_en
-        FROM content.form_definition AS form_definitions WHERE status = 'approved'
-      - >-
-        SELECT code AS id, label_fr, label_en, form_code
-        FROM community.activity_type AS activity_types WHERE status = 'approved'
-  chw_own:
-    parameters: SELECT request.user_id() AS user_id
-    data:
-      - >-
-        SELECT id, catchment_id, activity_code FROM community.chw_activity AS chw_activities
-        WHERE chw_user_id = bucket.user_id AND status = 'active'
-      - >-
-        SELECT id, household_id, activity_code, form_id, answers, danger_signs, referral_requested, visited_at,
-               review_status, review_note
-        FROM community.visit AS visits WHERE chw_user_id = bucket.user_id
