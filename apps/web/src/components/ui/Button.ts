@@ -1,6 +1,6 @@
 const tones = {
   primary:
-    'bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-sm hover:from-brand-700 hover:to-brand-800 active:to-brand-900 focus-visible:ring-brand-300',
+    'bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-sm hover:from-brand-700 hover:to-brand-800 active:to-brand-900 focus-visible:ring-brand-700',
   accent:
     'bg-accent-500 text-white shadow-sm hover:bg-accent-600 active:bg-accent-700 focus-visible:ring-accent-100',
   secondary:

@@ -1783,7 +1783,9 @@
       "mfaAction": "Verify my sign-in",
       "remote": {
         "title": "Remote consultation ({channel})",
-        "text": "Open the call or the message thread of this appointment. Messages are not part of the signed note: record what matters in the note."
+        "text": "Open the call or the message thread of this appointment. Messages are not part of the signed note: record what matters in the note.",
+        "loadError": "The call and message links could not be loaded.",
+        "toSchedule": "Open them from your schedule"
       }
     },
     "list": {
@@ -2036,7 +2038,8 @@
     "links": {
       "join": "Join the call",
       "messages": "Messages",
-      "back": "Back to appointments"
+      "back": "Back to appointments",
+      "newTab": "(opens in a new tab)"
     },
     "banner": {
       "notEmergency": "JoRapha is not an emergency service. If you have danger signs, go to the nearest health facility.",

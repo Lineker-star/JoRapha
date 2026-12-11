@@ -220,7 +220,7 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
             // After an unconfirmed send, the retry must be the very same message (same id, same text).
             readOnly={state.kind === 'unconfirmed'}
             aria-describedby={state.kind === 'unconfirmed' ? 'message-unconfirmed' : undefined}
-            className="w-full rounded-xl border border-slate-300 p-3 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+            className="w-full rounded-xl border border-slate-300 p-3 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
           />
           {thread.uploads_open ? (
             <div>

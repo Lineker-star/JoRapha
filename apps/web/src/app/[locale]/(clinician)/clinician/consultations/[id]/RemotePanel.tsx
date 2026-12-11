@@ -4,6 +4,7 @@ import { CHANNEL_ICON } from '@/components/scheduling/channelIcon';
 import { RemoteLinks } from '@/components/teleconsult/RemoteLinks';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
+import { Link } from '@/i18n/navigation';
 import { doualaToday } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -27,10 +28,20 @@ export async function RemotePanel({ encounterId }: { encounterId: string }) {
   const { data, error } = await supabase
     .schema('api')
     .rpc('clinician_appointments', { p_from: yesterday, p_days: 2 });
-  if (error || !Array.isArray(data)) return null;
+  const t = await getTranslations('clinical.consultation.remote');
+  if (error || !Array.isArray(data)) {
+    // Never look like an in-person consultation when the lookup failed: a patient may be waiting remotely.
+    return (
+      <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900">
+        {t('loadError')}{' '}
+        <Link href="/clinician/schedule" className="underline">
+          {t('toSchedule')}
+        </Link>
+      </p>
+    );
+  }
   const row = (data as Row[]).find((r) => r.encounter_id === encounterId);
   if (!row || row.channel === 'in_person') return null;
-  const t = await getTranslations('clinical.consultation.remote');
   const ts = await getTranslations('scheduling');
   return (
     <Card className="border-brand-200 bg-brand-50/60">
@@ -50,6 +61,7 @@ export async function RemotePanel({ encounterId }: { encounterId: string }) {
             status={row.status}
             startsAt={row.starts_at}
             endsAt={row.ends_at}
+            newTab
           />
         </div>
       </div>
