@@ -1,5 +1,6 @@
 -- Fixtures for booking_race.sh (LOCAL/CI stack only, committed so that separate sessions see them).
 -- One clinician with an approved video rule every day 07:00–19:00 in 15-minute slots, and two patients.
+begin;
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('race_any', 'RACE', 'RACE', 'race test only', current_date);
 insert into provider.profession_role (profession_code, role_code, approval_reference, approved_on)
@@ -42,3 +43,4 @@ select ('00000000-0000-4000-8000-7f000000000' || d)::uuid, '00000000-0000-4000-8
   (now() at time zone 'Africa/Douala')::date, 'approved', '00000000-0000-4000-8000-7a0000000041', now()
 from generate_series(1, 7) as d;
 select private.generate_slots(('00000000-0000-4000-8000-7f000000000' || d)::uuid) from generate_series(1, 7) as d;
+commit;
