@@ -255,7 +255,9 @@
       "code": "6-digit code",
       "verifyCode": "Confirm",
       "sendLink": "Send me a sign-in link",
-      "linkSent": "If this address can receive e-mail, a sign-in link is on its way. It works once."
+      "linkSent": "If this address can receive e-mail, a sign-in link is on its way. It works once.",
+      "noAccount": "New to JoRapha?",
+      "signUpLink": "Create an account"
     },
     "mfa": {
       "title": "Two-step verification",
@@ -296,7 +298,10 @@
       "sessions": "Sessions",
       "signOut": "Sign out",
       "signOutEverywhere": "Sign out everywhere",
-      "signOutEverywhereHint": "Ends your sessions on every browser and device, including this one."
+      "signOutEverywhereHint": "Ends your sessions on every browser and device, including this one.",
+      "password": "Password",
+      "passwordIntro": "Health staff sign in with an e-mail and a password. If you created your account with an e-mail link, set a password here first.",
+      "setPassword": "Set or change my password"
     },
     "noAccess": {
       "title": "No access",
@@ -311,6 +316,15 @@
       "passwordLength": "The password must have between 12 and 200 characters.",
       "passwordMismatch": "The two passwords are different.",
       "linkInvalid": "This link is not valid or has already been used. Please ask for a new one."
+    },
+    "signUp": {
+      "title": "Create an account",
+      "intro": "Enter your e-mail address or Cameroon phone number. We send you a link or a code; opening it creates your JoRapha account. You then add your details under My record.",
+      "sendLink": "Send me a link to create my account",
+      "linkSent": "If this address can receive e-mail, a link is on its way. Open it to finish creating your account. It works once.",
+      "staffNote": "Health workers: create your account here first, then apply to join JoRapha from the home page.",
+      "haveAccount": "Already have an account?",
+      "signInLink": "Sign in"
     }
   },
   "credentialing": {

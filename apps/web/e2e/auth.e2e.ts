@@ -54,3 +54,21 @@ test('password recovery gives the same answer for known and unknown addresses', 
     await expect(page.getByRole('status')).toHaveText(t.recover!.sent!);
   }
 });
+
+test('a visitor can create an account from the landing page with an e-mail link', async ({
+  page,
+}) => {
+  await page.goto('/fr');
+  await page.getByRole('link', { name: t.signUp!.title! }).first().click();
+  await expect(page).toHaveURL(/\/fr\/sign-up$/);
+  await expect(page.getByRole('heading', { name: t.signUp!.title! })).toBeVisible();
+  await page.getByLabel(t.signIn!.email!).fill('new.patient.e2e@jorapha.test');
+  await page.getByRole('button', { name: t.signUp!.sendLink! }).click();
+  await expect(page.getByText(t.signUp!.linkSent!)).toBeVisible();
+});
+
+test('the sign-in page links to account creation', async ({ page }) => {
+  await page.goto('/fr/sign-in');
+  await page.getByRole('link', { name: t.signIn!.signUpLink! }).click();
+  await expect(page).toHaveURL(/\/fr\/sign-up$/);
+});

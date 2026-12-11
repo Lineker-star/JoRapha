@@ -95,10 +95,21 @@ function PhoneForm({ locale, next }: { locale: Locale; next: string }) {
   );
 }
 
-function EmailLinkForm({ locale, next }: { locale: Locale; next: string }) {
+function EmailLinkForm({
+  locale,
+  next,
+  signUp,
+}: {
+  locale: Locale;
+  next: string;
+  signUp?: boolean | undefined;
+}) {
   const t = useTranslations('auth');
   const [state, action] = useActionState(requestEmailLink, empty);
-  if (state.sent) return <FormMessage tone="info">{t('signIn.linkSent')}</FormMessage>;
+  if (state.sent)
+    return (
+      <FormMessage tone="info">{t(signUp ? 'signUp.linkSent' : 'signIn.linkSent')}</FormMessage>
+    );
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="locale" value={locale} />
@@ -106,7 +117,7 @@ function EmailLinkForm({ locale, next }: { locale: Locale; next: string }) {
       <Field label={t('signIn.email')} name="email" type="email" autoComplete="email" required />
       {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
       <Turnstile />
-      <SubmitButton>{t('signIn.sendLink')}</SubmitButton>
+      <SubmitButton>{t(signUp ? 'signUp.sendLink' : 'signIn.sendLink')}</SubmitButton>
     </form>
   );
 }
@@ -135,6 +146,56 @@ function TabButton({
   );
 }
 
+/** Patient e-mail link or phone code. In sign-up mode the same link or code creates the account. */
+function PatientForms({
+  locale,
+  next,
+  signUp,
+}: {
+  locale: Locale;
+  next: string;
+  signUp?: boolean;
+}) {
+  const t = useTranslations('auth');
+  // Sign-up starts with e-mail: phone codes need SMS, which is off on test projects.
+  const [patientMode, setPatientMode] = useState<'phone' | 'email'>(signUp ? 'email' : 'phone');
+  return (
+    <div className="space-y-4">
+      <p className="text-ink-600">{t(signUp ? 'signUp.intro' : 'signIn.patientIntro')}</p>
+      <div role="tablist" className="flex gap-2">
+        <TabButton selected={patientMode === 'email'} onSelect={() => setPatientMode('email')}>
+          {t('signIn.byEmail')}
+        </TabButton>
+        <TabButton selected={patientMode === 'phone'} onSelect={() => setPatientMode('phone')}>
+          {t('signIn.byPhone')}
+        </TabButton>
+      </div>
+      {patientMode === 'phone' ? (
+        <PhoneForm locale={locale} next={next} />
+      ) : (
+        <EmailLinkForm locale={locale} next={next} signUp={signUp} />
+      )}
+    </div>
+  );
+}
+
+/** "Create an account": patients only. Staff accounts are created the same way, then apply at /apply. */
+export function SignUpForms({ locale, next }: { locale: Locale; next: string }) {
+  const t = useTranslations('auth');
+  return (
+    <div className="space-y-6">
+      <PatientForms locale={locale} next={next} signUp />
+      <p className="text-sm text-ink-600">{t('signUp.staffNote')}</p>
+      <p className="text-sm text-ink-600">
+        {t('signUp.haveAccount')}{' '}
+        <Link href="/sign-in" className="font-medium text-brand-700 hover:underline">
+          {t('signUp.signInLink')}
+        </Link>
+      </p>
+    </div>
+  );
+}
+
 export function SignInForms({
   locale,
   next,
@@ -146,7 +207,6 @@ export function SignInForms({
 }) {
   const t = useTranslations('auth');
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [patientMode, setPatientMode] = useState<'phone' | 'email'>('phone');
   return (
     <div className="space-y-6">
       <div role="tablist" className="flex gap-2 rounded-xl bg-surface-muted p-1">
@@ -160,23 +220,14 @@ export function SignInForms({
       {tab === 'staff' ? (
         <StaffForm locale={locale} next={next} />
       ) : (
-        <div className="space-y-4">
-          <p className="text-ink-600">{t('signIn.patientIntro')}</p>
-          <div role="tablist" className="flex gap-2">
-            <TabButton selected={patientMode === 'phone'} onSelect={() => setPatientMode('phone')}>
-              {t('signIn.byPhone')}
-            </TabButton>
-            <TabButton selected={patientMode === 'email'} onSelect={() => setPatientMode('email')}>
-              {t('signIn.byEmail')}
-            </TabButton>
-          </div>
-          {patientMode === 'phone' ? (
-            <PhoneForm locale={locale} next={next} />
-          ) : (
-            <EmailLinkForm locale={locale} next={next} />
-          )}
-        </div>
+        <PatientForms locale={locale} next={next} />
       )}
+      <p className="text-sm text-ink-600">
+        {t('signIn.noAccount')}{' '}
+        <Link href="/sign-up" className="font-medium text-brand-700 hover:underline">
+          {t('signIn.signUpLink')}
+        </Link>
+      </p>
     </div>
   );
 }

@@ -6,11 +6,18 @@ import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { areaHref, areas } from '@/lib/areas';
 import { InstallButton } from '@/components/pwa/Pwa';
 import { androidApkUrl } from '@/lib/downloads';
+import { getAuthState } from '@/lib/auth/session';
 
 export default async function HomePage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
   const apk = androidApkUrl();
+  let signedIn = false;
+  try {
+    signedIn = (await getAuthState()).signedIn;
+  } catch {
+    // Supabase not configured: show the signed-out buttons.
+  }
 
   return (
     <>
@@ -30,6 +37,22 @@ export default async function HomePage({ params }: LocaleParams) {
           </h1>
           <p className="mt-4 max-w-xl text-lg text-ink-600">{t('common.tagline')}</p>
           <p className="mt-2 max-w-xl text-ink-600">{t('home.intro')}</p>
+          {signedIn ? null : (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/sign-up"
+                className="inline-flex min-h-12 items-center rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700"
+              >
+                {t('auth.signUp.title')}
+              </Link>
+              <Link
+                href="/sign-in"
+                className="inline-flex min-h-12 items-center rounded-lg border border-brand-600 bg-white px-5 font-semibold text-brand-700 hover:bg-brand-50"
+              >
+                {t('auth.header.signIn')}
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 
