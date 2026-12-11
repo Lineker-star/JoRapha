@@ -59,7 +59,7 @@ create table if not exists scheduling.availability_rule (
   constraint rule_dates check (valid_to is null or valid_to >= valid_from),
   constraint rule_decision_recorded check (
     status not in ('approved', 'rejected') or (decided_at is not null and decided_by is not null)),
-  constraint rule_not_self_approved check (decided_by is distinct from created_by)
+  constraint rule_not_self_approved check (decided_by is null or decided_by is distinct from created_by)
 );
 comment on table scheduling.availability_rule is
   'Weekly availability a clinician publishes. Patients see it only once a facility admin approved it (decision 4).';
@@ -256,18 +256,20 @@ as $$
 $$;
 
 -- The patient (if they have an account) and caregivers who receive notifications. Ids only (no health data).
-create or replace function private.notify_patient_side(p_patient_id uuid, p_template text, p_appointment_id uuid)
+-- p_about: the day the notice is about. Reminders pass the visit's day, so each one is sent once (outbox_once).
+create or replace function private.notify_patient_side(p_patient_id uuid, p_template text, p_appointment_id uuid,
+  p_about date default null)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
   select private.notify(u.user_id, p_template, 'scheduling.appointment', p_appointment_id,
-    private.douala_date(now()))
+    coalesce(p_about, private.douala_date(now())))
   from (
     select pe.user_account_id as user_id
     from patient.patient as pa join identity.person as pe on pe.id = pa.person_id
-    where pa.id = p_patient_id and pe.user_account_id is not null
+    where pa.id = p_patient_id and pa.status = 'active' and pe.user_account_id is not null
     union
     select pe.user_account_id
     from patient.related_person as rp join identity.person as pe on pe.id = rp.person_id
@@ -304,7 +306,7 @@ as $$
     and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now());
 $$;
 
-revoke execute on function private.douala_date(timestamptz), private.notify_patient_side(uuid, text, uuid),
+revoke execute on function private.douala_date(timestamptz), private.notify_patient_side(uuid, text, uuid, date),
   private.notify_practitioner(uuid, text, text, uuid), private.notify_facility_admins(uuid, text, text, uuid)
   from public, anon, authenticated;
 
@@ -522,11 +524,10 @@ as $$
 declare
   v_rule scheduling.availability_rule%rowtype;
 begin
+  -- Check the caller before locking anything.
+  perform private.require_facility_admin(
+    (select ar.organization_id from scheduling.availability_rule as ar where ar.id = p_rule_id));
   select ar.* into v_rule from scheduling.availability_rule as ar where ar.id = p_rule_id for update;
-  if not found then
-    raise exception 'NOT_ALLOWED' using errcode = '42501';
-  end if;
-  perform private.require_facility_admin(v_rule.organization_id);
   if v_rule.created_by = auth.uid() then
     raise exception 'SELF_APPROVAL' using errcode = '42501';
   end if;
@@ -660,18 +661,23 @@ begin
          case when ar.channel <> 'in_person' then 'free_remote'
               when ar.price_xaf is null then null else 'facility_approved' end,
          case when ar.channel = 'in_person' and ar.price_xaf is null then null else ar.decided_at end
-  from scheduling.slot as s
-  join scheduling.availability_rule as ar on ar.id = s.rule_id
+  from (
+    -- The checks run once per rule, not once per slot (security review: cost of an unfiltered call).
+    select r.* from scheduling.availability_rule as r
+    where r.status = 'approved'
+      and (p_organization_id is null or r.organization_id = p_organization_id)
+      and (p_practitioner_id is null or r.practitioner_id = p_practitioner_id)
+      and (p_channel is null or r.channel = p_channel)
+      and private.role_bookable(r.practitioner_role_id)
+      and (r.channel <> 'in_person' or private.place_bookable(r.location_id))
+    offset 0 -- keeps the planner from merging it into the slot scan
+  ) as ar
+  join scheduling.slot as s on s.rule_id = ar.id
   join provider.practitioner as pr on pr.id = s.practitioner_id
   join provider.organization as o on o.id = ar.organization_id
   left join provider.location as l on l.id = ar.location_id
-  where s.status = 'open' and ar.status = 'approved'
+  where s.status = 'open'
     and s.starts_at >= v_from and s.starts_at < v_to
-    and (p_organization_id is null or ar.organization_id = p_organization_id)
-    and (p_practitioner_id is null or s.practitioner_id = p_practitioner_id)
-    and (p_channel is null or ar.channel = p_channel)
-    and private.role_bookable(ar.practitioner_role_id)
-    and (ar.channel <> 'in_person' or private.place_bookable(ar.location_id))
     and not exists (
       select 1 from scheduling.appointment as a
       where a.practitioner_id = s.practitioner_id and a.period && s.period
@@ -712,6 +718,14 @@ begin
     raise exception 'a client-generated id and an idempotency key are required (OFF-004)' using errcode = '22023';
   end if;
 
+  -- Only someone acting for the patient learns anything, stored results included.
+  if not private.acts_for_patient(p_patient_id, 'book_appointments') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  -- One request at a time per key (two retries of one offline request) and per patient (the limit of 3).
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('booking-key:' || p_idempotency_key::text, 0));
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('booking-patient:' || p_patient_id::text, 0));
+
   -- The same key again: the stored result, whatever it was.
   select br.* into v_previous from scheduling.booking_request as br where br.idempotency_key = p_idempotency_key;
   if found then
@@ -726,9 +740,6 @@ begin
       (select a.status from scheduling.appointment as a where a.id = p_appointment_id));
   end if;
 
-  if not private.acts_for_patient(p_patient_id, 'book_appointments') then
-    raise exception 'NOT_ALLOWED' using errcode = '42501';
-  end if;
   perform private.check_own_device(p_device_id);
   if exists (select 1 from scheduling.appointment as a where a.id = p_appointment_id) then
     raise exception 'ID_EXISTS' using errcode = '23505';
@@ -823,24 +834,27 @@ revoke execute on function private.end_appointment_access(uuid, text),
   from public, anon, authenticated;
 
 -- The appointment, locked, if the caller is its clinician (MFA, owns the role).
-create or replace function private.clinician_appointment(p_appointment_id uuid)
+-- A role that can no longer take bookings can only finish a consultation already started.
+create or replace function private.clinician_appointment(p_appointment_id uuid, p_finishing boolean default false)
 returns scheduling.appointment
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  v_role uuid := (select a.practitioner_role_id from scheduling.appointment as a where a.id = p_appointment_id);
   v_appointment scheduling.appointment%rowtype;
 begin
-  select a.* into v_appointment from scheduling.appointment as a where a.id = p_appointment_id for update;
-  if not found or auth.uid() is null or not private.caller_active() or not identity.aal2()
-     or not private.owns_practitioner_role(v_appointment.practitioner_role_id) then
+  if v_role is null or auth.uid() is null or not private.caller_active() or not identity.aal2()
+     or not private.owns_practitioner_role(v_role)
+     or not (p_finishing or private.role_bookable(v_role)) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
+  select a.* into v_appointment from scheduling.appointment as a where a.id = p_appointment_id for update;
   return v_appointment;
 end;
 $$;
-revoke execute on function private.clinician_appointment(uuid) from public, anon, authenticated;
+revoke execute on function private.clinician_appointment(uuid, boolean) from public, anon, authenticated;
 
 create or replace function api.confirm_appointment(p_appointment_id uuid)
 returns text
@@ -858,8 +872,13 @@ begin
   if v_a.status <> 'requested' or v_a.hold_expires_at <= now() then
     raise exception 'NOT_PENDING' using errcode = '22023';
   end if;
-  if not private.role_bookable(v_a.practitioner_role_id) then
-    raise exception 'ROLE_NOT_BOOKABLE' using errcode = '42501';
+  -- A clinician never confirms a visit they asked for, for themself or someone they help: that would open record
+  -- access the caregiver link does not give.
+  if v_a.requested_by = auth.uid() or private.is_self_patient(v_a.patient_id) or exists (
+    select 1 from patient.related_person as rp join identity.person as pe on pe.id = rp.person_id
+    where rp.patient_id = v_a.patient_id and pe.user_account_id = auth.uid()
+  ) then
+    raise exception 'SELF_BOOKING' using errcode = '42501';
   end if;
   insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, basis_ref_id, valid_from,
     valid_to)
@@ -912,6 +931,10 @@ declare
 begin
   select a.* into v_a from scheduling.appointment as a where a.id = p_appointment_id for update;
   if not found or auth.uid() is null or not private.caller_active() then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  if not (private.acts_for_patient(v_a.patient_id, 'book_appointments')
+          or (identity.aal2() and private.owns_practitioner_role(v_a.practitioner_role_id))) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   if v_a.status = 'cancelled' then
@@ -1014,7 +1037,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_a scheduling.appointment := private.clinician_appointment(p_appointment_id);
+  v_a scheduling.appointment := private.clinician_appointment(p_appointment_id, true);
 begin
   if v_a.status = 'completed' then
     return 'completed';
@@ -1058,9 +1081,10 @@ $$;
 
 -- Patient (own appointments) or caregiver (one dependant's, with view_record or book_appointments).
 create or replace function api.my_appointments(p_patient_id uuid default null)
-returns table (appointment_id uuid, patient_id uuid, starts_at timestamptz, ends_at timestamptz, channel text,
-  status text, reason_code text, hold_expires_at timestamptz, practitioner_name text, organization_name text,
-  location_name text, price_xaf integer, can_cancel boolean)
+returns table (appointment_id uuid, patient_id uuid, patient_name text, booked_by_me boolean, starts_at timestamptz,
+  ends_at timestamptz, channel text, status text, reason_code text, hold_expires_at timestamptz,
+  practitioner_name text, organization_name text, location_name text, price_xaf integer, price_source text,
+  price_accepted_at timestamptz, can_cancel boolean)
 language plpgsql
 stable
 security definer
@@ -1084,11 +1108,17 @@ begin
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   return query
-  select a.id, a.patient_id, a.starts_at, a.ends_at, a.channel, a.status, a.reason_code, a.hold_expires_at,
+  select a.id, a.patient_id, concat_ws(' ', pe.given_names, pe.family_name), a.requested_by = auth.uid(),
+         a.starts_at, a.ends_at, a.channel, a.status, a.reason_code, a.hold_expires_at,
          pr.display_name, o.name, l.name, a.price_xaf,
+         case when a.channel <> 'in_person' then 'free_remote'
+              when a.price_xaf is null then null else 'facility_approved' end,
+         a.created_at,
          a.status in ('requested', 'confirmed') and a.starts_at > now()
            and private.acts_for_patient(a.patient_id, 'book_appointments')
   from scheduling.appointment as a
+  join patient.patient as pa on pa.id = a.patient_id
+  join identity.person as pe on pe.id = pa.person_id
   join provider.practitioner as pr on pr.id = a.practitioner_id
   join provider.organization as o on o.id = a.organization_id
   left join provider.location as l on l.id = a.location_id
@@ -1109,20 +1139,24 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_from timestamptz := (coalesce(p_from, private.douala_date(now()))::timestamp at time zone 'Africa/Douala');
+  -- At most 30 days back.
+  v_from timestamptz := (greatest(coalesce(p_from, private.douala_date(now())), private.douala_date(now()) - 30)
+    ::timestamp at time zone 'Africa/Douala');
 begin
   if auth.uid() is null or not private.caller_active() or not identity.aal2() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   return query
   select a.id, a.starts_at, a.ends_at, a.channel, a.status, a.reason_code, a.hold_expires_at,
-         trim(pe.given_names || ' ' || pe.family_name), o.name, l.name, a.encounter_id
+         concat_ws(' ', pe.given_names, pe.family_name), o.name, l.name, a.encounter_id
   from scheduling.appointment as a
   join patient.patient as pa on pa.id = a.patient_id
   join identity.person as pe on pe.id = pa.person_id
   join provider.organization as o on o.id = a.organization_id
   left join provider.location as l on l.id = a.location_id
   where private.owns_practitioner_role(a.practitioner_role_id)
+    -- A role that ended or can no longer practise lists nothing (security review).
+    and private.role_bookable(a.practitioner_role_id)
     and a.starts_at >= v_from and a.starts_at < v_from + make_interval(days => least(greatest(p_days, 1), 60))
   order by a.starts_at;
 end;
@@ -1176,18 +1210,21 @@ begin
 
   -- The clinician can no longer take them (decision 6): cancelled, patients told without the reason.
   for v_a in
-    select a.id, a.patient_id from scheduling.appointment as a
+    select a.id, a.patient_id, a.organization_id from scheduling.appointment as a
     where a.status in ('requested', 'confirmed', 'checked_in') and not private.role_bookable(a.practitioner_role_id)
     for update skip locked
   loop
     perform private.end_appointment_access(v_a.id, 'clinician unavailable');
     perform private.set_appointment_status(v_a.id, 'cancelled', 'clinician_unavailable');
     perform private.notify_patient_side(v_a.patient_id, 'appointment_cancelled', v_a.id);
+    -- Someone at the facility must look after a patient who may already be waiting.
+    perform private.notify_facility_admins(v_a.organization_id, 'appointment_cancelled', 'scheduling.appointment',
+      v_a.id);
   end loop;
 
   -- Place removed for safety (decision 7): in-person visits only; the facility is told too.
   for v_a in
-    select a.id, a.patient_id, a.organization_id from scheduling.appointment as a
+    select a.id, a.patient_id, a.organization_id, a.practitioner_id from scheduling.appointment as a
     where a.status in ('requested', 'confirmed', 'checked_in') and a.channel = 'in_person'
       and not private.place_bookable(a.location_id)
     for update skip locked
@@ -1197,12 +1234,14 @@ begin
     perform private.notify_patient_side(v_a.patient_id, 'appointment_cancelled', v_a.id);
     perform private.notify_facility_admins(v_a.organization_id, 'appointment_cancelled', 'scheduling.appointment',
       v_a.id);
+    perform private.notify_practitioner(v_a.practitioner_id, 'appointment_cancelled', 'scheduling.appointment',
+      v_a.id);
   end loop;
 
   -- Reminders 24 h and 1 h before (decision 9: in-app notices; outbox_once sends each one once).
   perform private.notify_patient_side(a.patient_id,
     case when a.starts_at <= now() + interval '1 hour' then 'appointment_reminder_1h'
-         else 'appointment_reminder_24h' end, a.id)
+         else 'appointment_reminder_24h' end, a.id, private.douala_date(a.starts_at))
   from scheduling.appointment as a
   where a.status = 'confirmed' and a.starts_at > now() and a.starts_at <= now() + interval '24 hours';
 end;

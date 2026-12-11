@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(85);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -30,17 +30,22 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-5a0000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.book.o@jorapha.test'),
   ('00000000-0000-4000-8000-5a0000000031', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.book.dr@jorapha.test'),
   ('00000000-0000-4000-8000-5a0000000032', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.book.fa@jorapha.test'),
-  ('00000000-0000-4000-8000-5a0000000041', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.book.admin@jorapha.test');
+  ('00000000-0000-4000-8000-5a0000000041', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.book.admin@jorapha.test'),
+  ('00000000-0000-4000-8000-5a0000000033', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tap.book.fa2@jorapha.test');
 
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
   ('00000000-0000-4000-8000-5b0000000001', 'health_centre', 'TAP Booking Centre', 'verified',
+   '00000000-0000-4000-8000-5a0000000041', now(), 'active');
+insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
+  ('00000000-0000-4000-8000-5b0000000009', 'clinic', 'TAP Other Clinic', 'verified',
    '00000000-0000-4000-8000-5a0000000041', now(), 'active');
 insert into provider.location (id, organization_id, name) values
   ('00000000-0000-4000-8000-5b0000000002', '00000000-0000-4000-8000-5b0000000001', 'TAP Booking site');
 insert into identity.membership (user_account_id, role, organization_id, granted_by) values
   ('00000000-0000-4000-8000-5a0000000041', 'platform_admin', null, null),
   ('00000000-0000-4000-8000-5a0000000031', 'clinician', '00000000-0000-4000-8000-5b0000000001', '00000000-0000-4000-8000-5a0000000041'),
-  ('00000000-0000-4000-8000-5a0000000032', 'facility_admin', '00000000-0000-4000-8000-5b0000000001', '00000000-0000-4000-8000-5a0000000041');
+  ('00000000-0000-4000-8000-5a0000000032', 'facility_admin', '00000000-0000-4000-8000-5b0000000001', '00000000-0000-4000-8000-5a0000000041'),
+  ('00000000-0000-4000-8000-5a0000000033', 'facility_admin', '00000000-0000-4000-8000-5b0000000009', '00000000-0000-4000-8000-5a0000000041');
 
 insert into identity.person (id, user_account_id, family_name, given_names, sex) values
   ('00000000-0000-4000-8000-5c0000000001', '00000000-0000-4000-8000-5a0000000001', 'Patient', 'Booking', 'female'),
@@ -104,6 +109,15 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a00000
 set local role authenticated;
 select is((select count(*)::int from api.find_slots(p_practitioner_id => '00000000-0000-4000-8000-5e0000000001')), 0,
   'patients see nothing before a facility admin approves');
+select throws_ok($$select api.withdraw_availability('00000000-0000-4000-8000-5f0000000001')$$, '42501', 'NOT_ALLOWED',
+  'a patient cannot withdraw a clinician''s rule');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000033","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.decide_availability('00000000-0000-4000-8000-5f0000000001', true)$$, '42501',
+  'NOT_ALLOWED', 'an admin of another facility cannot approve it');
+select throws_ok($$select * from api.facility_schedule('00000000-0000-4000-8000-5b0000000001')$$, '42501',
+  'NOT_ALLOWED', 'nor see its schedule');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000032","role":"authenticated","aal":"aal2"}', true);
@@ -162,6 +176,9 @@ set local role authenticated;
 select is(api.request_appointment('00000000-0000-4000-8000-600000000003', '00000000-0000-4000-8000-610000000003',
   current_setting('tap.s1')::uuid, '00000000-0000-4000-8000-5d0000000003', 5000) ->> 'code', 'SLOT_TAKEN',
   'another patient cannot take a held slot');
+select throws_ok($$select api.request_appointment('00000000-0000-4000-8000-600000000002',
+  '00000000-0000-4000-8000-610000000002', current_setting('tap.s1')::uuid, '00000000-0000-4000-8000-5d0000000003',
+  5000)$$, '22023', 'IDEMPOTENCY_KEY_REUSED', 'another person cannot reuse someone else''s key');
 select throws_ok($$select api.request_appointment('00000000-0000-4000-8000-600000000004',
   '00000000-0000-4000-8000-610000000004', current_setting('tap.s2')::uuid, '00000000-0000-4000-8000-5d0000000001',
   5000)$$, '42501', 'NOT_ALLOWED', 'nor book for someone they do not help');
@@ -186,6 +203,16 @@ select is(api.request_appointment('00000000-0000-4000-8000-600000000007', '00000
   'a fourth is not (at most 3 unanswered requests)');
 reset role;
 
+select ok(not has_function_privilege('authenticated', 'private.scheduling_sweep()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.clinician_appointment(uuid, boolean)', 'EXECUTE'),
+  'the private scheduling helpers are not callable');
+select ok(not has_function_privilege('anon',
+  'api.request_appointment(uuid, uuid, uuid, uuid, integer, uuid, timestamptz)', 'EXECUTE')
+  and not has_function_privilege('anon', 'api.find_slots(uuid, uuid, text, date, integer)', 'EXECUTE'),
+  'anonymous visitors cannot search or book');
+select ok(pg_get_function_result('api.facility_schedule(uuid, date, integer)'::regprocedure) !~ 'patient',
+  'the facility schedule has no patient column');
+
 -- A slot starting in one hour (inserted directly) is too late to request.
 insert into scheduling.slot (id, rule_id, practitioner_id, starts_at, ends_at) values
   ('00000000-0000-4000-8000-620000000001', '00000000-0000-4000-8000-5f0000000001',
@@ -203,8 +230,19 @@ reset role;
 select is((select count(*)::int from notification.outbox where template_code = 'appointment_requested'
   and recipient_user_id = '00000000-0000-4000-8000-5a0000000031'), 3, 'the clinician is told of each request');
 
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000031","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.confirm_appointment('00000000-0000-4000-8000-600000000002')$$, '42501', 'NOT_ALLOWED',
+  'a clinician without two-step sign-in cannot confirm');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select * from api.clinician_appointments()$$, '42501', 'NOT_ALLOWED',
+  'a patient has no clinician view');
+reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000031","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
+select ok((select count(*) from api.my_availability()) >= 1, 'the clinician lists their own rules');
 select is((select patient_name from api.clinician_appointments(current_setting('tap.day')::date, 1)
   where appointment_id = '00000000-0000-4000-8000-600000000002'), 'Booking Patient',
   'before confirming, the clinician sees the patient''s name');
@@ -235,6 +273,9 @@ select is(api.cancel_appointment('00000000-0000-4000-8000-600000000005'), 'cance
 select is((select count(*)::int from api.find_slots(p_practitioner_id => '00000000-0000-4000-8000-5e0000000001')
   where slot_id = current_setting('tap.s2')::uuid), 1, 'cancelling releases the slot');
 select is((select count(*)::int from api.my_appointments()), 3, 'the patient sees their appointments');
+select is((select row(patient_name, booked_by_me, price_source)::text from api.my_appointments()
+  where appointment_id = '00000000-0000-4000-8000-600000000005'), row('Booking Patient', false, 'facility_approved')::text,
+  'each one says who it is for, who booked it and where the price comes from');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000002","role":"authenticated","aal":"aal1"}', true);
@@ -255,6 +296,92 @@ set local role authenticated;
 select is((select count(*)::int from api.facility_schedule('00000000-0000-4000-8000-5b0000000001',
   current_setting('tap.day')::date, 1)), 3, 'the facility admin sees times and statuses (no names)');
 reset role;
+
+-- ── A visit from start to end, a no-show, a cancellation after confirming ─────────────────────────
+
+insert into scheduling.slot (id, rule_id, practitioner_id, starts_at, ends_at) values
+  ('00000000-0000-4000-8000-620000000002', '00000000-0000-4000-8000-5f0000000001',
+   '00000000-0000-4000-8000-5e0000000001', date_trunc('minute', now()) + interval '130 minutes',
+   date_trunc('minute', now()) + interval '160 minutes'),
+  ('00000000-0000-4000-8000-620000000003', '00000000-0000-4000-8000-5f0000000001',
+   '00000000-0000-4000-8000-5e0000000001', date_trunc('minute', now()) + interval '165 minutes',
+   date_trunc('minute', now()) + interval '195 minutes'),
+  ('00000000-0000-4000-8000-620000000004', '00000000-0000-4000-8000-5f0000000001',
+   '00000000-0000-4000-8000-5e0000000001', date_trunc('minute', now()) + interval '200 minutes',
+   date_trunc('minute', now()) + interval '230 minutes');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.request_appointment('00000000-0000-4000-8000-600000000010', '00000000-0000-4000-8000-610000000010',
+  '00000000-0000-4000-8000-620000000002', '00000000-0000-4000-8000-5d0000000001', 5000) ->> 'status', 'requested',
+  'the patient requests a visit later today');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.request_appointment('00000000-0000-4000-8000-600000000011', '00000000-0000-4000-8000-610000000011',
+  '00000000-0000-4000-8000-620000000003', '00000000-0000-4000-8000-5d0000000003', 5000) ->> 'status', 'requested',
+  'the other patient requests one');
+select is(api.request_appointment('00000000-0000-4000-8000-600000000012', '00000000-0000-4000-8000-610000000012',
+  '00000000-0000-4000-8000-620000000004', '00000000-0000-4000-8000-5d0000000003', 5000) ->> 'status', 'requested',
+  'and another');
+select throws_ok($$select api.cancel_appointment('00000000-0000-4000-8000-600000000010')$$, '42501', 'NOT_ALLOWED',
+  'a patient cannot cancel someone else''s visit');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is(api.confirm_appointment('00000000-0000-4000-8000-600000000010') || api.confirm_appointment(
+  '00000000-0000-4000-8000-600000000011') || api.confirm_appointment('00000000-0000-4000-8000-600000000012'),
+  'confirmedconfirmedconfirmed', 'the clinician confirms the three');
+reset role;
+
+select set_config('request.jwt.claims', '', true);
+select private.scheduling_sweep();
+select private.scheduling_sweep();
+select is((select count(*)::int from notification.outbox where template_code = 'appointment_reminder_24h'
+  and entity_id = '00000000-0000-4000-8000-600000000010'
+  and about_date = (select (a.starts_at at time zone 'Africa/Douala')::date from scheduling.appointment as a
+                    where a.id = '00000000-0000-4000-8000-600000000010')), 2,
+  'one reminder each for the patient and the caregiver, dated the day of the visit, even after two sweeps');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.cancel_appointment('00000000-0000-4000-8000-600000000011'), 'cancelled',
+  'a patient cancels a confirmed visit before it starts');
+reset role;
+select is((select row(cr.status, cr.ended_by)::text from scheduling.appointment as a
+  join clinical.care_relationship as cr on cr.id = a.care_relationship_id
+  where a.id = '00000000-0000-4000-8000-600000000011'),
+  row('ended', '00000000-0000-4000-8000-5a0000000003'::uuid)::text, 'which ends the record access, attributed');
+
+-- Move two visits into the present and the past (the times are otherwise fixed).
+alter table scheduling.appointment disable trigger b_guard_immutable;
+update scheduling.appointment set starts_at = now() - interval '5 minutes', ends_at = now() + interval '25 minutes',
+  hold_expires_at = now() - interval '6 minutes' where id = '00000000-0000-4000-8000-600000000010';
+update scheduling.appointment set starts_at = now() - interval '60 minutes', ends_at = now() - interval '30 minutes',
+  hold_expires_at = now() - interval '61 minutes' where id = '00000000-0000-4000-8000-600000000012';
+alter table scheduling.appointment enable trigger b_guard_immutable;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.cancel_appointment('00000000-0000-4000-8000-600000000010')$$, '22023',
+  'TOO_LATE_TO_CANCEL', 'a patient cannot cancel after the start');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is(api.check_in_appointment('00000000-0000-4000-8000-600000000010'), 'checked_in', 'the patient is checked in');
+select ok(api.start_consultation('00000000-0000-4000-8000-600000000010') is not null, 'the consultation starts');
+select throws_ok($$select api.cancel_appointment('00000000-0000-4000-8000-600000000010', 'patient went home')$$,
+  '22023', 'TOO_LATE_TO_CANCEL', 'a started consultation cannot be cancelled');
+select throws_ok($$select api.mark_no_show('00000000-0000-4000-8000-600000000010')$$, '22023', 'NOT_NOW',
+  'nor marked as a no-show');
+select is(api.complete_appointment('00000000-0000-4000-8000-600000000010'), 'completed', 'it ends as completed');
+select is(api.mark_no_show('00000000-0000-4000-8000-600000000012'), 'no_show',
+  'a confirmed patient who never came is a no-show after the start');
+reset role;
+select is((select e.status from scheduling.appointment as a join clinical.encounter as e on e.id = a.encounter_id
+  where a.id = '00000000-0000-4000-8000-600000000010'), 'finished', 'starting created the encounter, completing finished it');
+select is((select cr.status from scheduling.appointment as a
+  join clinical.care_relationship as cr on cr.id = a.care_relationship_id
+  where a.id = '00000000-0000-4000-8000-600000000012'), 'ended', 'a no-show ends the record access');
 
 -- ── Every 5 minutes: unanswered holds, places removed for safety, reminders ─────────────────────
 
@@ -305,6 +432,47 @@ set local role authenticated;
 select is((select count(*)::int from api.find_slots(p_practitioner_id => '00000000-0000-4000-8000-5e0000000001')), 0,
   'and no slot there is offered any more');
 reset role;
+
+-- ── The clinician can no longer practise here ───────────────────────────────────────────────────
+
+insert into scheduling.availability_rule (id, practitioner_role_id, practitioner_id, organization_id, channel, weekday,
+  start_time, end_time, slot_minutes, valid_from, status, decided_by, decided_at) values
+  ('00000000-0000-4000-8000-5f0000000003', '00000000-0000-4000-8000-5e0000000002',
+   '00000000-0000-4000-8000-5e0000000001', '00000000-0000-4000-8000-5b0000000001', 'video',
+   extract(isodow from current_setting('tap.day')::date)::int, '13:00', '14:00', 30,
+   (now() at time zone 'Africa/Douala')::date, 'approved', '00000000-0000-4000-8000-5a0000000032', now());
+select private.generate_slots('00000000-0000-4000-8000-5f0000000003');
+select set_config('tap.v1', (select s.id::text from scheduling.slot as s
+  where s.rule_id = '00000000-0000-4000-8000-5f0000000003' order by s.starts_at limit 1), true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select row(price_xaf, price_source, connectivity)::text from api.find_slots(
+  p_practitioner_id => '00000000-0000-4000-8000-5e0000000001') where slot_id = current_setting('tap.v1')::uuid),
+  row(0, 'free_remote', 'video_call')::text, 'a video slot is free and says it needs a video call');
+select is(api.request_appointment('00000000-0000-4000-8000-600000000013', '00000000-0000-4000-8000-610000000013',
+  current_setting('tap.v1')::uuid, '00000000-0000-4000-8000-5d0000000003', 0) ->> 'status', 'requested',
+  'the other patient requests a video visit');
+reset role;
+
+update identity.membership set status = 'suspended'
+where user_account_id = '00000000-0000-4000-8000-5a0000000031' and role = 'clinician';
+select set_config('request.jwt.claims', '', true);
+select private.scheduling_sweep();
+select is((select row(status, reason_code)::text from scheduling.appointment
+  where id = '00000000-0000-4000-8000-600000000013'), row('cancelled', 'clinician_unavailable')::text,
+  'visits of a clinician who can no longer practise here are cancelled');
+select ok(exists (select 1 from notification.outbox where template_code = 'appointment_cancelled'
+  and entity_id = '00000000-0000-4000-8000-600000000013'
+  and recipient_user_id = '00000000-0000-4000-8000-5a0000000032'), 'and the facility is told');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-5a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from api.clinician_appointments(current_setting('tap.day')::date, 7)), 0,
+  'the suspended clinician no longer lists patients');
+select is(api.withdraw_availability('00000000-0000-4000-8000-5f0000000001'), 'withdrawn',
+  'the clinician can still withdraw a rule');
+reset role;
+select is((select count(*)::int from scheduling.slot where rule_id = '00000000-0000-4000-8000-5f0000000001'
+  and status = 'open'), 0, 'withdrawing closes its slots');
 
 select * from finish();
 rollback;

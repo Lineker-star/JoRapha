@@ -3,13 +3,10 @@
 # Exactly one request may succeed each time (the other is refused as SLOT_TAKEN). LOCAL/CI stack only.
 set -euo pipefail
 
-DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+# Fixed local address (Supabase CLI stack): the script inserts fixtures and must never reach a hosted database.
+DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 ROUNDS="${ROUNDS:-20}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-case "$DB" in
-  *127.0.0.1*|*localhost*) ;;
-  *) echo "booking_race.sh runs only against a local database" >&2; exit 2 ;;
-esac
 
 psql "$DB" -v ON_ERROR_STOP=1 -q -f "$HERE/booking_race_setup.sql" > /dev/null
 
@@ -49,8 +46,26 @@ for round in $(seq 1 "$ROUNDS"); do
   rm -f "$out_a" "$out_b"
 done
 
+# The limit of 3 unanswered requests holds under parallel calls (6 at once for 6 different slots).
+pids=()
+for slot in $(psql "$DB" -Atq -c "select s.id from scheduling.slot as s
+    where s.practitioner_id = '00000000-0000-4000-8000-7e0000000001' and s.status = 'open'
+      and s.starts_at > now() + interval '3 hours'
+      and not exists (select 1 from scheduling.appointment as a where a.slot_id = s.id)
+    order by s.starts_at limit 6"); do
+  request 00000000-0000-4000-8000-7a0000000001 00000000-0000-4000-8000-7d0000000001 "$slot" > /dev/null &
+  pids+=($!)
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+held=$(psql "$DB" -Atq -c "select count(*) from scheduling.appointment
+  where patient_id = '00000000-0000-4000-8000-7d0000000001' and status = 'requested'")
+if [ "$held" != "3" ]; then
+  echo "request limit: $held unanswered requests after 6 parallel calls (expected 3)" >&2
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "booking race: $failures of $ROUNDS rounds failed" >&2
   exit 1
 fi
-echo "booking race: $ROUNDS rounds, exactly one booking each time"
+echo "booking race: $ROUNDS rounds, exactly one booking each time; the request limit held under parallel calls"
