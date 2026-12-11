@@ -1,0 +1,114 @@
+import { getFormatter, getTranslations } from 'next-intl/server';
+
+import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
+import { StepButtons } from '@/components/scheduling/StepButtons';
+import { buttonClass } from '@/components/ui/Button';
+import { EmptyState, PageHeader } from '@/components/ui/Card';
+import { Link } from '@/i18n/navigation';
+import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import {
+  type AppointmentStatus,
+  type Channel,
+  clinicianActions,
+  doualaToday,
+  groupByDay,
+  type ReasonCode,
+  TIME_ZONE,
+} from '@/lib/scheduling/rules';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+interface Row {
+  appointment_id: string;
+  starts_at: string;
+  ends_at: string;
+  channel: Channel;
+  status: AppointmentStatus;
+  reason_code: ReasonCode | null;
+  hold_expires_at: string;
+  patient_name: string | null;
+  organization_name: string;
+  location_name: string | null;
+}
+
+/** The clinician's appointments for the next 14 days (Cameroon time), with the next step for each one. */
+export default async function ClinicianSchedulePage({ params }: LocaleParams) {
+  await resolveLocaleParam(params);
+  const t = await getTranslations('scheduling');
+  const format = await getFormatter();
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .schema('api')
+    .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 14 });
+  // A failed read must never look like an empty schedule.
+  if (error) throw new Error('could not read the schedule');
+  const rows = data as Row[];
+  const pending = rows.filter((r) => r.status === 'requested').length;
+
+  return (
+    <>
+      <PageHeader
+        title={t('schedule.title')}
+        intro={t('schedule.intro')}
+        icon="calendar"
+        actions={
+          <Link href="/clinician/availability" className={buttonClass('secondary')}>
+            {t('availability.title')}
+          </Link>
+        }
+      />
+      <div className="mx-auto max-w-4xl space-y-8 px-4 py-8">
+        {pending > 0 ? (
+          <p className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900" role="status">
+            {t('schedule.pending', { count: pending })}
+          </p>
+        ) : null}
+        {rows.length === 0 ? (
+          <EmptyState icon="calendar" title={t('schedule.empty')} text={t('schedule.emptyText')} />
+        ) : (
+          groupByDay(rows).map(([day, list]) => (
+            <section key={day}>
+              <h2 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+                {format.dateTime(new Date(list[0]!.starts_at), {
+                  dateStyle: 'full',
+                  timeZone: TIME_ZONE,
+                })}
+              </h2>
+              <ul className="mt-3 space-y-3">
+                {list.map((r) => {
+                  const steps = clinicianActions(r.status, r.starts_at);
+                  return (
+                    <AppointmentCard
+                      key={r.appointment_id}
+                      startsAt={r.starts_at}
+                      endsAt={r.ends_at}
+                      status={r.status}
+                      reasonCode={r.reason_code}
+                      channel={r.channel}
+                      title={r.patient_name ?? t('schedule.patient')}
+                      lines={[
+                        [r.organization_name, r.location_name].filter(Boolean).join(' · '),
+                        r.status === 'requested'
+                          ? t('schedule.answerBy', {
+                              time: format.dateTime(new Date(r.hold_expires_at), {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                                timeZone: TIME_ZONE,
+                              }),
+                            })
+                          : null,
+                      ]}
+                    >
+                      {steps.length > 0 ? (
+                        <StepButtons appointmentId={r.appointment_id} steps={steps} />
+                      ) : null}
+                    </AppointmentCard>
+                  );
+                })}
+              </ul>
+            </section>
+          ))
+        )}
+      </div>
+    </>
+  );
+}

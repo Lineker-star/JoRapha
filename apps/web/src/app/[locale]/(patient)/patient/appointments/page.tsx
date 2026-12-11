@@ -1,0 +1,158 @@
+import { getFormatter, getTranslations } from 'next-intl/server';
+
+import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
+import { CancelForm } from '@/components/scheduling/CancelForm';
+import { buttonClass } from '@/components/ui/Button';
+import { EmptyState, PageHeader } from '@/components/ui/Card';
+import { Icon } from '@/components/ui/Icon';
+import { Link } from '@/i18n/navigation';
+import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { getAuthState } from '@/lib/auth/session';
+import { myPatientChoices } from '@/lib/scheduling/load';
+import {
+  type AppointmentStatus,
+  type Channel,
+  type ReasonCode,
+  TIME_ZONE,
+} from '@/lib/scheduling/rules';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+interface Row {
+  appointment_id: string;
+  patient_name: string | null;
+  booked_by_me: boolean;
+  starts_at: string;
+  ends_at: string;
+  channel: Channel;
+  status: AppointmentStatus;
+  reason_code: ReasonCode | null;
+  hold_expires_at: string;
+  practitioner_name: string | null;
+  organization_name: string;
+  location_name: string | null;
+  price_xaf: number | null;
+  price_source: 'free_remote' | 'facility_approved' | null;
+  price_accepted_at: string;
+  can_cancel: boolean;
+}
+
+const ACTIVE: AppointmentStatus[] = ['requested', 'confirmed', 'checked_in', 'in_progress'];
+
+/** My appointments and those of the people I care for: upcoming first, then past ones. */
+export default async function MyAppointmentsPage({ params }: LocaleParams) {
+  await resolveLocaleParam(params);
+  const t = await getTranslations('scheduling');
+  const format = await getFormatter();
+  const { userId } = await getAuthState();
+  const choices = await myPatientChoices(userId ?? '');
+  const supabase = await createSupabaseServerClient();
+  const results = await Promise.all(
+    choices.map((c, i) =>
+      supabase
+        .schema('api')
+        .rpc('my_appointments', i === 0 && c.name === null ? {} : { p_patient_id: c.patientId }),
+    ),
+  );
+  if (results.some((r) => r.error)) throw new Error('could not read the appointments');
+  const rows = results.flatMap((r) => r.data as Row[]);
+  const now = new Date().getTime();
+  const upcoming = rows
+    .filter((r) => ACTIVE.includes(r.status) && new Date(r.ends_at).getTime() > now)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const past = rows
+    .filter((r) => !upcoming.includes(r))
+    .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+    .slice(0, 30);
+  const when = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'full', timeZone: TIME_ZONE });
+  const price = (r: Row) =>
+    r.price_source === 'free_remote'
+      ? t('price.free')
+      : r.price_xaf === null
+        ? t('price.askFacility')
+        : t('price.accepted', {
+            amount: format.number(r.price_xaf),
+            date: format.dateTime(new Date(r.price_accepted_at), {
+              dateStyle: 'medium',
+              timeZone: TIME_ZONE,
+            }),
+          });
+
+  const card = (r: Row) => (
+    <AppointmentCard
+      key={r.appointment_id}
+      startsAt={r.starts_at}
+      endsAt={r.ends_at}
+      status={r.status}
+      reasonCode={r.reason_code}
+      channel={r.channel}
+      title={r.practitioner_name ?? t('book.clinician')}
+      lines={[
+        when(r.starts_at),
+        [r.organization_name, r.location_name].filter(Boolean).join(' · '),
+        t('appointments.for', { name: r.patient_name ?? '' }) +
+          (r.booked_by_me ? '' : ` · ${t('appointments.bookedByOther')}`),
+        price(r),
+        r.status === 'requested'
+          ? t('appointments.waiting', {
+              time: format.dateTime(new Date(r.hold_expires_at), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: TIME_ZONE,
+              }),
+            })
+          : null,
+      ]}
+    >
+      {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}
+    </AppointmentCard>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title={t('appointments.title')}
+        intro={t('appointments.intro')}
+        icon="calendar"
+        actions={
+          <Link href="/patient/book" className={buttonClass('accent')}>
+            <Icon name="calendar" />
+            {t('book.title')}
+          </Link>
+        }
+      />
+      <div className="mx-auto max-w-4xl space-y-10 px-4 py-8">
+        <section aria-labelledby="upcoming" className="space-y-3">
+          <h2 id="upcoming" className="text-lg font-semibold">
+            {t('appointments.upcoming')}
+          </h2>
+          {upcoming.length === 0 ? (
+            <EmptyState
+              icon="calendar"
+              title={t('appointments.none')}
+              action={
+                <Link href="/patient/book" className={buttonClass('primary')}>
+                  {t('book.title')}
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="space-y-3">{upcoming.map(card)}</ul>
+          )}
+        </section>
+        {past.length > 0 ? (
+          <section aria-labelledby="past" className="space-y-3">
+            <h2 id="past" className="text-lg font-semibold">
+              {t('appointments.past')}
+            </h2>
+            <ul className="space-y-3">{past.map(card)}</ul>
+          </section>
+        ) : null}
+        <p className="flex gap-2 rounded-xl bg-accent-50 p-4 text-sm font-medium text-accent-700">
+          <Icon name="alert" className="h-5 w-5 shrink-0" />
+          {t('book.emergency')}
+        </p>
+      </div>
+    </>
+  );
+}

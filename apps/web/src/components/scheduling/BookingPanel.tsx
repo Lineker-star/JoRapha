@@ -1,0 +1,213 @@
+'use client';
+
+import { useFormatter, useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { Icon } from '@/components/ui/Icon';
+import { Link } from '@/i18n/navigation';
+import { requestAppointment } from '@/lib/scheduling/actions';
+import { type Channel, groupByDay, TIME_ZONE } from '@/lib/scheduling/rules';
+
+import { CHANNEL_ICON } from './channelIcon';
+import { SchedForm } from './SchedForm';
+
+export interface SlotRow {
+  slot_id: string;
+  starts_at: string;
+  ends_at: string;
+  channel: Channel;
+  connectivity: 'video_call' | 'phone_call' | 'messages' | 'none';
+  practitioner_name: string | null;
+  organization_name: string;
+  location_name: string | null;
+  price_xaf: number | null;
+  price_source: 'free_remote' | 'facility_approved' | null;
+  price_updated_at: string | null;
+}
+
+export interface BookFor {
+  patientId: string;
+  label: string;
+}
+
+/** Pick a slot, see its price with its source and date (RULE-08), choose who it is for, then send the request. */
+export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: BookFor[] }) {
+  const t = useTranslations('scheduling');
+  const format = useFormatter();
+  const [chosen, setChosen] = useState<SlotRow | null>(null);
+  const [sent, setSent] = useState(false);
+  const time = (iso: string) =>
+    format.dateTime(new Date(iso), { timeStyle: 'short', timeZone: TIME_ZONE });
+  const day = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'full', timeZone: TIME_ZONE });
+
+  if (sent) {
+    return (
+      <div className="rounded-2xl border border-brand-200 bg-brand-50 p-6">
+        <p className="flex items-center gap-2 font-semibold text-brand-900">
+          <Icon name="check" />
+          {t('book.sent')}
+        </p>
+        <p className="mt-2 text-sm text-brand-900">{t('book.sentText')}</p>
+        <Link
+          href="/patient/appointments"
+          className="mt-4 inline-block font-semibold text-brand-700 hover:underline"
+        >
+          {t('appointments.title')}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="space-y-6">
+        {groupByDay(slots).map(([key, rows]) => (
+          <section key={key} aria-label={day(rows[0]!.starts_at)}>
+            <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+              {day(rows[0]!.starts_at)}
+            </h3>
+            <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              {rows.map((s) => {
+                const active = chosen?.slot_id === s.slot_id;
+                return (
+                  <li key={s.slot_id}>
+                    <button
+                      type="button"
+                      onClick={() => setChosen(s)}
+                      aria-pressed={active}
+                      className={`flex min-h-14 w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                        active
+                          ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                          : 'border-slate-200 bg-white hover:border-brand-400 hover:bg-brand-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <Icon name={CHANNEL_ICON[s.channel]} className="h-4 w-4" />
+                        {time(s.starts_at)}
+                      </span>
+                      <span
+                        className={`truncate text-xs ${active ? 'text-brand-100' : 'text-ink-600'}`}
+                      >
+                        {s.practitioner_name ?? t('book.clinician')}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <aside className="lg:sticky lg:top-24 lg:self-start">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+          {chosen ? (
+            <div className="space-y-4">
+              <div>
+                <p className="text-sm text-ink-600">{day(chosen.starts_at)}</p>
+                <p className="text-2xl font-bold">
+                  {t('book.range', { from: time(chosen.starts_at), to: time(chosen.ends_at) })}
+                </p>
+              </div>
+              <dl className="space-y-2 text-sm">
+                <div className="flex gap-2">
+                  <dt className="sr-only">{t('book.clinician')}</dt>
+                  <Icon name="stethoscope" className="h-5 w-5 text-brand-700" />
+                  <dd>{chosen.practitioner_name ?? t('book.clinician')}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="sr-only">{t('book.place')}</dt>
+                  <Icon name="building" className="h-5 w-5 text-brand-700" />
+                  <dd>
+                    {chosen.organization_name}
+                    {chosen.location_name ? ` · ${chosen.location_name}` : ''}
+                  </dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="sr-only">{t('book.channel')}</dt>
+                  <Icon name={CHANNEL_ICON[chosen.channel]} className="h-5 w-5 text-brand-700" />
+                  <dd>
+                    {t(`channel.${chosen.channel}`)}
+                    {chosen.connectivity !== 'none' ? (
+                      <span className="block text-ink-600">
+                        {t(`connectivity.${chosen.connectivity}`)}
+                      </span>
+                    ) : null}
+                  </dd>
+                </div>
+              </dl>
+              <div className="rounded-xl bg-surface-muted p-3 text-sm">
+                <p className="font-semibold">
+                  {chosen.price_source === 'free_remote'
+                    ? t('price.free')
+                    : chosen.price_xaf === null
+                      ? t('price.askFacility')
+                      : t('price.amount', { amount: format.number(chosen.price_xaf) })}
+                </p>
+                <p className="mt-1 text-ink-600">
+                  {chosen.price_source === 'free_remote'
+                    ? t('price.freeSource')
+                    : chosen.price_source === 'facility_approved' && chosen.price_updated_at
+                      ? t('price.source', {
+                          date: format.dateTime(new Date(chosen.price_updated_at), {
+                            dateStyle: 'medium',
+                            timeZone: TIME_ZONE,
+                          }),
+                        })
+                      : t('price.noSource')}
+                </p>
+              </div>
+              {bookFor.length === 0 ? (
+                <p className="text-sm text-ink-600">{t('book.noPatient')}</p>
+              ) : (
+                <SchedForm
+                  action={async (prev, form) => {
+                    const result = await requestAppointment(prev, form);
+                    if (result.done) setSent(true);
+                    return result;
+                  }}
+                  submitLabel={t('book.submit')}
+                  ids={['appointmentId', 'idempotencyKey']}
+                  tone="accent"
+                  hidden={{
+                    slotId: chosen.slot_id,
+                    price: chosen.price_xaf === null ? '' : String(chosen.price_xaf),
+                  }}
+                >
+                  {bookFor.length === 1 ? (
+                    <input type="hidden" name="patientId" value={bookFor[0]!.patientId} />
+                  ) : (
+                    <label className="block">
+                      <span className="text-sm font-medium">{t('book.forWhom')}</span>
+                      <select
+                        name="patientId"
+                        className="mt-1 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3"
+                      >
+                        {bookFor.map((b) => (
+                          <option key={b.patientId} value={b.patientId}>
+                            {b.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <p className="text-xs text-ink-600">{t('book.confirmNote')}</p>
+                </SchedForm>
+              )}
+            </div>
+          ) : (
+            <div className="text-center text-ink-600">
+              <Icon name="calendar" className="mx-auto h-8 w-8 text-ink-400" />
+              <p className="mt-2 text-sm">{t('book.pick')}</p>
+            </div>
+          )}
+          <p className="mt-4 flex gap-2 rounded-xl bg-accent-50 p-3 text-xs font-medium text-accent-700">
+            <Icon name="alert" className="h-4 w-4 shrink-0" />
+            {t('book.emergency')}
+          </p>
+        </div>
+      </aside>
+    </div>
+  );
+}
