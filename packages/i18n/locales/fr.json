@@ -1509,6 +1509,10 @@
       "lab": {
         "title": "Laboratoire",
         "text": "Demandes, résultats et validation."
+      },
+      "pharmacy": {
+        "title": "Pharmacie",
+        "text": "Ordonnances, délivrance et stock."
       }
     },
     "admin": {
@@ -2497,6 +2501,101 @@
       "invalid": "Vérifiez ce que vous avez saisi.",
       "identityNotConfirmed": "Confirmez d’abord l’identité du patient.",
       "encounterClosed": "Cette consultation est close.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    }
+  },
+  "pharmacy": {
+    "status": {
+      "sent": "Envoyée à la pharmacie",
+      "validated": "Validée par le pharmacien",
+      "queried": "Question du pharmacien",
+      "declined": "Refusée par la pharmacie",
+      "withdrawn": "Retirée",
+      "dispensing": "Délivrée en partie",
+      "completed": "Entièrement délivrée"
+    },
+    "band": {
+      "available": "En stock",
+      "low": "Stock faible",
+      "out": "En rupture"
+    },
+    "source": {
+      "pharmacy": "par la pharmacie",
+      "partner_feed": "par le système de la pharmacie"
+    },
+    "age": {
+      "minutes": "il y a moins d’une heure",
+      "hours": "il y a {count} h",
+      "days": "il y a {count} jours"
+    },
+    "stock": {
+      "fresh": "{band} – mis à jour {age} {source}",
+      "callToConfirm": "Appelez pour confirmer",
+      "lastKnown": "dernière information : {band}, {age} {source}",
+      "price": "{amount} XAF"
+    },
+    "patient": {
+      "title": "Pharmacie",
+      "intro": "Envoyez une ordonnance à la pharmacie de votre choix. Le stock est affiché avec la date de sa dernière mise à jour.",
+      "pharmacyNote": "Note de la pharmacie : {note}",
+      "dispensed": "Déjà délivré : {count}",
+      "call": "Appeler le {phone}",
+      "withdraw": "Retirer (pour choisir une autre pharmacie)",
+      "noStock": "Pas encore d’information de stock pour ce médicament.",
+      "send": "Envoyer à cette pharmacie",
+      "sent": "Envoyée. La pharmacie va la vérifier.",
+      "choose": "Pharmacie",
+      "choosePlaceholder": "Choisir une pharmacie",
+      "noPharmacy": "Aucune pharmacie participante pour l’instant.",
+      "none": "Aucune ordonnance à envoyer."
+    },
+    "portal": {
+      "title": "Pharmacie",
+      "intro": "Ordonnances et stock.",
+      "choose": "Choisir une pharmacie",
+      "noPharmacy": "Vous ne faites partie d’aucune pharmacie.",
+      "noPharmacyText": "Les rôles de pharmacie sont donnés par la plateforme.",
+      "queue": "Ordonnances envoyées à cette pharmacie",
+      "empty": "Aucune ordonnance en attente.",
+      "emptyText": "Les ordonnances apparaissent ici quand un patient en envoie une à cette pharmacie.",
+      "days": "pendant {count} jours",
+      "quantity": "Prescrit : {quantity} {unit} · reste à délivrer : {left}",
+      "prescriber": "Par {name} le {date} · code {code}",
+      "notValid": "Cette ordonnance n’est plus valable : ne pas délivrer.",
+      "lastNote": "Votre dernière note : {note}",
+      "validate": "Valider",
+      "queried": "Poser une question",
+      "declined": "Refuser",
+      "noteRequired": "Note (obligatoire)",
+      "dispense": "Enregistrer la délivrance",
+      "dispensed": "Délivrance enregistrée.",
+      "dispenseQuantity": "Quantité délivrée maintenant (au plus {left} {unit})",
+      "stock": "Stock",
+      "stockHelp": "Indiquez ce qui est en rayon maintenant. Les patients le voient avec son ancienneté ; après 24 h, « appelez pour confirmer » s’affiche.",
+      "noStock": "Aucun stock enregistré.",
+      "saveStock": "Enregistrer",
+      "stockSaved": "Stock enregistré.",
+      "medicine": "Médicament",
+      "chooseMedicine": "Choisir un médicament",
+      "band": "État",
+      "price": "Prix en XAF (facultatif)"
+    },
+    "load": {
+      "notAllowed": "Vous ne pouvez pas voir ceci.",
+      "tryAgain": "Les données de la pharmacie n’ont pas pu être chargées.",
+      "text": "Vérifiez que vous êtes connecté, puis réessayez."
+    },
+    "errors": {
+      "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
+      "notNow": "Pas possible à ce stade.",
+      "noteRequired": "Écrivez une note.",
+      "alreadySent": "Cette ordonnance est déjà dans une pharmacie. Retirez-la d’abord.",
+      "alreadyDispensed": "Cette ordonnance a déjà été entièrement délivrée.",
+      "notValidated": "Validez d’abord l’ordonnance.",
+      "exceeds": "C’est plus que ce qui reste sur l’ordonnance.",
+      "notValid": "Cette ordonnance n’est plus valable.",
+      "unavailable": "Cette pharmacie n’est pas disponible.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
       "tryAgain": "Une erreur est survenue. Réessayez."
     }
   }
