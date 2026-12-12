@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(66);
+select plan(67);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_cp', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -239,8 +239,21 @@ select set_config('tap.pack', (select id::text from content.pack where code = 't
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000009","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select lives_ok($$select api.retire_content_pack(current_setting('tap.pack')::uuid, 'TAP wrong pack')$$, 'an admin withdraws the pack');
-select is((select count(*)::int from jsonb_array_elements(api.content_packs('ff') -> 'packs') as p where p ->> 'code' = 'tap-pack'), 0,
-  'and it is gone');
+reset role;
+select is((select status from content.pack where id = current_setting('tap.pack')::uuid), 'retired', 'and it is retired');
+-- ── A correction in one language flags the others ───────────────────────────────────────────────
+insert into content.asset (id, code, kind, locale, version, title, body, author_id, status, approved_by, approval_reference,
+  approval_confirmed, approved_on, expires_at)
+select x.id::uuid, 'tap-dose', 'text', x.locale, x.version, 'TAP dose', 'TAP synthetic text',
+  '00000000-0000-4000-8000-f1a000000009', x.status, '00000000-0000-4000-8000-f1a000000003', 'TAP ref', true,
+  now() - x.age, now() + interval '30 days'
+from (values ('00000000-0000-4000-8000-f1b00000000a', 'fr', 1, 'retired', interval '3 days'), ('00000000-0000-4000-8000-f1b00000000b', 'gba', 1, 'approved', interval '2 days'),
+  ('00000000-0000-4000-8000-f1b00000000c', 'fr', 2, 'approved', interval '1 day')) as x (id, locale, version, status, age);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000009","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select string_agg((x ->> 'locale') || ':' || (x -> 'correction' ->> 'locale'), ',')
+  from jsonb_array_elements(api.content_assets()) as x where x ->> 'code' = 'tap-dose'), 'gba:fr',
+  'a corrected French text flags the Gbaya one, and only that one');
 reset role;
 update provider.credential set expires_on = current_date - 1 where number = 'TAP-C3';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000003","role":"authenticated","aal":"aal2"}', true);

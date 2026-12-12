@@ -2,7 +2,7 @@ import { contentPacksSchema, packBytes, usableItems } from '@jorapha/domain';
 import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { MediaPlayer } from '@/components/content/MediaPlayer';
-import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/Card';
+import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
@@ -34,12 +34,9 @@ export default async function HealthInformationPage({ params }: LocaleParams) {
           return (
             <section key={pack.id} aria-labelledby={pack.id}>
               <Card>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 id={pack.id} className="text-lg font-semibold">
-                    {t('packs.heading', { language: t(`locale.${pack.locale}`) })}
-                  </h2>
-                  <Badge tone="neutral">{pack.code}</Badge>
-                </div>
+                <h2 id={pack.id} className="text-lg font-semibold">
+                  {t('packs.heading', { language: t(`locale.${pack.locale}`) })}
+                </h2>
                 <p className="text-sm text-ink-600">
                   {t('packs.meta', {
                     version: pack.version,

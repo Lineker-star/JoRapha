@@ -2830,6 +2830,7 @@
       "complete": "{live} of {total} items visible.",
       "incomplete": "{live} of {total} items visible. Publish the pack again with the current versions.",
       "retire": "Withdraw this pack"
-    }
+    },
+    "correction": "To check: this content was corrected in {language} (version {version}) after this version was approved."
   }
 }

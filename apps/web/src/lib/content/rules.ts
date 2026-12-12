@@ -44,6 +44,8 @@ export interface AssetRow {
   replaces: number | null;
   /** The last withdrawal of the same code, in any language, since this version was approved. */
   withdrawal: { locale: ContentLocale; version: number; reason: string } | null;
+  /** Another language of the code got a newer version after this one was approved. */
+  correction: { locale: ContentLocale; version: number } | null;
   mine: boolean;
 }
 

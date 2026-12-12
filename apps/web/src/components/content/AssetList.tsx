@@ -75,6 +75,14 @@ export async function AssetList({ assets, review }: { assets: AssetRow[]; review
                 </FormMessage>
               </div>
             ) : null}
+            {a.correction ? (
+              <p className="mt-2 text-sm font-medium text-amber-900">
+                {t('correction', {
+                  language: t(`locale.${a.correction.locale}`),
+                  version: a.correction.version,
+                })}
+              </p>
+            ) : null}
             {a.withdrawal_reason ? (
               <p className="mt-2 text-sm text-ink-600">
                 {t('withdrawnBecause', { reason: a.withdrawal_reason })}

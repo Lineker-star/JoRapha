@@ -265,7 +265,8 @@ grant execute on function api.retire_content_asset(uuid, text) to authenticated;
 
 -- Every version, for the admin and the reviewers. "replaces": the live version an approval would retire. "withdrawal":
 -- the last withdrawal of the same code in any language since this version was approved, so that a wrong message is not
--- left in another language or approved again unnoticed.
+-- left in another language or approved again unnoticed. "correction": another language of the code got a newer version
+-- after this one was approved, so this one may need the same correction.
 create or replace function api.content_assets()
 returns jsonb
 language plpgsql
@@ -290,7 +291,14 @@ begin
           from content.asset as b
           where b.code = a.code and b.id <> a.id and b.withdrawn_on is not null and b.approved_on is not null
             and b.withdrawn_on > coalesce(a.approved_on, '-infinity'::timestamptz)
-          order by b.withdrawn_on desc limit 1) end)
+          order by b.withdrawn_on desc limit 1) end,
+        'correction', case when a.status = 'approved' then (
+          select jsonb_build_object('locale', b.locale, 'version', b.version)
+          from content.asset as b
+          where b.code = a.code and b.locale <> a.locale and b.status = 'approved' and b.approved_on > a.approved_on
+            and exists (select 1 from content.asset as c where c.code = b.code and c.locale = b.locale
+              and c.version < b.version and c.approved_on is not null)
+          order by b.approved_on desc limit 1) end)
       order by a.code, a.locale, a.version desc)
     from content.asset as a), '[]'::jsonb);
 end;
@@ -321,6 +329,9 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('content.pack:' || concat_ws(':', p_code, p_locale), 0));
   begin
+    perform private.log_event('revoke', 'content', 'pack', k.id, p_reason => 'replaced by a new version',
+      p_actor_role => 'platform_admin')
+    from content.pack as k where k.code = p_code and k.locale = p_locale and k.status = 'published';
     update content.pack set status = 'retired' where code = p_code and locale = p_locale and status = 'published';
     insert into content.pack (code, locale, version, published_by, expires_at)
     values (p_code, p_locale,
