@@ -66,16 +66,14 @@ revoke all on content.message_template from public, anon, authenticated;
 grant select on content.message_template to service_role;
 
 -- Starter templates: the neutral push/SMS sentence (one per code is not needed: the code "neutral" serves all).
-insert into content.message_template (code, channel, locale, version, body) values
-  ('neutral', 'push', 'fr', 1, 'Vous avez un nouveau message dans JoRapha.'),
-  ('neutral', 'push', 'en', 1, 'You have a new message in JoRapha.'),
-  ('neutral', 'sms', 'fr', 1, 'Vous avez un nouveau message dans JoRapha.'),
-  ('neutral', 'sms', 'en', 1, 'You have a new message in JoRapha.'),
-  ('neutral', 'email', 'fr', 1, 'Vous avez un nouveau message dans JoRapha. Ouvrez l''application ou le site pour le lire.'),
-  ('neutral', 'email', 'en', 1, 'You have a new message in JoRapha. Open the app or the website to read it.')
+insert into content.message_template (code, channel, locale, version, subject, body) values
+  ('neutral', 'push', 'fr', 1, null, 'Vous avez un nouveau message dans JoRapha.'),
+  ('neutral', 'push', 'en', 1, null, 'You have a new message in JoRapha.'),
+  ('neutral', 'sms', 'fr', 1, null, 'Vous avez un nouveau message dans JoRapha.'),
+  ('neutral', 'sms', 'en', 1, null, 'You have a new message in JoRapha.'),
+  ('neutral', 'email', 'fr', 1, 'JoRapha', 'Vous avez un nouveau message dans JoRapha. Ouvrez l''application ou le site pour le lire.'),
+  ('neutral', 'email', 'en', 1, 'JoRapha', 'You have a new message in JoRapha. Open the app or the website to read it.')
 on conflict (code, channel, locale, version) do nothing;
-update content.message_template set subject = case locale when 'fr' then 'JoRapha' else 'JoRapha' end
-where code = 'neutral' and channel = 'email' and subject is null;
 
 -- A platform admin records the approval of a template (governance reference required).
 create or replace function api.approve_message_template(p_template_id uuid, p_reference text)

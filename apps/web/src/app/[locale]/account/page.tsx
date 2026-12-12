@@ -94,6 +94,17 @@ export default async function AccountPage({ params }: LocaleParams) {
       </div>
 
       <div className="space-y-3">
+        <h2 className="text-lg font-semibold">{t('notifications')}</h2>
+        <p className="text-ink-600">{t('notificationsIntro')}</p>
+        <Link
+          href="/account/notifications"
+          className="inline-flex min-h-12 items-center rounded-lg border border-slate-300 bg-white px-4 font-medium hover:bg-surface-muted"
+        >
+          {t('notificationsOpen')}
+        </Link>
+      </div>
+
+      <div className="space-y-3">
         <h2 className="text-lg font-semibold">{t('sessions')}</h2>
         <div className="flex flex-wrap gap-3">
           <form action={signOut}>
