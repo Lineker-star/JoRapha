@@ -10,6 +10,7 @@ import {
   NoteEditor,
 } from '@/components/clinical/DocumentForms';
 import { PatientBanner } from '@/components/clinical/PatientBanner';
+import { ConsultationLab } from '@/components/lab/ConsultationLab';
 import { PatientReferralList, PrescriptionList } from '@/components/orders/OrderLists';
 import { PrescribeForm, ReferralForm } from '@/components/orders/OrderForms';
 import { buttonClass } from '@/components/ui/Button';
@@ -199,6 +200,11 @@ export default async function ConsultationPage({
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div className="space-y-6">
               <ChartView chart={chart} mode="clinician" actions={actions} />
+              <ConsultationLab
+                encounterId={ctx.encounter_id}
+                patientId={ctx.patient_id}
+                canOrder={canDocument}
+              />
               <Card>
                 <h2 className="text-lg font-bold text-ink-900">
                   {t('orders.prescriptions.title')}

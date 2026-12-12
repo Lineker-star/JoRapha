@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { AllergyPanel, ChartView } from '@/components/clinical/ChartView';
 import { PatientBanner } from '@/components/clinical/PatientBanner';
+import { PatientLabResults } from '@/components/lab/PatientLabResults';
 import { PatientReferralList, PrescriptionList } from '@/components/orders/OrderLists';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Link } from '@/i18n/navigation';
@@ -83,6 +84,7 @@ export default async function MyHealthPage({
             <p className="rounded-xl bg-brand-50 px-4 py-3 text-ink-800">{t('health.explain')}</p>
             <AllergyPanel allergies={chart.value.allergies} />
             <ChartView chart={chart.value} mode="patient" />
+            <PatientLabResults patientId={current.patientId} />
             <Card>
               <h2 className="text-lg font-bold text-ink-900">
                 {t('orders.patientPrescriptions.title')}

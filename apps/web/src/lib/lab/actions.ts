@@ -1,0 +1,128 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+import { type LabError, labErrorKey, parseResultRows } from './rules';
+
+export interface LabState {
+  error?: LabError;
+  done?: boolean;
+}
+
+const id = z.guid();
+
+async function rpc(fn: string, args: Record<string, unknown>): Promise<LabState> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc(fn, args);
+  if (error) return { error: labErrorKey(error) };
+  revalidatePath('/[locale]', 'layout');
+  return { done: true };
+}
+
+export async function orderTest(_prev: LabState, form: FormData): Promise<LabState> {
+  const p = z
+    .object({
+      requestId: id,
+      encounterId: id,
+      catalogueId: id,
+      priority: z.enum(['routine', 'urgent']),
+      note: z.string().max(500).optional(),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return rpc('order_lab_test', {
+    p_id: p.data.requestId,
+    p_encounter_id: p.data.encounterId,
+    p_catalogue_id: p.data.catalogueId,
+    p_priority: p.data.priority,
+    p_note: p.data.note ?? null,
+  });
+}
+
+export async function labStep(_prev: LabState, form: FormData): Promise<LabState> {
+  const p = z
+    .object({
+      requestId: id,
+      step: z.enum(['collected', 'received', 'processing', 'rejected']),
+      reason: z.string().max(300).optional(),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return rpc('lab_step', {
+    p_request_id: p.data.requestId,
+    p_step: p.data.step,
+    p_reason: p.data.reason ?? null,
+  });
+}
+
+export async function enterResults(_prev: LabState, form: FormData): Promise<LabState> {
+  const requestId = id.safeParse(form.get('requestId'));
+  if (!requestId.success) return { error: 'invalid' };
+  const rows = [0, 1, 2, 3, 4, 5].map((i) => ({
+    code: String(form.get(`code${i}`) ?? ''),
+    label: String(form.get(`label${i}`) ?? ''),
+    value: String(form.get(`value${i}`) ?? ''),
+    unit: String(form.get(`unit${i}`) ?? ''),
+    range: String(form.get(`range${i}`) ?? ''),
+    flag: String(form.get(`flag${i}`) ?? ''),
+  }));
+  const results = parseResultRows(rows);
+  if (results.length === 0) return { error: 'invalid' };
+  return rpc('enter_lab_results', { p_request_id: requestId.data, p_results: results });
+}
+
+export async function releaseResult(_prev: LabState, form: FormData): Promise<LabState> {
+  const requestId = id.safeParse(form.get('requestId'));
+  if (!requestId.success) return { error: 'invalid' };
+  return rpc('release_lab_result', { p_request_id: requestId.data });
+}
+
+export async function reviewResult(_prev: LabState, form: FormData): Promise<LabState> {
+  const p = z
+    .object({ requestId: id, note: z.string().max(1000).optional() })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return rpc('review_lab_result', { p_request_id: p.data.requestId, p_note: p.data.note ?? null });
+}
+
+export async function upsertTest(_prev: LabState, form: FormData): Promise<LabState> {
+  const p = z
+    .object({
+      labId: id,
+      code: z.string().min(2).max(31),
+      nameFr: z.string().min(2).max(150),
+      nameEn: z.string().min(2).max(150),
+      specimen: z.enum(['blood', 'urine', 'stool', 'sputum', 'swab', 'other']),
+      sensitive: z.string().optional(),
+      price: z.string().optional(),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  const price = p.data.price?.trim() ? Number(p.data.price) : null;
+  if (price !== null && (!Number.isInteger(price) || price < 0)) return { error: 'invalid' };
+  return rpc('upsert_lab_test', {
+    p_organization_id: p.data.labId,
+    p_code: p.data.code,
+    p_name_fr: p.data.nameFr,
+    p_name_en: p.data.nameEn,
+    p_specimen_type: p.data.specimen,
+    p_sensitive: p.data.sensitive === 'on',
+    p_price_xaf: price,
+    p_active: true,
+  });
+}
+
+export async function setValidator(_prev: LabState, form: FormData): Promise<LabState> {
+  const p = z
+    .object({ labId: id, userId: id, active: z.enum(['true', 'false']) })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return rpc('set_lab_validator', {
+    p_organization_id: p.data.labId,
+    p_user_account_id: p.data.userId,
+    p_active: p.data.active === 'true',
+  });
+}

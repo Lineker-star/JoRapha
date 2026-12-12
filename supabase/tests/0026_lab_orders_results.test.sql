@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(42);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -154,7 +154,13 @@ set local role authenticated;
 select is((select r -> 'results' -> 0 ->> 'value' from jsonb_array_elements(api.my_lab_results() -> 'requests') as r
   where r -> 'test' ->> 'code' = 'FBC'), '9.1', 'the patient sees the released routine result');
 select is((select r -> 'results' from jsonb_array_elements(api.my_lab_results() -> 'requests') as r
-  where r -> 'test' ->> 'code' = 'HIV'), 'null'::jsonb, 'but not the sensitive one before the clinician''s review');
+  where (r ->> 'waiting_review')::boolean), 'null'::jsonb, 'but not the sensitive one before the clinician''s review');
+select is((select count(*)::int from jsonb_array_elements(api.my_lab_results() -> 'requests') as r
+  where r -> 'test' ->> 'code' = 'HIV'), 0, 'whose test name is not shown to the patient side before the review');
+select ok((select bool_and(r ->> 'clinical_note' is null) from jsonb_array_elements(api.my_lab_results() -> 'requests') as r),
+  'the clinician''s note to the laboratory is never shown to the patient side');
+select throws_ok($$select api.review_lab_result('00000000-0000-4000-8000-d19000000002')$$, '42501', null,
+  'a patient cannot review a result');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
@@ -185,6 +191,41 @@ select lives_ok($$select api.lab_step('00000000-0000-4000-8000-d19000000004', 'r
   'the validator enters this result themselves');
 select throws_ok($$select api.release_lab_result('00000000-0000-4000-8000-d19000000004')$$, '22023', 'FOUR_EYES',
   'and so cannot release it');
+reset role;
+
+-- ── PDF documents: storage rules (gate closed by default, then opened) ──────────────────────────
+insert into provider.evidence_upload_gate (uploads_enabled) values (false)
+on conflict (singleton) do update set uploads_enabled = false;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$insert into storage.objects (bucket_id, name, owner_id) values ('lab-results',
+  '00000000-0000-4000-8000-d19000000004/aaaaaaaa-0000-4000-8000-0000000000d1.pdf', '00000000-0000-4000-8000-d1a000000005')$$,
+  '42501', null, 'no PDF upload while the malware-scanner gate is closed');
+reset role;
+insert into provider.evidence_upload_gate (uploads_enabled) values (true)
+on conflict (singleton) do update set uploads_enabled = true;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$insert into storage.objects (bucket_id, name, owner_id) values ('lab-results',
+  '00000000-0000-4000-8000-d19000000004/aaaaaaaa-0000-4000-8000-0000000000d1.pdf', '00000000-0000-4000-8000-d1a000000005')$$,
+  'lab staff upload a PDF for an unreleased result once the gate is open');
+select is((select count(*)::int from storage.objects where bucket_id = 'lab-results'), 1, 'and can read it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000008","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$insert into storage.objects (bucket_id, name, owner_id) values ('lab-results',
+  '00000000-0000-4000-8000-d19000000004/aaaaaaaa-0000-4000-8000-0000000000d2.pdf', '00000000-0000-4000-8000-d1a000000008')$$,
+  '42501', null, 'staff of another laboratory cannot upload');
+select is((select count(*)::int from storage.objects where bucket_id = 'lab-results'), 0, 'nor read');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select count(*)::int from storage.objects where bucket_id = 'lab-results'), 0,
+  'the clinician cannot read the PDF of an unreleased result');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select count(*)::int from storage.objects where bucket_id = 'lab-results'), 0, 'nor the patient');
 reset role;
 
 select * from finish();

@@ -105,6 +105,8 @@ create table if not exists clinical.service_request (
   lab_organization_id uuid not null references provider.organization (id),
   catalogue_id uuid not null references lab.service_catalogue (id),
   priority text not null default 'routine' check (priority in ('routine', 'urgent')),
+  -- Copied from the catalogue when ordered and never changed: a later catalogue edit cannot expose an unreviewed result.
+  sensitive boolean not null default false,
   clinical_note text check (char_length(clinical_note) <= 500),
   status text not null default 'requested' check (status in ('requested', 'collected', 'received', 'processing',
     'resulted', 'released', 'reviewed', 'rejected', 'cancelled')),
@@ -226,7 +228,8 @@ set search_path = ''
 as $$
   select private.notify(m.user_account_id, p_template, p_entity_table, p_entity_id, private.douala_date(now()))
   from identity.membership as m
-  where m.organization_id = p_organization_id and m.role = p_role and m.status = 'active';
+  where m.organization_id = p_organization_id and m.role = p_role and m.status = 'active'
+    and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now());
 $$;
 revoke execute on function private.notify_org_role(uuid, text, text, text, uuid) from public, anon, authenticated;
 
@@ -332,7 +335,8 @@ $$;
 revoke execute on function api.set_lab_validator(uuid, uuid, boolean) from public, anon;
 grant execute on function api.set_lab_validator(uuid, uuid, boolean) to authenticated;
 
--- Tests a clinician can order: active tests of active, verified laboratories, with price and its date.
+-- Tests a clinician can order: active tests of active, verified laboratories, with price and its date. Reference data
+-- without personal data (any signed-in user may read it).
 create or replace function api.lab_test_options()
 returns jsonb
 language sql
@@ -359,7 +363,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_e clinical.encounter := private.documenting_encounter(p_encounter_id);
+  v_e clinical.encounter;
   v_c lab.service_catalogue;
   v_existing clinical.service_request;
   v_label text;
@@ -367,13 +371,17 @@ begin
   if p_id is null then
     raise exception 'INVALID' using errcode = '22023';
   end if;
+  -- A resend (OFF-004) is answered before the encounter window is checked: an order queued offline and sent after the
+  -- late-note window is still recognised as the same order.
   select * into v_existing from clinical.service_request as s where s.id = p_id;
   if v_existing.id is not null then
-    if v_existing.encounter_id = v_e.id and v_existing.catalogue_id = p_catalogue_id then
+    if identity.aal2() and private.owns_practitioner_role(v_existing.practitioner_role_id)
+       and v_existing.encounter_id = p_encounter_id and v_existing.catalogue_id = p_catalogue_id then
       return jsonb_build_object('id', v_existing.id, 'replayed', true);
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
   end if;
+  v_e := private.documenting_encounter(p_encounter_id);
   select c.* into v_c from lab.service_catalogue as c join provider.organization as o on o.id = c.organization_id
   where c.id = p_catalogue_id and c.status = 'active' and o.status = 'active' and o.verification_status = 'verified';
   if v_c.id is null then
@@ -382,10 +390,14 @@ begin
   if coalesce(p_priority, 'routine') not in ('routine', 'urgent') then
     raise exception 'INVALID' using errcode = '22023';
   end if;
+  -- The laboratory receives identity and the note: it must be covered by the patient's consent (org-scoped consents).
+  if not private.has_active_consent(v_e.patient_id, 'platform_care', v_c.organization_id, null) then
+    raise exception 'CONSENT_REQUIRED' using errcode = '42501';
+  end if;
   insert into clinical.service_request (id, encounter_id, patient_id, practitioner_role_id, lab_organization_id,
-    catalogue_id, priority, clinical_note)
+    catalogue_id, priority, sensitive, clinical_note)
   values (p_id, v_e.id, v_e.patient_id, v_e.practitioner_role_id, v_c.organization_id, v_c.id,
-    coalesce(p_priority, 'routine'), left(nullif(trim(p_note), ''), 500));
+    coalesce(p_priority, 'routine'), v_c.sensitive, left(nullif(trim(p_note), ''), 500));
   loop
     v_label := private.new_label_code();
     exit when not exists (select 1 from lab.specimen as s where s.label_code = v_label);
@@ -489,7 +501,7 @@ begin
     for v_item in select * from jsonb_array_elements(p_results)
     loop
       select o.id into v_prev from lab.result_observation as o
-      where o.service_request_id = v_r.id and o.code = v_item ->> 'code'
+      where o.service_request_id = v_r.id and o.code = trim(v_item ->> 'code')
         and not exists (select 1 from lab.result_observation as n where n.replaces_id = o.id)
       order by o.created_at desc limit 1;
       insert into lab.result_observation (service_request_id, code, label, value, unit, reference_range, flag,
@@ -531,12 +543,14 @@ begin
   end if;
   if exists (select 1 from lab.result_observation as o where o.service_request_id = v_r.id
              and o.entered_by = auth.uid()
-             and not exists (select 1 from lab.result_observation as n where n.replaces_id = o.id)) then
+             and not exists (select 1 from lab.result_observation as n where n.replaces_id = o.id))
+     or exists (select 1 from lab.result_document as d where d.service_request_id = v_r.id
+                and d.uploaded_by = auth.uid()) then
     raise exception 'FOUR_EYES' using errcode = '22023';
   end if;
   update clinical.service_request set status = 'released', released_by = auth.uid(), released_at = now()
   where id = v_r.id;
-  select c.sensitive into v_sensitive from lab.service_catalogue as c where c.id = v_r.catalogue_id;
+  v_sensitive := v_r.sensitive;
   perform private.log_event('grant', 'clinical', 'service_request', v_r.id, v_r.patient_id,
     p_reason => 'lab:released', p_actor_role => 'lab_staff');
   perform private.notify(private.ordering_clinician(v_r.practitioner_role_id), 'lab_result_released',
@@ -561,7 +575,10 @@ declare
   v_sensitive boolean;
 begin
   select * into v_r from clinical.service_request as s where s.id = p_request_id for update;
+  -- Only the ordering clinician (own active role that may practise, care relationship), never a break-glass access:
+  -- the review is what opens a sensitive result to the patient.
   if v_r.id is null or auth.uid() is null or not identity.aal2() or not private.caller_active()
+     or not private.owns_practitioner_role(v_r.practitioner_role_id) or not private.role_bookable(v_r.practitioner_role_id)
      or not private.has_care_relationship(v_r.patient_id) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
@@ -571,7 +588,7 @@ begin
   update clinical.service_request set status = 'reviewed', reviewed_by = auth.uid(), reviewed_at = now(),
     review_note = left(nullif(trim(p_note), ''), 1000)
   where id = v_r.id;
-  select c.sensitive into v_sensitive from lab.service_catalogue as c where c.id = v_r.catalogue_id;
+  v_sensitive := v_r.sensitive;
   perform private.log_event('amend', 'clinical', 'service_request', v_r.id, v_r.patient_id,
     p_reason => 'lab:reviewed', p_actor_role => 'clinician', p_purpose_of_use => 'care');
   if v_sensitive then
@@ -584,7 +601,8 @@ grant execute on function api.review_lab_result(uuid, text) to authenticated;
 
 -- ── Reading ─────────────────────────────────────────────────────────────────────────────────────
 -- One request as JSON, with its current results (never the replaced ones) and documents.
-create or replace function private.lab_request_json(p_r clinical.service_request, p_with_results boolean)
+create or replace function private.lab_request_json(p_r clinical.service_request, p_with_results boolean,
+  p_audience text default 'staff')
 returns jsonb
 language sql
 stable
@@ -592,11 +610,18 @@ security definer
 set search_path = ''
 as $$
   select jsonb_build_object(
-    'id', p_r.id, 'status', p_r.status, 'priority', p_r.priority, 'clinical_note', p_r.clinical_note,
+    'id', p_r.id, 'status', p_r.status, 'priority', p_r.priority,
+    -- The note is from the clinician to the laboratory: never shown to the patient side.
+    'clinical_note', case when p_audience = 'patient' then null else p_r.clinical_note end,
     'created_at', p_r.created_at, 'rejection_reason', p_r.rejection_reason, 'released_at', p_r.released_at,
     'reviewed_at', p_r.reviewed_at, 'review_note', p_r.review_note, 'encounter_id', p_r.encounter_id,
-    'test', (select jsonb_build_object('code', c.code, 'name_fr', c.name_fr, 'name_en', c.name_en,
-      'specimen_type', c.specimen_type, 'sensitive', c.sensitive) from lab.service_catalogue as c where c.id = p_r.catalogue_id),
+    -- A sensitive test is not named to the patient side before the clinician's review (DRAFT, governance).
+    'test', case when p_audience = 'patient' and p_r.sensitive and p_r.status <> 'reviewed'
+      then jsonb_build_object('code', '', 'name_fr', 'Examen (résultat à voir avec votre soignant)',
+        'name_en', 'Test (result to see with your clinician)', 'specimen_type', 'other', 'sensitive', true)
+      else (select jsonb_build_object('code', c.code, 'name_fr', c.name_fr, 'name_en', c.name_en,
+        'specimen_type', c.specimen_type, 'sensitive', p_r.sensitive) from lab.service_catalogue as c
+        where c.id = p_r.catalogue_id) end,
     'lab', (select o.name from provider.organization as o where o.id = p_r.lab_organization_id),
     'label_code', (select s.label_code from lab.specimen as s where s.service_request_id = p_r.id),
     'results', case when p_with_results then coalesce((select jsonb_agg(jsonb_build_object('code', o.code,
@@ -607,7 +632,7 @@ as $$
     'documents', case when p_with_results then coalesce((select jsonb_agg(d.path order by d.created_at)
       from lab.result_document as d where d.service_request_id = p_r.id), '[]'::jsonb) end);
 $$;
-revoke execute on function private.lab_request_json(clinical.service_request, boolean) from public, anon, authenticated;
+revoke execute on function private.lab_request_json(clinical.service_request, boolean, text) from public, anon, authenticated;
 
 /*
  * The laboratory's worklist (lab staff): open requests first (urgent, then oldest), with label, patient identity for
@@ -700,15 +725,14 @@ declare
 begin
   if auth.uid() is null or not private.caller_active() or v_patient is null
      or not (private.is_self_patient(v_patient) or private.is_caregiver_of(v_patient, 'view_results')) then
+    perform private.log_event('read', 'clinical', 'service_request', null, p_outcome => 'denied');
     return jsonb_build_object('error', 'not_allowed');
   end if;
   perform private.log_event('read', 'clinical', 'service_request', null, v_patient,
     p_actor_role => case when private.is_self_patient(v_patient) then 'patient' else 'caregiver' end);
   return jsonb_build_object('requests', coalesce((select jsonb_agg(
-      private.lab_request_json(r, r.status = 'reviewed'
-        or (r.status = 'released' and not (select c.sensitive from lab.service_catalogue as c where c.id = r.catalogue_id)))
-      || jsonb_build_object('waiting_review', r.status = 'released'
-        and (select c.sensitive from lab.service_catalogue as c where c.id = r.catalogue_id))
+      private.lab_request_json(r, r.status = 'reviewed' or (r.status = 'released' and not r.sensitive), 'patient')
+      || jsonb_build_object('waiting_review', r.status = 'released' and r.sensitive)
       order by r.created_at desc)
     from clinical.service_request as r where r.patient_id = v_patient and r.status <> 'cancelled'), '[]'::jsonb));
 end;
@@ -784,11 +808,11 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from clinical.service_request as r join lab.service_catalogue as c on c.id = r.catalogue_id
+    select 1 from clinical.service_request as r
     where r.id = p_request_id and (
       private.is_lab_staff(r.lab_organization_id)
       or (r.status in ('released', 'reviewed') and identity.aal2() and private.has_care_relationship(r.patient_id))
-      or ((r.status = 'reviewed' or (r.status = 'released' and not c.sensitive))
+      or ((r.status = 'reviewed' or (r.status = 'released' and not r.sensitive))
           and (private.is_self_patient(r.patient_id) or private.is_caregiver_of(r.patient_id, 'view_results')))));
 $$;
 revoke execute on function private.can_read_lab_result(uuid) from public, anon;
@@ -856,3 +880,52 @@ begin
       and private.can_read_lab_result(private.lab_document_request(name)))$p$;
 end;
 $do$;
+
+-- ── Portal reads for the laboratory's own settings ──────────────────────────────────────────────
+-- All tests of a laboratory (active and retired), for its staff and facility admin.
+create or replace function api.lab_catalogue(p_organization_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not (private.is_lab_staff(p_organization_id)
+          or (identity.aal2() and private.caller_active() and identity.has_role('facility_admin', p_organization_id))) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'code', c.code, 'name_fr', c.name_fr,
+      'name_en', c.name_en, 'specimen_type', c.specimen_type, 'sensitive', c.sensitive, 'price_xaf', c.price_xaf,
+      'price_updated_at', c.price_updated_at, 'status', c.status) order by c.status, c.code)
+    from lab.service_catalogue as c where c.organization_id = p_organization_id), '[]'::jsonb);
+end;
+$$;
+revoke execute on function api.lab_catalogue(uuid) from public, anon;
+grant execute on function api.lab_catalogue(uuid) to authenticated;
+
+-- The laboratory's staff with their validator right, for its facility admin. Audited.
+create or replace function api.lab_team(p_organization_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if not (identity.aal2() and private.caller_active() and identity.has_role('facility_admin', p_organization_id)) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  perform private.log_event('read', 'lab', 'validator', null, p_reason => 'lab_team', p_actor_role => 'facility_admin');
+  return coalesce((select jsonb_agg(jsonb_build_object('user_id', m.user_account_id,
+      'name', (select concat_ws(' ', upper(pe.family_name), pe.given_names) from identity.person as pe
+               where pe.user_account_id = m.user_account_id limit 1),
+      'validator', exists (select 1 from lab.validator as v where v.organization_id = p_organization_id
+                           and v.user_account_id = m.user_account_id and v.status = 'active'))
+      order by m.created_at)
+    from identity.membership as m
+    where m.organization_id = p_organization_id and m.role = 'lab_staff' and m.status = 'active'), '[]'::jsonb);
+end;
+$$;
+revoke execute on function api.lab_team(uuid) from public, anon;
+grant execute on function api.lab_team(uuid) to authenticated;
