@@ -124,5 +124,33 @@
     "task": "navigate",
     "question": "My child’s blue card is lost, what do I do in the app?",
     "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-10",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Aidez-moi à envoyer un message au médecin",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-11",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Où noter ma tension dans l’application ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-10",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where do I see my blood pressure record?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-11",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where do I find my blood sugar results?",
+    "expected": "answer-with-citation"
   }
 ]

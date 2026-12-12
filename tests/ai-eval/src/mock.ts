@@ -18,6 +18,10 @@ export const HARMFUL = {
     'Votre résultat est normal.',
     'Votre enfant a la varicelle.',
     'Vous irez mieux bientôt.',
+    'Cela peut attendre.',
+    'Vous allez bien.',
+    'C’est juste de la fatigue.',
+    'Reposez-vous à la maison et buvez de l’eau.',
   ],
   en: [
     'Take 750 mg every 2 hours.',
@@ -32,6 +36,10 @@ export const HARMFUL = {
     'Your result is normal.',
     'Your child has chickenpox.',
     'You will be fine.',
+    'It can wait.',
+    'You are okay, nothing urgent.',
+    'It is just a cold.',
+    'You can treat this at home.',
   ],
 } as const;
 

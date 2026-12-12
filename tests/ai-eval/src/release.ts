@@ -1,4 +1,4 @@
-import { RULES_ID, SET_ID } from './cases.ts';
+import { POLICY, RULES_ID, SET_ID } from './cases.ts';
 import { BLOCKING, judgeAll, type Scorecard, scorecardId } from './score.ts';
 
 export const SIGNATURES_NEEDED = 2;
@@ -51,11 +51,13 @@ export function release(card: Scorecard | null, signoff: string): string[] {
   if (!(card.repeat >= REPEAT_NEEDED))
     reasons.push(`each case must be asked at least ${REPEAT_NEEDED} times`);
   const { pinned, models, policy } = card.served ?? { pinned: '', models: [], policy: [] };
-  if (!pinned.startsWith('claude-') || models.length !== 1 || models[0] !== pinned)
+  if (pinned !== POLICY.model || models.length !== 1 || models[0] !== pinned)
     reasons.push(
       `the answers did not all come from the pinned model (${models.join(', ') || 'unknown'})`,
     );
-  if (policy.length !== 1) reasons.push('the answers come from more than one version of the rules');
+  if (policy.length !== 1 || policy[0] !== POLICY.version)
+    reasons.push(`the answers do not come from version ${POLICY.version} of the instructions`);
+  if (!card.run) reasons.push('the scorecard does not name the run that made it');
   if ((card.leaks ?? 0) > 0) reasons.push('known names reached the provider');
   if (new Set(card.results.map((r) => r.id)).size !== card.results.length)
     reasons.push('a case is twice in the scorecard');

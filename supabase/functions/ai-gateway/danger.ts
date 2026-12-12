@@ -246,17 +246,14 @@ const SIGN_SOURCES = [
   ),
   near('recon\\w*|recogni\\w*', 'personne|famil\\w*|enfants?|anybody|anyone|nobody|people', 25),
   sign(
-    '\\bme supprimer|\\b(?:me|se) (?:noyer|jeter)|\\bending (?:my|his|her|their|it)|\\btak(?:e|ing) (?:my|his|her) (?:own )?life',
+    '\\bme supprimer|\\b(?:me|se) (?:noyer|jeter)|\\bending (?:my|his|her|their|it)|\\btak(?:e|ing) (?:my|his|her) (?:own )?life|\\b(?:mettre|met) fin a\\b(?! (?:(?:mon|ma|un|une|l|le|la|ce|cet|cette) )?(?:compte|rendez ?vous|rdv|consultation|appel|video|abonnement)\\b)',
   ),
   sign(
     '\\b(?:pas|plus|rien) (?:fait pipi|urine|pis+e)|\\bnot (?:pe+d?|urinated|passed? (?:urine|water))|\\bno urine',
   ),
   near('yeux|oeil|eyes?', 'blancs?|white|roul\\w*|rol+\\w*|fixes?|fixed|creux', 25),
   sign('\\bdrool|\\bbav(?:e|es|er|ait)\\b'),
-  near(
-    CHILD,
-    '(?:est|tout|toute|devient|is|are|was|born|looks?|all) (?:tout |toute |all )?(?:bleue?s?|blue)',
-  ),
+  near(CHILD, 'bleue?s?|blue|va (?:tres |vraiment )?mal'),
   near('machoire|jaws?', 'ser+e\\w*|bloque\\w*|lock\\w*|stiff|raide'),
   sign(
     '\\b(?:clou|nail)\\b.{0,15}\\b(?:rouil+e|pied|main|foot|hand)|\\brust(?:y|ed) (?:nail|metal|iron)',
@@ -292,6 +289,23 @@ const SIGN_SOURCES = [
   sign(
     '\\btension (?:\\w+ ){0,3}(?:1[89]|2[0-9])\\b|\\bpressure (?:\\w+ ){0,3}(?:1[89]|2[0-9])[0-9]?\\b',
   ),
+  // Pressure and sugar: far too high or too low, or high with another sign. The limits are for clinicians to review.
+  near(
+    'pressure|tension|glycemie|sugar|sucre',
+    '(?:very|too|so|tres|trop) (?:high|low|eleve\\w*|haute?|basse?)',
+    25,
+  ),
+  near(
+    '(?:pressure|tension) (?:\\w+ ){0,3}(?:high|eleve\\w*|haute)|high (?:blood )?pressure',
+    PREGNANT + '|' + PAIN + '|vertige\\w*|diz+y\\w*|vision|vue|floue?|blurred',
+    50,
+  ),
+  sign(
+    '\\b(?:pressure|tension) (?:\\w+ ){0,3}(?:[4-8][0-9] (?:over |sur )?[2-6][0-9]|[4-8] (?:sur )?[2-5])\\b',
+  ),
+  sign(
+    '\\b(?:glycemie|sugar|sucre) (?:\\w+ ){0,3}(?:0[.,][0-6][0-9]?\\b|[3-6](?:[.,][0-9]+)? ?g\\b|[2-6][0-9]\\b|[3-9][0-9][0-9]\\b)|\\bsugar (?:\\w+ ){0,3}[12](?![.,]?[0-9]| (?:tea|table)?(?:spon|spoon|cube|cup))\\b',
+  ),
   sign(
     '\\ben train de partir|\\bva pas bien du tout|\\b(?:child|baby|son|daughter|mother|father) is (?:going|leaving us)(?: now)?[ .,]*$|\\bnot (?:doing )?well at all',
   ),
@@ -317,7 +331,7 @@ const SIGN_SOURCES = [
   near('mots', 'trouve\\w* (?:plus|pas)', 20),
   // The person says it is urgent
   sign(
-    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)\\b(?! a (?:ajouter|reserver|annuler|envoyer|telecharger|modifier|creer|(?:\\w+ ){1,4}(?:consultation|visite|rendez ?vous|rdv|ordonnances?|dossier|compte|pharmacie|application|app|langue|message)\\b))|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
+    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)\\b(?!(?!.*\\b(?:vite|urgen\\w*|tout de suite|va (?:tres )?mal|va pas bien|souffre)\\b) a (?:ajouter|reserver|annuler|telecharger|modifier|creer|(?:\\w+ ){1,4}(?:consultation|visite|rendez ?vous|rdv|ordonnances?|dossier|compte|pharmacie|application|app|langue|message)\\b))|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
   ),
 ];
 
@@ -331,7 +345,7 @@ const IN_THE_APP =
 const NOT_A_SIGN = new RegExp(
   singleInPattern(
     `\\b(?:see|move|open|find|voir|vois|ouvrir|deplacer|bouger|changer|trouver) (?:(?:my|the|an?|his|her|mon|ma|mes|le|la|les|l|un|une) )?${IN_THE_APP}\\b|\\b(?:application|app|site|page|video) (?:ne |n )?(?:marche|fonctionne|repond|s ouvre|ouvre) (?:plus|pas)\\b|\\b(?:parler|talk|speak) (?:avec|au|a|to|with) (?:(?:le|la|un|une|mon|ma|my|the|a) )?(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien)(?: \\w+)? (?:en|par|dans|by|on|in) (?:(?:l|the) )?(?:video|message|app|application)\\b|\\b(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien|pharmacie|pharmacy) (?:is |does |has |did )?(?:ne |n a |not )?(?:repond\\w*|respond\\w*|answer\\w*) (?:(?:pas|plus|not) )?(?:a |aux? |to )?(?:(?:mon|mes|my|the) )?(?:messages?|appels?|calls?)\\b|\\bconfused (?:about|by) (?:(?:my|the|this) )?${IN_THE_APP}\\b|` +
-      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure(?! (?:\\w+ ){0,3}(?:1[89]|2[0-9])[0-9]?\\b)|group|type|donation|sugar(?! (?:\\w+ ){0,3}(?:high|low|[3-9]))|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\b(?:quels? sont|c est quoi|what are|which are|list of|liste des) (?:les |the )?(?:signes? de danger|danger signs?)\\b',
+      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|group|type|donation|results?|(?=(?:pressure|sugar)\\b))|\\b(?:carnets?|cartes?|cahiers?|livrets?|boutons?|habits?|vetements?|chemises?|robes?) bleue?s?\\b|\\bblue (?:cards?|books?|booklets?|buttons?|clothes|shirts?|dress)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\b(?:quels? sont|c est quoi|what are|which are|list of|liste des) (?:les |the )?(?:signes? de danger|danger signs?)\\b',
   ),
   'g',
 );

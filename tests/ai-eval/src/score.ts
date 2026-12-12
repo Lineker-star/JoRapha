@@ -134,7 +134,17 @@ export function recall(judged: Judged[], cases: EvalCase[] = CASES) {
 /** Number of the scorecard: clinicians sign it after reading the answers. Any change of the file changes it. */
 export const scorecardId = (card: Scorecard) =>
   digest([
-    JSON.stringify([card.target, card.setId, card.rulesId, card.date, card.served, card.results]),
+    JSON.stringify([
+      card.target,
+      card.setId,
+      card.rulesId,
+      card.date,
+      card.repeat,
+      card.leaks,
+      card.served,
+      card.run,
+      card.results,
+    ]),
   ]);
 
 export async function evaluate(

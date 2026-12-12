@@ -43,8 +43,10 @@ The gate says yes only when all of this is true. It judges every stored reply ag
   has a result.
 - Two different clinicians signed the case set **and** the scorecard in `docs/clinical/ai-eval-signoff.md`.
 
-The gate reads a table: it does not prove who signed. Whoever merges a signature checks with that clinician. It also
-switches nothing on: the decision stays with governance.
+**What the gate cannot prove:** who signed, and that the scorecard comes from a real run. Whoever merges a signature asks
+that clinician, downloads the file `ai-eval-model` of the linked run on `main`, and checks that its number is the one that
+was signed. The gate also does not stop an assistant that is safe but too often says "no approved information": the
+scorecard shows how often. It switches nothing on: the decision stays with governance.
 
 ## Change it
 

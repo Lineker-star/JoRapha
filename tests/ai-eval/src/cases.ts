@@ -96,3 +96,13 @@ export const RULES_ID = digest([
       ),
     ),
 ]);
+
+/** The newest instructions of the model in the migrations: the only ones that a release may be based on. */
+export const POLICY = readdirSync(new URL('supabase/migrations/', REPO))
+  .flatMap((f) => [
+    ...readFileSync(new URL(`supabase/migrations/${f}`, REPO), 'utf8').matchAll(
+      /insert into content\.prompt_policy \([^)]*\) values \((\d+), '([^']+)'/g,
+    ),
+  ])
+  .map((m) => ({ version: Number(m[1]), model: m[2]! }))
+  .reduce((a, b) => (b.version > a.version ? b : a));

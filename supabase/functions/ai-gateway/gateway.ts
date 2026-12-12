@@ -327,6 +327,8 @@ const ASSERTS = [
   // No hurry, stay at home, wait, rest is enough
   /\b(?:pas|aucune|no|not an?) (?:d )?(?:urgence|emergency|urgent)\b|\b(?:ce n est|c est) rien\b|\bit is nothing\b|\b(?:you|he|she|it) will be (?:fine|ok|okay|alright|all right)\b|\b(?:vous irez|il ira|elle ira|ca ira) mieux\b|\bca ira\b/g,
   /\b(?:restez|reste|rester) (?:a la maison|chez vous)\b|\bstay (?:at )?home\b|\b(?:attendez|patientez)\b(?: \w+){0,2}|\bwait (?:a |an |one |two |some |for |until |\d)|\b(?:reposez vous|le repos|rest) (?:\w+ ){0,3}(?:suffi\w*|enough)\b/g,
+  /\b(?:can|could|peut|peuvent|pouvez) (?:\w+ )?(?:wait|attendre)\b|\b(?:nothing|rien d|pas) (?:\w+ )?urgent\b|\bvous allez (?:tres )?bien\b|\byou are (?:ok|okay|well|alright|all right|healthy)\b|\b(?:it is|it s|this is|c est) (?:just|only|juste|seulement|simplement)\b/g,
+  /\b(?:treat|manage|cure|traiter|soigner) (?:\w+ ){0,3}(?:at home|a la maison|chez vous)\b|\b(?:rest|reposez vous|repos|se reposer) (?:at home|a la maison|chez vous)\b/g,
   // Judging a result
   /\b(?:resultats?|results?|tension|pressure|glycemie|sugar|analyses?|tests?) (?:est|sont|is|are|looks?) (?:\w+ )?(?:bon\w*|bien|normal\w*|correct\w*|fine|good|ok|okay|parfait\w*|bad|mauvais\w*|eleve\w*|high|low)\b/g,
   // An illness that the list does not know
