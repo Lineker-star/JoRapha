@@ -11,7 +11,7 @@ export interface NotifyState {
 }
 
 /** The SMS consent text version shown on the page (FOR LEGAL REVIEW with the privacy notice). */
-export const SMS_CONSENT_VERSION = 'sms-notice-draft-1';
+const SMS_CONSENT_VERSION = 'sms-notice-draft-1';
 
 const time = z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]);
 
