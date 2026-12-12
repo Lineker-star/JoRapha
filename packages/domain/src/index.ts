@@ -8,3 +8,4 @@ export { normalizeCameroonPhone } from './phone';
 export * from './directory';
 export * from './joraphaId';
 export * from './visitForm';
+export * from './notificationText';
