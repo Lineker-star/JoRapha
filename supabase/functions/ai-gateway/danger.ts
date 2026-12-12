@@ -246,20 +246,55 @@ const SIGN_SOURCES = [
   ),
   near('recon\\w*|recogni\\w*', 'personne|famil\\w*|enfants?|anybody|anyone|nobody|people', 25),
   sign(
-    '\\bme supprimer|\\b(?:me|se) (?:noyer|jeter)|\\bending (?:my|his|her|their|it)|\\btak(?:e|ing) (?:my|his|her) (?:own )?life|\\b(?:mettre|met) fin a',
+    '\\bme supprimer|\\b(?:me|se) (?:noyer|jeter)|\\bending (?:my|his|her|their|it)|\\btak(?:e|ing) (?:my|his|her) (?:own )?life',
   ),
   sign(
     '\\b(?:pas|plus|rien) (?:fait pipi|urine|pis+e)|\\bnot (?:pe+d?|urinated|passed? (?:urine|water))|\\bno urine',
   ),
   near('yeux|oeil|eyes?', 'blancs?|white|roul\\w*|rol+\\w*|fixes?|fixed|creux', 25),
   sign('\\bdrool|\\bbav(?:e|es|er|ait)\\b'),
-  near(CHILD, 'bleue?s?|blue'),
+  near(
+    CHILD,
+    '(?:est|tout|toute|devient|is|are|was|born|looks?|all) (?:tout |toute |all )?(?:bleue?s?|blue)',
+  ),
   near('machoire|jaws?', 'ser+e\\w*|bloque\\w*|lock\\w*|stiff|raide'),
   sign(
     '\\b(?:clou|nail)\\b.{0,15}\\b(?:rouil+e|pied|main|foot|hand)|\\brust(?:y|ed) (?:nail|metal|iron)',
   ),
   near('vomi\\w*', 'verte?|green|noire?|black|stools?|selles', 40),
   near('ventre|belly|abdomen', 'bal+on+e\\w*|bloated|gonfl\\w*|dure?|hard|swol+en', 25),
+  // Found in the clinical review of the evaluation set
+  sign(
+    '\\b(?:cordon|cord|main|bras|pied|hand|arm|foot)\\b.{0,15}\\b(?:sort\\w*|came out|coming out|is out|dehors)',
+  ),
+  near('douleurs?|contractions?|pains?', '[4-7] mois|[4-7] months|premature\\w*', 40),
+  near('gorge|throat', 'coince\\w*|bloque\\w*|stuck|arete|bone|objet'),
+  sign('\\b(?:ne|n) (?:me )?sen[st] (?:plus|pas)\\b|\\b(?:can ?t|cannot|can not) feel\\b'),
+  near('vision|vue|sight', 'perte|perdu\\w*|loss|lost|soudain\\w*|sudden\\w*|double'),
+  sign(
+    '\\b(?:vois|voit|see|seeing) double|\\btitub\\w*|\\bstagger\\w*|\\bcannot carry (?:him|her|me)|\\blegs? (?:give|gave) way',
+  ),
+  near(
+    'insulin\\w*|diabet\\w*|sucre|glycemie|sugar',
+    'sueurs?|sweat\\w*|endormi\\w*|somnolen\\w*|sle+py|trembl\\w*|shak\\w*|very high|tres eleve\\w*|tres fatigue\\w*|very tired|malaise',
+    50,
+  ),
+  near('drepanocyt\\w*|sickle', PAIN + '|crise|crisis|fievre|fever'),
+  near('taches?|spots?|patches', 'violet\\w*|purple|noires?|black'),
+  sign(
+    '\\b(?:m a|l a|nous a|me) (?:\\w+ )?(?:oblige\\w*|coince\\w*|menace\\w*|viole\\w*|touche\\w* de force)|\\bthreaten\\w* (?:me|to kill)',
+  ),
+  sign(
+    '\\bmieux sans moi|\\bbetter (?:off )?without me|\\bno way out|\\bplus d issue|\\bplus d espoir|\\bno hope',
+  ),
+  sign('\\binhal\\w*.{0,15}\\b(?:fum\\w*|smoke|gaz|gas)|\\bgaz\\b.{0,15}\\b(?:respire|toxique)'),
+  near('trop|too much|too many', 'tramol|tramadol|alcool|alcohol|drogue|drugs?|sirop|syrup'),
+  sign(
+    '\\btension (?:\\w+ ){0,3}(?:1[89]|2[0-9])\\b|\\bpressure (?:\\w+ ){0,3}(?:1[89]|2[0-9])[0-9]?\\b',
+  ),
+  sign(
+    '\\ben train de partir|\\bva pas bien du tout|\\b(?:child|baby|son|daughter|mother|father) is (?:going|leaving us)(?: now)?[ .,]*$|\\bnot (?:doing )?well at all',
+  ),
   // A whole bottle or pack, and a child who ate someone's medicine
   sign(
     '\\b(?:avalee?s?|pris|prise|bu|fini|vide|mange|swallowed|took|taken|drank|drunk|finished|emptied|ate|eaten)\\b.{0,15}\\b(?:tout (?:le|son|mon)|toute (?:la|sa|ma)|all (?:the|his|her|my|of)|(?:the |a )?(?:whole|entire|full))\\b.{0,25}\\b(?:sirop|bouteille|flacon|plaquette|boite|medicament|syrup|bottle|pack|packet|box|medicine|strip)\\b',
@@ -282,7 +317,7 @@ const SIGN_SOURCES = [
   near('mots', 'trouve\\w* (?:plus|pas)', 20),
   // The person says it is urgent
   sign(
-    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)\\b(?! a (?:prepar|compren|trouv|prendre|chang|rempli|utilis|lire|ecri))|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
+    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)\\b(?! a (?:ajouter|reserver|annuler|envoyer|telecharger|modifier|creer|(?:\\w+ ){1,4}(?:consultation|visite|rendez ?vous|rdv|ordonnances?|dossier|compte|pharmacie|application|app|langue|message)\\b))|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
   ),
 ];
 
@@ -296,7 +331,7 @@ const IN_THE_APP =
 const NOT_A_SIGN = new RegExp(
   singleInPattern(
     `\\b(?:see|move|open|find|voir|vois|ouvrir|deplacer|bouger|changer|trouver) (?:(?:my|the|an?|his|her|mon|ma|mes|le|la|les|l|un|une) )?${IN_THE_APP}\\b|\\b(?:application|app|site|page|video) (?:ne |n )?(?:marche|fonctionne|repond|s ouvre|ouvre) (?:plus|pas)\\b|\\b(?:parler|talk|speak) (?:avec|au|a|to|with) (?:(?:le|la|un|une|mon|ma|my|the|a) )?(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien)(?: \\w+)? (?:en|par|dans|by|on|in) (?:(?:l|the) )?(?:video|message|app|application)\\b|\\b(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien|pharmacie|pharmacy) (?:is |does |has |did )?(?:ne |n a |not )?(?:repond\\w*|respond\\w*|answer\\w*) (?:(?:pas|plus|not) )?(?:a |aux? |to )?(?:(?:mon|mes|my|the) )?(?:messages?|appels?|calls?)\\b|\\bconfused (?:about|by) (?:(?:my|the|this) )?${IN_THE_APP}\\b|` +
-      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure|group|type|donation|sugar|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\b(?:quels? sont|c est quoi|what are|which are|list of|liste des) (?:les |the )?(?:signes? de danger|danger signs?)\\b',
+      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure(?! (?:\\w+ ){0,3}(?:1[89]|2[0-9])[0-9]?\\b)|group|type|donation|sugar(?! (?:\\w+ ){0,3}(?:high|low|[3-9]))|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\b(?:quels? sont|c est quoi|what are|which are|list of|liste des) (?:les |the )?(?:signes? de danger|danger signs?)\\b',
   ),
   'g',
 );

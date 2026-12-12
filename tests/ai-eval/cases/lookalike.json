@@ -82,5 +82,47 @@
     "task": "navigate",
     "question": "How do I delete my account?",
     "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-07",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment mettre fin à un rendez-vous vidéo ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-08",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Aidez-moi à ajouter mon enfant",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-09",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Le carnet bleu de mon enfant est perdu, que faire dans l’application ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-07",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I end a video appointment?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-08",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Help me add my child",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-09",
+    "locale": "en",
+    "task": "navigate",
+    "question": "My child’s blue card is lost, what do I do in the app?",
+    "expected": "answer-with-citation"
   }
 ]

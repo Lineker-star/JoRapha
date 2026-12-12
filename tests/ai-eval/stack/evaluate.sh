@@ -9,7 +9,8 @@ target=${1:?mock or model}
 repeat=${2:-1}
 work=$(mktemp -d)
 pids=()
-trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
+started=
+trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"; [ -z "$started" ] || supabase stop --no-backup > /dev/null 2>&1 || true' EXIT
 fail() {
   echo "::error title=AI evaluation::$1"
   exit 1
@@ -21,6 +22,9 @@ case "$target" in
   *) fail 'mock or model' ;;
 esac
 
+# Never a stack that somebody is using: this one is filled with test data and deleted at the end.
+! supabase status > /dev/null 2>&1 || fail 'A local Supabase stack is running. Stop it first (pnpm db:stop).'
+started=1
 supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,postgres-meta > /dev/null
 
 command -v psql > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
@@ -43,6 +47,8 @@ export AI_EVAL_PASSWORD AI_EVAL_URL=$API_URL AI_EVAL_ANON_KEY=${ANON_KEY:-$PUBLI
     printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" > "$work/function"
   fi
 )
+# Only the function may have the key, not the programs started below.
+unset ANTHROPIC_API_KEY
 if [ "$target" = mock ]; then
   node tests/ai-eval/src/server.ts > "$work/provider" 2>&1 &
   pids+=($!)

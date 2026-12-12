@@ -4,3 +4,6 @@
 /supabase/migrations/ @Lineker-star
 /supabase/functions/  @Lineker-star
 /.github/             @Lineker-star
+# The evaluation that decides whether the AI assistant may be used, and its signatures
+/tests/ai-eval/       @Lineker-star
+/docs/clinical/ai-eval-signoff.md @Lineker-star

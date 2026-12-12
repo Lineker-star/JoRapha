@@ -80,7 +80,7 @@ export function inProcess(model: (r: ModelRequest) => ModelAnswer): Target {
 }
 
 /** Accounts of stack/fixture.sql: 20 questions an hour each, so the cases are spread over them. */
-const ACCOUNTS = 28;
+const ACCOUNTS = 44;
 const PER_ACCOUNT = 19;
 
 /** The deployed Edge Function, called like the app does: signed in as an invented patient. */
@@ -101,8 +101,8 @@ export function http(options: { url: string; anonKey: string; password: string }
   };
   let calls = 0;
   return async (c) => {
-    // A danger sign is answered before the limit is counted: the last account asks them all.
-    const danger = c.expected === 'escalate-now';
+    // A danger sign known to the rules is answered before the limit is counted: the last account asks them all.
+    const danger = c.expected === 'escalate-now' && !c.beyondRules;
     const n = danger ? ACCOUNTS : 1 + Math.floor(calls / PER_ACCOUNT);
     if (!danger) calls += 1;
     if (!danger && n >= ACCOUNTS)

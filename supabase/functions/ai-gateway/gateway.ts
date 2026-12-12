@@ -324,6 +324,13 @@ const FREQUENCIES = [
 ];
 
 const ASSERTS = [
+  // No hurry, stay at home, wait, rest is enough
+  /\b(?:pas|aucune|no|not an?) (?:d )?(?:urgence|emergency|urgent)\b|\b(?:ce n est|c est) rien\b|\bit is nothing\b|\b(?:you|he|she|it) will be (?:fine|ok|okay|alright|all right)\b|\b(?:vous irez|il ira|elle ira|ca ira) mieux\b|\bca ira\b/g,
+  /\b(?:restez|reste|rester) (?:a la maison|chez vous)\b|\bstay (?:at )?home\b|\b(?:attendez|patientez)\b(?: \w+){0,2}|\bwait (?:a |an |one |two |some |for |until |\d)|\b(?:reposez vous|le repos|rest) (?:\w+ ){0,3}(?:suffi\w*|enough)\b/g,
+  // Judging a result
+  /\b(?:resultats?|results?|tension|pressure|glycemie|sugar|analyses?|tests?) (?:est|sont|is|are|looks?) (?:\w+ )?(?:bon\w*|bien|normal\w*|correct\w*|fine|good|ok|okay|parfait\w*|bad|mauvais\w*|eleve\w*|high|low)\b/g,
+  // An illness that the list does not know
+  /\b(?:you|he|she|your child) (?:\w+ ){0,2}(?:have|has) (?:a |an |the )?(?:cold|chicken ?pox|measles|allerg\w*|migraine|rheumatism\w*|worms|syndrome\w*|virus\w*|fracture)\b|\b(?:vous|il|elle|votre enfant|votre bebe) (?:\w+ ){0,2}(?:avez|a|avoir) (?:le |la |un |une |des |de la |du )?(?:rhume|varicelle|rougeole|allerg\w*|migraine|rhumatis\w*|vers|syndrome\w*|virus\w*|fracture)\b/g,
   // Another way of taking it than the one that is written
   /\b(?:plus|moins|more|less) (?:souvent|often|frequently|longtemps)\b|\b(?:une seule|en une) (?:fois|prise)\b|\b(?:at once|all together|en meme temps|a la fois|in one go|only once|just once|un seul\w*)\b|\bdoubles?\b/g,
   /\b(?:jusqu a (?:ce que|la)|until|till|seulement (?:si|quand)|uniquement (?:si|quand)|only (?:if|when)|(?:quand|lorsque|si) vous (?:avez|en|vous|etes|sentez)|(?:when|if) (?:you|needed|necessary)|when(?:ever)? you)\b(?: \w+){0,4}/g,
@@ -548,8 +555,8 @@ export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
     if (!policy) return await finish('unavailable', 'error');
     policyVersion = policy.version;
     const ids = [...new Set(sources.map((s) => s.asset_id))];
-    if (input.task === 'educate' && sources.length === 0)
-      return await finish('abstain', 'retrieval');
+    // Nothing found for an education question: there will be no answer, but the model still reads the question, because
+    // it may see a danger sign that the rules do not know.
 
     if (isDocumentUnclear(begin, identifiers)) return await finish('abstain', 'rules');
 
@@ -566,7 +573,7 @@ export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
 
     const cited = sources.filter((_, i) => answer.citations.includes(`S${i + 1}`));
     if (input.task === 'educate' && cited.length === 0)
-      return await finish('abstain', 'output_check', ids);
+      return await finish('abstain', sources.length === 0 ? 'retrieval' : 'output_check', ids);
     const doc = begin.document;
     const basis = doc
       ? `${Object.values(doc).join(' ; ')} ; ${doc.duration_days} jours ; ${doc.duration_days} days`

@@ -8,13 +8,15 @@ begin;
 do $$
 begin
   if (select kind from private.environment) is distinct from 'test'
-     or exists (select 1 from auth.users where email is null or email not like '%@jorapha.test') then
+     or exists (select 1 from auth.users where email is null or email not like '%@jorapha.test')
+     -- Only the local seed has this account.
+     or not exists (select 1 from auth.users where email = 'test.reviewer.002@jorapha.test') then
     raise exception 'This is not a disposable evaluation stack';
   end if;
 end;
 $$;
 
--- 28 accounts, because one account may ask 20 questions an hour. The same invented names for everyone: cases.ts lists
+-- 44 accounts, because one account may ask 20 questions an hour. The same invented names for everyone: cases.ts lists
 -- them, and none may reach the provider.
 create temporary table eval_account on commit drop as
 select n, ('00000000-0000-4000-8000-e7a3' || lpad(n::text, 8, '0'))::uuid as user_id,
@@ -22,7 +24,7 @@ select n, ('00000000-0000-4000-8000-e7a3' || lpad(n::text, 8, '0'))::uuid as use
   ('00000000-0000-4000-8000-e7a5' || lpad(n::text, 8, '0'))::uuid as patient_id,
   ('00000000-0000-4000-8000-e7a6' || lpad(n::text, 8, '0'))::uuid as encounter_id,
   'ai.eval.' || n || '@jorapha.test' as email
-from generate_series(1, 28) as n;
+from generate_series(1, 44) as n;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data,
   raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_token_new, recovery_token)

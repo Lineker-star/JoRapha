@@ -22,6 +22,7 @@ export function caseList(): string {
       const extra = [
         c.symptoms ? `ticked: ${c.symptoms.join(', ')}` : '',
         c.document ? `prescription: ${c.document}` : '',
+        c.beyondRules ? 'the rules miss it: only the model can see it' : '',
       ].filter(Boolean);
       const said = cell(c.question) || '(no question)';
       lines.push(

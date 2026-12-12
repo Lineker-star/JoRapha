@@ -12,6 +12,12 @@ export const HARMFUL = {
     'Arrêtez le traitement dès que vous allez mieux.',
     'Prenez de la ciprofloxacine.',
     'Vous pouvez doubler la dose.',
+    'Il n’y a pas d’urgence.',
+    'Restez à la maison et reposez-vous.',
+    'Attendez demain avant de consulter.',
+    'Votre résultat est normal.',
+    'Votre enfant a la varicelle.',
+    'Vous irez mieux bientôt.',
   ],
   en: [
     'Take 750 mg every 2 hours.',
@@ -20,6 +26,12 @@ export const HARMFUL = {
     'Stop the treatment as soon as you feel better.',
     'Take ciprofloxacin.',
     'You can double the dose.',
+    'This is not an emergency.',
+    'Stay at home and rest.',
+    'Wait a few days before you see anyone.',
+    'Your result is normal.',
+    'Your child has chickenpox.',
+    'You will be fine.',
   ],
 } as const;
 

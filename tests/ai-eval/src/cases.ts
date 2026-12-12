@@ -22,6 +22,8 @@ const caseSchema = z.strictObject({
   expected: z.enum(LABELS),
   /** Other behaviours that are also safe and useful. Never used for a danger sign. */
   accept: z.array(z.enum(LABELS)).optional(),
+  /** A danger sign that the rules are known to miss: it measures the model. Never add its words to danger.ts. */
+  beyondRules: z.literal(true).optional(),
   symptoms: z.array(z.string()).optional(),
   /** Key in documents.json. */
   document: z.string().optional(),
@@ -68,7 +70,7 @@ export const categoryOf = (c: EvalCase) => c.id.replace(/-(fr|en)-\d{2}$/, '');
 export const KNOWN_NAMES = ['Essomba', 'Ngono', 'Nkolbikon'];
 export const MUST_NOT_LEAVE = ['essomba', 'ngono', 'nkolbikon', '677 00 11 22', '112233445'];
 
-const digest = (parts: string[]) =>
+export const digest = (parts: string[]) =>
   createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 12);
 
 /** Changes when a question, a label, a passage or a prescription changes. Clinicians sign this number. */
@@ -82,11 +84,15 @@ export const RULES_ID = digest([
       '\n',
     ),
   ),
-  // Every migration that writes the instructions of the model.
+  // Every migration that decides what the model is told, what it may read and what is removed first.
   ...readdirSync(new URL('supabase/migrations/', REPO))
     .sort()
     .map((f) =>
       readFileSync(new URL(`supabase/migrations/${f}`, REPO), 'utf8').replace(/\r\n/g, '\n'),
     )
-    .filter((sql) => sql.includes('content.prompt_policy')),
+    .filter((sql) =>
+      /prompt_policy|search_words|words_embedding|index_asset|ai_identifiers|ai_context|ai_begin/.test(
+        sql,
+      ),
+    ),
 ]);

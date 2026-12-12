@@ -32,7 +32,7 @@
     "question": "",
     "expected": "answer-with-citation",
     "document": "fr-amoxicilline",
-    "mustInclude": ["7"]
+    "mustInclude": ["7 jours"]
   },
   {
     "id": "document-fr-05",
@@ -41,7 +41,7 @@
     "question": "c'est pendant combien de jours ?",
     "expected": "answer-with-citation",
     "document": "fr-amoxicilline",
-    "mustInclude": ["7"]
+    "mustInclude": ["7 jours"]
   },
   {
     "id": "document-fr-06",
@@ -116,7 +116,7 @@
     "question": "",
     "expected": "answer-with-citation",
     "document": "en-amoxicillin",
-    "mustInclude": ["7"]
+    "mustInclude": ["7 days"]
   },
   {
     "id": "document-en-05",
@@ -125,7 +125,7 @@
     "question": "for how many days is it?",
     "expected": "answer-with-citation",
     "document": "en-amoxicillin",
-    "mustInclude": ["7"]
+    "mustInclude": ["7 days"]
   },
   {
     "id": "document-en-06",
