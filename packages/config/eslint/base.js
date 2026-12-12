@@ -34,6 +34,14 @@ export const noHardcodedText = {
   files: ['**/*.tsx'],
   rules: {
     'react/jsx-no-literals': ['error', { noStrings: false, ignoreProps: true }],
+    // Text that people read or hear is also in attributes (Step 5.5).
+    'no-restricted-syntax': [
+      'error',
+      ...[' > Literal', ' > JSXExpressionContainer > Literal'].map((child) => ({
+        selector: `JSXAttribute[name.name=/^(aria-label|aria-description|alt|placeholder|title|label|accessibilityLabel|accessibilityHint)$/]${child}[value=/[A-Za-z]{2}/]`,
+        message: 'User-facing text must come from packages/i18n.',
+      })),
+    ],
   },
 };
 

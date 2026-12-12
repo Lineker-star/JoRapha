@@ -147,6 +147,16 @@ privacy review. Until each one is decided, the software keeps the safe default s
 - Which platform service events (no person behind them) patients must see in "Who used my record". Today: none.
 - The read purposes clinicians choose from. Today: care and emergency.
 
+## 9. Health content in four languages (Step 5.5)
+
+- The texts and recordings themselves. None exists in the app: the team does not write health content.
+- Who reviews it. Today: any clinician with a verified, valid registration and two-step sign-in who did not add the item.
+  The reviewer confirms that they read or heard all of it and understand the language, and this is recorded. Decide
+  whether only named reviewers may do this, above all for Fulfulde and Gbaya.
+- The emergency notice in Fulfulde and Gbaya, as text and as a recording. Today it is in French and English only.
+- How long a phone may show a saved pack without checking again. Today: 30 days (phone download is not built yet).
+- How long an approval lasts. Today the reviewer chooses the date; an expired item is no longer shown.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.

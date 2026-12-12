@@ -2725,5 +2725,112 @@
       }
     },
     "notConfirmation": "Payer ne confirme pas le rendez-vous : le clinicien doit encore le confirmer. S’il est refusé ou annulé, l’établissement doit vous rembourser."
+  },
+  "content": {
+    "locale": {
+      "fr": "Français",
+      "en": "Anglais",
+      "ff": "Fulfulde",
+      "gba": "Gbaya"
+    },
+    "kind": {
+      "text": "Texte",
+      "audio": "Audio",
+      "video": "Vidéo"
+    },
+    "status": {
+      "draft": "À valider",
+      "approved": "Approuvé",
+      "retired": "Retiré",
+      "expired": "Expiré"
+    },
+    "code": "Code (minuscules, chiffres, tirets)",
+    "titleField": "Titre",
+    "language": "Langue",
+    "kindField": "Type",
+    "body": "Texte",
+    "transcript": "Transcription (conseillée)",
+    "file": "Enregistrement",
+    "fileHelp": "Audio : 48 kbit/s au plus. Vidéo : 500 kbit/s au plus, 50 Mo au plus.",
+    "meta": "{code} · {language} · {kind} · version {version}",
+    "approvedUntil": "Valable jusqu’au {date}. Référence : {reference}",
+    "none": "Aucun contenu pour le moment.",
+    "all": "Tous les contenus",
+    "admin": {
+      "title": "Contenus de santé",
+      "tile": "Textes et enregistrements en quatre langues.",
+      "intro": "Ajoutez les textes et enregistrements fournis par la gouvernance clinique. Un clinicien qui ne les a pas ajoutés doit les approuver avant publication."
+    },
+    "review": {
+      "title": "Validation des contenus",
+      "tile": "Approuver les textes et enregistrements de santé.",
+      "intro": "Lisez ou écoutez l’élément en entier avant de l’approuver. Vous ne pouvez pas approuver ce que vous avez ajouté."
+    },
+    "add": {
+      "title": "Ajouter un contenu",
+      "submit": "Ajouter pour validation",
+      "done": "Ajouté. Un clinicien doit maintenant l’approuver."
+    },
+    "approve": {
+      "submit": "Approuver",
+      "done": "Approuvé.",
+      "reference": "Référence de la décision",
+      "expires": "Valable jusqu’au",
+      "replaces": "L’approuver retire la version {version}, visible aujourd’hui. Les packs qui la contiennent doivent ensuite être publiés à nouveau.",
+      "confirm": "J’ai lu ou écouté l’élément en entier et je comprends cette langue : {language}.",
+      "listenFirst": "Téléchargez et écoutez l’enregistrement pour pouvoir l’approuver."
+    },
+    "retire": {
+      "title": "Retirer ce contenu",
+      "submit": "Retirer",
+      "done": "Retiré.",
+      "reason": "Motif"
+    },
+    "publish": {
+      "title": "Publier un pack : {language}",
+      "items": "Éléments approuvés",
+      "submit": "Publier le pack",
+      "done": "Pack publié."
+    },
+    "packs": {
+      "title": "Informations santé",
+      "intro": "Informations vérifiées et approuvées par des cliniciens, en français, anglais, fulfulde et gbaya.",
+      "none": "Aucune information n’est encore disponible.",
+      "meta": "Version {version} · valable jusqu’au {date}",
+      "size": "Enregistrements : {size} Mo à télécharger",
+      "incomplete": "Un élément n’est plus disponible dans ce pack.",
+      "save": "Enregistrer sur cet appareil",
+      "load": {
+        "audio": "Télécharger et écouter",
+        "video": "Télécharger et regarder"
+      },
+      "failed": "Le téléchargement a échoué, ou ce contenu n’est plus disponible. Actualisez la page.",
+      "damaged": "Le fichier reçu n’est pas celui qui a été approuvé. Réessayez.",
+      "heading": "Informations : {language}",
+      "approvedOn": "Approuvé le {date}",
+      "saveHelp": "La copie enregistrée n’est pas mise à jour. Ne l’utilisez plus après la date indiquée dans le nom du fichier."
+    },
+    "errors": {
+      "notAllowed": "Vous ne pouvez pas faire cela. Il faut le bon rôle et la connexion en deux étapes.",
+      "ownContent": "Vous avez ajouté ce contenu : une autre personne doit l’approuver.",
+      "superseded": "Ce contenu a changé entre-temps. Actualisez la page.",
+      "notApproved": "Choisissez seulement des éléments approuvés dans cette langue.",
+      "fileMissing": "Le fichier n’a pas été trouvé. Envoyez-le à nouveau.",
+      "bitrate": "Le débit est trop élevé pour les connexions lentes. Compressez l’enregistrement.",
+      "invalid": "Vérifiez les informations saisies.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    },
+    "length": "Durée : {seconds} s.",
+    "noTranscript": "Pas de transcription.",
+    "withdrawal": "Attention : la version {version} en {language} de ce contenu a été retirée. Motif : {reason}",
+    "withdrawnBecause": "Motif du retrait : {reason}",
+    "published": {
+      "title": "Packs publiés",
+      "meta": "{code} · {language} · version {version} · jusqu’au {date}",
+      "complete": "{live} éléments sur {total} visibles.",
+      "incomplete": "{live} éléments sur {total} visibles. Publiez à nouveau le pack avec les versions actuelles.",
+      "retire": "Retirer ce pack"
+    },
+    "correction": "À vérifier : ce contenu a été corrigé en {language} (version {version}) après l’approbation de cette version."
   }
 }

@@ -63,6 +63,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default async function PatientAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
+  const contentT = await getTranslations('content');
   const t = await getTranslations('registration');
   const ts = await getTranslations('scheduling');
   const tc = await getTranslations('clinical');
@@ -182,6 +183,10 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
         <Link href="/patient/health" className={`${buttonClass('secondary')} sm:col-span-2`}>
           <Icon name="heart" />
           {tc('health.title')}
+        </Link>
+        <Link href="/patient/content" className={`${buttonClass('secondary')} sm:col-span-2`}>
+          <Icon name="globe" />
+          {contentT('packs.title')}
         </Link>
       </div>
       {synthetic}
