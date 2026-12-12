@@ -231,6 +231,26 @@ const SIGN_SOURCES = [
     'pus|rouge\\w*|infect\\w*|red|smel\\w*|gonfl\\w*|swol\\w*|saign\\w*',
     25,
   ),
+  // A whole bottle or pack, and a child who ate someone's medicine
+  sign(
+    '\\b(?:avalee?s?|pris|prise|bu|fini|vide|mange|swallowed|took|taken|drank|drunk|finished|emptied|ate|eaten)\\b.{0,15}\\b(?:tout (?:le|son|mon)|toute (?:la|sa|ma)|all (?:the|his|her|my|of)|(?:the |a )?(?:whole|entire|full))\\b.{0,25}\\b(?:sirop|bouteille|flacon|plaquette|boite|medicament|syrup|bottle|pack|packet|box|medicine|strip)\\b',
+  ),
+  near(
+    'mange|ate|eaten|chewed',
+    'comprimes?|medicaments?|pilules?|cachets?|gelules?|sirop|tablets?|pills?|drugs?|medicines?|syrup',
+    12,
+  ),
+  sign(
+    '\\b(?:comprimes|medicaments|cachets|gelules|tablets|pills|medicines)\\b.{0,10}\\b(?:at once|d un coup|en une fois)\\b',
+  ),
+  // Sight, mouth, words
+  sign('\\bvoi[st] (?:plus|rien)\\b(?! (?:mon|ma|mes|le|la|les|l|son|ses|ou|comment)\\b)'),
+  near(
+    'voi[rst]|yeux|see|eyes?|ouvr\\w*|open',
+    'ne (?:me )?(?:voi[st]|peu[xt]) (?:plus|pas)|(?:can ?t|cannot|can not|can no longer) (?:see|open)',
+    20,
+  ),
+  near('mots', 'trouve\\w* (?:plus|pas)', 20),
   // The person says it is urgent
   sign(
     '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
@@ -247,7 +267,7 @@ const IN_THE_APP =
 const NOT_A_SIGN = new RegExp(
   singleInPattern(
     `\\b(?:see|move|open|find|voir|vois|ouvrir|deplacer|bouger|changer|trouver) (?:(?:my|the|an?|his|her|mon|ma|mes|le|la|les|l|un|une) )?${IN_THE_APP}\\b|\\b(?:application|app|site|page|video) (?:ne |n )?(?:marche|fonctionne|repond|s ouvre|ouvre) (?:plus|pas)\\b|\\b(?:parler|talk|speak) (?:avec|au|a|to|with) (?:(?:le|la|un|une|mon|ma|my|the|a) )?(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien)(?: \\w+)? (?:en|par|dans|by|on|in) (?:(?:l|the) )?(?:video|message|app|application)\\b|\\b(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien|pharmacie|pharmacy) (?:is |does |has |did )?(?:ne |n a |not )?(?:repond\\w*|respond\\w*|answer\\w*) (?:(?:pas|plus|not) )?(?:a |aux? |to )?(?:(?:mon|mes|my|the) )?(?:messages?|appels?|calls?)\\b|\\bconfused (?:about|by) (?:(?:my|the|this) )?${IN_THE_APP}\\b|` +
-      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure|group|type|donation|sugar|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\bsigns? de danger\\b|\\bdanger signs?\\b',
+      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure|group|type|donation|sugar|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\b(?:quels? sont|c est quoi|what are|which are|list of|liste des) (?:les |the )?(?:signes? de danger|danger signs?)\\b',
   ),
   'g',
 );

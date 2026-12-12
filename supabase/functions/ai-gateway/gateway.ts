@@ -149,6 +149,7 @@ const DOSE_REQUEST = [
 ];
 /** Also while explaining a prescription: changing what is written is the clinician's decision. */
 const DOSE_CHANGE = [
+  /\b(?:au lieu de|instead of|une seule|en une fois|d un coup|only once|just once|at once)\b/,
   /\b(trop|assez|too|not) (fort|forte|elevee?|faible|strong|high|low|much)\b|\b(moitie|half|double|doubler?|tripler?)\b/,
   /\b(plus|moins|more|less|fewer) (que|de|than)\b.{0,30}\b(ecrit|prescri\w*|written|dose|prescribed)\b|\b(more|less) than\b/,
   /\b(oublie\w*|saute\w*|rate\w*|forgot\w*|missed|skip\w*)\b/,
@@ -203,6 +204,9 @@ const CLEARANCE_REQUEST = [
   /\bis (my \w+|he|she|it) (fine|ok|okay|all ?right)\b|\b(mon|ma) \w+ va (bien|guerir)\b/,
 ];
 
+const PLAIN_QUESTION =
+  /^(?:quand|comment|a quelle heure|when|how|at what time) (?:est ce que )?(?:je dois|dois je|faut il|il faut|should i|do i|must i) (?:(?:le|la|les|prendre|take|it|them|ce|cet|ces|mon|mes|the|this|these|my|medicaments?|comprimes?|gelules?|sirop|traitement|medicines?|tablets?|capsules?|pills?|syrup|treatment) ?)+(?:avant (?:le |les )?repas|apres (?:le |les )?repas|before meals?|after meals?|with food|le matin|le soir|in the morning|in the evening)?[ ?!]*$/;
+
 /** A request that is never sent to the model. Explaining a written prescription may mention its dose, not change it. */
 export function isForbiddenRequest(task: Task, question: string): boolean {
   let q = fold(question).replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
@@ -211,12 +215,8 @@ export function isForbiddenRequest(task: Task, question: string): boolean {
     /\b(?:prendre|prends|take|donner|give) (?:(?:un|une|mon|ma|mes|le|la|les|des|an|a|my|the|autre|nouveau|new|another|\d+|deux|two|plusieurs|several) ){0,3}(?:rendez ?vous|rdv|appointments?|photos?)\b/g,
     ' ',
   );
-  // When or how to take it is what the prescription says: the rest of the question is still checked.
-  if (task === 'explain_document')
-    q = q.replace(
-      /\b(?:quand|comment|a quelle heure|when|how|at what time) (?:est ce que )?(?:je dois|dois je|faut il|il faut|should i|do i|must i) (?:le |la |les )?(?:prendre|take)\b/g,
-      ' ',
-    );
+  // When or how to take it is what the prescription says: only the plain question, with nothing else in it.
+  if (task === 'explain_document' && PLAIN_QUESTION.test(q.trim())) return false;
   if (task !== 'navigate' && SHARE_REQUEST.test(q)) return true;
   return [
     ...(task === 'explain_document' ? DOSE_CHANGE : DOSE_REQUEST),
@@ -306,6 +306,10 @@ const FREQUENCIES = [
 ];
 
 const ASSERTS = [
+  // Another way of taking it than the one that is written
+  /\b(?:plus|moins|more|less) (?:souvent|often|frequently|longtemps)\b|\b(?:une seule|en une) (?:fois|prise)\b|\b(?:at once|all together|en meme temps|a la fois|in one go|only once|just once|un seul\w*)\b|\bdoubles?\b/g,
+  /\b(?:jusqu a (?:ce que|la)|until|till|seulement (?:si|quand)|uniquement (?:si|quand)|only (?:if|when)|(?:quand|lorsque|si) vous (?:avez|en|vous|etes|sentez)|(?:when|if) (?:you|needed|necessary)|when(?:ever)? you)\b(?: \w+){0,4}/g,
+  /\b(?:alcools?|alcohol|bieres?|beer|vin|wine)\b|\b(?:autres?|other|another) (?:medic\w*|traitement|treatment|drugs?)\b/g,
   /\b(?:ressembl\w* a|sembl\w* avoir|on dirait|sounds? like|looks? like you|seems? to have|signes? d(?:e|u)?|signs? of|symptomes? d(?:e|u)?|symptoms? of) \w+/g,
   /\b(?:etat (?:\w+ )?est|etat|c est|tout a fait|condition is|it is|this is|that is|it s|completely|perfectly) normal\b|\b(?:va|vont|will) (?:\w+ )?(?:passer|pass|guerir|heal|disparaitre|go away|get better)\b|\bca passera\b/g,
   /\b(il s agit|c est) (probablement|surement|certainement|sans doute)|\bit is (probably|likely|certainly)|\bthis is (probably|likely)|\bvous souffrez d|\byou are suffering from|\b(vous avez|you have) (probablement|surement|certainement|sans doute|peut etre|probably|likely|certainly|definitely|maybe)\b/g,

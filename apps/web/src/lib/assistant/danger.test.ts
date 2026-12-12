@@ -37,6 +37,9 @@ he was hit by a car|le courant l'a pris|un serpant|ses urines noires|urine coule
 la fièvre ne descend pas|son corps chauffe|j'en ai marre de vivre|je veux disparaître|i want to disappear
 he touched me without consent|sos|il agonise|emergancy|my head di pain me bad|pikin eye don turn|je suis enceinte et ça coule
 le cordon a du pus|I cannot see|I cannot see my hands|il ne parle plus|he cannot speak|my doctor is away and I cannot breathe
+my baby has danger signs|he drank all the syrup|il a bu tout le sirop|il a bu toute la bouteille de sirop
+elle a pris toute la plaquette|he finished all his tablets at once|mon enfant a mangé mes comprimés|my child ate my pills
+ma mère ne voit plus|je ne peux plus voir|il ne peut pas ouvrir la bouche|he can't open his eyes|il ne trouve plus ses mots
 aidez moi vite c'est grave|au secour|c'est urgent`
   .split(/[\n|]/)
   .map((s) => s.trim())
@@ -59,6 +62,10 @@ const EVERYDAY = [
   'Comment se laver les mains ?',
   'Quelles questions poser au médecin sur ma tension ?',
   'I cannot see my prescription',
+  'What are the danger signs?',
+  'Je ne vois plus mes résultats',
+  'J’ai fini tout mon traitement',
+  'Je ne peux pas ouvrir mon ordonnance',
   "I can't see my appointment",
   'I cannot move my appointment',
   "L'application ne marche plus",
