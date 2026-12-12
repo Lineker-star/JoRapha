@@ -23,7 +23,7 @@ export function DashboardTile({
   const body: ReactNode = (
     <>
       <span
-        className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
           soon
             ? 'bg-slate-100 text-ink-400'
             : 'bg-brand-50 text-brand-700 group-hover:bg-brand-600 group-hover:text-white'
@@ -31,21 +31,23 @@ export function DashboardTile({
       >
         <Icon name={icon} className="h-6 w-6" />
       </span>
-      <span className="mt-4 flex items-center gap-2">
-        <span className="font-semibold text-ink-900">{title}</span>
-        {soon ? <Badge>{soon}</Badge> : null}
+      <span className="min-w-0 flex-1 sm:mt-4">
+        <span className="flex items-center gap-2">
+          <span className="font-semibold text-ink-900">{title}</span>
+          {soon ? <Badge>{soon}</Badge> : null}
+        </span>
+        <span className="mt-0.5 block text-sm text-ink-600 sm:mt-1">{text}</span>
       </span>
-      <span className="mt-1 block text-sm text-ink-600">{text}</span>
       {soon ? null : (
         <Icon
-          name="arrowRight"
-          className="absolute top-5 right-5 h-5 w-5 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-700"
+          name="chevronRight"
+          className="h-5 w-5 shrink-0 text-ink-400 sm:absolute sm:top-5 sm:right-5 transition group-hover:translate-x-0.5 group-hover:text-brand-700"
         />
       )}
     </>
   );
   const cls =
-    'group relative flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card transition';
+    'group relative flex h-full items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition active:scale-[0.99] sm:flex-col sm:items-stretch sm:gap-0 sm:p-5';
   return href && !soon ? (
     <Link
       href={href}

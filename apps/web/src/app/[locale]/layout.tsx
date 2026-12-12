@@ -5,10 +5,14 @@ import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { ServiceWorkerRegistration } from '@/components/pwa/Pwa';
+import { AppChrome } from '@/components/shell/AppChrome';
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { routing } from '@/i18n/routing';
+import type { Role } from '@/lib/access';
+import { getAuthState } from '@/lib/auth/session';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 import '../globals.css';
 
@@ -34,6 +38,21 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
   };
 }
 
+/** Who is signed in, for the menus only: every page and the database check access themselves. */
+async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread: number }> {
+  try {
+    const { signedIn, roles } = await getAuthState();
+    if (!signedIn) return { signedIn, roles, unread: 0 };
+    const supabase = await createSupabaseServerClient();
+    const { data } = await supabase.schema('api').rpc('my_unread_notifications', { p_limit: 1 });
+    const first = (data as { unread_total: number }[] | null)?.[0];
+    return { signedIn, roles, unread: first?.unread_total ?? 0 };
+  } catch {
+    // Supabase not configured (a build without NEXT_PUBLIC_SUPABASE_*): the website frame.
+    return { signedIn: false, roles: [], unread: 0 };
+  }
+}
+
 export const viewport: Viewport = {
   themeColor: '#0279b8',
   width: 'device-width',
@@ -46,14 +65,15 @@ export default async function LocaleLayout({
   params,
 }: LocaleParams & { children: ReactNode }) {
   const locale = await resolveLocaleParam(params);
+  const state = await frameState();
   return (
     <html lang={locale} className={inter.variable}>
-      <body className="flex min-h-screen flex-col font-sans antialiased">
+      <body className="font-sans antialiased">
         <NextIntlClientProvider>
           <ServiceWorkerRegistration />
-          <SiteHeader />
-          <main className="flex-1">{children}</main>
-          <SiteFooter />
+          <AppChrome {...state} header={<SiteHeader />} footer={<SiteFooter />}>
+            {children}
+          </AppChrome>
         </NextIntlClientProvider>
       </body>
     </html>

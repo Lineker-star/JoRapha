@@ -7,13 +7,21 @@ export default function manifest(): MetadataRoute.Manifest {
     name: messages.fr.common.appName,
     short_name: messages.fr.common.appName,
     description: `${messages.fr.common.tagline} / ${messages.en.common.tagline}`,
-    start_url: '/',
+    id: '/',
+    // The home of the person's own area, or the sign-in page.
+    start_url: '/start',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#ffffff',
     theme_color: '#0279b8',
     lang: 'fr',
+    categories: ['health', 'medical'],
+    shortcuts: [
+      { name: messages.fr.app.nav.book, url: '/patient/book' },
+      { name: messages.fr.app.nav.appointments, url: '/patient/appointments' },
+      { name: messages.fr.app.nav.findCare, url: '/directory' },
+    ],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

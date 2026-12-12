@@ -1,369 +1,296 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { z } from 'zod';
 
 import { Notices } from '@/components/credentialing/Notices';
-import { AccessHistory } from '@/components/registration/AccessHistory';
-import {
-  AddContactForm,
-  AdultRequestForm,
-  AnswerRequestForms,
-  ChildForm,
-  ContactForm,
-  CorrectionForm,
-  EndAccessForm,
-  EndContactForm,
-  GiveConsentForm,
-  RegisterForm,
-  WithdrawConsentForm,
-} from '@/components/registration/PatientForms';
+import { InstallButton } from '@/components/pwa/Pwa';
+import { RegisterForm } from '@/components/registration/PatientForms';
+import { CHANNEL_ICON } from '@/components/scheduling/channelIcon';
 import { buttonClass } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
+import { Badge, EmptyState, PageHeader } from '@/components/ui/Card';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { LogoMark } from '@/components/ui/Logo';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { statusSchema } from '@/lib/assistant/rules';
-import { getAuthState } from '@/lib/auth/session';
-import { birthLabel } from '@/lib/registration/birth';
-import { CARE_PURPOSE } from '@/lib/registration/rules';
+import { loadCareLinks, loadMe } from '@/lib/registration/load';
+import {
+  type AppointmentStatus,
+  type Channel,
+  holdExpired,
+  statusTone,
+  TIME_ZONE,
+} from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-const linksSchema = z.object({
-  as_caregiver: z.array(
-    z.object({
-      id: z.string(),
-      patient_id: z.string().nullable(),
-      kind: z.string().nullable(),
-      status: z.string(),
-      effective: z.boolean(),
-      valid_to: z.string().nullable(),
-      scopes: z.array(z.string()),
-      name: z.string().nullable(),
-    }),
-  ),
-  // Requests to an adult: only their date, whether or not they matched anyone.
-  requests: z.array(z.object({ id: z.string(), requested_at: z.string() })),
-  about_me: z.array(
-    z.object({
-      id: z.string(),
-      type: z.enum(['request', 'link']),
-      kind: z.string().nullable(),
-      scopes: z.array(z.string()),
-      valid_to: z.string().nullable().optional(),
-      caregiver: z.string(),
-    }),
-  ),
-});
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-card p-5">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
+interface Visit {
+  appointment_id: string;
+  starts_at: string;
+  ends_at: string;
+  channel: Channel;
+  status: AppointmentStatus;
+  hold_expires_at: string;
+  practitioner_name: string | null;
+  organization_name: string;
 }
 
-export default async function PatientAreaPage({ params }: LocaleParams) {
+const QUICK: {
+  href: string;
+  key: 'book' | 'find' | 'results' | 'medicines' | 'messages' | 'family' | 'learn' | 'profile';
+  icon: IconName;
+  tone: string;
+}[] = [
+  { href: '/patient/book', key: 'book', icon: 'calendar', tone: 'bg-brand-100 text-brand-800' },
+  { href: '/directory', key: 'find', icon: 'mapPin', tone: 'bg-emerald-100 text-emerald-800' },
+  {
+    href: '/patient/health#results',
+    key: 'results',
+    icon: 'flask',
+    tone: 'bg-violet-100 text-violet-800',
+  },
+  {
+    href: '/patient/health#medicines',
+    key: 'medicines',
+    icon: 'pill',
+    tone: 'bg-rose-100 text-rose-800',
+  },
+  {
+    href: '/patient/appointments',
+    key: 'messages',
+    icon: 'message',
+    tone: 'bg-sky-100 text-sky-800',
+  },
+  { href: '/patient/family', key: 'family', icon: 'users', tone: 'bg-amber-100 text-amber-900' },
+  { href: '/patient/content', key: 'learn', icon: 'book', tone: 'bg-teal-100 text-teal-800' },
+  { href: '/patient/profile', key: 'profile', icon: 'user', tone: 'bg-slate-200 text-ink-700' },
+];
+
+/** Patient home: the next appointment first, then one tap to everything else. Before registration: the form. */
+export default async function PatientHomePage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
-  const assistantT = await getTranslations('assistant');
-  const contentT = await getTranslations('content');
+  const h = await getTranslations('home2');
   const t = await getTranslations('registration');
   const ts = await getTranslations('scheduling');
-  const tc = await getTranslations('clinical');
+  const ta = await getTranslations('assistant');
   const format = await getFormatter();
-  const date = (value: string | null | undefined) =>
-    value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : '';
-  const { userId } = await getAuthState();
-  const supabase = await createSupabaseServerClient();
-
-  // Never decide on partly loaded data: any read error stops the page.
-  const policy = await supabase
-    .schema('patient')
-    .from('registration_policy')
-    .select('registration_enabled, privacy_notice_version, synthetic')
-    .maybeSingle();
-  const person = await supabase
-    .schema('identity')
-    .from('person')
-    .select(
-      'id, family_name, given_names, birth_date, birth_date_precision, sex, phone, preferred_language, village_or_quarter, district, region',
-    )
-    .eq('user_account_id', userId ?? '')
-    .maybeSingle();
-  if (policy.error || person.error) throw new Error('could not read the record');
-  const patient = person.data
-    ? await supabase
-        .schema('patient')
-        .from('patient')
-        .select('id, jorapha_id')
-        .eq('person_id', person.data.id)
-        .eq('status', 'active')
-        .maybeSingle()
-    : { data: null, error: null };
-  if (patient.error) throw new Error('could not read the record');
-  const version = policy.data?.privacy_notice_version ?? null;
-  const synthetic = policy.data?.synthetic ? (
-    <p className="rounded-lg bg-amber-50 px-4 py-3 text-amber-900">{t('synthetic')}</p>
+  const { me, version, open, synthetic } = await loadMe();
+  const testNotice = synthetic ? (
+    <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{t('synthetic')}</p>
   ) : null;
 
-  if (!patient.data) {
+  if (!me) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('register.title')}</h1>
-        {synthetic}
-        <p className="text-ink-600">{t('register.intro')}</p>
-        <p className="text-ink-600">{t('register.notProof')}</p>
-        {policy.data?.registration_enabled && version ? (
-          <RegisterForm noticeVersion={version} />
-        ) : (
-          <p className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">{t('closed')}</p>
-        )}
-      </div>
+      <>
+        <PageHeader title={t('register.title')} intro={t('register.intro')} icon="user" />
+        <div className="mx-auto max-w-2xl space-y-5 px-4 py-5">
+          {testNotice}
+          <p className="text-ink-600">{t('register.notProof')}</p>
+          {open && version ? (
+            <RegisterForm noticeVersion={version} />
+          ) : (
+            <p className="rounded-xl bg-brand-50 px-4 py-3 text-brand-900">{t('closed')}</p>
+          )}
+        </div>
+      </>
     );
   }
 
-  const me = patient.data;
-  const now = new Date().toISOString();
-  const p = person.data!;
-  // Off by default; the link appears only when the assistant may answer.
-  const assistant = statusSchema.safeParse(
-    (await supabase.schema('api').rpc('assistant_status')).data,
-  );
-  const [consent, contacts, correction, links] = await Promise.all([
-    supabase
-      .schema('patient')
-      .from('consent')
-      .select('id, period_start')
-      .eq('patient_id', me.id)
-      .eq('purpose', CARE_PURPOSE)
-      .eq('status', 'active')
-      .is('recipient_organization_id', null)
-      .is('recipient_practitioner_role_id', null)
-      .lte('period_start', now)
-      .or(`period_end.is.null,period_end.gt.${now}`)
-      .order('period_start', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .schema('patient')
-      .from('emergency_contact')
-      .select('id, name, phone, relationship')
-      .eq('patient_id', me.id)
-      .eq('status', 'active')
-      .order('created_at'),
-    supabase
-      .schema('patient')
-      .from('identity_correction')
-      .select('status')
-      .eq('patient_id', me.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase.schema('api').rpc('my_care_links'),
+  const supabase = await createSupabaseServerClient();
+  const [visits, links, assistantStatus] = await Promise.all([
+    supabase.schema('api').rpc('my_appointments', {}),
+    loadCareLinks(),
+    supabase.schema('api').rpc('assistant_status'),
   ]);
-  if (consent.error || contacts.error || correction.error || links.error) {
-    throw new Error('could not read the record');
-  }
-  const parsedLinks = linksSchema.safeParse(links.data);
-  if (!parsedLinks.success) throw new Error('could not read the record');
-  const born = birthLabel(p.birth_date, p.birth_date_precision, (d, o) => format.dateTime(d, o));
-  const scopes = (list: string[]) =>
-    list.map((s) => t(`scope.${s}` as 'scope.view_record')).join(', ');
+  if (visits.error) throw new Error('could not read the appointments');
+  // Off by default; the link appears only when the assistant may answer.
+  const assistant = statusSchema.safeParse(assistantStatus.data);
+  const now = new Date().getTime();
+  const next = (visits.data as Visit[])
+    .filter(
+      (v) =>
+        ['requested', 'confirmed', 'checked_in', 'in_progress'].includes(v.status) &&
+        !holdExpired(v.status, v.hold_expires_at) &&
+        new Date(v.ends_at).getTime() > now,
+    )
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+  const people = links.as_caregiver.filter((l) => l.effective && l.patient_id);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:py-10">
-      <Notices />
-      <div className="flex items-center gap-4 rounded-3xl bg-gradient-to-r from-brand-600 via-brand-600 to-brand-400 p-6 text-white shadow-lift">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-          <Icon name="user" className="h-7 w-7" />
-        </span>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
+    <div className="mx-auto max-w-6xl space-y-7 px-4 pt-4 pb-6 lg:pt-8">
+      <div>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight lg:text-3xl">
+          {h('helloName', { name: me.person.given_names })}
+        </h1>
+        <p className="mt-1 text-ink-600">{h('subtitle')}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link href="/patient/book" className={buttonClass('accent')}>
-          <Icon name="calendar" />
-          {ts('book.title')}
-        </Link>
-        <Link href="/patient/appointments" className={buttonClass('secondary')}>
-          {ts('appointments.title')}
-        </Link>
-        <Link href="/patient/health" className={`${buttonClass('secondary')} sm:col-span-2`}>
-          <Icon name="heart" />
-          {tc('health.title')}
-        </Link>
-        <Link href="/patient/content" className={`${buttonClass('secondary')} sm:col-span-2`}>
-          <Icon name="globe" />
-          {contentT('packs.title')}
+      {testNotice}
+      <Notices compact />
+
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section aria-labelledby="next" className="min-w-0">
+          <SectionTitle
+            id="next"
+            title={h('next')}
+            href="/patient/appointments"
+            more={h('seeAll')}
+          />
+          {next ? (
+            <Link
+              href="/patient/appointments"
+              className="mt-3 flex items-center gap-4 rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white shadow-lift transition active:scale-[0.99]"
+            >
+              <span className="flex w-16 shrink-0 flex-col items-center rounded-2xl bg-white/15 py-2 ring-1 ring-white/20">
+                <span className="text-2xl leading-none font-bold">
+                  {format.dateTime(new Date(next.starts_at), {
+                    day: 'numeric',
+                    timeZone: TIME_ZONE,
+                  })}
+                </span>
+                <span className="mt-1 text-xs uppercase">
+                  {format.dateTime(new Date(next.starts_at), {
+                    month: 'short',
+                    timeZone: TIME_ZONE,
+                  })}
+                </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg font-semibold">
+                  {next.practitioner_name ?? ts('book.clinician')}
+                </span>
+                <span className="block truncate text-sm text-brand-50">
+                  {next.organization_name}
+                </span>
+                <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="clock" className="h-4 w-4" />
+                    {format.dateTime(new Date(next.starts_at), {
+                      weekday: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: TIME_ZONE,
+                    })}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name={CHANNEL_ICON[next.channel]} className="h-4 w-4" />
+                    {ts(`channel.${next.channel}`)}
+                  </span>
+                  <Badge tone={statusTone(next.status)}>{ts(`status.${next.status}`)}</Badge>
+                </span>
+              </span>
+              <Icon name="chevronRight" className="h-5 w-5 shrink-0" />
+            </Link>
+          ) : (
+            <div className="mt-3">
+              <EmptyState
+                icon="calendar"
+                title={h('noNext')}
+                text={h('noNextText')}
+                action={
+                  <Link href="/patient/book" className={buttonClass('primary')}>
+                    {h('book')}
+                  </Link>
+                }
+              />
+            </div>
+          )}
+        </section>
+
+        {/* The number to show at the desk */}
+        <section aria-labelledby="card" className="min-w-0">
+          <SectionTitle id="card" title={h('card')} />
+          <div className="relative mt-3 overflow-hidden rounded-3xl bg-gradient-to-br from-ink-900 to-brand-900 p-5 text-white shadow-lift">
+            <span
+              aria-hidden="true"
+              className="absolute -top-16 -right-12 h-44 w-44 rounded-full bg-brand-400/20"
+            />
+            <div className="flex items-center justify-between">
+              <LogoMark className="h-9 w-9" />
+              <Icon name="shield" className="h-5 w-5 text-brand-200" />
+            </div>
+            <p className="mt-5 truncate font-medium">
+              {`${me.person.given_names} ${me.person.family_name}`}
+            </p>
+            <p
+              className="mt-1 font-mono text-lg tracking-wide"
+              data-testid="jorapha-id"
+              data-patient-id={me.id}
+            >
+              {me.jorapha_id ?? ''}
+            </p>
+            <p className="mt-2 text-xs text-brand-100">{h('cardHint')}</p>
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="quick">
+        <SectionTitle id="quick" title={h('quick')} />
+        <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-4 rounded-3xl border border-slate-200/70 bg-white p-4 shadow-card lg:grid-cols-8">
+          {QUICK.map((q) => (
+            <li key={q.key} className="min-w-0">
+              <Link
+                href={q.href}
+                className="flex flex-col items-center gap-2 rounded-2xl py-1 text-center transition active:scale-95 lg:hover:bg-slate-50"
+              >
+                <span
+                  className={`flex h-14 w-14 items-center justify-center rounded-2xl ${q.tone}`}
+                >
+                  <Icon name={q.icon} className="h-6 w-6" />
+                </span>
+                <span className="max-w-full text-[11px] leading-tight font-medium text-ink-700 sm:text-xs">
+                  {h(q.key)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {people.length > 0 ? (
+        <section aria-labelledby="people">
+          <SectionTitle id="people" title={h('people')} href="/patient/family" more={h('seeAll')} />
+          <ul className="no-scrollbar -mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
+            {people.map((p) => (
+              <li key={p.id} className="shrink-0 snap-start">
+                <Link
+                  href={`/patient/records/${p.patient_id}`}
+                  className="flex w-44 items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 shadow-card active:scale-[0.98]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-900">
+                    <Icon name="user" />
+                  </span>
+                  <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Link
+          href="/patient/content"
+          className="flex items-center gap-4 rounded-3xl bg-teal-50 p-5 ring-1 ring-teal-100 transition active:scale-[0.99]"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white">
+            <Icon name="book" className="h-6 w-6" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold text-teal-950">{h('learnTitle')}</span>
+            <span className="mt-0.5 block text-sm text-teal-900">{h('learnText')}</span>
+          </span>
         </Link>
         {assistant.success && assistant.data.available ? (
-          <Link href="/patient/assistant" className={`${buttonClass('secondary')} sm:col-span-2`}>
-            <Icon name="message" />
-            {assistantT('title')}
+          <Link
+            href="/patient/assistant"
+            className="flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-700 text-white">
+              <Icon name="message" className="h-6 w-6" />
+            </span>
+            <span className="font-semibold text-brand-900">{ta('title')}</span>
           </Link>
         ) : null}
+        <InstallButton />
       </div>
-      {synthetic}
-
-      <Section title={t('profile.details')}>
-        <p className="text-lg font-medium">
-          {p.given_names} {p.family_name}
-        </p>
-        <p>{t(born.key, born.values)}</p>
-        <p className="font-mono text-lg" data-testid="jorapha-id" data-patient-id={me.id}>
-          {t('profile.joraphaId', { id: me.jorapha_id ?? '' })}
-        </p>
-        <p className="text-ink-600">{t('profile.joraphaIdHint')}</p>
-        {correction.data?.status === 'pending' ? (
-          <p className="rounded-lg bg-brand-50 px-4 py-3">{t('profile.correctionPending')}</p>
-        ) : (
-          <>
-            {correction.data ? (
-              <p>
-                {t('profile.correctionDone', {
-                  status: t(
-                    `profile.correctionStatus.${correction.data.status as 'applied' | 'rejected'}`,
-                  ),
-                })}
-              </p>
-            ) : null}
-            <details>
-              <summary className="cursor-pointer font-medium text-brand-700">
-                {t('profile.correction')}
-              </summary>
-              <div className="mt-4">
-                <CorrectionForm patientId={me.id} />
-              </div>
-            </details>
-          </>
-        )}
-      </Section>
-
-      <Section title={t('profile.contact')}>
-        <ContactForm
-          patientId={me.id}
-          phone={p.phone}
-          language={p.preferred_language}
-          village={p.village_or_quarter}
-          district={p.district}
-          region={p.region}
-        />
-      </Section>
-
-      <Section title={t('consent.title')}>
-        <p className="text-sm text-ink-600">{t('consent.legalReview')}</p>
-        <p>{t('consent.explain')}</p>
-        {consent.data ? (
-          <>
-            <p className="font-medium">
-              {t('consent.on', { date: date(consent.data.period_start) })}
-            </p>
-            <WithdrawConsentForm consentId={consent.data.id} />
-          </>
-        ) : (
-          <>
-            <p className="font-medium">{t('consent.off')}</p>
-            {version ? <GiveConsentForm patientId={me.id} noticeVersion={version} /> : null}
-          </>
-        )}
-      </Section>
-
-      <Section title={t('contacts.title')}>
-        <p className="text-ink-600">{t('contacts.hint')}</p>
-        {contacts.data.length === 0 ? <p>{t('contacts.none')}</p> : null}
-        <ul className="space-y-3">
-          {contacts.data.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                {`${c.name} · ${c.phone}`}
-                {c.relationship ? ` · ${c.relationship}` : ''}
-              </span>
-              <EndContactForm contactId={c.id} />
-            </li>
-          ))}
-        </ul>
-        <AddContactForm patientId={me.id} />
-      </Section>
-
-      <Section title={t('access.title')}>
-        {parsedLinks.data.about_me.length === 0 ? <p>{t('access.none')}</p> : null}
-        <ul className="space-y-6">
-          {parsedLinks.data.about_me.map((l) => (
-            <li key={l.id} className="space-y-3">
-              {l.type === 'request' ? (
-                <>
-                  <p>{t('access.requested', { name: l.caregiver, scopes: scopes(l.scopes) })}</p>
-                  <AnswerRequestForms requestId={l.id} />
-                </>
-              ) : (
-                <>
-                  <p>
-                    {t('access.granted', {
-                      name: l.caregiver,
-                      scopes: scopes(l.scopes),
-                      date: date(l.valid_to),
-                    })}
-                  </p>
-                  {l.kind === 'adult_approval' ? <EndAccessForm linkId={l.id} /> : null}
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <Section title={t('caregiver.title')}>
-        {parsedLinks.data.as_caregiver.length + parsedLinks.data.requests.length === 0 ? (
-          <p>{t('caregiver.none')}</p>
-        ) : null}
-        <ul className="space-y-3">
-          {parsedLinks.data.as_caregiver.map((l) => (
-            <li key={l.id} className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                {l.status === 'pending'
-                  ? t('caregiver.pendingChild', { name: l.name ?? '' })
-                  : l.status === 'verified' && l.effective
-                    ? t('caregiver.active', {
-                        name: l.name ?? '',
-                        scopes: scopes(l.scopes),
-                        date: date(l.valid_to),
-                      })
-                    : l.status === 'verified'
-                      ? t('caregiver.blocked', { name: l.name ?? '' })
-                      : t('caregiver.ended')}
-              </span>
-              {l.patient_id && l.effective ? (
-                <Link
-                  href={`/patient/records/${l.patient_id}`}
-                  className="font-medium text-brand-700 hover:underline"
-                >
-                  {t('caregiver.open')}
-                </Link>
-              ) : null}
-            </li>
-          ))}
-          {parsedLinks.data.requests.map((r) => (
-            <li key={r.id}>{t('caregiver.pendingAdult', { date: date(r.requested_at) })}</li>
-          ))}
-        </ul>
-        {version && policy.data?.registration_enabled ? (
-          <details>
-            <summary className="cursor-pointer font-medium text-brand-700">
-              {t('caregiver.addChild')}
-            </summary>
-            <div className="mt-4">
-              <ChildForm noticeVersion={version} />
-            </div>
-          </details>
-        ) : null}
-        <details>
-          <summary className="cursor-pointer font-medium text-brand-700">
-            {t('caregiver.askAdult')}
-          </summary>
-          <div className="mt-4">
-            <AdultRequestForm />
-          </div>
-        </details>
-      </Section>
-      <AccessHistory />
     </div>
   );
 }

@@ -57,13 +57,13 @@ export default async function MyHealthPage({
       <PageHeader title={t('health.title')} intro={t('health.intro')} icon="heart" />
       {choices.length > 1 ? (
         <nav aria-label={t('health.whose')} className="mx-auto max-w-6xl px-4 pt-4">
-          <ul className="flex flex-wrap gap-2">
+          <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
             {choices.map((c) => (
               <li key={c.patientId}>
                 <Link
                   href={`/patient/health?for=${c.patientId}`}
                   aria-current={c.patientId === current.patientId ? 'page' : undefined}
-                  className={`inline-flex min-h-12 items-center rounded-full px-4 text-sm font-semibold ring-1 ${
+                  className={`inline-flex min-h-12 items-center rounded-full whitespace-nowrap px-4 text-sm font-semibold ring-1 ${
                     c.patientId === current.patientId
                       ? 'bg-brand-700 text-white ring-brand-700'
                       : 'bg-white text-ink-800 ring-slate-300'
@@ -85,7 +85,10 @@ export default async function MyHealthPage({
             <p className="rounded-xl bg-brand-50 px-4 py-3 text-ink-800">{t('health.explain')}</p>
             <AllergyPanel allergies={chart.value.allergies} />
             <ChartView chart={chart.value} mode="patient" />
-            <PatientLabResults patientId={current.patientId} />
+            <div id="results" className="scroll-mt-20">
+              <PatientLabResults patientId={current.patientId} />
+            </div>
+            <div id="medicines" className="scroll-mt-20" />
             <Card>
               <h2 className="text-lg font-bold text-ink-900">
                 {t('orders.patientPrescriptions.title')}

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { PatientBottomNav } from '@/components/pwa/BottomNav';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
 
@@ -11,11 +10,5 @@ export default async function PatientAreaLayout({
 }: LocaleParams & { children: ReactNode }) {
   const locale = await resolveLocaleParam(params);
   await requireArea('patient', locale);
-  // Room for the phone menu at the bottom of small screens.
-  return (
-    <div className="pb-20 sm:pb-0">
-      {children}
-      <PatientBottomNav />
-    </div>
-  );
+  return children;
 }

@@ -110,6 +110,7 @@ test('a patient registers, and a near-identical record is flagged for a reviewer
   adultJoraphaId = /JR-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]/.exec(idText)?.[0] ?? '';
   adultId = (await adult.getByTestId('jorapha-id').getAttribute('data-patient-id')) ?? '';
   expect(adultJoraphaId).not.toBe('');
+  await adult.goto('/fr/patient/family');
   // Step 1.3: the patient sees who used their record, starting with their own registration.
   await expect(
     adult.getByTestId('access-history').getByText(tx('history.you')).first(),
@@ -135,6 +136,7 @@ test("a caregiver sees their child's record once a reviewer checked the proof", 
     sex: 'male',
     village: 'Batouri',
   });
+  await caregiver.goto('/fr/patient/family');
   await caregiver.getByText(tx('registration.caregiver.addChild')).click();
   const child = form(caregiver, tx('registration.caregiver.submitChild'));
   await child.getByLabel(tx('registration.fields.familyName'), { exact: true }).fill('Ngono');
@@ -173,7 +175,7 @@ test('a caregiver cannot see an adult relative without authority, and withdrawn 
   await caregiver.goto(`/fr/patient/records/${adultId}`);
   await expect(caregiver.getByTestId('record-unavailable')).toBeVisible();
 
-  await caregiver.goto('/fr/patient');
+  await caregiver.goto('/fr/patient/family');
   await caregiver.getByText(tx('registration.caregiver.askAdult')).click();
   const ask = form(caregiver, tx('registration.caregiver.submitAdult'));
   await ask.getByLabel(tx('registration.caregiver.joraphaId')).fill(adultJoraphaId);
@@ -184,7 +186,7 @@ test('a caregiver cannot see an adult relative without authority, and withdrawn 
   await caregiver.goto(`/fr/patient/records/${adultId}`);
   await expect(caregiver.getByTestId('record-unavailable')).toBeVisible();
 
-  const adult = await session(browser, ADULT, '/fr/patient');
+  const adult = await session(browser, ADULT, '/fr/patient/family');
   await form(adult, tx('registration.access.approve'))
     .getByRole('button', { name: tx('registration.access.approve') })
     .click();

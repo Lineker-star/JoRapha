@@ -17,6 +17,7 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
       intro={t('dashboard.admin.intro')}
       eyebrow={t('dashboard.greeting')}
       icon="settings"
+      tools={t('staffHome.tools')}
     >
       {platform ? (
         <>
