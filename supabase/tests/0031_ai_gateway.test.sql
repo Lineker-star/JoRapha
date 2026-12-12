@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(94);
+select plan(102);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_ai', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -84,6 +84,8 @@ select is((select array_agg(distinct p.proname::text) from pg_proc as p join pg_
 select ok(not has_function_privilege('authenticated', 'api.ai_context(text, text, text, uuid, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'api.ai_finish(uuid, text, text, integer, text, uuid[], integer)', 'execute'),
   'the gateway functions are not for signed-in users');
+select ok(not has_function_privilege('authenticated', 'private.ai_identifiers(uuid, uuid)', 'execute'),
+  'nor is the list of names to remove');
 select ok(not exists (select 1 from content.feature_flag where enabled), 'both switches start off');
 select is((select status from content.prompt_policy where version = 1), 'draft', 'the first policy waits for approval');
 
@@ -163,7 +165,7 @@ select lives_ok($$select api.set_feature_flag('ai_gateway', true, 'TAP approved'
 select throws_ok($$select api.set_feature_flag('other', true, 'TAP approved')$$, '22023', 'NOT_FOUND', 'an unknown switch is refused');
 select is(api.ai_overview() -> 'can_approve', 'false'::jsonb, 'the admin sees that they cannot approve');
 reset role;
-select is((select count(*)::int from audit.audit_event where entity_table in ('feature_flag', 'prompt_policy')), 6,
+select is((select count(*)::int from audit.audit_event where entity_table in ('feature_flag', 'prompt_policy')), 7,
   'every decision is audited');
 
 -- ── A call ──────────────────────────────────────────────────────────────────────────────────────
@@ -229,6 +231,8 @@ select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 select is(api.ai_context('educate', 'fr', 'Comment utiliser une moustiquaire la nuit ?', '00000000-0000-4000-8000-f2a000000001') #>> '{sources,0,code}', 'tap-ai-net',
   'the approved passage is found');
+select throws_ok($$select api.ai_context('educate', 'fr', 'moustiquaire', null)$$, '22023', 'INVALID',
+  'without the person there is no list of names, so nothing is returned');
 select ok(not (api.ai_context('educate', 'fr', 'moustiquaire nuit', '00000000-0000-4000-8000-f2a000000001')::text like '%tap-ai-draft%'), 'a draft is never a source');
 select is(api.ai_context('educate', 'fr', 'greffe du rein', '00000000-0000-4000-8000-f2a000000001') -> 'sources', '[]'::jsonb, 'an unrelated question finds nothing');
 select is(api.ai_context('educate', 'en', 'moustiquaire nuit', '00000000-0000-4000-8000-f2a000000001') -> 'sources', '[]'::jsonb, 'nor does another language');
@@ -294,6 +298,13 @@ set local role authenticated;
 select is(api.ai_begin('explain_document', 'en', '00000000-0000-4000-8000-f2f000000001') ->> 'status', 'ok',
   'a caregiver with "view record" may have it explained');
 reset role;
+update patient.related_person set authority_scope = array['book_appointments']
+where id = '00000000-0000-4000-8000-f2f300000001';
+set local role authenticated;
+select is(api.ai_begin('explain_document', 'en', '00000000-0000-4000-8000-f2f000000001') ->> 'status', 'not_found',
+  'nor does a caregiver who may only book');
+reset role;
+update patient.related_person set authority_scope = array['view_record'] where id = '00000000-0000-4000-8000-f2f300000001';
 update patient.related_person set verification_status = 'revoked', revoked_at = now(),
   revoked_by = '00000000-0000-4000-8000-f2a000000009' where id = '00000000-0000-4000-8000-f2f300000001';
 set local role authenticated;
@@ -305,6 +316,18 @@ select ok(private.ai_identifiers('00000000-0000-4000-8000-f2a000000001', '000000
   @> '["Dr TAP Assistant", "TAP Assistant Centre"]'::jsonb, 'the prescriber and the facility are names to remove');
 select is((select count(*)::int from audit.audit_event where patient_id = '00000000-0000-4000-8000-f2b000000001'
   and entity_table = 'medication_request' and action = 'read' and reason = 'ai explanation'), 2, 'and each read is audited');
+select is((select count(*)::int from audit.audit_event where actor_user_id = '00000000-0000-4000-8000-f2a000000004'
+  and entity_table = 'patient' and outcome = 'denied'), 1, 'a refused person is audited too');
+insert into clinical.medication_request (id, patient_id, encounter_id, code, dose, route, frequency, duration_days,
+  quantity, quantity_unit, authorized_by_role_id, verification_code, created_at) values
+  ('00000000-0000-4000-8000-f2f000000002', '00000000-0000-4000-8000-f2b000000001', '00000000-0000-4000-8000-f2f200000001',
+   'paracetamol-500-tab', '500 mg', 'oral', '3 times a day', 5, 20, 'tablets',
+   '00000000-0000-4000-8000-f2e100000003', 'TAPASSIST235', now() - interval '91 days');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.ai_begin('explain_document', 'en', '00000000-0000-4000-8000-f2f000000002') ->> 'status', 'not_found',
+  'a prescription older than 90 days is not explained');
+reset role;
 update clinical.medication_request set status = 'cancelled', status_reason = 'TAP cancelled', status_changed_at = now()
 where id = '00000000-0000-4000-8000-f2f000000001';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000001","role":"authenticated","aal":"aal1"}', true);
@@ -331,6 +354,20 @@ reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 select is(api.ai_context('educate', 'fr', 'x', '00000000-0000-4000-8000-f2a000000001') -> 'policy', 'null'::jsonb, 'the gateway gets no policy either');
+reset role;
+
+-- The person who releases a clinical stop does not turn the assistant on either, even when someone else approved.
+insert into content.prompt_policy (version, model, effort, system_prompt)
+values (903, 'claude-opus-5-5', 'low', repeat('TAP policy ', 30));
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.approve_prompt_policy(903, 'TAP ref', true)$$, 'the reviewer approves version 903');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000008","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.release_clinical_hold('ai_gateway', 'TAP release')$$, 'another person releases the stop');
+select throws_ok($$select api.set_feature_flag('ai_gateway', true, 'TAP approved')$$, '42501', 'OWN_APPROVAL',
+  'and cannot turn the assistant on');
 reset role;
 
 select * from finish();

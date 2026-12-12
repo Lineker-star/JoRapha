@@ -67,6 +67,9 @@ anthropic.com/legal/commercial-terms, anthropic.com/legal/aup.
   must never come from a model that was not evaluated.
 - **Order:** danger signs (rules) → kill switch and limits → forbidden requests (rules) → retrieval → de-identification →
   model → checks on the answer → log → kill switch again. Danger signs work even when the assistant is off.
+- **Speed of the kill switch:** the rules are compiled when the function starts, so the first person does not wait for it.
+  The test limit of 100 ms covers the gateway code only: the start of the function, the network and the database call are
+  not in it and must be measured on the hosted project before the assistant is switched on.
 - **Retrieval:** pgvector, with embeddings computed in our own database from the words of the text. Edge Functions only
   offer an English embedding model, and another provider would receive the questions. It matches words, not meanings, so
   it abstains more often than a multilingual model would.

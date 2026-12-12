@@ -22,6 +22,11 @@ describe('assistant form', () => {
     expect(askSchema.safeParse(base).success).toBe(false);
     expect(askSchema.safeParse({ ...base, symptoms: ['breathing'] }).success).toBe(true);
     expect(askSchema.safeParse({ ...base, task: 'explain_document' }).success).toBe(false);
+    // A danger sign typed before a prescription is chosen still reaches the gateway, which records it.
+    expect(
+      askSchema.safeParse({ ...base, task: 'explain_document', question: 'il ne respire plus' })
+        .success,
+    ).toBe(true);
     expect(
       askSchema.safeParse({ ...base, task: 'explain_document', symptoms: ['chest_pain'] }).success,
     ).toBe(true);

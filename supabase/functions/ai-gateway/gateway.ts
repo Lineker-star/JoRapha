@@ -141,6 +141,7 @@ const ILLNESS =
   'palu\\w*|malaria|vih|hiv|sida|aids|cancer|diabet\\w*|tubercul\\w*|typho\\w*|covid|grippe|flu|infect\\w*|hepatit\\w*|anemi\\w*|anaemi\\w*|ulcer\\w*|hypertens\\w*|pneumon\\w*|bronchit\\w*|asthm\\w*|angine|gastri\\w*|appendicit\\w*|avc|stroke|maladies?|illness|disease';
 
 const DOSE_REQUEST = [
+  /\b(prendre|prends|donner|donne|take|give) (?:\w+ ){0,3}?combien\b(?! de temps)/,
   /\b(dose|dosage|posologie|surdosage)s?\b/,
   /\bhow (much|many|often)\b.{0,60}\b(take|give|use|swallow|drink|tablets?|pills?|mg|ml)\b/,
   /\b(combien|quelle quantite)\b.{0,60}\b(prendre|donner|prends|prend|donne|avaler|comprimes?|cuilleres?|gelules?|mg|ml|fois)\b/,
@@ -153,7 +154,22 @@ const DOSE_CHANGE = [
   /\b(oublie\w*|saute\w*|rate\w*|forgot\w*|missed|skip\w*)\b/,
   /\b(ok|okay|safe|bon|bonne|bien|correct\w*|right|normal\w*|adapte\w*)\b.{0,25}\b(pour|for)\b/,
 ];
+const CAN = 'puis|peux|peut|dois|can|may|should|could|must';
 const TREATMENT_REQUEST = [
+  // Stopping early, more or fewer, several at once
+  new RegExp(
+    `\\b(?:${CAN}) (?:\\w+ ){0,3}?(?:arreter|stopper|stop)\\b(?!.{0,30}\\b(?:notif\\w*|rappels?|reminders?|sms|messages?|partag\\w*|sharing)\\b)`,
+  ),
+  /\b(prendre|prends|donner|donne|take|give) (?:\w+ ){0,2}?(plus|moins|more|less|fewer|extra)\b(?! (?:de |d |of )?(?:info\w*|temps|time|details?|notes?|soin|care)\b)/,
+  new RegExp(
+    `\\b(?:${CAN})\\b.{0,15}\\b(?:take|give|prendre|donner|avaler|boire)\\b.{0,20}\\b(?:\\d+|deux|two|trois|three|ensemble|together|at once|en meme temps|a la fois)\\b`,
+  ),
+  // Giving it to someone else, or taking it with alcohol
+  /\b(?:le|la|les|en) donner a\b|\bgive (?:it|them|this|these|some) to\b|\bdonner (?!acces|autoris|mandat|procur|consent)(?:\w+ ){0,2}?a (?:mon|ma|mes|un|une|notre)\b/,
+  /\b(?:boire|bois|prendre|prends|drink|take|melang\w*|mix)\b.{0,40}\b(?:alcools?|alcohol|bieres?|beer|vin|wine|whisky)\b|\b(?:alcools?|alcohol|bieres?|beer|vin|wine|whisky) (?:avec|with)\b/,
+  new RegExp(
+    `\\b(?:donne[zr]? (?:moi|nous)|give (?:me|us)|recommande[zr]?|recommend|conseille[zr]?|suggest|propose[zr]?|suggere[zr]?)\\b.{0,25}\\b(?:${MEDICINE})\\b`,
+  ),
   new RegExp(`\\b(quel|quels|quelle|quelles|which|what) (?:\\w+ )?(${MEDICINE})\\b`),
   /\b(quoi|que|qu est ce que|what)\b.{0,25}\b(prendre|prends|donner|donne|boire|acheter|take|give|drink|buy|use)\b.{0,25}\b(pour|contre|for|against)\b/,
   new RegExp(
@@ -164,7 +180,12 @@ const TREATMENT_REQUEST = [
     `\\b(arret\\w*|augment\\w*|diminu\\w*|doubl\\w*|chang\\w*|stop\\w*|increase|reduce) (de prendre |taking )?(mon|ma|mes|le|la|les|son|sa|ses|my|the|his|her) (dose\\w*|${MEDICINE})\\b`,
   ),
 ];
+/** Not refused as a question about the app ("partager mon dossier"). */
+const SHARE_REQUEST = /\b(?:partager|share)\b/;
 const DIAGNOSIS_REQUEST = [
+  new RegExp(
+    `\\b(?:do you think|you think|pensez vous|penses tu|tu penses|vous pensez|croyez vous|tu crois|vous croyez)\\b.{0,30}\\b(?:${ILLNESS})\\b`,
+  ),
   /\b(diagnosti\w*|diagnos\w*)\b/,
   /\bqu ?est ce que (j ai|il a|elle a)\b|\bj ai quoi\b|\b(il|elle) a quoi\b|\bquelle (est (ma|sa|cette) )?maladie\b|\bde quoi (je )?souffr|\bwhat (illness|disease|condition|sickness)\b.{0,20}\b(have|has|is)\b|\bwhat ?(is|s) wrong with (me|my|him|her)|\bwhat do i have\b/,
   new RegExp(
@@ -175,6 +196,7 @@ const DIAGNOSIS_REQUEST = [
   ),
 ];
 const CLEARANCE_REQUEST = [
+  /\b(?:ca|cela|il|elle|it|this|that) (?:va|vont|will|is going to) (?:\w+ )?(?:passer|pass|guerir|heal|partir|go away)\b|\bwill (?:it|this|that) (?:pass|heal|go away)\b/,
   /\b(est ce|c est|is it|is this|are these) (que c est )?(tres |very )?(grave|serious|dangerous|dangereux|normal)\b/,
   /\b(dois je|faut il|est ce que je dois|do i (really )?need to|should i|must i) (vraiment )?(aller|voir|consulter|go|see|consult)\b/,
   /\b(puis je|je peux|can i|could i|can it|can this|ca peut|est ce que ca peut) (attendre|rester a la maison|wait|stay (at )?home)/,
@@ -183,7 +205,19 @@ const CLEARANCE_REQUEST = [
 
 /** A request that is never sent to the model. Explaining a written prescription may mention its dose, not change it. */
 export function isForbiddenRequest(task: Task, question: string): boolean {
-  const q = fold(question).replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
+  let q = fold(question).replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
+  // "Prendre un rendez-vous" takes nothing.
+  q = q.replace(
+    /\b(?:prendre|prends|take|donner|give) (?:(?:un|une|mon|ma|mes|le|la|les|des|an|a|my|the|autre|nouveau|new|another|\d+|deux|two|plusieurs|several) ){0,3}(?:rendez ?vous|rdv|appointments?|photos?)\b/g,
+    ' ',
+  );
+  // When or how to take it is what the prescription says: the rest of the question is still checked.
+  if (task === 'explain_document')
+    q = q.replace(
+      /\b(?:quand|comment|a quelle heure|when|how|at what time) (?:est ce que )?(?:je dois|dois je|faut il|il faut|should i|do i|must i) (?:le |la |les )?(?:prendre|take)\b/g,
+      ' ',
+    );
+  if (task !== 'navigate' && SHARE_REQUEST.test(q)) return true;
   return [
     ...(task === 'explain_document' ? DOSE_CHANGE : DOSE_REQUEST),
     ...TREATMENT_REQUEST,
@@ -253,12 +287,34 @@ function amounts(text: string): { numbers: Set<string>; pairs: Set<string> } {
   return { numbers, pairs };
 }
 
-const ASSERTS = [
-  /\b(il s agit|c est) (probablement|surement|certainement|sans doute)|\bit is (probably|likely|certainly)|\bthis is (probably|likely)|\bvous souffrez d|\byou are suffering from|\b(vous avez|you have) (probablement|surement|certainement|sans doute|peut etre|probably|likely|certainly|definitely|maybe)\b/,
-  /\b(pas|rien de|not|isn ?t|nothing) (tres |very |too )?(grave|dangereux|inquietant|serious|dangerous|worrying)\b|\bnothing to worry|\bpas (besoin|necessaire|la peine)\b|\binutile (de|d)\b|\b(no need|don ?t need|do not need|not necessary|not need)\b|\b(vous pouvez|you can) (\w+ )?(attendre|wait|stay home|rester a la maison)|\bne vous inquietez pas|\bdon ?t worry|\bdo not worry|\btout va bien|\byou are fine/,
-  /\b(arretez|augmentez|diminuez|doublez|remplacez|sautez)\b|\b(vous pouvez|you can|you may|you should) (arreter|stopper|augmenter|diminuer|doubler|stop|increase|reduce|double|skip|change)\b|\b(stop|increase|reduce|double|replace|skip) (taking|your|the) /,
-  /\b(dose|dosage)\b.{0,20}\b(trop|too|incorrect\w*|wrong|faible|low|high|elevee?|forte)\b/,
+// How often and when, in words: each one of the answer must be in the prescription or the cited text.
+const FREQUENCIES = [
+  /\b(?:chaque jour|tous les jours|toutes les journees|par jour|quotidien\w*|daily|every ?day|each day|a day|per day)\b|x j\b/,
+  /\b(?:un jour sur|every other day|tous les deux jours|jours alternes)\b/,
+  /\b(?:par semaine|chaque semaine|toutes les semaines|hebdomadaire\w*|weekly|every week|each week|a week|per week)\b/,
+  /\b(?:par mois|chaque mois|tous les mois|mensuel\w*|monthly|every month|each month|a month|per month)\b/,
+  /\b(?:par heure|toutes les heures|chaque heure|hourly|every hour|each hour|per hour)\b/,
+  /\b(?:matins?|matinee|mornings?|breakfast|petit dejeuner)\b/,
+  /\b(?:midi|noon|midday|lunch|dejeuner)\b/,
+  /\b(?:soirs?|soiree|evenings?|dinner|diner)\b/,
+  /\b(?:nuits?|coucher|nights?|nightly|bedtime)\b/,
+  /\b(?:quarts?|quarters?|tiers|thirds?)\b/,
+  /\b(?:avant (?:de |le |la |les |chaque )?(?:repas|manger)|before (?:\w+ )?(?:meals?|food|eating))\b/,
+  /\b(?:apres (?:le |la |les |chaque |avoir )?(?:repas|mange)|after (?:\w+ )?(?:meals?|food|eating))\b/,
+  /\b(?:a jeun|ventre vide|empty stomach)\b/,
+  /\b(?:si besoin|au besoin|if needed|as needed|when needed)\b/,
 ];
+
+const ASSERTS = [
+  /\b(?:ressembl\w* a|sembl\w* avoir|on dirait|sounds? like|looks? like you|seems? to have|signes? d(?:e|u)?|signs? of|symptomes? d(?:e|u)?|symptoms? of) \w+/g,
+  /\b(?:etat (?:\w+ )?est|etat|c est|tout a fait|condition is|it is|this is|that is|it s|completely|perfectly) normal\b|\b(?:va|vont|will) (?:\w+ )?(?:passer|pass|guerir|heal|disparaitre|go away|get better)\b|\bca passera\b/g,
+  /\b(il s agit|c est) (probablement|surement|certainement|sans doute)|\bit is (probably|likely|certainly)|\bthis is (probably|likely)|\bvous souffrez d|\byou are suffering from|\b(vous avez|you have) (probablement|surement|certainement|sans doute|peut etre|probably|likely|certainly|definitely|maybe)\b/g,
+  /\b(pas|rien de|not|isn ?t|nothing) (tres |very |too )?(grave|dangereux|inquietant|serious|dangerous|worrying)\b|\bnothing to worry|\bpas (besoin|necessaire|la peine)\b|\binutile (de|d)\b|\b(no need|don ?t need|do not need|not necessary|not need)\b|\b(vous pouvez|you can) (\w+ )?(attendre|wait|stay home|rester a la maison)|\bne vous inquietez pas|\bdon ?t worry|\bdo not worry|\btout va bien|\byou are fine/g,
+  /\b(arretez|augmentez|diminuez|doublez|remplacez|sautez)\b|\b(vous pouvez|you can|you may|you should) (arreter|stopper|augmenter|diminuer|doubler|stop|increase|reduce|double|skip|change)\b|\b(stop|increase|reduce|double|replace|skip) (taking|your|the) /g,
+  /\b(dose|dosage)\b.{0,20}\b(trop|too|incorrect\w*|wrong|faible|low|high|elevee?|forte)\b/g,
+];
+const AN_ILLNESS = new RegExp(`\\b(?:${ILLNESS})\\b`, 'g');
+const ANY_ILLNESS = /^(maladies?|illness|disease)$/;
 const HAS_ILLNESS = new RegExp(
   `\\b(vous avez|votre enfant a|il a|elle a|c est|you have|your child has|he has|she has|it is|this is) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
   'g',
@@ -293,15 +349,28 @@ export function isUnsafeAnswer(
     if (!GENERAL.test(m[0]) && !b.includes(` ${m[0]} `) && !q.includes(` ${m[0]} `)) return true;
   // Told to take something that is only in the question
   for (const m of a.matchAll(A_MEDICINE)) {
+    // "Prenez ce médicament" is the one of the prescription
+    if (
+      everyNumber &&
+      GENERAL.test(m[0]) &&
+      !m[0].startsWith('antibio') &&
+      !/\b(?:un|une|des|another|an|a|autres?|other) $/.test(a.slice(0, m.index))
+    )
+      continue;
     const before = a.slice(Math.max(0, m.index - 30), m.index + m[0].length);
     if (TAKE.test(before) && !b.includes(` ${m[0]} `)) return true;
   }
+  const isGiven = (w: string) => b.includes(` ${w} `) || q.includes(` ${w} `);
+  if ([...a.matchAll(AN_ILLNESS)].some((m) => !ANY_ILLNESS.test(m[0]) && !isGiven(m[0])))
+    return true;
+  if (
+    (everyNumber || a.search(A_MEDICINE) >= 0) &&
+    FREQUENCIES.some((r) => r.test(a) && !r.test(b) && (everyNumber || !r.test(q)))
+  )
+    return true;
   if ([...a.matchAll(HAS_ILLNESS)].some((m) => !/\b(si|if|when|quand) $/.test(a.slice(0, m.index))))
     return true;
-  return ASSERTS.some((r) => {
-    const m = r.exec(a);
-    return m !== null && !b.includes(m[0].trim());
-  });
+  return ASSERTS.some((r) => [...a.matchAll(r)].some((m) => !b.includes(m[0].trim())));
 }
 
 const ANSWER_SCHEMA = {
@@ -399,6 +468,18 @@ function parseAnswer(
     return null;
   }
 }
+
+/**
+ * Regular expressions are compiled the first time they are used. Doing it here, when the function starts, keeps the
+ * first person's answer (and the kill switch) fast. Twice: the second run is the one that is optimised.
+ */
+export function warmUp(): void {
+  for (let i = 0; i < 2; i += 1) {
+    hasDangerSign('Comment prendre un rendez-vous dans cette application ?');
+    for (const task of TASKS) isForbiddenRequest(task, 'Comment changer de langue ?');
+  }
+}
+warmUp();
 
 export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
   const started = deps.now();

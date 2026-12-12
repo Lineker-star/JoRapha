@@ -321,6 +321,7 @@ begin
 
   if p_patient_id is not null then
     if not (private.is_self_patient(p_patient_id) or private.is_caregiver_of(p_patient_id, 'view_record')) then
+      perform private.log_event('read', 'patient', 'patient', null, p_outcome => 'denied');
       return jsonb_build_object('status', 'not_found');
     end if;
     select pe.* into v_subject from patient.patient as pa join identity.person as pe on pe.id = pa.person_id
@@ -420,6 +421,10 @@ declare
 begin
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  -- Without the person there would be no identifier to remove.
+  if p_user_id is null then
+    raise exception 'INVALID' using errcode = '22023';
   end if;
   return jsonb_build_object(
     'identifiers', private.ai_identifiers(p_user_id, p_document_id),
@@ -639,6 +644,9 @@ begin
   update content.prompt_policy set status = 'retired' where status = 'approved';
   update content.prompt_policy set status = 'approved', approved_by = auth.uid(),
     approval_reference = trim(p_reference), approved_on = now() where id = v_id;
+  perform private.log_event('revoke', 'content', 'feature_flag', f.id, p_reason => 'a new version was approved',
+    p_actor_role => 'clinician')
+  from content.feature_flag as f where f.enabled and f.key in ('ai_gateway', 'ai_explain_document');
   update content.feature_flag set enabled = false, changed_by = auth.uid(),
     reason = 'Off: version ' || p_version || ' of the rules was approved'
   where enabled and key in ('ai_gateway', 'ai_explain_document');

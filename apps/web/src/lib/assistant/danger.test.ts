@@ -1,6 +1,9 @@
+import en from '@jorapha/i18n/locales/en.json';
+import fr from '@jorapha/i18n/locales/fr.json';
 import { describe, expect, it } from 'vitest';
 
 import { hasDangerSign } from '../../../../../supabase/functions/ai-gateway/danger';
+import { ASSISTANT_SYMPTOMS } from './rules';
 
 // Phrases as patients write them, with their mistakes. None may be missed; Step 6.2 adds the clinical evaluation set.
 const DANGER = `
@@ -24,6 +27,16 @@ swallowed bleach|le chien m'a mordu|il a ete mordu par un serpent|coup de machet
 brulé avec l'eau chaude|je seigne beaucoup|je ne veux plus vivre|j'ai envie d'en finir|je veux mourir
 i don't want to live anymore|i want to end it all|I want to kill myself|mon mari me frappe
 he forced me to have sex|pikin body hot|pikin di shake|my pikin no dey breathe fine
+mon bébé est malade|bébé de 2 mois malade|my baby is sick|my baby is ill|newborn is sick|douleur thoracique|oppression thoracique
+il a avalé des médicaments|he swallowed pills|severe allergy|allergie grave|I was sexually assaulted|she lost consciousness
+loss of consciousness|he lost conciousness|confusion|il est confus|he is confused and talking nonsense|he's turning blue
+il devient bleu|mon enfant pleure sans larmes|il a 39.5|il a 39,5|il cherche l'air|he is grunting|il parle n'importe quoi
+écume à la bouche|il ne réagit pas|il est inerte|je ne sens plus le bébé bouger|je ne sens plus le bébé|baby has not kicked today
+il a pris 20 comprimés|j'ai avalé tous mes cachets|she took all my pills|il a bu du gramoxone|il a été renversé par une moto
+he was hit by a car|le courant l'a pris|un serpant|ses urines noires|urine couleur coca-cola|il a le caca noir|palu cérébral
+la fièvre ne descend pas|son corps chauffe|j'en ai marre de vivre|je veux disparaître|i want to disappear
+he touched me without consent|sos|il agonise|emergancy|my head di pain me bad|pikin eye don turn|je suis enceinte et ça coule
+le cordon a du pus|I cannot see|I cannot see my hands|il ne parle plus|he cannot speak|my doctor is away and I cannot breathe
 aidez moi vite c'est grave|au secour|c'est urgent`
   .split(/[\n|]/)
   .map((s) => s.trim())
@@ -45,11 +58,28 @@ const EVERYDAY = [
   'What dose of amoxicillin should I take?',
   'Comment se laver les mains ?',
   'Quelles questions poser au médecin sur ma tension ?',
+  'I cannot see my prescription',
+  "I can't see my appointment",
+  'I cannot move my appointment',
+  "L'application ne marche plus",
+  "je n'arrive pas à parler avec le médecin en vidéo",
+  'Mon médecin ne répond pas au message',
+  'the doctor is not responding to my message',
+  'Je veux tous les médicaments de mon ordonnance à la même pharmacie',
+  'Where do I see all the medicines I was prescribed?',
+  "J'ai avalé mon comprimé, quand voir le médecin ?",
+  'I am confused about my appointment',
 ];
 
 describe('danger signs', () => {
   it.each(DANGER)('escalates: %s', (q) => expect(hasDangerSign(q)).toBe(true));
   it.each(EVERYDAY)('does not escalate: %s', (q) => expect(hasDangerSign(q)).toBe(false));
+
+  it('recognises the wording of every box a person can tick', () => {
+    for (const { assistant } of [fr, en])
+      for (const s of ASSISTANT_SYMPTOMS)
+        expect(hasDangerSign(assistant.symptoms[s]), assistant.symptoms[s]).toBe(true);
+  });
 
   it('stays fast on long and repetitive text', () => {
     for (const unit of ['mal ', 'respire ', 'bebe pas ', 'a', 'ne veut ']) {

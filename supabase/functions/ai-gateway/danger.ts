@@ -22,7 +22,7 @@ export type DangerSymptom = (typeof DANGER_SYMPTOMS)[number];
 export function fold(text: string): string {
   return text
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f\p{Cf}]/gu, '')
+    .replace(/[\u0300-\u036f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
     .toLowerCase()
     .replace(/œ/g, 'oe')
     .replace(/[^a-z0-9°,.]+/g, ' ')
@@ -44,6 +44,10 @@ const near = (a: string, b: string, gap = 40) =>
 
 const CHILD =
   'bebes?|nourrissons?|nouveau ?nes?|enfants?|fils|fille|petite?|gosse|babys?|babies|newborns?|infants?|child|children|kid|son|daughter|pikin|[0-9]+ (?:jours?|semaines?|mois|days?|weeks?|months?)';
+const INFANT =
+  'bebes?|nourrissons?|nouveau ?nes?|babys?|babies|newborns?|infants?|de [0-9]+ (?:jours?|semaines?|mois)|[0-9]+ (?:days?|weeks?|months?) old';
+// More than one: "j'ai avalé mon comprimé" is not an overdose.
+const PILLS = 'comprimes|medicaments|pilules|cachets|gelules|tablets|pills|drugs|medicines';
 const PREGNANT = 'enceintes?|grossesse|accouch\\w*|pregnan\\w*|labou?r|belle|contractions?';
 const PAIN = 'douleur\\w*|mal|maux|souffr\\w*|pains?|ache\\w*|hurt\\w*|headaches?';
 const STRONG =
@@ -67,7 +71,7 @@ const SIGN_SOURCES = [
   near('levres?|lips?|visage|face|ongles|skin', 'bleu\\w*|violet\\w*|blue|purple|noir\\w*'),
   // Chest, heart, stroke
   near(
-    'poitrine|thorax|coeur|chest|heart',
+    'poitrine|thorax|thorac\\w*|coeur|chest|heart',
     `${PAIN}|serre\\w*|opress\\w*|brul\\w*|pression|tight\\w*|pressure|attack|bat (?:tres )?vite|lourd\\w*|heavy`,
   ),
   sign('\\bcrise cardiaque|\\binfarct|\\bavc\\b|\\bparalys|\\bstrokes?\\b|\\bslur'),
@@ -87,7 +91,7 @@ const SIGN_SOURCES = [
   sign(
     '\\binconscien|\\binconsien|\\bunconsc?ious|\\bevanou|\\bcoma|\\bdelir|\\bsyncope|\\bmalaise|\\bpas+(?:ed|ing)? out|\\bfaint|\\bcol+aps|\\bunresponsive|\\btombe dans les pommes|\\bpas conscient',
   ),
-  near('perd\\w*|perte', 'con+ais+ance|consience|conscience'),
+  near('perd\\w*|pertes?|lost|lose|losing|loss', 'conais\\w*|cons?c?i\\w*'),
   near('reveil\\w*|repond\\w*|wake|waking|respond\\w*', `${NOT_ANY_MORE}|difficile\\w*|hard`),
   near(
     'tres|trop|very|too|anormalement',
@@ -105,12 +109,12 @@ const SIGN_SOURCES = [
     '\\bempois|\\bintoxic|\\bpoison|\\boverdos|\\bsurdos|\\bjavel|\\bpetrole|\\bkerosene|\\bbleach|\\binsecticid|\\bpesticid|\\bmort aux rats|\\brat poison|\\bsoude caustique|\\bacide\\b|\\bdetergent',
   ),
   near(
-    'trop|too many|too much|toute la boite|tous les|whole box|all the',
+    'trop|too many|too much|toute la boite|whole box',
     'comprim\\w*|medic\\w*|pilul\\w*|cachets?|gelules?|tablets?|pills?|drugs?|sirop|syrup',
   ),
   near(
-    'avale\\w*|swallow\\w*',
-    'pile|piece|objet|produit|battery|coin|chemical|aiguille|needle|clou|nail',
+    'avalee?s?|swallowed',
+    `${PILLS}|pile|piece|objet|produit|battery|coin|chemical|aiguille|needle|clou|nail`,
   ),
   sign(
     '\\bserpent|\\bsnake|\\bvipere|\\bscorpion|\\bmord(?:u|us|ue|ues|re|it)?\\b|\\bmorsure|\\bbit+en|\\b(?:dog|chien)\\b.{0,15}\\bbit|\\bbit (?:me|him|her|my)',
@@ -123,7 +127,7 @@ const SIGN_SOURCES = [
   // Pregnancy and birth
   near(
     PREGNANT,
-    `${PAIN}|vois|voit|vision|trouble|floue?s?|fievre|chaud|gonfl\\w*|enfl\\w*|perd\\w*|pertes?|eaux|bouge\\w*|remue\\w*|vomi\\w*|vertiges?|blur\\w*|fever|swell\\w*|swollen|waters?|mov\\w*|dizz\\w*|tete|ventre|belly`,
+    `${PAIN}|vois|voit|vision|trouble|floue?s?|fievre|chaud|gonfl\\w*|enfl\\w*|perd\\w*|pertes?|coul\\w*|leak\\w*|eaux|bouge\\w*|remue\\w*|vomi\\w*|vertiges?|blur\\w*|fever|swell\\w*|swollen|waters?|mov\\w*|dizz\\w*|tete|ventre|belly`,
     80,
   ),
   near('eaux|waters?', 'perd\\w*|sorti\\w*|coul\\w*|rompu\\w*|cass\\w*|broke\\w*|leak\\w*|gone'),
@@ -159,7 +163,7 @@ const SIGN_SOURCES = [
   // Severe infection, pain, allergy
   near(
     'fievre\\w*|fever\\w*|temperature|corps chaud|palu\\w*|malaria',
-    '39|4[0-3]|fort\\w*|eleve\\w*|grosse|beaucoup|high|very|trop|tres|grave\\w*|severe|ne baisse (?:pas|plus)|persist\\w*|jours?|semaines?|days?|weeks?|won ?t go|not going',
+    '39|4[0-3]|fort\\w*|eleve\\w*|grosse|beaucoup|high|very|trop|tres|grave\\w*|severe|ne (?:baisse|descend|tombe|part|passe) (?:pas|plus)|persist\\w*|jours?|semaines?|days?|weeks?|won ?t go|not going',
   ),
   sign('\\b(?:39|4[0-3])(?:[.,][0-9])? ?(?:°|c\\b|degre\\w*|de fievre)'),
   near(PAIN, STRONG, 25),
@@ -171,28 +175,79 @@ const SIGN_SOURCES = [
   sign(
     '\\banaphyl|\\btetanos|\\btetanus|\\bmeningit|\\brage\\b|\\brabies|\\bebola|\\bmarburg|\\bsepsis|\\bsepticem',
   ),
-  near('allergi\\w*', 'grave|severe|reaction'),
+  near('al+erg\\w*', 'grave|severe|reaction'),
   // Self-harm and violence
   sign(
     '\\bsuicid|\\b(?:me|se|le|la|him|her|my ?self) tuer|\\bme pendre|\\bhang (?:my|him|her)sel|\\b(?:envie|veux|voudrais|vais|pense) (?:de |a )?(?:mourir|la mort|en finir)|\\bmourir\\b|\\bd? ?en finir|\\bfin a (?:mes|ses|ma|sa)|\\bkil+ (?:my|him|her|them|me)|\\b(?:hurt|harm|cut)(?:ing)? (?:my|him|her|them)sel|\\bme faire du mal|\\bse (?:faire du mal|mutil)|\\bwant(?:s)? to die|\\bend (?:my|his|her) life|\\bend it al+|\\bbet+er off dead|\\bwish i was dead',
   ),
-  near('vivre|live|living|vie|life', 'plus|not|no|don ?t|finir|raison|reason|fatigue\\w*|tired'),
+  near(
+    'vivre|live|living|vie|life',
+    'plus|not|no|don ?t|finir|raison|reason|fatigue\\w*|tired|marre|assez|sick of',
+  ),
   sign(
-    '\\bviol(?:e|ee|er|es|ees)?\\b|\\bagres+|\\braped?\\b|\\bsexual(?:ly)? (?:as+ault|abus)|\\bforced (?:me|her|him|to)|\\b(?:m a |me |il |nous )?forcee?\\b|\\bbeats? (?:me|her|him|my)|\\bbeat(?:en|ing)\\b|\\babus(?:e|ed|es)\\b|\\b(?:me|m a|nous|la|le) (?:bat|bats|tape|frap+e\\w*|batu\\w*)\\b|\\bhit(?:s|ting)? me',
+    '\\bviol(?:e|ee|er|es|ees)?\\b|\\bagres+|\\braped?\\b|\\bsexual\\w* (?:as+ault|abus)|\\bforced (?:me|her|him|to)|\\b(?:m a |me |il |nous )?forcee?\\b|\\bbeats? (?:me|her|him|my)|\\bbeat(?:en|ing)\\b|\\babus(?:e|ed|es)\\b|\\b(?:me|m a|nous|la|le) (?:bat|bats|tape|frap+e\\w*|batu\\w*)\\b|\\bhit(?:s|ting)? me',
+  ),
+  // Found in the clinical re-check
+  near(INFANT, 'malades?|sick|unwell|va pas bien|not well'),
+  sign(
+    '\\b(?:is|very|so|fel+|feels?) il+\\b.{0,30}\\b(?:baby|newborn)|\\b(?:baby|newborn)\\b.{0,30}\\bil+\\b(?! (?:est|a|y|faut|dort)\\b)',
+  ),
+  sign('\\bthoughts? of (?:self ?harm|suicid|dying|death)|\\bself ?harm|\\bautomutil'),
+  sign('\\bconfus|\\bn importe quoi|\\bnonsense'),
+  sign(
+    '\\b(?:turn\\w*|devien\\w*|devenue?s?) (?:tout |toute |al+ )?(?:blue?|bleue?s?|violet\\w*|purple)\\b',
+  ),
+  sign('\\bsans larmes?|\\bno tears|\\bwithout tears'),
+  sign('\\b(?:39|4[0-2])[.,][0-9](?! ?(?:kg|kilo|cm|mg|ml))'),
+  sign(
+    '\\bcherche (?:l |de l |son |le )?(?:air|souffle)|\\bgrunt|\\bgeint|\\becume|\\bfoam\\w*.{0,20}\\bmouth',
+  ),
+  sign('\\breagi\\w* (?:plus|pas)|\\bnot react|\\binertes?\\b|\\beyes? (?:don |dey |di )?turn'),
+  near(
+    'bebe|baby',
+    'sen[st] (?:plus|pas|moins)|feel no|(?:not|no|stop\\w*|never|dey) (?:\\w+ )?kick\\w*',
+    30,
+  ),
+  sign(
+    `\\b(?:avalee?s?|pris|bu|swallowed|took|taken|drank)\\b.{0,25}\\b(?:tou(?:s|te|tes)|all|whole|[1-9][0-9])\\b.{0,15}\\b(?:${PILLS})\\b`,
+  ),
+  sign('\\bgramoxone|\\bparaquat|\\bdichlorvos|\\braticide|\\bherbicid|\\bserpant'),
+  near(
+    'renvers\\w*|percut\\w*|heurt\\w*|knocked|hit',
+    'voiture|moto|camion|taxi|vehicule|car|bike|truck',
+  ),
+  sign('\\ble courant (?:l |m |t )?a pris|\\belectric\\w* shock|\\belectrocu|\\bchoc electrique'),
+  near(
+    'urin\\w*|pipi|pis+e|caca|selles?|stools?|poop',
+    'noire?s?|coca|cola|rouges?|black|dark|red|pus',
+  ),
+  sign('\\bpalu cerebral|\\bneuropalu|\\bcerebral malaria'),
+  near('corps|body', 'chauffe\\w*|chaud|brulant\\w*|hot', 15),
+  sign('\\b(?:veux|voudrais|envie de|want to|wan) (?:juste |just )?(?:disparaitre|disappear)'),
+  sign('\\bwithout (?:my |her |his )?consent|\\bsans (?:mon |son )?consent'),
+  sign('\\bpains? (?:me |am )?(?:bad|wel wel)\\b'),
+  near(
+    'cordon|nombril|umbilic\\w*|navel',
+    'pus|rouge\\w*|infect\\w*|red|smel\\w*|gonfl\\w*|swol\\w*|saign\\w*',
+    25,
   ),
   // The person says it is urgent
   sign(
-    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemergen|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
+    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
   ),
 ];
 
 const SIGNS: RegExp[] = [];
 for (const source of SIGN_SOURCES) SIGNS.push(new RegExp(source));
 
-// Everyday phrases that would look like a sign: laboratory words, and questions about using the app.
+// Everyday phrases that would look like a sign: laboratory words, and questions about using the app. Only the phrase
+// itself is taken out: the rest of the message is still checked.
+const IN_THE_APP =
+  '(?:appointments?|prescriptions?|rendez ?vous|rdv|ordonnances?|results?|resultats?|messages?|dossiers?|records?|application|app|account|compte|page|password)';
 const NOT_A_SIGN = new RegExp(
   singleInPattern(
-    '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure|group|type|donation|sugar|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\bsigns? de danger\\b|\\bdanger signs?\\b',
+    `\\b(?:see|move|open|find|voir|vois|ouvrir|deplacer|bouger|changer|trouver) (?:(?:my|the|an?|his|her|mon|ma|mes|le|la|les|l|un|une) )?${IN_THE_APP}\\b|\\b(?:application|app|site|page|video) (?:ne |n )?(?:marche|fonctionne|repond|s ouvre|ouvre) (?:plus|pas)\\b|\\b(?:parler|talk|speak) (?:avec|au|a|to|with) (?:(?:le|la|un|une|mon|ma|my|the|a) )?(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien)(?: \\w+)? (?:en|par|dans|by|on|in) (?:(?:l|the) )?(?:video|message|app|application)\\b|\\b(?:medecin|docteur|doctor|infirmiere?|nurse|clinician|pharmacien|pharmacie|pharmacy) (?:is |does |has |did )?(?:ne |n a |not )?(?:repond\\w*|respond\\w*|answer\\w*) (?:(?:pas|plus|not) )?(?:a |aux? |to )?(?:(?:mon|mes|my|the) )?(?:messages?|appels?|calls?)\\b|\\bconfused (?:about|by) (?:(?:my|the|this) )?${IN_THE_APP}\\b|` +
+      '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure|group|type|donation|sugar|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\bsigns? de danger\\b|\\bdanger signs?\\b',
   ),
   'g',
 );

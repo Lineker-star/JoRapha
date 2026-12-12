@@ -73,7 +73,7 @@ function ageBand(years: number): string {
 function tidy(text: string): string {
   return text
     .normalize('NFKC')
-    .replace(/\p{Cf}/gu, '')
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
     .replace(/\p{Nd}/gu, (n) => (/[0-9]/.test(n) ? n : '0'))
     .replace(/[[\]]/g, ' ');
 }
@@ -82,8 +82,13 @@ function patterns(text: string): string {
   const age = (_: string, n: string) => `[age ${ageBand(Number(n))}]`;
   return (
     text
-      .replace(/\S+@\S+/g, '[contact]')
+      .replace(/\S*@\s?\S+/g, '[contact]')
+      .replace(
+        /\b(facebook|fb|instagram|insta|tiktok|telegram|whatsapp|snapchat|twitter|messenger)\b\s*:?\s*(?:[\p{L}\d]+[._]\S+|\S*\d\S*)/giu,
+        '$1 [contact]',
+      )
       .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[link]')
+      .replace(/\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/\S+/gi, '[link]')
       .replace(/\b[\w-]+\.(?:com|cm|org|net|fr|me|info|io)\b(?:\/\S*)?/gi, '[link]')
       .replace(/\bJR[-\s]?[2-9A-Z]{4}[-\s]?[2-9A-Z]{4}[-\s]?[2-9A-Z]\b/gi, '[id]')
       // Positions, then dates, then any long number (phones, ID cards, insurance numbers)
@@ -102,7 +107,7 @@ function patterns(text: string): string {
       .replace(/\b(le|du|au|on|since|depuis le)\s+\d{1,2}\s*\/\s*\d{1,2}\b/gi, '$1 [date]')
       .replace(new RegExp(`\\b(?:${MONTH})\\s+(?:19|20)\\d{2}\\b`, 'gi'), '[date]')
       // Six digits or more with anything but letters between them
-      .replace(/\+?\d(?:[^\p{L}\d[\]\n]{0,4}\d){5,}/gu, '[number]')
+      .replace(/\+?\d(?:[^\p{L}\d[\]\n]{0,12}\d){5,}/gu, '[number]')
       .replace(/\b(?:19|20)\d{2}\b/g, '[date]')
       .replace(/(n[ée]+e?s?|born)\s+(en|in)\s+'?\d{2}\b/gi, '$1 $2 [date]')
       .replace(
@@ -128,7 +133,10 @@ function patterns(text: string): string {
 }
 
 const NAME_CUES =
-  /(?<!\p{L})(?:je m\s?['’]?\s?appell?e|m\s?['’]?\s?appell?e|s\s?['’]?\s?appell?e|nomm[ée]e?|(?:mon|son|le|votre) (?:pr[ée])?nom(?: est)?|(?:my|his|her) (?:first |last )?name(?: is|['’]s)?|called|named|monsieur|madame|mme|mr|mrs|ms|dr|docteur|doctor|pr|ma[iî]tre)(?!\p{L})[.\s]*:?/giu;
+  /(?<!\p{L})(?:(?:je )?[ms]\s?['’]?\s?app?ell?[ée]e?|nomm[ée]e?|appel[ée]e|(?:mon|son|le|votre) (?:pr[ée])?nom(?: de famille)?(?: est)?|(?:my|his|her) (?:first |last )?name(?: is|['’]s)?|called|named)(?!\p{L})[\s.,:;=«»"“”'’()-]*/giu;
+// After a title a comma ends the name: "chez le docteur, vertiges depuis hier".
+const TITLE_CUES =
+  /(?<!\p{L})(?:(?:monsieur|madame|mme|mr|mrs|ms)(?: (?:la|le|the)(?!\p{L}))?|dr|docteur|doctor|pr|ma[iî]tre)(?!\p{L})[\s.:«"“'()-]*/giu;
 const PLACE_CUES =
   /(?<!\p{L})(?:quartier|village|rue|avenue|carrefour|j\s?['’]?\s?habite(?: [àa]| au| en)?|je vis(?: [àa]| au| en)?|i live (?:in|at|near)|neighbou?rhood of|street)(?!\p{L})\s*:?/giu;
 
@@ -207,6 +215,7 @@ export function deidentify(text: string, identifiers: readonly string[], allowed
   let out = patterns(tidy(text));
   for (const f of [...full].sort((a, b) => b.length - a.length)) out = withoutValue(out, split(f));
   out = afterCue(out, NAME_CUES, '[name]', plain);
+  out = afterCue(out, TITLE_CUES, '[name]', plain);
   out = afterCue(out, PLACE_CUES, '[place]', plain);
   out = out
     .split(PARTS)

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { hasDangerSign } from '../../../../../supabase/functions/ai-gateway/danger';
+
 /** What the ai-gateway Edge Function accepts and answers (supabase/functions/ai-gateway/gateway.ts). */
 export const ASSISTANT_TASKS = [
   'navigate',
@@ -29,9 +31,11 @@ export const askSchema = z
     documentId: z.guid().nullable(),
     patientId: z.guid().nullable(),
   })
-  // A ticked danger sign is enough: an incomplete form must never hide it.
+  // A danger sign, ticked or typed, is enough: an incomplete form must never hide it.
   .refine(
-    (v) => v.symptoms.length > 0 || (v.task === 'explain_document') === (v.documentId !== null),
+    (v) =>
+      hasDangerSign(v.question, v.symptoms) ||
+      (v.task === 'explain_document') === (v.documentId !== null),
   )
   .refine((v) => v.question.length >= 3 || v.symptoms.length > 0 || v.documentId !== null);
 

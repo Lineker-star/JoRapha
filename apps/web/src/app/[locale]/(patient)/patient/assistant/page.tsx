@@ -12,6 +12,7 @@ import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { ASSISTANT_TASKS, statusSchema } from '@/lib/assistant/rules';
 import { getAuthState } from '@/lib/auth/session';
 import { loadPatientPrescriptions } from '@/lib/orders/load';
+import { asRoute } from '@/lib/orders/rules';
 import { myPatientChoices } from '@/lib/scheduling/load';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -23,6 +24,7 @@ export default async function AssistantPage({
 }: LocaleParams & { searchParams: Promise<{ task?: string | string[] }> }) {
   await resolveLocaleParam(params);
   const t = await getTranslations('assistant');
+  const clinical = await getTranslations('clinical');
   const locale = await getLocale();
   const format = await getFormatter();
   const supabase = await createSupabaseServerClient();
@@ -50,6 +52,7 @@ export default async function AssistantPage({
           medicine: `${(locale === 'en' ? p.code?.display_en : p.code?.display_fr) ?? ''} · ${name}`,
           original: [
             p.dose,
+            clinical(`orders.route.${asRoute(p.route)}`),
             p.frequency,
             t('days', { count: p.duration_days }),
             p.instructions ?? '',

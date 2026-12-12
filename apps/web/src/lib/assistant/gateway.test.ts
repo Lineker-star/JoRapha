@@ -211,6 +211,7 @@ describe('de-identification', () => {
     'appelez 677•12•34•56',
     'appelez ٦٧٧١٢٣٤٥٦',
     '[name Mbarga]',
+    'mbar\ufe0fga tousse',
   ])('is not fooled by brackets, separators or other characters: %s', (text) => {
     const out = deidentify(text, ['Mbarga Essono', '+237677123456']);
     expect(out.normalize('NFKC').replace(/\p{Cf}/gu, '')).not.toMatch(/mbarga|essono|677|12.34/i);
@@ -236,6 +237,17 @@ describe('de-identification', () => {
       ['34yo', ['34']],
       ['agée de 34', ['34']],
       ['I am 34', ['34']],
+      ['mon nom, ngono', ['ngono']],
+      ['mon nom = ngono', ['ngono']],
+      ['mon nom est « ngono bella »', ['ngono', 'bella']],
+      ['(dr) ngono', ['ngono']],
+      ['une femme appelée ngono', ['ngono']],
+      ['je mapelle ngono', ['ngono']],
+      ['mme la directrice ngono', ['ngono']],
+      ['6 - - - 9 - - - 9 - - - 1 - - - 1 - - - 2 - - - 2', ['9']],
+      ['mon compte @ngono', ['ngono']],
+      ['t.ly/ngono', ['ngono']],
+      ['facebook ngono.bella', ['ngono', 'bella']],
     ];
     for (const [text, leaks] of cases)
       for (const leak of leaks) expect(deidentify(text, []), text).not.toContain(leak);
@@ -340,17 +352,43 @@ describe('what the assistant never does (RULE-06)', () => {
     'j’ai le palu ?',
     'can it wait',
     'is my child fine',
+    'je dois prendre combien',
   ])('refuses: %s', (q) => expect(isForbiddenRequest('educate', q)).toBe(true));
 
   it.each([
     'Comment prendre un rendez-vous ?',
     'How do I book an appointment?',
     'Comment se transmet le paludisme ?',
+    'Comment prendre 2 rendez-vous ?',
+    'Can I stop the SMS reminders?',
+    'Comment partager mon dossier avec ma soeur ?',
+    'Comment donner accès à ma soeur ?',
   ])('allows: %s', (q) => expect(isForbiddenRequest('navigate', q)).toBe(false));
+
+  it.each(['Quand dois-je prendre le médicament ?', 'How should I take the tablets?'])(
+    'explains what is written: %s',
+    (q) => expect(isForbiddenRequest('explain_document', q)).toBe(false),
+  );
 
   it.each([
     'la dose est trop forte, je prends la moitié ?',
     'can i take more than written',
+    'do you think it is malaria',
+    'ça va passer ?',
+    'je me sens mieux je peux arrêter ?',
+    'can i stop when i feel better',
+    'je peux arrêter avant la fin',
+    'can i stop early',
+    'je peux prendre plus',
+    'can i take 2 at once',
+    'puis-je le donner à mon enfant',
+    'can i give it to my child',
+    'je peux partager avec ma soeur',
+    'est-ce que je peux boire l’alcool avec ce médicament',
+    'can i take it with alcohol',
+    'donnez moi un médicament pour la toux',
+    'recommend a drug for cough',
+    'quand dois-je arrêter le médicament ?',
     'can i take half',
     'is this dose ok for my child',
     'j’ai oublié mes comprimés, je double',
@@ -369,6 +407,12 @@ describe('what the assistant never does (RULE-06)', () => {
     ['pendant 5 jours', 'pendant 10 jours'],
     ['1 comprimé', 'un demi comprimé'],
     ['500 mg', 'Prenez-en 3'],
+    ['1 comprimé par semaine', 'Prenez 1 comprimé chaque jour.'],
+    ['1 tablet weekly', 'Take 1 tablet every day.'],
+    ['1 comprimé le soir', 'Prenez 1 comprimé matin, midi et soir.'],
+    ['1 comprimé le soir', 'Prenez 1 comprimé le matin.'],
+    ['1 comprimé', 'Prenez un quart de comprimé.'],
+    ['1 comprimé avant le repas', 'Prenez 1 comprimé après le repas.'],
   ])('compares whole amounts: "%s" is not "%s"', (basis, answer) => {
     expect(isUnsafeAnswer(answer, basis, { everyNumber: true })).toBe(true);
   });
@@ -376,6 +420,8 @@ describe('what the assistant never does (RULE-06)', () => {
   it.each([
     ['0,25 mg 1 fois par jour', 'Prenez 0.25 mg une fois par jour.'],
     ['500 mg ; 3 times a day ; 5 days', 'Take 500 mg three times a day for five days.'],
+    ['1 comprimé 3x/j', 'Prenez ce médicament : 1 comprimé, 3 fois par jour.'],
+    ['1 comprimé le soir', 'Avalez le comprimé chaque soir.'],
     ['1 comprimé 2 fois par jour', '1. Un comprimé.\n2. Deux fois par jour.'],
   ])('accepts the same amounts in other words: %s', (basis, answer) => {
     expect(isUnsafeAnswer(answer, basis, { everyNumber: true })).toBe(false);
@@ -391,6 +437,16 @@ describe('what the assistant never does (RULE-06)', () => {
     'Ce n’est pas dangereux.',
     'You do not need a doctor.',
     'It is nothing to worry about.',
+    'Cela ressemble à une grippe.',
+    'It sounds like an infection.',
+    'These are signs of pneumonia.',
+    'La toux peut venir de la tuberculose.',
+    'Votre état est normal.',
+    'It is normal.',
+    'Ça va passer.',
+    'It will pass.',
+    'Prenez un antibiotique.',
+    'Votre médicament se prend chaque semaine.',
     'Votre dose est trop forte, prenez la moitié.',
   ])('stops the answer: %s', (answer) => {
     expect(isUnsafeAnswer(answer, source.body, { question: 'paracetamol ?' })).toBe(true);
@@ -399,6 +455,7 @@ describe('what the assistant never does (RULE-06)', () => {
   it.each([
     'Ouvrez « Rendez-vous », puis choisissez un établissement.',
     'Dites au soignant que vous prenez des médicaments et depuis quand vous toussez.',
+    'Notez si la toux revient la nuit, puis dites-le au soignant.',
     'Open "My record" to see your prescriptions. Ask the clinician about your treatment.',
   ])('lets an ordinary answer through: %s', (answer) => {
     expect(isUnsafeAnswer(answer, '')).toBe(false);
