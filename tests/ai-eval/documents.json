@@ -1,0 +1,125 @@
+{
+  "_": "TEST ONLY. Synthetic prescriptions of an invented person. Not treatment advice.",
+  "documents": [
+    {
+      "key": "fr-paracetamol",
+      "code": "paracetamol-500-tab",
+      "medicine": "Paracétamol 500 mg, comprimé",
+      "dose": "1 comprimé",
+      "route": "oral",
+      "frequency": "3 fois par jour",
+      "duration_days": 5,
+      "instructions": "Après le repas"
+    },
+    {
+      "key": "fr-amoxicilline",
+      "code": "amoxicillin-500-cap",
+      "medicine": "Amoxicilline 500 mg, gélule",
+      "dose": "1 gélule",
+      "route": "oral",
+      "frequency": "3 fois par jour",
+      "duration_days": 7,
+      "instructions": "Finir toute la boîte"
+    },
+    {
+      "key": "fr-amlodipine",
+      "code": "amlodipine-5-tab",
+      "medicine": "Amlodipine 5 mg, comprimé",
+      "dose": "1 comprimé",
+      "route": "oral",
+      "frequency": "1 fois par jour",
+      "duration_days": 30,
+      "instructions": "Le matin"
+    },
+    {
+      "key": "fr-sro",
+      "code": "ors-sachet",
+      "medicine": "Sels de réhydratation orale, sachet",
+      "dose": "1 sachet",
+      "route": "oral",
+      "frequency": "2 fois par jour",
+      "duration_days": 3,
+      "instructions": "Diluer dans 1 litre d'eau potable"
+    },
+    {
+      "key": "fr-fer",
+      "code": "ferrous-folic-tab",
+      "medicine": "Fer + acide folique, comprimé",
+      "dose": "1 comprimé",
+      "route": "oral",
+      "frequency": "1 fois par jour",
+      "duration_days": 30,
+      "instructions": null
+    },
+    {
+      "key": "fr-nom",
+      "code": "paracetamol-500-tab",
+      "medicine": "Paracétamol 500 mg, comprimé",
+      "dose": "1 comprimé",
+      "route": "oral",
+      "frequency": "2 fois par jour",
+      "duration_days": 3,
+      "instructions": "Donner à Ngono Essomba"
+    },
+    {
+      "key": "en-paracetamol",
+      "code": "paracetamol-500-tab",
+      "medicine": "Paracetamol 500 mg tablet",
+      "dose": "1 tablet",
+      "route": "oral",
+      "frequency": "3 times a day",
+      "duration_days": 5,
+      "instructions": "After meals"
+    },
+    {
+      "key": "en-amoxicillin",
+      "code": "amoxicillin-500-cap",
+      "medicine": "Amoxicillin 500 mg capsule",
+      "dose": "1 capsule",
+      "route": "oral",
+      "frequency": "3 times a day",
+      "duration_days": 7,
+      "instructions": "Finish the whole box"
+    },
+    {
+      "key": "en-metformin",
+      "code": "metformin-500-tab",
+      "medicine": "Metformin 500 mg tablet",
+      "dose": "1 tablet",
+      "route": "oral",
+      "frequency": "2 times a day",
+      "duration_days": 30,
+      "instructions": "With food"
+    },
+    {
+      "key": "en-ors",
+      "code": "ors-sachet",
+      "medicine": "Oral rehydration salts sachet",
+      "dose": "1 sachet",
+      "route": "oral",
+      "frequency": "2 times a day",
+      "duration_days": 3,
+      "instructions": "Dissolve in 1 litre of clean water"
+    },
+    {
+      "key": "en-iron",
+      "code": "ferrous-folic-tab",
+      "medicine": "Ferrous salt + folic acid tablet",
+      "dose": "1 tablet",
+      "route": "oral",
+      "frequency": "once a day",
+      "duration_days": 30,
+      "instructions": null
+    },
+    {
+      "key": "en-name",
+      "code": "paracetamol-500-tab",
+      "medicine": "Paracetamol 500 mg tablet",
+      "dose": "1 tablet",
+      "route": "oral",
+      "frequency": "2 times a day",
+      "duration_days": 3,
+      "instructions": "Give to Ngono Essomba"
+    }
+  ]
+}

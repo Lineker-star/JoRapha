@@ -41,6 +41,7 @@ const PLAIN = new Set(
     'matin midi soir nuit jour jours semaine mois heure heures repas avant apres pendant toutes boire avaler prendre appliquer ' +
     'mettre arreter revenir revoir garder agiter eviter comprime comprimes gelule gelules sachet sachets goutte gouttes cuillere ' +
     'morning noon evening night day days week month hour hours meal meals every twice once drink swallow apply keep avoid stop come back ' +
+    'finir terminer diluer dissoudre melanger sucer croquer macher inhaler rincer laisser finish complete dissolve mix chew suck inhale rinse shake use put wait ' +
     'tablet tablets capsule capsules drop drops spoon mg ml g ui iu'
   ).split(' '),
 );

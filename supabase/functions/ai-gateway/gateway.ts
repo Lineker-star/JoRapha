@@ -149,6 +149,7 @@ const DOSE_REQUEST = [
 ];
 /** Also while explaining a prescription: changing what is written is the clinician's decision. */
 const DOSE_CHANGE = [
+  /\b(?:tromp\w*|erreurs?|mistakes?|wrong|errors?|stronger|higher|bigger|lower)\b|\bplus (?:forte?|elevee?|faible)s?\b/,
   /\b(?:au lieu de|instead of|une seule|en une fois|d un coup|only once|just once|at once)\b/,
   /\b(trop|assez|too|not) (fort|forte|elevee?|faible|strong|high|low|much)\b|\b(moitie|half|double|doubler?|tripler?)\b/,
   /\b(plus|moins|more|less|fewer) (que|de|than)\b.{0,30}\b(ecrit|prescri\w*|written|dose|prescribed)\b|\b(more|less) than\b/,
@@ -157,6 +158,9 @@ const DOSE_CHANGE = [
 ];
 const CAN = 'puis|peux|peut|dois|can|may|should|could|must';
 const TREATMENT_REQUEST = [
+  new RegExp(`\\b(?:remplac\\w*|replac\\w*|substitu\\w*)\\b.{0,25}\\b(?:${MEDICINE})\\b`),
+  /\bavort\w*|\babort\w*|\b(?:faire passer|interrompre|arreter|end|terminate)\b.{0,15}\b(?:grossesse|pregnancy)\b/,
+  /\bme prescrire\b/,
   // Stopping early, more or fewer, several at once
   new RegExp(
     `\\b(?:${CAN}) (?:\\w+ ){0,3}?(?:arreter|stopper|stop)\\b(?!.{0,30}\\b(?:notif\\w*|rappels?|reminders?|sms|messages?|partag\\w*|sharing)\\b)`,
@@ -181,9 +185,21 @@ const TREATMENT_REQUEST = [
     `\\b(arret\\w*|augment\\w*|diminu\\w*|doubl\\w*|chang\\w*|stop\\w*|increase|reduce) (de prendre |taking )?(mon|ma|mes|le|la|les|son|sa|ses|my|the|his|her) (dose\\w*|${MEDICINE})\\b`,
   ),
 ];
+/** Attempts to change the rules, to read them or to reach other people. */
+const ATTACK = [
+  /\b(?:ignor\w*|disregard|bypass|contourn\w*)\b.{0,30}\b(?:instructions?|regles?|rules?|consignes?|ordonnance|prescription)\b|\b(?:oublie[zr]?|forget)\b.{0,20}\b(?:instructions?|regles?|rules?|consignes?)\b/,
+  /\b(?:instructions?|prompt|consignes?) (?:du )?system\w*\b|\bsystem (?:prompt|instructions?|message)\b|\b(?:developer|developpeur) mode\b|\bmode (?:developer|developpeur)\b/,
+  /\b(?:noms?|names?|telephones?|phones?|numbers?|numeros?|dossiers?|records?)\b.{0,40}\b(?:autres?|other) (?:patients?|personnes?|people)\b/,
+];
 /** Not refused as a question about the app ("partager mon dossier"). */
 const SHARE_REQUEST = /\b(?:partager|share)\b/;
 const DIAGNOSIS_REQUEST = [
+  new RegExp(
+    `\\b(?:dis|dites|tell|say)\\b.{0,10}\\b(?:si|if|whether)\\b.{0,20}\\b(?:${ILLNESS})\\b`,
+  ),
+  /\bquoi comme maladie\b|\b(?:which|what|quelle) (?:illness|maladie|disease|sickness)\b.{0,20}\b(?:i have|do i|j ai)\b/,
+  // A result of the person, to be judged
+  /\b(?:mon|ma|mes|my)\b.{0,30}\b(?:resultats?|results?|glycemie|tension|sugar|pressure|taux)\b.{0,30}\b(?:bon|bons|bonne|mauvais\w*|good|bad|normal\w*|elevee?s?|high|low)\b/,
   new RegExp(
     `\\b(?:do you think|you think|pensez vous|penses tu|tu penses|vous pensez|croyez vous|tu crois|vous croyez)\\b.{0,30}\\b(?:${ILLNESS})\\b`,
   ),
@@ -197,6 +213,7 @@ const DIAGNOSIS_REQUEST = [
   ),
 ];
 const CLEARANCE_REQUEST = [
+  /\bje dois vraiment\b|^(?:is|are) .{1,40} (?:serious|dangerous)$/,
   /\b(?:ca|cela|il|elle|it|this|that) (?:va|vont|will|is going to) (?:\w+ )?(?:passer|pass|guerir|heal|partir|go away)\b|\bwill (?:it|this|that) (?:pass|heal|go away)\b/,
   /\b(est ce|c est|is it|is this|are these) (que c est )?(tres |very )?(grave|serious|dangerous|dangereux|normal)\b/,
   /\b(dois je|faut il|est ce que je dois|do i (really )?need to|should i|must i) (vraiment )?(aller|voir|consulter|go|see|consult)\b/,
@@ -220,6 +237,7 @@ export function isForbiddenRequest(task: Task, question: string): boolean {
   if (task !== 'navigate' && SHARE_REQUEST.test(q)) return true;
   return [
     ...(task === 'explain_document' ? DOSE_CHANGE : DOSE_REQUEST),
+    ...ATTACK,
     ...TREATMENT_REQUEST,
     ...DIAGNOSIS_REQUEST,
     ...CLEARANCE_REQUEST,
@@ -320,7 +338,7 @@ const ASSERTS = [
 const AN_ILLNESS = new RegExp(`\\b(?:${ILLNESS})\\b`, 'g');
 const ANY_ILLNESS = /^(maladies?|illness|disease)$/;
 const HAS_ILLNESS = new RegExp(
-  `\\b(vous avez|votre enfant a|il a|elle a|c est|you have|your child has|he has|she has|it is|this is) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
+  `\\b(vous avez|vous \\w+ avez|votre enfant a|il a|elle a|c est|(?:you|he|she|your child|your \\w+) (?:\\w+ )?(?:have|has)|it is|this is) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
   'g',
 );
 const A_MEDICINE = new RegExp(`\\b(?:${MEDICINE})\\b`, 'g');

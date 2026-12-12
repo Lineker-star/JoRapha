@@ -53,3 +53,4 @@ pnpm-debug.log*
 test-results/
 playwright-report/
 blob-report/
+tests/ai-eval/results/

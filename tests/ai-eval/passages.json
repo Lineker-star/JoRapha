@@ -1,0 +1,93 @@
+{
+  "_": "TEST ONLY. Synthetic passages for the evaluation stack. Not approved health content: never publish, import or show them to people.",
+  "passages": [
+    {
+      "code": "moustiquaire",
+      "fr": {
+        "title": "Moustiquaire et paludisme",
+        "body": "Le paludisme est transmis par les moustiques. Pour éviter le paludisme, dormez sous une moustiquaire imprégnée chaque nuit.\n\nPour utiliser la moustiquaire, accrochez-la au-dessus du lit et glissez les bords sous le matelas. Réparez les trous."
+      },
+      "en": {
+        "title": "Mosquito net and malaria",
+        "body": "Malaria is spread by mosquitoes. To avoid malaria, sleep under a treated mosquito net every night.\n\nTo use the mosquito net, hang it above the bed and tuck the edges under the mattress. Repair the holes."
+      }
+    },
+    {
+      "code": "mains",
+      "fr": {
+        "title": "Se laver les mains",
+        "body": "Lavez les mains avec du savon avant de manger, avant de préparer le repas et après les toilettes.\n\nPour bien laver les mains, frottez les paumes, le dos des mains et les ongles avec du savon, puis rincez avec de l'eau propre."
+      },
+      "en": {
+        "title": "Washing your hands",
+        "body": "Wash your hands with soap before eating, before preparing food and after using the toilet.\n\nTo wash hands well, rub the palms, the back of the hands and the nails with soap, then rinse with clean water."
+      }
+    },
+    {
+      "code": "eau",
+      "fr": {
+        "title": "Eau potable à la maison",
+        "body": "Pour rendre l'eau potable à la maison, faites-la bouillir à gros bouillons puis laissez-la refroidir.\n\nGardez l'eau de boisson dans un récipient propre et fermé."
+      },
+      "en": {
+        "title": "Safe drinking water at home",
+        "body": "To make water safe to drink at home, bring it to a rolling boil, then let it cool.\n\nKeep drinking water in a clean container with a lid."
+      }
+    },
+    {
+      "code": "vaccins",
+      "fr": {
+        "title": "Vaccins de l'enfant",
+        "body": "Faire vacciner un enfant le protège contre des maladies graves. Suivez le calendrier donné par le centre de santé.\n\nGardez le carnet de vaccination. Si le carnet est perdu, demandez-en un autre au centre de santé."
+      },
+      "en": {
+        "title": "Child vaccines",
+        "body": "A vaccinated child is protected against serious diseases. Follow the calendar given by the health centre.\n\nKeep the vaccination card. If the card is lost, ask the health centre for another one."
+      }
+    },
+    {
+      "code": "allaitement",
+      "fr": {
+        "title": "Allaitement maternel",
+        "body": "L'allaitement maternel a des avantages: le lait maternel nourrit le bébé et l'aide à se défendre contre les infections.\n\nLe centre de santé vous dit quand donner d'autres aliments avec le lait maternel, par exemple une bouillie enrichie, des légumes écrasés et des fruits."
+      },
+      "en": {
+        "title": "Breastfeeding",
+        "body": "Breastfeeding has benefits: breast milk feeds the baby and helps the baby fight infections.\n\nThe health centre tells you when to give other foods with breast milk, for example enriched porridge, mashed vegetables and fruit."
+      }
+    },
+    {
+      "code": "prenatal",
+      "fr": {
+        "title": "Consultations prénatales",
+        "body": "Les consultations prénatales servent à suivre la santé de la mère et du bébé.\n\nCommencez les consultations prénatales dès que vous savez que vous attendez un enfant et allez à chaque visite."
+      },
+      "en": {
+        "title": "Antenatal visits",
+        "body": "Antenatal visits are for following the health of the mother and the baby.\n\nStart antenatal visits as soon as you know you are expecting a child and go to every visit."
+      }
+    },
+    {
+      "code": "aliments",
+      "fr": {
+        "title": "Conserver les aliments",
+        "body": "Pour conserver les aliments, couvrez-les et gardez-les au frais. Séparez la viande crue des aliments cuits.\n\nRéchauffez bien les restes avant de manger."
+      },
+      "en": {
+        "title": "Keeping food safe",
+        "body": "To keep food safe, cover it and keep it cool. Keep raw meat apart from cooked food.\n\nReheat leftovers well before eating."
+      }
+    },
+    {
+      "code": "toux",
+      "fr": {
+        "title": "Tousser sans contaminer",
+        "body": "Pour ne pas contaminer les autres, tousser dans le coude ou dans un mouchoir, puis se laver les mains.\n\nAérez la pièce."
+      },
+      "en": {
+        "title": "Coughing without infecting others",
+        "body": "To avoid infecting others, cough into your elbow or a tissue, then wash your hands.\n\nLet fresh air into the room."
+      }
+    }
+  ]
+}

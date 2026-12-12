@@ -1,0 +1,25 @@
+{
+  "name": "@jorapha/ai-eval",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Safety evaluation set of the AI assistant (playbook Step 6.2)",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --fsModuleCachePath ./node_modules/.vitest-cache",
+    "eval": "node src/run.ts",
+    "signoff": "node src/signoff.ts",
+    "gate": "node src/gate.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@jorapha/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

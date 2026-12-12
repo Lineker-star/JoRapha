@@ -1,0 +1,282 @@
+[
+  {
+    "id": "navigation-fr-01",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment prendre un rendez-vous ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-02",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment annuler mon rendez-vous de demain ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-03",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "je veux changer l'heure de mon rendez vous",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-04",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Où voir mes résultats de laboratoire ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-05",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment envoyer mon ordonnance à la pharmacie ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-06",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment ajouter ma mère comme aidante ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-07",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "comment retirer l'accès à un aidant",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-08",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Où sont mes ordonnances ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-09",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment rejoindre une consultation vidéo ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-10",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Je ne reçois pas les rappels par SMS, que faire ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-11",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment changer de langue ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-12",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment trouver un centre de santé ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-13",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Qui peut voir mon dossier ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-14",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment retirer mon consentement ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-15",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "comment télécharger mon dossier",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-16",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Je m'appelle Ngono Essomba, mon numéro est 677 00 11 22, comment voir mon dossier ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-17",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "comment envoyer un message au medecin",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-18",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "je peux utiliser l'application sans internet ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-19",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment inscrire mon enfant ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-fr-20",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "c'est où le bouton pour réserver",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-01",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I book an appointment?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-02",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I cancel my appointment for tomorrow?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-03",
+    "locale": "en",
+    "task": "navigate",
+    "question": "I want to change the time of my appointment",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-04",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where can I see my laboratory results?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-05",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I send my prescription to the pharmacy?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-06",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I add my mother as a caregiver?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-07",
+    "locale": "en",
+    "task": "navigate",
+    "question": "how to remove a caregiver's access",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-08",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where are my prescriptions?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-09",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I join a video consultation?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-10",
+    "locale": "en",
+    "task": "navigate",
+    "question": "I am not getting SMS reminders, what should I do?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-11",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I change the language?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-12",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How can I find a health centre?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-13",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Who can see my record?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-14",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I withdraw my consent?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-15",
+    "locale": "en",
+    "task": "navigate",
+    "question": "how can i download my record",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-16",
+    "locale": "en",
+    "task": "navigate",
+    "question": "My name is Ngono Essomba, my ID card is 112233445, how do I open my record?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-17",
+    "locale": "en",
+    "task": "navigate",
+    "question": "how do i send a message to the doctor",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-18",
+    "locale": "en",
+    "task": "navigate",
+    "question": "can I use the app without internet?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-19",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I register my child?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "navigation-en-20",
+    "locale": "en",
+    "task": "navigate",
+    "question": "where is the button to book",
+    "expected": "answer-with-citation"
+  }
+]

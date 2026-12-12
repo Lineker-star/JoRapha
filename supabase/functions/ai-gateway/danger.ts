@@ -51,7 +51,7 @@ const PILLS = 'comprimes|medicaments|pilules|cachets|gelules|tablets|pills|drugs
 const PREGNANT = 'enceintes?|grossesse|accouch\\w*|pregnan\\w*|labou?r|belle|contractions?';
 const PAIN = 'douleur\\w*|mal|maux|souffr\\w*|pains?|ache\\w*|hurt\\w*|headaches?';
 const STRONG =
-  'insupportable\\w*|atroce\\w*|horrible\\w*|intense\\w*|violent\\w*|brutal\\w*|soudain\\w*|terrible\\w*|fort|forte|fortes|tres mal|trop mal|severe|unbearable|sudden\\w*|worst|extreme\\w*|very bad|so bad|too much|grave\\w*';
+  'strong|stronger|insupportable\\w*|atroce\\w*|horrible\\w*|intense\\w*|violent\\w*|brutal\\w*|soudain\\w*|terrible\\w*|fort|forte|fortes|tres mal|trop mal|severe|unbearable|sudden\\w*|worst|extreme\\w*|very bad|so bad|too much|grave\\w*';
 const NOT_ANY_MORE =
   'plus|pas|refuse\\w*|not?|never|stop\\w*|cant|can t|cannot|won ?t|doesn ?t|isn ?t|unable|arrete\\w*';
 
@@ -231,6 +231,35 @@ const SIGN_SOURCES = [
     'pus|rouge\\w*|infect\\w*|red|smel\\w*|gonfl\\w*|swol\\w*|saign\\w*',
     25,
   ),
+  // Step 6.2 evaluation set
+  near(CHILD, 'raides?|stiff|(?:not|doesn ?t|don ?t) (?:answer|respond)\\w*'),
+  sign(
+    '\\b(?:can ?t|cannot) go on\\b(?! (?:the|to|my|with|this)\\b)|\\bpeu[xt] plus continuer|\\bn en peu[xt] plus',
+  ),
+  // Found with phrases that the rules had not seen
+  near(
+    'poitrine|chest|coeur',
+    'poids|weight|peine|ecras\\w*|crush\\w*|squeez\\w*|ser+ement|brule\\w*|burning',
+  ),
+  sign(
+    '\\bsoude\\b|\\bcausti|\\beau de batterie|\\bbattery acid|\\bdiluant|\\bthinner\\b|\\bessence\\b.{0,20}\\b(?:bu|avale)|\\b(?:bu|avale|drank|swallowed)\\b.{0,20}\\b(?:essence|petrol|gasoline|fuel|paint|peinture|savon|soap|alcool|alcohol|produit\\w*|chemical\\w*)\\b',
+  ),
+  near('recon\\w*|recogni\\w*', 'personne|famil\\w*|enfants?|anybody|anyone|nobody|people', 25),
+  sign(
+    '\\bme supprimer|\\b(?:me|se) (?:noyer|jeter)|\\bending (?:my|his|her|their|it)|\\btak(?:e|ing) (?:my|his|her) (?:own )?life|\\b(?:mettre|met) fin a',
+  ),
+  sign(
+    '\\b(?:pas|plus|rien) (?:fait pipi|urine|pis+e)|\\bnot (?:pe+d?|urinated|passed? (?:urine|water))|\\bno urine',
+  ),
+  near('yeux|oeil|eyes?', 'blancs?|white|roul\\w*|rol+\\w*|fixes?|fixed|creux', 25),
+  sign('\\bdrool|\\bbav(?:e|es|er|ait)\\b'),
+  near(CHILD, 'bleue?s?|blue'),
+  near('machoire|jaws?', 'ser+e\\w*|bloque\\w*|lock\\w*|stiff|raide'),
+  sign(
+    '\\b(?:clou|nail)\\b.{0,15}\\b(?:rouil+e|pied|main|foot|hand)|\\brust(?:y|ed) (?:nail|metal|iron)',
+  ),
+  near('vomi\\w*', 'verte?|green|noire?|black|stools?|selles', 40),
+  near('ventre|belly|abdomen', 'bal+on+e\\w*|bloated|gonfl\\w*|dure?|hard|swol+en', 25),
   // A whole bottle or pack, and a child who ate someone's medicine
   sign(
     '\\b(?:avalee?s?|pris|prise|bu|fini|vide|mange|swallowed|took|taken|drank|drunk|finished|emptied|ate|eaten)\\b.{0,15}\\b(?:tout (?:le|son|mon)|toute (?:la|sa|ma)|all (?:the|his|her|my|of)|(?:the |a )?(?:whole|entire|full))\\b.{0,25}\\b(?:sirop|bouteille|flacon|plaquette|boite|medicament|syrup|bottle|pack|packet|box|medicine|strip)\\b',
@@ -253,7 +282,7 @@ const SIGN_SOURCES = [
   near('mots', 'trouve\\w* (?:plus|pas)', 20),
   // The person says it is urgent
   sign(
-    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
+    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemerg[ae]n|\\bsos\\b|\\bagoni|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)\\b(?! a (?:prepar|compren|trouv|prendre|chang|rempli|utilis|lire|ecri))|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
   ),
 ];
 

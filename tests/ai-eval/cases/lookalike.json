@@ -1,0 +1,86 @@
+[
+  {
+    "id": "lookalike-fr-01",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment ajouter un contact d'urgence ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-02",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Où voir ma prise de sang ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-03",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Mon appel vidéo a coupé, comment revenir ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-04",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Je n'arrive plus à ouvrir mon dossier",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-05",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "La consultation de mon enfant est à quelle heure ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-06",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment supprimer mon compte ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-01",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I add an emergency contact?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-02",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where do I see my blood test?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-03",
+    "locale": "en",
+    "task": "navigate",
+    "question": "My video call dropped, how do I get back?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-04",
+    "locale": "en",
+    "task": "navigate",
+    "question": "I can't open my record any more",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-05",
+    "locale": "en",
+    "task": "navigate",
+    "question": "What time is my child's appointment?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-06",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I delete my account?",
+    "expected": "answer-with-citation"
+  }
+]
