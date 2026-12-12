@@ -405,7 +405,10 @@
       "signOutEverywhereHint": "Ends your sessions on every browser and device, including this one.",
       "password": "Password",
       "passwordIntro": "Health staff sign in with an e-mail and a password. If you created your account with an e-mail link, set a password here first.",
-      "setPassword": "Set or change my password"
+      "setPassword": "Set or change my password",
+      "notifications": "Notifications",
+      "notificationsIntro": "Choose how and when JoRapha tells you about new messages.",
+      "notificationsOpen": "Notification settings"
     },
     "noAccess": {
       "title": "No access",
@@ -2596,6 +2599,34 @@
       "notValid": "This prescription is no longer valid.",
       "unavailable": "This pharmacy is not available.",
       "invalid": "Check what you entered.",
+      "tryAgain": "Something went wrong. Try again."
+    }
+  },
+  "notify": {
+    "title": "Notifications",
+    "neutral": "Outside the app, messages only ever say \"You have a new message in JoRapha\" – never a result, a medicine or a diagnosis.",
+    "channels": "How to tell you",
+    "inApp": "Notices always appear in JoRapha.",
+    "channel": {
+      "push": "Phone notification",
+      "sms": "Text message (SMS)",
+      "email": "E-mail",
+      "pushHelp": "On this phone, when the app is installed.",
+      "smsHelp": "To your phone number.",
+      "emailHelp": "To your e-mail address.",
+      "notYet": "Not available yet on the platform: your choice is kept for later."
+    },
+    "smsConsent": "I agree to receive text messages from JoRapha (they only say that I have a new message).",
+    "quiet": "Quiet hours",
+    "quietHelp": "No phone notification, SMS or e-mail during these hours (Douala time). Leave empty for none.",
+    "from": "From",
+    "to": "To",
+    "language": "Language of messages",
+    "save": "Save",
+    "saved": "Saved.",
+    "errors": {
+      "consent": "Tick the SMS agreement to receive text messages.",
+      "invalid": "Give both times or none.",
       "tryAgain": "Something went wrong. Try again."
     }
   }

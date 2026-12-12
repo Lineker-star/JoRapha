@@ -405,7 +405,10 @@
       "signOutEverywhereHint": "Met fin à vos sessions sur tous les navigateurs et appareils, y compris celui-ci.",
       "password": "Mot de passe",
       "passwordIntro": "Les professionnels de santé se connectent avec une adresse e-mail et un mot de passe. Si vous avez créé votre compte avec un lien e-mail, choisissez d’abord un mot de passe ici.",
-      "setPassword": "Choisir ou changer mon mot de passe"
+      "setPassword": "Choisir ou changer mon mot de passe",
+      "notifications": "Notifications",
+      "notificationsIntro": "Choisissez comment et quand JoRapha vous prévient de nouveaux messages.",
+      "notificationsOpen": "Réglages des notifications"
     },
     "noAccess": {
       "title": "Accès refusé",
@@ -2596,6 +2599,34 @@
       "notValid": "Cette ordonnance n’est plus valable.",
       "unavailable": "Cette pharmacie n’est pas disponible.",
       "invalid": "Vérifiez ce que vous avez saisi.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    }
+  },
+  "notify": {
+    "title": "Notifications",
+    "neutral": "En dehors de l’application, les messages disent seulement « Vous avez un nouveau message dans JoRapha » – jamais un résultat, un médicament ou un diagnostic.",
+    "channels": "Comment vous prévenir",
+    "inApp": "Les avis apparaissent toujours dans JoRapha.",
+    "channel": {
+      "push": "Notification sur le téléphone",
+      "sms": "SMS",
+      "email": "E-mail",
+      "pushHelp": "Sur ce téléphone, quand l’application est installée.",
+      "smsHelp": "À votre numéro de téléphone.",
+      "emailHelp": "À votre adresse e-mail.",
+      "notYet": "Pas encore disponible sur la plateforme : votre choix est gardé pour plus tard."
+    },
+    "smsConsent": "J’accepte de recevoir des SMS de JoRapha (ils disent seulement que j’ai un nouveau message).",
+    "quiet": "Heures calmes",
+    "quietHelp": "Pas de notification, de SMS ni d’e-mail pendant ces heures (heure de Douala). Laissez vide pour aucune.",
+    "from": "De",
+    "to": "À",
+    "language": "Langue des messages",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "errors": {
+      "consent": "Cochez l’accord SMS pour recevoir des SMS.",
+      "invalid": "Indiquez les deux heures ou aucune.",
       "tryAgain": "Une erreur est survenue. Réessayez."
     }
   }
