@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(39);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_ph', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -40,6 +40,8 @@ insert into identity.membership (user_account_id, role, organization_id, granted
   ('00000000-0000-4000-8000-d2a000000006', 'pharmacy_staff', '00000000-0000-4000-8000-d2b000000003', '00000000-0000-4000-8000-d2a000000009');
 insert into patient.patient (id, person_id) values
   ('00000000-0000-4000-8000-d2d000000001', '00000000-0000-4000-8000-d2c000000001');
+insert into patient.consent (patient_id, purpose, policy_text_version) values
+  ('00000000-0000-4000-8000-d2d000000001', 'platform_care', 'v1');
 insert into provider.practitioner (id, person_id, display_name, status) values
   ('00000000-0000-4000-8000-d2e000000001', '00000000-0000-4000-8000-d2c000000003', 'Dr Pharma Tester', 'active');
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
@@ -52,6 +54,15 @@ insert into clinical.medication_request (id, patient_id, encounter_id, code, dos
   ('00000000-0000-4000-8000-d29000000001', '00000000-0000-4000-8000-d2d000000001', '00000000-0000-4000-8000-d2f000000001',
    'paracetamol-500-tab', '500 mg', 'oral', '3 times a day', 5, 20, 'tablets',
    '00000000-0000-4000-8000-d2e000000002', 'TAPPHARMA234');
+
+-- ── Denied: a user who does not act for the patient ──────────────────────────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000006","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.send_prescription(gen_random_uuid(), '00000000-0000-4000-8000-d29000000001',
+  '00000000-0000-4000-8000-d2b000000002')$$, '42501', null, 'someone who does not act for the patient cannot send it');
+select is(api.my_prescription_routing('00000000-0000-4000-8000-d2d000000001') ->> 'error', 'not_allowed',
+  'nor see where it was sent');
+reset role;
 
 -- ── Routing (patient) ───────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000001","role":"authenticated","aal":"aal1"}', true);
@@ -78,6 +89,16 @@ select is(jsonb_array_length(api.pharmacy_queue('00000000-0000-4000-8000-d2b0000
 select throws_ok($$select api.dispense(gen_random_uuid(), '00000000-0000-4000-8000-d28000000001', 1)$$, '42501', null,
   'nor can they dispense it');
 select throws_ok($$select * from pharmacy.prescription_routing$$, '42501', null, 'no direct table access');
+select throws_ok($$select api.pharmacy_decide('00000000-0000-4000-8000-d28000000001', 'validated')$$, '42501', null,
+  'pharmacy B cannot validate pharmacy A''s prescription');
+select throws_ok($$select * from clinical.medication_dispense$$, '42501', null, 'no direct access to dispenses');
+select throws_ok($$select * from pharmacy.stock_snapshot$$, '42501', null, 'nor to stock rows');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000005","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.pharmacy_queue('00000000-0000-4000-8000-d2b000000002')$$, '42501', null,
+  'a pharmacist needs two-step sign-in');
 reset role;
 
 -- ── Pharmacist A: validation and dispensing once in total ───────────────────────────────────────
@@ -114,6 +135,25 @@ select is(api.my_prescription_routing('00000000-0000-4000-8000-d2d000000001') ->
   'the patient sees it completed');
 reset role;
 select ok(private.medication_reminders() >= 1, 'a dispensed medicine within its duration gets a daily reminder');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.withdraw_prescription('00000000-0000-4000-8000-d28000000001')$$, '22023', 'NOT_NOW',
+  'a dispensed prescription cannot be withdrawn');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.mark_dispense_in_error('00000000-0000-4000-8000-d27000000001', 'x')$$, '22023',
+  'REASON_REQUIRED', 'marking a dispense in error needs a reason');
+select lives_ok($$select api.mark_dispense_in_error('00000000-0000-4000-8000-d27000000001', 'Wrong quantity entered')$$,
+  'a wrong dispense is marked in error (the original stays)');
+select is(api.pharmacy_queue('00000000-0000-4000-8000-d2b000000002') -> 'items' -> 0 ->> 'dispensed', '10',
+  'it no longer counts toward the total');
+select lives_ok($$select api.dispense(gen_random_uuid(), '00000000-0000-4000-8000-d28000000001', 10)$$,
+  'so the remaining quantity can be dispensed, still never more than prescribed');
+reset role;
+select is((select count(*)::int from clinical.medication_dispense
+  where medication_request_id = '00000000-0000-4000-8000-d29000000001'), 3, 'nothing was deleted');
 
 -- ── Stock with freshness ────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000005","role":"authenticated","aal":"aal2"}', true);

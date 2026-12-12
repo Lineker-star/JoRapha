@@ -15,7 +15,8 @@
 --   medication reminders           in the app only (notification.outbox, ids and a template): push stays off until
 --                                  ADR-004 is approved, SMS is prepared behind an adapter but off (Step 3.1 decision 9)
 --
--- Only staff of the pharmacy a prescription was sent to see it: another pharmacy never does.
+-- Only staff of the pharmacy a prescription was sent to see it: another pharmacy never does, and only while the
+-- patient's consent covers that pharmacy (checked when sending and on every read, like referrals and labs).
 
 create table if not exists pharmacy.settings (
   singleton boolean primary key default true check (singleton),
@@ -170,10 +171,12 @@ declare
   v_m clinical.medication_request;
   v_existing pharmacy.prescription_routing;
 begin
-  select * into v_m from clinical.medication_request as m where m.id = p_prescription_id for update;
+  select * into v_m from clinical.medication_request as m where m.id = p_prescription_id;
   if auth.uid() is null or not private.caller_active() or v_m.id is null or not private.may_manage_profile(v_m.patient_id) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
+  -- Locked only once the caller is known to act for this patient.
+  select * into v_m from clinical.medication_request as m where m.id = p_prescription_id for update;
   select * into v_existing from pharmacy.prescription_routing as r where r.id = p_id;
   if v_existing.id is not null then
     if v_existing.medication_request_id = v_m.id and v_existing.pharmacy_organization_id = p_pharmacy_id then
@@ -187,6 +190,10 @@ begin
   if not exists (select 1 from provider.organization as o where o.id = p_pharmacy_id and o.kind = 'pharmacy'
                  and o.status = 'active' and o.verification_status = 'verified') then
     raise exception 'PHARMACY_UNAVAILABLE' using errcode = '22023';
+  end if;
+  -- The pharmacy receives identity and the prescription: the patient's consent must cover it.
+  if not private.has_active_consent(v_m.patient_id, 'platform_care', p_pharmacy_id, null) then
+    raise exception 'CONSENT_REQUIRED' using errcode = '42501';
   end if;
   if exists (select 1 from pharmacy.prescription_routing as r where r.medication_request_id = v_m.id
              and r.status in ('sent', 'validated', 'queried', 'dispensing')) then
@@ -247,6 +254,9 @@ begin
   if v_r.id is null or not private.is_pharmacy_staff(v_r.pharmacy_organization_id) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
+  if not private.has_active_consent(v_r.patient_id, 'platform_care', v_r.pharmacy_organization_id, null) then
+    raise exception 'CONSENT_REQUIRED' using errcode = '42501';
+  end if;
   if p_decision not in ('validated', 'queried', 'declined') then
     raise exception 'INVALID' using errcode = '22023';
   end if;
@@ -295,7 +305,12 @@ begin
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
   end if;
+  -- Lock order: routing, then prescription (withdraw/decide lock only the routing; send locks only the prescription).
+  select * into v_r from pharmacy.prescription_routing as r where r.id = p_routing_id for update;
   select * into v_m from clinical.medication_request as m where m.id = v_r.medication_request_id for update;
+  if not private.has_active_consent(v_r.patient_id, 'platform_care', v_r.pharmacy_organization_id, null) then
+    raise exception 'CONSENT_REQUIRED' using errcode = '42501';
+  end if;
   if v_r.status not in ('validated', 'dispensing') then
     raise exception 'NOT_VALIDATED' using errcode = '22023';
   end if;
@@ -306,7 +321,8 @@ begin
     raise exception 'INVALID' using errcode = '22023';
   end if;
   select coalesce(sum(d.quantity), 0) into v_done from clinical.medication_dispense as d
-  where d.medication_request_id = v_m.id;
+  where d.medication_request_id = v_m.id
+    and not exists (select 1 from clinical.medication_dispense_correction as c where c.dispense_id = d.id);
   if v_done + p_quantity > v_m.quantity then
     raise exception 'EXCEEDS_PRESCRIPTION' using errcode = '22023';
   end if;
@@ -330,6 +346,57 @@ $$;
 revoke execute on function api.dispense(uuid, uuid, numeric, text) from public, anon;
 grant execute on function api.dispense(uuid, uuid, numeric, text) to authenticated;
 
+-- A dispense recorded by mistake (wrong quantity, wrong patient) is marked in error with author and reason (RULE-04):
+-- the original stays, and it no longer counts toward the prescribed total.
+create table if not exists clinical.medication_dispense_correction (
+  id uuid primary key default gen_random_uuid(),
+  dispense_id uuid not null unique references clinical.medication_dispense (id),
+  reason text not null check (char_length(reason) between 5 and 500),
+  corrected_by uuid not null references identity.user_account (id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1
+);
+select private.add_row_triggers('clinical.medication_dispense_correction', '{}');
+alter table clinical.medication_dispense_correction enable row level security;
+alter table clinical.medication_dispense_correction force row level security;
+revoke all on clinical.medication_dispense_correction from public, anon, authenticated;
+
+create or replace function api.mark_dispense_in_error(p_dispense_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_d clinical.medication_dispense;
+begin
+  select * into v_d from clinical.medication_dispense as d where d.id = p_dispense_id;
+  if v_d.id is null or not private.is_pharmacy_staff(v_d.organization_id) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  if char_length(coalesce(trim(p_reason), '')) < 5 then
+    raise exception 'REASON_REQUIRED' using errcode = '22023';
+  end if;
+  -- Same lock order as api.dispense.
+  perform 1 from pharmacy.prescription_routing as r where r.id = v_d.routing_id for update;
+  perform 1 from clinical.medication_request as m where m.id = v_d.medication_request_id for update;
+  insert into clinical.medication_dispense_correction (dispense_id, reason, corrected_by)
+  values (v_d.id, trim(p_reason), auth.uid())
+  on conflict (dispense_id) do nothing;
+  -- Something is left again: the prescription and routing are back to being dispensed.
+  update clinical.medication_request set status = 'active', status_reason = 'Dispense corrected: ' || left(trim(p_reason), 450),
+    status_changed_at = now() where id = v_d.medication_request_id and status = 'completed';
+  update pharmacy.prescription_routing set status = 'dispensing' where id = v_d.routing_id and status = 'completed';
+  perform private.log_event('amend', 'clinical', 'medication_dispense', v_d.id, v_d.patient_id,
+    p_reason => 'entered in error', p_actor_role => 'pharmacy_staff');
+end;
+$$;
+revoke execute on function api.mark_dispense_in_error(uuid, text) from public, anon;
+grant execute on function api.mark_dispense_in_error(uuid, text) to authenticated;
+
 -- The pharmacy's queue: prescriptions sent to THIS pharmacy only, with what the pharmacist needs. Audited per row.
 create or replace function api.pharmacy_queue(p_organization_id uuid, p_status text default 'open')
 returns jsonb
@@ -347,9 +414,11 @@ begin
   with picked as (
     select r.* from pharmacy.prescription_routing as r
     where r.pharmacy_organization_id = p_organization_id
-      and (p_status = 'all' or (p_status = 'open' and r.status in ('sent', 'validated', 'queried', 'dispensing')))
+      and private.has_active_consent(r.patient_id, 'platform_care', p_organization_id, null)
+      and (r.status in ('sent', 'validated', 'queried', 'dispensing')
+           or (p_status = 'all' and r.status = 'completed'))
       and r.created_at > now() - interval '120 days'
-    order by r.created_at
+    order by r.created_at desc
     limit 200
   ), logged as (
     select p.*, private.log_event('read', 'pharmacy', 'prescription_routing', p.id, p.patient_id,
@@ -366,11 +435,12 @@ begin
         'issued_on', m.created_at, 'valid', private.prescription_dispensable(m),
         'prescriber', private.role_display(m.authorized_by_role_id)),
       'dispensed', coalesce((select sum(d.quantity) from clinical.medication_dispense as d
-                             where d.medication_request_id = m.id), 0),
+                             where d.medication_request_id = m.id and not exists (
+                               select 1 from clinical.medication_dispense_correction as c where c.dispense_id = d.id)), 0),
       'patient', jsonb_build_object('family_name', pe.family_name, 'given_names', pe.given_names,
         'birth_date', pe.birth_date, 'birth_date_precision', pe.birth_date_precision, 'sex', pe.sex,
         'jorapha_id', pa.jorapha_id))
-      order by l.created_at), '[]'::jsonb)
+      order by l.created_at desc), '[]'::jsonb)
   into v_rows
   from logged as l
   join clinical.medication_request as m on m.id = l.medication_request_id
@@ -460,7 +530,7 @@ begin
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
   end if;
-  if p_band not in ('available', 'low', 'out') or v_observed < now() - interval '30 days' then
+  if p_band is null or p_band not in ('available', 'low', 'out') or v_observed < now() - interval '30 days' then
     raise exception 'INVALID' using errcode = '22023';
   end if;
   begin
@@ -546,7 +616,7 @@ begin
     from clinical.medication_request as m
     join clinical.medication_dispense as d on d.medication_request_id = m.id
     where m.status in ('active', 'completed')
-      and d.created_at::date + m.duration_days > current_date
+      and private.douala_date(d.created_at) + m.duration_days > private.douala_date(now())
     order by m.id, d.created_at
   loop
     perform private.notify_patient_side(v_due.patient_id, 'medication_reminder', 'pharmacy.prescription_routing',

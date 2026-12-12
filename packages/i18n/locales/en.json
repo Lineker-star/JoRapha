@@ -1509,6 +1509,10 @@
       "lab": {
         "title": "Laboratory",
         "text": "Requests, results and validation."
+      },
+      "pharmacy": {
+        "title": "Pharmacy",
+        "text": "Prescriptions, dispensing and stock."
       }
     },
     "admin": {
@@ -2497,6 +2501,101 @@
       "invalid": "Check what you entered.",
       "identityNotConfirmed": "Confirm the patient's identity first.",
       "encounterClosed": "This consultation is closed.",
+      "tryAgain": "Something went wrong. Try again."
+    }
+  },
+  "pharmacy": {
+    "status": {
+      "sent": "Sent to the pharmacy",
+      "validated": "Validated by the pharmacist",
+      "queried": "Question from the pharmacist",
+      "declined": "Declined by the pharmacy",
+      "withdrawn": "Withdrawn",
+      "dispensing": "Partly dispensed",
+      "completed": "Fully dispensed"
+    },
+    "band": {
+      "available": "In stock",
+      "low": "Low stock",
+      "out": "Out of stock"
+    },
+    "source": {
+      "pharmacy": "by the pharmacy",
+      "partner_feed": "by the pharmacy's system"
+    },
+    "age": {
+      "minutes": "less than an hour ago",
+      "hours": "{count} h ago",
+      "days": "{count} days ago"
+    },
+    "stock": {
+      "fresh": "{band} – updated {age} {source}",
+      "callToConfirm": "Call to confirm",
+      "lastKnown": "last known: {band}, {age} {source}",
+      "price": "{amount} XAF"
+    },
+    "patient": {
+      "title": "Pharmacy",
+      "intro": "Send a prescription to a pharmacy of your choice. Stock is shown with when it was last updated.",
+      "pharmacyNote": "Pharmacy's note: {note}",
+      "dispensed": "Dispensed so far: {count}",
+      "call": "Call {phone}",
+      "withdraw": "Withdraw (to choose another pharmacy)",
+      "noStock": "No stock information for this medicine yet.",
+      "send": "Send to this pharmacy",
+      "sent": "Sent. The pharmacy will check it.",
+      "choose": "Pharmacy",
+      "choosePlaceholder": "Choose a pharmacy",
+      "noPharmacy": "No participating pharmacy yet.",
+      "none": "No prescription to send."
+    },
+    "portal": {
+      "title": "Pharmacy",
+      "intro": "Prescriptions and stock.",
+      "choose": "Choose a pharmacy",
+      "noPharmacy": "You are not staff of a pharmacy.",
+      "noPharmacyText": "Pharmacy roles are given by the platform.",
+      "queue": "Prescriptions sent to this pharmacy",
+      "empty": "No prescription waiting.",
+      "emptyText": "Prescriptions appear here when a patient sends one to this pharmacy.",
+      "days": "for {count} days",
+      "quantity": "Prescribed: {quantity} {unit} · left to dispense: {left}",
+      "prescriber": "By {name} on {date} · code {code}",
+      "notValid": "This prescription is no longer valid: do not dispense.",
+      "lastNote": "Your last note: {note}",
+      "validate": "Validate",
+      "queried": "Ask a question",
+      "declined": "Decline",
+      "noteRequired": "Note (required)",
+      "dispense": "Record the dispensing",
+      "dispensed": "Dispensing recorded.",
+      "dispenseQuantity": "Quantity given now (at most {left} {unit})",
+      "stock": "Stock",
+      "stockHelp": "Update what is on the shelf now. Patients see it with its age; after 24 h it shows \"call to confirm\".",
+      "noStock": "No stock recorded yet.",
+      "saveStock": "Save",
+      "stockSaved": "Stock saved.",
+      "medicine": "Medicine",
+      "chooseMedicine": "Choose a medicine",
+      "band": "State",
+      "price": "Price in XAF (optional)"
+    },
+    "load": {
+      "notAllowed": "You cannot see this.",
+      "tryAgain": "Could not load the pharmacy data.",
+      "text": "Check that you are signed in, then try again."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "notNow": "Not possible at this stage.",
+      "noteRequired": "Write a note.",
+      "alreadySent": "This prescription is already at a pharmacy. Withdraw it there first.",
+      "alreadyDispensed": "This prescription was already fully dispensed.",
+      "notValidated": "Validate the prescription first.",
+      "exceeds": "That is more than what is left on the prescription.",
+      "notValid": "This prescription is no longer valid.",
+      "unavailable": "This pharmacy is not available.",
+      "invalid": "Check what you entered.",
       "tryAgain": "Something went wrong. Try again."
     }
   }
