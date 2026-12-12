@@ -20,6 +20,7 @@ import { buttonClass } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { statusSchema } from '@/lib/assistant/rules';
 import { getAuthState } from '@/lib/auth/session';
 import { birthLabel } from '@/lib/registration/birth';
 import { CARE_PURPOSE } from '@/lib/registration/rules';
@@ -63,6 +64,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default async function PatientAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
+  const assistantT = await getTranslations('assistant');
   const contentT = await getTranslations('content');
   const t = await getTranslations('registration');
   const ts = await getTranslations('scheduling');
@@ -122,6 +124,10 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
   const me = patient.data;
   const now = new Date().toISOString();
   const p = person.data!;
+  // Off by default; the link appears only when the assistant may answer.
+  const assistant = statusSchema.safeParse(
+    (await supabase.schema('api').rpc('assistant_status')).data,
+  );
   const [consent, contacts, correction, links] = await Promise.all([
     supabase
       .schema('patient')
@@ -188,6 +194,12 @@ export default async function PatientAreaPage({ params }: LocaleParams) {
           <Icon name="globe" />
           {contentT('packs.title')}
         </Link>
+        {assistant.success && assistant.data.available ? (
+          <Link href="/patient/assistant" className={`${buttonClass('secondary')} sm:col-span-2`}>
+            <Icon name="message" />
+            {assistantT('title')}
+          </Link>
+        ) : null}
       </div>
       {synthetic}
 
