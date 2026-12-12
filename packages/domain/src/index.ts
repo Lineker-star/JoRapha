@@ -9,3 +9,4 @@ export * from './directory';
 export * from './joraphaId';
 export * from './visitForm';
 export * from './notificationText';
+export * from './payments';
