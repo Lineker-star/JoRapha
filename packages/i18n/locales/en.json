@@ -1516,6 +1516,10 @@
       "pharmacy": {
         "title": "Pharmacy",
         "text": "Prescriptions, dispensing and stock."
+      },
+      "payments": {
+        "title": "Payments",
+        "text": "Payments received, receipts and refunds."
       }
     },
     "admin": {
@@ -1539,6 +1543,10 @@
       "visitContent": {
         "title": "Visit forms",
         "text": "Record governance approvals of CHW forms."
+      },
+      "billing": {
+        "title": "Payment reconciliation",
+        "text": "Payment mismatches and refunds to handle."
       }
     }
   },
@@ -2629,5 +2637,93 @@
       "invalid": "Give both times or none.",
       "tryAgain": "Something went wrong. Try again."
     }
+  },
+  "billing": {
+    "amount": "{amount} XAF",
+    "payAhead": "See the price to pay ahead",
+    "payAheadHelp": "Optional: you can also pay at the facility. The price and fees are shown before any payment.",
+    "pay": "Pay {amount} XAF",
+    "cancel": "Cancel",
+    "phone": "Mobile Money number (Cameroon)",
+    "refresh": "Refresh",
+    "pendingHelp": "Confirm the payment on your phone. It will show as paid only after the provider confirms it. If nothing changes after a day, contact the facility before paying again.",
+    "sandbox": "Test mode: no real money is taken. A number ending in 000 simulates a failure.",
+    "quote": {
+      "title": "What you will pay",
+      "service": "Consultation (paid to the facility)",
+      "platformFee": "Platform fee",
+      "providerFee": "Payment provider fee",
+      "total": "Total",
+      "sources": "Price accepted when booking on {priceDate}, approved by the facility. Fees set on {feesDate}. This price is valid until {expires}."
+    },
+    "status": {
+      "pending": "Waiting for confirmation",
+      "paid": "Paid",
+      "failed": "The payment did not go through. No amount was confirmed: you can try again.",
+      "refunded": "Refunded",
+      "partiallyRefunded": "Partly refunded",
+      "refundDue": "Appointment cancelled: a refund is due to you. Contact the facility if you receive nothing.",
+      "refundPending": "Refund in progress",
+      "unconfirmed": "We could not confirm this payment. Check your Mobile Money account and contact the facility before paying again."
+    },
+    "error": {
+      "notAllowed": "You cannot do this.",
+      "nothingToPay": "Nothing to pay for this appointment.",
+      "notPayable": "This appointment can no longer be paid ahead.",
+      "alreadyPaid": "This appointment is already paid.",
+      "quoteExpired": "The price has expired. Show it again.",
+      "inProgress": "A payment is already in progress.",
+      "phone": "Enter a valid Cameroonian mobile number.",
+      "invalid": "Check what you entered.",
+      "amountTooHigh": "The amount is more than what is left to refund.",
+      "notRefundable": "This invoice cannot be refunded.",
+      "tryAgain": "Something went wrong. Try again.",
+      "unavailable": "Paying ahead is not available yet."
+    },
+    "receipt": {
+      "download": "Download the receipt (PDF)",
+      "title": "Receipt {number}",
+      "paidAt": "Paid on {date}",
+      "payer": "Patient: {name}",
+      "facility": "Facility: {name}",
+      "serviceDate": "Appointment on {date}",
+      "method": "Payment: {provider}, ref. …{ref}, phone …{phone}",
+      "refund": "Refund of {amount} on {date}",
+      "footer": "Receipt issued by JoRapha. No medical information appears on this document."
+    },
+    "refund": {
+      "title": "Refund",
+      "amount": "Amount (XAF)",
+      "reason": "Reason",
+      "submit": "Send the refund",
+      "sent": "Refund requested. It will show as refunded after the provider confirms it."
+    },
+    "facility": {
+      "title": "Payments",
+      "intro": "Payments received for your facilities, with the price and each fee shown separately.",
+      "none": "You do not manage any facility.",
+      "empty": "No payments yet.",
+      "visit": "Appointment on {date}",
+      "refunds": "Refunded: {done} · in progress: {pending}",
+      "refundDue": "Appointment cancelled: refund to make."
+    },
+    "issues": {
+      "title": "Payment reconciliation",
+      "intro": "What the confirmations and the daily check could not match. Note what was done.",
+      "none": "No open issues.",
+      "note": "What was done",
+      "resolve": "Close",
+      "resolved": "Closed.",
+      "kind": {
+        "amount_mismatch": "Amount differs from the invoice",
+        "unknown_reference": "Confirmation for no known payment",
+        "stale_payment": "Payment pending for more than 24 h",
+        "refund_due": "Paid appointment cancelled: refund to make",
+        "stale_refund": "Refund pending for more than 48 h",
+        "refund_failed": "Refund refused by the provider",
+        "conflicting_event": "The provider sent two contradicting answers"
+      }
+    },
+    "notConfirmation": "Paying does not confirm the appointment: the clinician still has to confirm it. If it is declined or cancelled, the facility owes you a refund."
   }
 }

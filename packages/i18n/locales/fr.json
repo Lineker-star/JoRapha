@@ -1516,6 +1516,10 @@
       "pharmacy": {
         "title": "Pharmacie",
         "text": "Ordonnances, délivrance et stock."
+      },
+      "payments": {
+        "title": "Paiements",
+        "text": "Paiements reçus, reçus et remboursements."
       }
     },
     "admin": {
@@ -1539,6 +1543,10 @@
       "visitContent": {
         "title": "Formulaires de visite",
         "text": "Enregistrer les approbations des formulaires ASC."
+      },
+      "billing": {
+        "title": "Rapprochement des paiements",
+        "text": "Écarts de paiement et remboursements à traiter."
       }
     }
   },
@@ -2629,5 +2637,93 @@
       "invalid": "Indiquez les deux heures ou aucune.",
       "tryAgain": "Une erreur est survenue. Réessayez."
     }
+  },
+  "billing": {
+    "amount": "{amount} FCFA",
+    "payAhead": "Voir le prix pour payer à l’avance",
+    "payAheadHelp": "Facultatif : vous pouvez aussi payer sur place. Le prix et les frais sont affichés avant tout paiement.",
+    "pay": "Payer {amount} FCFA",
+    "cancel": "Annuler",
+    "phone": "Numéro Mobile Money (Cameroun)",
+    "refresh": "Actualiser",
+    "pendingHelp": "Confirmez le paiement sur votre téléphone. Il apparaîtra comme payé seulement après la confirmation du fournisseur. Si rien ne change après un jour, contactez l’établissement avant de payer à nouveau.",
+    "sandbox": "Mode test : aucun argent réel n’est débité. Un numéro se terminant par 000 simule un échec.",
+    "quote": {
+      "title": "Ce que vous paierez",
+      "service": "Consultation (versée à l’établissement)",
+      "platformFee": "Frais de la plateforme",
+      "providerFee": "Frais du fournisseur de paiement",
+      "total": "Total",
+      "sources": "Prix accepté lors de la réservation le {priceDate}, approuvé par l’établissement. Frais fixés le {feesDate}. Ce prix est valable jusqu’au {expires}."
+    },
+    "status": {
+      "pending": "En attente de confirmation",
+      "paid": "Payé",
+      "failed": "Le paiement n’a pas abouti. Aucun montant n’a été confirmé : vous pouvez réessayer.",
+      "refunded": "Remboursé",
+      "partiallyRefunded": "Remboursé en partie",
+      "refundDue": "Rendez-vous annulé : un remboursement vous est dû. Contactez l’établissement si vous ne recevez rien.",
+      "refundPending": "Remboursement en cours",
+      "unconfirmed": "Nous n’avons pas pu confirmer ce paiement. Vérifiez votre compte Mobile Money et contactez l’établissement avant de payer à nouveau."
+    },
+    "error": {
+      "notAllowed": "Vous ne pouvez pas faire cela.",
+      "nothingToPay": "Rien à payer pour ce rendez-vous.",
+      "notPayable": "Ce rendez-vous ne peut plus être payé à l’avance.",
+      "alreadyPaid": "Ce rendez-vous est déjà payé.",
+      "quoteExpired": "Le prix a expiré. Affichez-le à nouveau.",
+      "inProgress": "Un paiement est déjà en cours.",
+      "phone": "Saisissez un numéro mobile camerounais valide.",
+      "invalid": "Vérifiez les informations saisies.",
+      "amountTooHigh": "Le montant dépasse ce qui reste à rembourser.",
+      "notRefundable": "Cette facture ne peut pas être remboursée.",
+      "tryAgain": "Une erreur est survenue. Réessayez.",
+      "unavailable": "Le paiement à l’avance n’est pas encore disponible."
+    },
+    "receipt": {
+      "download": "Télécharger le reçu (PDF)",
+      "title": "Reçu {number}",
+      "paidAt": "Payé le {date}",
+      "payer": "Patient : {name}",
+      "facility": "Établissement : {name}",
+      "serviceDate": "Rendez-vous du {date}",
+      "method": "Paiement : {provider}, réf. …{ref}, téléphone …{phone}",
+      "refund": "Remboursement de {amount} le {date}",
+      "footer": "Reçu émis par JoRapha. Aucune information médicale ne figure sur ce document."
+    },
+    "refund": {
+      "title": "Rembourser",
+      "amount": "Montant (FCFA)",
+      "reason": "Motif",
+      "submit": "Envoyer le remboursement",
+      "sent": "Remboursement demandé. Il apparaîtra comme remboursé après la confirmation du fournisseur."
+    },
+    "facility": {
+      "title": "Paiements",
+      "intro": "Paiements reçus pour vos établissements, avec le prix et chaque frais séparément.",
+      "none": "Vous n’administrez aucun établissement.",
+      "empty": "Aucun paiement pour le moment.",
+      "visit": "Rendez-vous du {date}",
+      "refunds": "Remboursé : {done} · en cours : {pending}",
+      "refundDue": "Rendez-vous annulé : remboursement à faire."
+    },
+    "issues": {
+      "title": "Rapprochement des paiements",
+      "intro": "Ce que les confirmations et le contrôle quotidien n’ont pas pu rapprocher. Notez ce qui a été fait.",
+      "none": "Aucun écart ouvert.",
+      "note": "Ce qui a été fait",
+      "resolve": "Clore",
+      "resolved": "Clos.",
+      "kind": {
+        "amount_mismatch": "Montant différent de la facture",
+        "unknown_reference": "Confirmation sans paiement connu",
+        "stale_payment": "Paiement en attente depuis plus de 24 h",
+        "refund_due": "Rendez-vous payé puis annulé : remboursement à faire",
+        "stale_refund": "Remboursement en attente depuis plus de 48 h",
+        "refund_failed": "Remboursement refusé par le fournisseur",
+        "conflicting_event": "Le fournisseur a envoyé deux réponses contradictoires"
+      }
+    },
+    "notConfirmation": "Payer ne confirme pas le rendez-vous : le clinicien doit encore le confirmer. S’il est refusé ou annulé, l’établissement doit vous rembourser."
   }
 }

@@ -1,5 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { PayPanel } from '@/components/billing/PayPanel';
 import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
 import { CancelForm } from '@/components/scheduling/CancelForm';
 import { RemoteLinks } from '@/components/teleconsult/RemoteLinks';
@@ -9,6 +10,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
+import { payable, type PaymentRow } from '@/lib/billing/rules';
 import { myPatientChoices } from '@/lib/scheduling/load';
 import {
   type AppointmentStatus,
@@ -55,6 +57,17 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
   );
   if (results.some((r) => r.error)) throw new Error('could not read the appointments');
   const rows = results.flatMap((r) => r.data as Row[]);
+  // Payments ahead (Step 5.4): the latest invoice per appointment, as the server knows it.
+  const paid = await Promise.all(
+    choices.map((c) =>
+      supabase.schema('api').rpc('my_payments', c.isSelf ? {} : { p_patient_id: c.patientId }),
+    ),
+  );
+  const enabled = await supabase.schema('api').rpc('payments_enabled');
+  const payments = new Map<string, PaymentRow>();
+  for (const p of paid)
+    for (const row of p.error ? [] : (p.data as PaymentRow[]))
+      if (!payments.has(row.appointment_id)) payments.set(row.appointment_id, row);
   const now = new Date().getTime();
   const upcoming = rows
     .filter((r) => ACTIVE.includes(r.status) && new Date(r.ends_at).getTime() > now)
@@ -112,6 +125,14 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         startsAt={r.starts_at}
         endsAt={r.ends_at}
       />
+      {payable(r, now) || payments.has(r.appointment_id) ? (
+        <PayPanel
+          appointmentId={r.appointment_id}
+          payment={payments.get(r.appointment_id) ?? null}
+          canPay={enabled.data === true && payable(r, now) && r.can_cancel}
+          awaitingClinician={r.status === 'requested'}
+        />
+      ) : null}
       {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}
     </AppointmentCard>
   );

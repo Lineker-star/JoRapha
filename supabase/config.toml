@@ -483,3 +483,7 @@ enabled = false
 # Provider callbacks carry no Supabase JWT: the function checks its own HMAC signature instead.
 [functions.notify-callback]
 verify_jwt = false
+
+# Payment providers call this without a Supabase JWT: the adapter verifies the provider's signature instead.
+[functions.payments-webhook]
+verify_jwt = false
