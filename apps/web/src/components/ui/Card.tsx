@@ -35,8 +35,8 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="border-b border-slate-200/70 bg-gradient-to-br from-brand-50 via-white to-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 py-8 sm:py-10">
+    <div className="lg:border-b lg:border-slate-200/70 lg:bg-gradient-to-br lg:from-brand-50 lg:via-white lg:to-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 pt-3 pb-2 sm:pt-6 lg:py-9">
         <div className="flex items-start gap-4">
           {icon ? (
             <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm sm:flex">
@@ -45,12 +45,16 @@ export function PageHeader({
           ) : null}
           <div>
             {eyebrow ? (
-              <p className="text-sm font-semibold tracking-wide text-brand-700 uppercase">
+              <p className="hidden text-sm font-semibold tracking-wide text-brand-700 uppercase lg:block">
                 {eyebrow}
               </p>
             ) : null}
-            <h1 className="text-2xl font-bold tracking-tight text-ink-900 sm:text-3xl">{title}</h1>
-            {intro ? <p className="mt-2 max-w-2xl text-ink-600">{intro}</p> : null}
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-ink-900 lg:text-3xl">
+              {title}
+            </h1>
+            {intro ? (
+              <p className="mt-1.5 max-w-2xl text-[15px] text-ink-600 lg:text-base">{intro}</p>
+            ) : null}
           </div>
         </div>
         {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}

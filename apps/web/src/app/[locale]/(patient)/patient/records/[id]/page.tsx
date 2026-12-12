@@ -152,7 +152,10 @@ export default async function PatientRecordPage({
           {t('record.unavailable')}
         </p>
       )}
-      <Link href="/patient" className="inline-block font-medium text-brand-700 hover:underline">
+      <Link
+        href="/patient/family"
+        className="inline-block font-medium text-brand-700 hover:underline"
+      >
         {t('record.back')}
       </Link>
     </div>

@@ -1,18 +1,33 @@
 import { getTranslations } from 'next-intl/server';
 
 import { AreaHome } from '@/components/AreaHome';
+import { type DayRow, DayOverview } from '@/components/scheduling/DayOverview';
 import { DashboardTile } from '@/components/ui/DashboardTile';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { doualaToday } from '@/lib/scheduling/rules';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export default async function ClinicianAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
+  const supabase = await createSupabaseServerClient();
+  const schedule = await supabase
+    .schema('api')
+    .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 7 });
+  const rows = schedule.error
+    ? null
+    : (schedule.data as (DayRow & { patient_name: string | null })[]).map((r) => ({
+        ...r,
+        who: r.patient_name,
+      }));
   return (
     <AreaHome
       title={t('areas.clinician.title')}
       intro={t('dashboard.clinician.intro')}
       eyebrow={t('dashboard.greeting')}
       icon="stethoscope"
+      tools={t('staffHome.tools')}
+      overview={<DayOverview rows={rows} href="/clinician/schedule" />}
     >
       <DashboardTile
         href="/apply"

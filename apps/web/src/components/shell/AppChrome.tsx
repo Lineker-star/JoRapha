@@ -1,0 +1,419 @@
+'use client';
+
+import { useLocale, useTranslations } from 'next-intl';
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { Icon } from '@/components/ui/Icon';
+import { LogoMark } from '@/components/ui/Logo';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import type { Role } from '@/lib/access';
+import { areaHref } from '@/lib/areas';
+import { signOut } from '@/lib/auth/actions';
+import {
+  activeItem,
+  areaOf,
+  areasFor,
+  fullScreen,
+  inApp,
+  type NavGroup,
+  type NavItem,
+  navFor,
+  tabsOf,
+} from '@/lib/nav';
+
+/** A short tick under the finger where the phone allows it, as in an installed app. */
+const tick = () => {
+  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) navigator.vibrate?.(8);
+};
+
+const onNetwork = (notify: () => void) => {
+  window.addEventListener('online', notify);
+  window.addEventListener('offline', notify);
+  return () => {
+    window.removeEventListener('online', notify);
+    window.removeEventListener('offline', notify);
+  };
+};
+
+function OfflineBar() {
+  const t = useTranslations('app');
+  const online = useSyncExternalStore(
+    onNetwork,
+    () => navigator.onLine,
+    () => true,
+  );
+  return (
+    <div role="status" className="print:hidden">
+      {online ? null : (
+        <p className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-950">
+          <Icon name="offline" className="h-4 w-4 shrink-0" />
+          {t('offline')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Bell({ unread }: { unread: number }) {
+  const t = useTranslations('app');
+  return (
+    <Link
+      href="/account/inbox"
+      aria-label={t('unread', { count: unread })}
+      className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-700 transition active:scale-95 active:bg-brand-100 lg:hover:bg-brand-50"
+    >
+      <Icon name="bell" className="h-6 w-6" />
+      {unread > 0 ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-700 px-1 text-[11px] font-bold text-white ring-2 ring-white"
+        >
+          {unread > 9 ? '9+' : unread}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+const grouped = (items: NavItem[]) => {
+  const groups = new Map<NavGroup, NavItem[]>();
+  for (const i of items) groups.set(i.group, [...(groups.get(i.group) ?? []), i]);
+  return [...groups];
+};
+
+function SignOutForm({ className }: { className: string }) {
+  const t = useTranslations('app');
+  return (
+    <form action={signOut}>
+      <input type="hidden" name="locale" value={useLocale()} />
+      <button type="submit" className={className}>
+        <Icon name="logout" className="h-5 w-5 shrink-0" />
+        {t('signOut')}
+      </button>
+    </form>
+  );
+}
+
+/** The frame of the signed-in app: a side menu on computers; a top bar, tabs and a slide-up menu on phones. */
+function AppFrame({
+  path,
+  roles,
+  unread,
+  children,
+}: {
+  path: string;
+  roles: readonly Role[];
+  unread: number;
+  children: ReactNode;
+}) {
+  const t = useTranslations();
+  const router = useRouter();
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+
+  const area = areaOf(path, roles);
+  const items = navFor(area, roles);
+  const tabs = tabsOf(items);
+  const active = activeItem(path, items);
+  const areas = areasFor(roles);
+  const home = path === areaHref(area);
+  const isTab = tabs.some((i) => i.href === path);
+  const full = fullScreen(path);
+  const title = active ? t(`app.nav.${active.key}`) : t(`areas.${area}.title`);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 56);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useEffect(() => sheet.current?.close(), [path]);
+
+  const areaLinks =
+    areas.length > 1 ? (
+      <ul className="space-y-1">
+        {areas.map((a) => (
+          <li key={a}>
+            <Link
+              href={areaHref(a)}
+              aria-current={a === area ? 'true' : undefined}
+              className={`flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium ${
+                a === area ? 'bg-brand-50 text-brand-800' : 'text-ink-700 hover:bg-slate-50'
+              }`}
+            >
+              {t(`areas.${a}.title`)}
+              {a === area ? <Icon name="check" className="h-4 w-4" /> : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    ) : null;
+
+  const menu = (
+    <nav aria-label={t('app.menu')}>
+      {grouped(items).map(([group, list]) => (
+        <div key={group} className="mt-5 first:mt-0">
+          <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-ink-600 uppercase">
+            {t(`app.group.${group}`)}
+          </p>
+          <ul className="space-y-0.5">
+            {list.map((i) => {
+              const on = active?.href === i.href;
+              return (
+                <li key={i.href}>
+                  <Link
+                    href={i.href}
+                    aria-current={on ? 'page' : undefined}
+                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
+                      on
+                        ? 'bg-brand-600 text-white shadow-sm'
+                        : 'text-ink-700 hover:bg-brand-50 hover:text-brand-800'
+                    }`}
+                  >
+                    <Icon name={i.icon} className="h-5 w-5 shrink-0" />
+                    <span className="min-w-0 truncate">{t(`app.nav.${i.key}`)}</span>
+                    {i.key === 'notifications' && unread > 0 ? (
+                      <span className="ml-auto rounded-full bg-accent-700 px-2 text-xs font-bold text-white">
+                        {unread}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-lg bg-white px-4 py-3 font-semibold text-brand-800 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {t('app.skip')}
+      </a>
+
+      {/* Computer: side menu */}
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-slate-200/80 bg-white lg:flex print:hidden">
+        <Link href="/" className="flex h-16 shrink-0 items-center gap-2 px-5">
+          <LogoMark />
+          <span className="text-lg font-bold tracking-tight">{t('common.appName')}</span>
+        </Link>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">{menu}</div>
+        <div className="space-y-2 border-t border-slate-200/80 p-3">
+          {areaLinks ? (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                <Icon name="grid" className="h-5 w-5" />
+                {t('app.switchArea')}
+              </summary>
+              {areaLinks}
+            </details>
+          ) : null}
+          <SignOutForm className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-slate-50" />
+        </div>
+      </aside>
+
+      <div className="flex min-h-dvh min-w-0 flex-col">
+        <header
+          className={`sticky top-0 z-30 border-b bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[border-color,box-shadow] print:hidden ${
+            scrolled ? 'border-slate-200 shadow-sm' : 'border-transparent lg:border-slate-200/70'
+          }`}
+        >
+          <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4 lg:h-16">
+            <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden">
+              {home ? (
+                <Link href="/" className="flex items-center gap-2 px-2 py-1">
+                  <LogoMark className="h-8 w-8" />
+                  <span className="text-lg font-bold tracking-tight">{t('common.appName')}</span>
+                </Link>
+              ) : (
+                <>
+                  {isTab ? (
+                    <span className="w-2" />
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={t('app.back')}
+                      onClick={() => {
+                        tick();
+                        if (window.history.length > 1) router.back();
+                        else router.push(areaHref(area));
+                      }}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-700 transition active:scale-95 active:bg-brand-100"
+                    >
+                      <Icon name="chevronLeft" className="h-6 w-6" />
+                    </button>
+                  )}
+                  {/* Appears when the large title of the page has scrolled away. */}
+                  <span
+                    aria-hidden="true"
+                    className={`truncate font-semibold transition-opacity duration-200 ${
+                      scrolled || full ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  >
+                    {title}
+                  </span>
+                </>
+              )}
+            </div>
+            <p className="hidden flex-1 truncate text-sm font-semibold text-ink-600 lg:block">
+              {t(`areas.${area}.title`)}
+            </p>
+            <div className="hidden lg:block">
+              <LocaleSwitcher />
+            </div>
+            <Bell unread={unread} />
+            <Link
+              href="/account"
+              aria-label={t('auth.header.account')}
+              className="hidden h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-brand-800 hover:bg-brand-200 sm:flex"
+            >
+              <Icon name="user" className="h-5 w-5" />
+            </Link>
+          </div>
+        </header>
+        <OfflineBar />
+
+        <main
+          id="content"
+          tabIndex={-1}
+          className={`flex-1 outline-none ${full ? '' : 'pb-28 lg:pb-12'}`}
+        >
+          {children}
+          {full ? null : (
+            <p className="mx-auto mt-6 flex max-w-6xl items-start gap-2 px-4 text-sm font-medium text-accent-700 print:hidden">
+              <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+              {t('app.emergency')}
+            </p>
+          )}
+        </main>
+      </div>
+
+      {/* Phone and tablet: tabs */}
+      {full ? null : (
+        <nav
+          aria-label={t('nav.label')}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgb(15_23_42/0.07)] backdrop-blur-md lg:hidden print:hidden"
+        >
+          <ul className="mx-auto flex max-w-lg">
+            {tabs.map((i) => {
+              const on = active?.href === i.href;
+              return (
+                <li key={i.href} className="min-w-0 flex-1">
+                  <Link
+                    href={i.href}
+                    onClick={tick}
+                    aria-current={on ? 'page' : undefined}
+                    className={`flex h-16 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold transition active:scale-95 ${
+                      on ? 'text-brand-700' : 'text-ink-600'
+                    }`}
+                  >
+                    <span
+                      className={
+                        i.main
+                          ? 'flex h-9 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md'
+                          : `flex h-8 w-14 items-center justify-center rounded-full transition-colors ${on ? 'bg-brand-100' : ''}`
+                      }
+                    >
+                      <Icon name={i.icon} className="h-6 w-6" />
+                    </span>
+                    <span className="max-w-full truncate">{t(`app.nav.${i.key}`)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+            <li className="min-w-0 flex-1">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  tick();
+                  sheet.current?.showModal();
+                }}
+                className="flex h-16 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-ink-600 transition active:scale-95"
+              >
+                <span className="flex h-8 w-14 items-center justify-center">
+                  <Icon name="grid" className="h-6 w-6" />
+                </span>
+                {t('app.nav.more')}
+              </button>
+            </li>
+          </ul>
+        </nav>
+      )}
+
+      {/* Phone: slide-up menu. A native dialog: focus stays inside, Escape and the back gesture close it. */}
+      <dialog
+        ref={sheet}
+        aria-label={t('app.menu')}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+        className="sheet m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-0 shadow-lift sm:mx-auto sm:max-w-lg lg:hidden"
+      >
+        <div className="p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true" />
+          <div className="mb-3 flex items-center justify-between">
+            <LocaleSwitcher />
+            <button
+              type="button"
+              aria-label={t('app.close')}
+              onClick={() => sheet.current?.close()}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-ink-700 active:scale-95"
+            >
+              <Icon name="x" className="h-5 w-5" />
+            </button>
+          </div>
+          {menu}
+          {areaLinks ? (
+            <div className="mt-5">
+              <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-ink-600 uppercase">
+                {t('app.switchArea')}
+              </p>
+              {areaLinks}
+            </div>
+          ) : null}
+          <SignOutForm className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 font-semibold text-ink-900 active:bg-slate-100" />
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
+/** Website frame (header and footer) or app frame, by page and by whether somebody is signed in. */
+export function AppChrome({
+  signedIn,
+  roles,
+  unread,
+  header,
+  footer,
+  children,
+}: {
+  signedIn: boolean;
+  roles: readonly Role[];
+  unread: number;
+  header: ReactNode;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const path = usePathname();
+  if (signedIn && inApp(path))
+    return (
+      <AppFrame path={path} roles={roles} unread={unread}>
+        {children}
+      </AppFrame>
+    );
+  return (
+    <div className="flex min-h-dvh flex-col">
+      {header}
+      <OfflineBar />
+      <main className="flex-1">{children}</main>
+      {footer}
+    </div>
+  );
+}

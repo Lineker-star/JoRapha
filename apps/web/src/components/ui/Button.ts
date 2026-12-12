@@ -13,5 +13,5 @@ export type ButtonTone = keyof typeof tones;
 
 /** Shared button look (server and client components). 48 px minimum touch target. */
 export function buttonClass(tone: ButtonTone = 'primary', extra = ''): string {
-  return `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${tones[tone]} ${extra}`.trim();
+  return `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${tones[tone]} ${extra}`.trim();
 }
