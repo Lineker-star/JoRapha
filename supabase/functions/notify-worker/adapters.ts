@@ -35,10 +35,15 @@ export const expoPush: Adapter = {
     const json = (await response.json().catch(() => null)) as {
       data?: { id?: string; status?: string }[];
     } | null;
-    const first = json?.data?.[0];
-    return first?.status === 'ok'
-      ? { status: 'sent', ...(first.id ? { providerRef: first.id } : {}) }
-      : { status: 'failed', errorCode: 'EXPO_ERROR' };
+    // One ticket per token: sent if any device accepted it; the reference is the first accepted ticket.
+    const tickets = json?.data ?? [];
+    const accepted = tickets.find((t) => t.status === 'ok');
+    if (!accepted) return { status: 'failed', errorCode: 'EXPO_ERROR' };
+    return {
+      status: 'sent',
+      ...(accepted.id ? { providerRef: accepted.id } : {}),
+      ...(tickets.some((t) => t.status !== 'ok') ? { errorCode: 'EXPO_PARTIAL' } : {}),
+    };
   },
 };
 

@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(25);
 
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
@@ -35,6 +35,9 @@ select ok(not has_function_privilege('authenticated', 'api.notify_claim_jobs(int
   and not has_function_privilege('anon', 'api.notify_record_callback(text, text, text, text)', 'execute')
   and has_function_privilege('service_role', 'api.notify_claim_jobs(integer, integer)', 'execute'),
   'only the service role (the worker) claims jobs and records deliveries');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d3a000000002","role":"authenticated"}', true);
+select throws_ok($$select api.notify_claim_jobs(1)$$, '42501', 'NOT_ALLOWED',
+  'the claim itself refuses a caller without the service role');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d3a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
@@ -59,6 +62,7 @@ reset role;
 -- ── Channels off, drafts unused ─────────────────────────────────────────────────────────────────
 select private.notify('00000000-0000-4000-8000-d3a000000001', 'lab_result_available', 'clinical.service_request',
   gen_random_uuid(), current_date);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 select is((select count(*)::int from jsonb_array_elements(api.notify_claim_jobs(100)) as j
   where j ->> 'outbox_id' in (select id::text from notification.outbox
@@ -67,16 +71,18 @@ select is((select count(*)::int from jsonb_array_elements(api.notify_claim_jobs(
 reset role;
 
 -- ── Turned on by an admin, approved template, then delivered ────────────────────────────────────
+select set_config('tap.tpl', (select id::text from content.message_template
+  where code = 'neutral' and channel = 'sms' and locale = 'en' and version = 1), true);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d3a000000009","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select lives_ok($$select api.set_notification_channel('sms', true, 'Sandbox test of the SMS channel')$$,
   'the admin turns the sandbox SMS channel on');
-select lives_ok($$select api.approve_message_template((select id from content.message_template
-  where code = 'neutral' and channel = 'sms' and locale = 'en' and version = 1), 'TAP governance ref')$$,
+select lives_ok($$select api.approve_message_template(current_setting('tap.tpl')::uuid, 'TAP governance ref')$$,
   'and records the approval of the neutral SMS text');
 reset role;
 select private.notify('00000000-0000-4000-8000-d3a000000001', 'lab_result_available', 'clinical.service_request',
   '00000000-0000-4000-8000-d39000000001', current_date);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 select set_config('tap.jobs', api.notify_claim_jobs(100)::text, true);
 select is((select j -> 'channels' -> 0 ->> 'body' from jsonb_array_elements(current_setting('tap.jobs')::jsonb) as j
@@ -93,6 +99,21 @@ select ok(api.notify_record_callback('sandbox', 'sandbox-ref-1', 'delivered', 'D
 reset role;
 select is((select count(*)::int from notification.delivery_event as e join notification.delivery as d on d.id = e.delivery_id
   where d.provider_ref = 'sandbox-ref-1'), 1, 'a repeated callback is stored once');
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select ok(api.notify_record_callback('sandbox', 'sandbox-ref-1', 'failed', 'UNDELIV'), 'a late failed callback');
+reset role;
+select is((select status from notification.delivery where provider_ref = 'sandbox-ref-1'), 'delivered',
+  'does not change a final status');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d3a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select api.set_notification_preferences(true, false, false, null, null, 'en');
+select throws_ok($$select api.set_notification_preferences(true, true, false, null, null, 'en')$$, '22023',
+  'SMS_CONSENT_REQUIRED', 'after opting out, SMS needs the notice again');
+select lives_ok($$select api.set_notification_preferences(true, true, false, null, null, 'en', 'sms-notice-v1')$$,
+  'and is turned back on with it');
+reset role;
 
 -- ── Quiet hours ─────────────────────────────────────────────────────────────────────────────────
 update notification.preference set quiet_start = ((now() at time zone 'Africa/Douala') - interval '1 hour')::time,
@@ -100,6 +121,7 @@ update notification.preference set quiet_start = ((now() at time zone 'Africa/Do
 where user_account_id = '00000000-0000-4000-8000-d3a000000001';
 select private.notify('00000000-0000-4000-8000-d3a000000001', 'lab_result_available', 'clinical.service_request',
   '00000000-0000-4000-8000-d39000000002', current_date);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 select is((select count(*)::int from jsonb_array_elements(api.notify_claim_jobs(100)) as j
   where j ->> 'outbox_id' = (select id::text from notification.outbox

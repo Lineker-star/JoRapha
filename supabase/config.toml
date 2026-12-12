@@ -479,3 +479,7 @@ enabled = false
 
 [remotes.staging.auth.sms.twilio]
 enabled = false
+
+# Provider callbacks carry no Supabase JWT: the function checks its own HMAC signature instead.
+[functions.notify-callback]
+verify_jwt = false

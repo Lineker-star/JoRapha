@@ -63,7 +63,6 @@ select private.add_row_triggers('content.message_template', array['status', 'app
 alter table content.message_template enable row level security;
 alter table content.message_template force row level security;
 revoke all on content.message_template from public, anon, authenticated;
-grant select on content.message_template to service_role;
 
 -- Starter templates: the neutral push/SMS sentence (one per code is not needed: the code "neutral" serves all).
 insert into content.message_template (code, channel, locale, version, subject, body) values
@@ -126,7 +125,6 @@ select private.add_row_triggers('notification.channel_setting', array['enabled',
 alter table notification.channel_setting enable row level security;
 alter table notification.channel_setting force row level security;
 revoke all on notification.channel_setting from public, anon, authenticated;
-grant select on notification.channel_setting to service_role;
 
 -- A platform admin turns a channel on or off (in_app cannot be turned off). Audited.
 create or replace function api.set_notification_channel(p_channel text, p_enabled boolean, p_reason text)
@@ -235,7 +233,7 @@ begin
     raise exception 'INVALID' using errcode = '22023';
   end if;
   select * into v_old from notification.preference as p where p.user_account_id = auth.uid();
-  if p_sms and v_old.sms_consent_at is null and char_length(coalesce(trim(p_sms_consent_version), '')) = 0 then
+  if p_sms and (v_old.sms_consent_at is null or not v_old.sms_enabled) and char_length(coalesce(trim(p_sms_consent_version), '')) = 0 then
     raise exception 'SMS_CONSENT_REQUIRED' using errcode = '22023';
   end if;
   insert into notification.preference as p (user_account_id, push_enabled, sms_enabled, sms_consent_at,
@@ -245,9 +243,10 @@ begin
     coalesce(p_email, false), p_quiet_start, p_quiet_end, p_locale)
   on conflict (user_account_id) do update set
     push_enabled = excluded.push_enabled, sms_enabled = excluded.sms_enabled,
-    sms_consent_at = case when excluded.sms_enabled and p.sms_consent_at is null then now() else p.sms_consent_at end,
-    sms_consent_version = case when excluded.sms_enabled and p.sms_consent_at is null then excluded.sms_consent_version
-      else p.sms_consent_version end,
+    sms_consent_at = case when not excluded.sms_enabled then null when p.sms_consent_at is null then now()
+      else p.sms_consent_at end,
+    sms_consent_version = case when not excluded.sms_enabled then null when p.sms_consent_at is null
+      then excluded.sms_consent_version else p.sms_consent_version end,
     email_enabled = excluded.email_enabled, quiet_start = excluded.quiet_start, quiet_end = excluded.quiet_end,
     locale = excluded.locale;
   perform private.log_event('amend', 'notification', 'preference', null, p_reason => case when p_sms then 'sms on' else 'sms off' end);
@@ -271,6 +270,9 @@ begin
   end if;
   update notification.push_token set status = 'revoked' where device_id = p_device_id and status = 'active'
     and token <> p_token;
+  -- A token now used by this person stops reaching anybody else who used the phone before.
+  update notification.push_token set status = 'revoked'
+  where token = p_token and status = 'active' and user_account_id <> auth.uid();
   begin
     insert into notification.push_token (user_account_id, device_id, token) values (auth.uid(), p_device_id, p_token)
     on conflict (device_id) where status = 'active' do nothing;
@@ -329,7 +331,6 @@ select private.add_row_triggers('notification.delivery', array['status', 'error_
 alter table notification.delivery enable row level security;
 alter table notification.delivery force row level security;
 revoke all on notification.delivery from public, anon, authenticated;
-grant select on notification.delivery to service_role;
 
 create table if not exists notification.delivery_event (
   id uuid primary key default gen_random_uuid(),
@@ -382,6 +383,9 @@ declare
   v_channels jsonb;
   v_phone text;
 begin
+  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
   for v_msg in select * from pgmq.read('notify', p_visibility_seconds, least(greatest(p_limit, 1), 100))
   loop
     select * into v_o from notification.outbox as o where o.id = (v_msg.message ->> 'outbox_id')::uuid;
@@ -398,6 +402,7 @@ begin
         'body', t.body, 'subject', t.subject,
         'to', case c.channel when 'sms' then to_jsonb(v_phone)
           when 'push' then (select coalesce(jsonb_agg(pt.token), '[]'::jsonb) from notification.push_token as pt
+                            join identity.device_registration as dr on dr.id = pt.device_id and dr.trust_status = 'active'
                             where pt.user_account_id = v_o.recipient_user_id and pt.status = 'active')
           when 'email' then to_jsonb((select u.email from auth.users as u where u.id = v_o.recipient_user_id)) end)),
       '[]'::jsonb)
@@ -436,6 +441,9 @@ security definer
 set search_path = ''
 as $$
 begin
+  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
   insert into notification.delivery (outbox_id, channel, provider, provider_ref, status, error_code)
   values (p_outbox_id, p_channel, p_provider, nullif(p_provider_ref, ''), p_status, p_error_code)
   on conflict (outbox_id, channel) do update set status = excluded.status, error_code = excluded.error_code,
@@ -462,15 +470,18 @@ as $$
 declare
   v_d notification.delivery;
 begin
+  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
   select * into v_d from notification.delivery as d where d.provider = p_provider and d.provider_ref = p_provider_ref;
   if v_d.id is null or p_status not in ('sent', 'delivered', 'failed') then
     return false;
   end if;
   if not exists (select 1 from notification.delivery_event as e where e.delivery_id = v_d.id and e.status = p_status) then
     insert into notification.delivery_event (delivery_id, status, raw_status) values (v_d.id, p_status, left(p_raw, 60));
-    -- Never go back from delivered to sent.
+    -- Delivered and failed are final: a late or replayed callback never changes them.
     update notification.delivery set status = p_status
-    where id = v_d.id and not (status = 'delivered' and p_status = 'sent');
+    where id = v_d.id and status not in ('delivered', 'failed');
   end if;
   return true;
 end;
@@ -478,4 +489,4 @@ $$;
 revoke execute on function api.notify_record_callback(text, text, text, text) from public, anon, authenticated;
 grant execute on function api.notify_record_callback(text, text, text, text) to service_role;
 
-grant usage on schema pgmq to service_role;
+

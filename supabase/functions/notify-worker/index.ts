@@ -22,10 +22,18 @@ interface Job {
   }[];
 }
 
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  if (req.headers.get('Authorization') !== `Bearer ${serviceKey}`)
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (serviceKey.length < 20) return new Response(null, { status: 500 });
+  if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${serviceKey}`))
     return new Response(null, { status: 401 });
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
@@ -37,7 +45,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: 'RETRY_LATER' }), { status: 503 });
   }
   const counts: Record<string, number> = {};
-  for (const job of (data ?? []) as Job[]) {
+  jobs: for (const job of (data ?? []) as Job[]) {
     for (const [i, c] of job.channels.entries()) {
       const adapter = adapterFor(c.channel, c.provider);
       const result = adapter
@@ -47,7 +55,7 @@ Deno.serve(async (req) => {
         : { status: 'skipped' as const, errorCode: 'NO_PROVIDER' };
       const key = `${c.channel}:${result.status}`;
       counts[key] = (counts[key] ?? 0) + 1;
-      await db.schema('api').rpc('notify_record_delivery', {
+      const recorded = await db.schema('api').rpc('notify_record_delivery', {
         p_msg_id: job.msg_id,
         p_outbox_id: job.outbox_id,
         p_channel: c.channel,
@@ -57,6 +65,11 @@ Deno.serve(async (req) => {
         p_error_code: 'errorCode' in result ? (result.errorCode ?? null) : null,
         p_done: i === job.channels.length - 1,
       });
+      if (recorded.error) {
+        // Stop this job: it becomes visible again after the timeout; channels already recorded are not re-sent.
+        console.error(`notify-worker: record failed (${recorded.error.code ?? 'unknown'})`);
+        continue jobs;
+      }
     }
   }
   console.log(`notify-worker: ${JSON.stringify(counts)}`);

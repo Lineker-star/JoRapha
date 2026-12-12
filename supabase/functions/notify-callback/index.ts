@@ -1,7 +1,8 @@
 // notify-callback — delivery status callbacks from notification providers (Step 5.3, migration 0039).
 //
-// The body is signed with HMAC-SHA256 using NOTIFY_CALLBACK_SECRET (header x-jorapha-signature, hex). A missing secret,
-// a missing or wrong signature: 401, nothing recorded. The status is stored idempotently per delivery and status.
+// HMAC-SHA256 with NOTIFY_CALLBACK_SECRET over `<timestamp>.<body>` (headers x-jorapha-timestamp, unix seconds, and
+// x-jorapha-signature, hex). A missing secret, a missing or wrong signature, or a timestamp more than 5 minutes off:
+// 401, nothing recorded. Delivered and failed are final in the database, so a replay cannot change them. The status is stored idempotently per delivery and status.
 // Each provider adapter maps its own callback format to { provider, provider_ref, status } here.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
@@ -38,10 +39,19 @@ function safeEqual(a: string, b: string): boolean {
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
   const secret = Deno.env.get('NOTIFY_CALLBACK_SECRET');
+  if (!secret) return new Response(null, { status: 401 });
+  if (Number(req.headers.get('content-length') ?? '0') > 4096)
+    return new Response(null, { status: 413 });
   const text = await req.text();
-  if (!secret || text.length > 4096) return new Response(null, { status: 401 });
+  if (text.length > 4096) return new Response(null, { status: 413 });
+  const stamp = req.headers.get('x-jorapha-timestamp') ?? '';
+  const age = Math.abs(Date.now() / 1000 - Number(stamp));
   const signature = (req.headers.get('x-jorapha-signature') ?? '').toLowerCase();
-  if (!safeEqual(signature, await hmacHex(secret, text))) {
+  if (
+    !/^\d{9,11}$/.test(stamp) ||
+    !(age <= 300) ||
+    !safeEqual(signature, await hmacHex(secret, `${stamp}.${text}`))
+  ) {
     console.warn('notify-callback: bad signature');
     return new Response(null, { status: 401 });
   }
