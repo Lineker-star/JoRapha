@@ -1,0 +1,69 @@
+import { z } from 'zod';
+
+/**
+ * Offline content packs (Step 5.5, OFF-009; api.content_packs, migration 0041): clinically reviewed text and
+ * low-bitrate audio or video in French, English, Fulfulde (ff) or Gbaya (gba). Nothing expired or damaged is shown.
+ */
+export const CONTENT_LOCALES = ['fr', 'en', 'ff', 'gba'] as const;
+export type ContentLocale = (typeof CONTENT_LOCALES)[number];
+
+export const contentItemSchema = z
+  .object({
+    id: z.guid(),
+    code: z.string().min(1),
+    kind: z.enum(['text', 'audio', 'video']),
+    version: z.number().int().positive(),
+    title: z.string().min(1),
+    body: z.string().nullable(),
+    path: z.string().nullable(),
+    mime_type: z.string().nullable(),
+    byte_size: z.number().int().positive().nullable(),
+    duration_seconds: z.number().int().positive().nullable(),
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable(),
+    approved_on: z.string(),
+    expires_at: z.string(),
+  })
+  .refine((i) => (i.kind === 'text' ? i.body !== null : i.path !== null && i.sha256 !== null));
+export type ContentItem = z.infer<typeof contentItemSchema>;
+
+export const contentPackSchema = z.object({
+  id: z.guid(),
+  code: z.string().min(1),
+  locale: z.enum(CONTENT_LOCALES),
+  version: z.number().int().positive(),
+  title: z.string().min(1),
+  published_at: z.string(),
+  expires_at: z.string(),
+  complete: z.boolean(),
+  items: z.array(contentItemSchema),
+});
+export type ContentPack = z.infer<typeof contentPackSchema>;
+
+export const contentPacksSchema = z.object({
+  checked_at: z.string(),
+  packs: z.array(contentPackSchema),
+});
+
+/** What may be shown from a pack at this moment, with or without a connection: nothing past its expiry. */
+export function usableItems(pack: ContentPack, now: number): ContentItem[] {
+  if (!(Date.parse(pack.expires_at) > now)) return [];
+  return pack.items.filter((i) => Date.parse(i.expires_at) > now);
+}
+
+/** Bytes to download for the pack (recordings only; texts are in the manifest). */
+export function packBytes(pack: ContentPack): number {
+  return pack.items.reduce((sum, i) => sum + (i.byte_size ?? 0), 0);
+}
+
+/** A copy already on the phone is replaced when the server offers another version of the same pack. */
+export function needsUpdate(saved: ContentPack | null, offered: ContentPack): boolean {
+  return saved === null || saved.id !== offered.id || saved.items.length !== offered.items.length;
+}
+
+/** The downloaded file is exactly the approved one. Anything else is thrown away, never played. */
+export function matchesChecksum(item: ContentItem, sha256Hex: string): boolean {
+  return item.sha256 !== null && item.sha256 === sha256Hex.toLowerCase();
+}

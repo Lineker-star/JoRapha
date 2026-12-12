@@ -50,6 +50,12 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
         title={t('dashboard.clinician.referrals.title')}
         text={t('dashboard.clinician.referrals.text')}
       />
+      <DashboardTile
+        href="/clinician/content"
+        icon="check"
+        title={t('content.review.title')}
+        text={t('content.review.tile')}
+      />
     </AreaHome>
   );
 }

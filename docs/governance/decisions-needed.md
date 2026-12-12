@@ -147,6 +147,13 @@ privacy review. Until each one is decided, the software keeps the safe default s
 - Which platform service events (no person behind them) patients must see in "Who used my record". Today: none.
 - The read purposes clinicians choose from. Today: care and emergency.
 
+## 9. Health content in four languages (Step 5.5)
+
+- The texts and recordings themselves. None exists in the app: the team does not write health content.
+- Who reviews it. Today: any active clinician with two-step sign-in who did not add the item. For Fulfulde and Gbaya,
+  the reviewer should also speak the language; the app cannot check that, so the rule is yours to set.
+- How long an approval lasts. Today the reviewer chooses the date; an expired item is no longer shown.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.

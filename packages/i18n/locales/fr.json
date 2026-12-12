@@ -2725,5 +2725,93 @@
       }
     },
     "notConfirmation": "Payer ne confirme pas le rendez-vous : le clinicien doit encore le confirmer. S’il est refusé ou annulé, l’établissement doit vous rembourser."
+  },
+  "content": {
+    "locale": {
+      "fr": "Français",
+      "en": "Anglais",
+      "ff": "Fulfulde",
+      "gba": "Gbaya"
+    },
+    "kind": {
+      "text": "Texte",
+      "audio": "Audio",
+      "video": "Vidéo"
+    },
+    "status": {
+      "draft": "À relire",
+      "approved": "Approuvé",
+      "retired": "Retiré"
+    },
+    "code": "Code (minuscules, chiffres, tirets)",
+    "titleField": "Titre",
+    "language": "Langue",
+    "kindField": "Type",
+    "body": "Texte",
+    "transcript": "Transcription (conseillée)",
+    "file": "Enregistrement",
+    "fileHelp": "Audio : 48 kbit/s au plus. Vidéo : 500 kbit/s au plus, 50 Mo au plus.",
+    "meta": "{code} · {language} · {kind} · version {version}",
+    "approvedUntil": "Valable jusqu’au {date}. Référence : {reference}",
+    "none": "Aucun contenu pour le moment.",
+    "all": "Tous les contenus",
+    "admin": {
+      "title": "Contenus de santé",
+      "tile": "Textes et enregistrements en quatre langues, et packs hors ligne.",
+      "intro": "Ajoutez les textes et enregistrements fournis par la gouvernance clinique. Un clinicien qui ne les a pas ajoutés doit les approuver avant publication."
+    },
+    "review": {
+      "title": "Relecture des contenus",
+      "tile": "Approuver les textes et enregistrements de santé.",
+      "intro": "Lisez ou écoutez l’élément en entier avant de l’approuver. Vous ne pouvez pas approuver ce que vous avez ajouté."
+    },
+    "add": {
+      "title": "Ajouter un contenu",
+      "submit": "Ajouter pour relecture",
+      "done": "Ajouté. Un clinicien doit maintenant l’approuver."
+    },
+    "approve": {
+      "submit": "Approuver",
+      "done": "Approuvé.",
+      "reference": "Référence de la décision",
+      "expires": "Valable jusqu’au"
+    },
+    "retire": {
+      "title": "Retirer ce contenu",
+      "submit": "Retirer",
+      "done": "Retiré.",
+      "reason": "Motif"
+    },
+    "publish": {
+      "title": "Publier un pack : {language}",
+      "items": "Éléments approuvés",
+      "submit": "Publier le pack",
+      "done": "Pack publié."
+    },
+    "packs": {
+      "title": "Informations santé",
+      "intro": "Informations relues par des cliniciens, en français, anglais, fulfulde et gbaya.",
+      "none": "Aucune information n’est encore disponible.",
+      "meta": "Version {version} · valable jusqu’au {date}",
+      "size": "Enregistrements : {size} Mo à télécharger",
+      "incomplete": "Un élément de ce pack a été retiré.",
+      "save": "Enregistrer sur cet appareil",
+      "load": {
+        "audio": "Télécharger et écouter",
+        "video": "Télécharger et regarder"
+      },
+      "failed": "Le téléchargement a échoué. Réessayez.",
+      "damaged": "Le fichier reçu n’est pas celui qui a été approuvé. Réessayez."
+    },
+    "errors": {
+      "notAllowed": "Vous ne pouvez pas faire cela. Il faut le bon rôle et la connexion en deux étapes.",
+      "ownContent": "Vous avez ajouté ce contenu : une autre personne doit l’approuver.",
+      "superseded": "Ce contenu a changé entre-temps. Actualisez la page.",
+      "notApproved": "Choisissez seulement des éléments approuvés dans cette langue.",
+      "fileMissing": "Le fichier n’a pas été trouvé. Envoyez-le à nouveau.",
+      "bitrate": "Le débit est trop élevé pour les connexions lentes. Compressez l’enregistrement.",
+      "invalid": "Vérifiez les informations saisies.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    }
   }
 }
