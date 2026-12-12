@@ -1505,6 +1505,10 @@
       "community": {
         "title": "Santé communautaire",
         "text": "ASC, activités et visites à revoir."
+      },
+      "lab": {
+        "title": "Laboratoire",
+        "text": "Demandes, résultats et validation."
       }
     },
     "admin": {
@@ -2339,6 +2343,160 @@
       "alreadyDecided": "Cette visite est déjà validée.",
       "referenceRequired": "Indiquez la référence de la décision de gouvernance.",
       "formNotApproved": "Approuvez d’abord le formulaire.",
+      "tryAgain": "Une erreur est survenue. Réessayez."
+    }
+  },
+  "lab": {
+    "status": {
+      "requested": "Demandé",
+      "collected": "Prélèvement fait",
+      "received": "Reçu au laboratoire",
+      "processing": "En cours",
+      "resulted": "Résultats saisis – non validés",
+      "released": "Validé",
+      "reviewed": "Revu par le soignant",
+      "rejected": "Prélèvement refusé",
+      "cancelled": "Annulé"
+    },
+    "flag": {
+      "normal": "Normal",
+      "low": "Bas",
+      "high": "Élevé",
+      "critical": "Critique",
+      "abnormal": "Anormal"
+    },
+    "specimen": {
+      "blood": "Sang",
+      "urine": "Urine",
+      "stool": "Selles",
+      "sputum": "Crachat",
+      "swab": "Écouvillon",
+      "other": "Autre"
+    },
+    "card": {
+      "ordered": "demandé {time}",
+      "label": "étiquette {code}",
+      "urgent": "Urgent",
+      "note": "Note clinique : {note}",
+      "rejected": "Refusé : {reason}",
+      "notYet": "Pas encore de résultat.",
+      "waitingReview": "Résultat validé ; votre soignant le verra d’abord avec vous.",
+      "results": "Résultats de {test}",
+      "what": "Examen",
+      "value": "Résultat",
+      "range": "Référence",
+      "corrected": "(corrigé)",
+      "released": "Validé {time}",
+      "reviewNote": "Note du soignant : {note}"
+    },
+    "worklist": {
+      "title": "Laboratoire",
+      "intro": "Demandes à traiter : urgentes d’abord, puis les plus anciennes.",
+      "showAll": "Voir toutes les récentes",
+      "onlyOpen": "Seulement les demandes ouvertes",
+      "choose": "Choisir un laboratoire",
+      "noLab": "Vous ne faites partie d’aucun laboratoire.",
+      "noLabText": "Les rôles de laboratoire sont donnés par l’administrateur de la structure.",
+      "adminOnly": "Paramètres du laboratoire seulement",
+      "adminOnlyText": "En tant qu’administrateur, vous gérez les examens et les valideurs ; le personnel traite les demandes.",
+      "empty": "Aucune demande ouverte.",
+      "emptyText": "Les nouvelles demandes apparaissent ici dès qu’un soignant prescrit un examen.",
+      "printLabel": "Imprimer l’étiquette"
+    },
+    "step": {
+      "collected": "Prélèvement fait",
+      "received": "Reçu",
+      "processing": "Commencer l’analyse",
+      "rejected": "Refuser le prélèvement",
+      "reason": "Motif du refus (obligatoire)"
+    },
+    "entry": {
+      "open": "Saisir les résultats",
+      "save": "Enregistrer les résultats",
+      "saved": "Résultats enregistrés (non validés).",
+      "help": "Une ligne par résultat. Une nouvelle ligne pour un code déjà saisi le remplace ; rien n’est effacé.",
+      "row": "Résultat {n}",
+      "code": "Code",
+      "label": "Examen",
+      "value": "Résultat",
+      "unit": "Unité",
+      "range": "Valeurs de référence",
+      "flag": "Indicateur",
+      "noFlag": "—"
+    },
+    "release": {
+      "action": "Valider le résultat",
+      "done": "Résultat validé. Le soignant a été prévenu.",
+      "help": "Seul un valideur qui n’a pas saisi le résultat peut le valider."
+    },
+    "settings": {
+      "title": "Paramètres du laboratoire",
+      "intro": "Examens et valideurs.",
+      "notAdmin": "Seul l’administrateur du laboratoire peut modifier ses paramètres.",
+      "tests": "Examens proposés",
+      "sensitive": "Sensible",
+      "price": "Prix en XAF (facultatif)",
+      "noPrice": "Pas de prix",
+      "retired": "Retiré",
+      "noTests": "Aucun examen pour l’instant.",
+      "add": "Ajouter ou modifier un examen",
+      "save": "Enregistrer",
+      "saved": "Enregistré.",
+      "code": "Code (ex. NFS)",
+      "nameFr": "Nom en français",
+      "nameEn": "Nom en anglais",
+      "specimen": "Prélèvement",
+      "sensitiveHelp": "Examen sensible : le patient le voit seulement après la revue du soignant",
+      "validators": "Qui peut valider les résultats",
+      "validatorsHelp": "Un valideur valide des résultats saisis par quelqu’un d’autre (double contrôle).",
+      "unnamed": "Sans nom",
+      "makeValidator": "Nommer {name} valideur",
+      "removeValidator": "Retirer {name} des valideurs",
+      "noStaff": "Aucun personnel de laboratoire."
+    },
+    "label": {
+      "notAllowed": "Vous ne pouvez pas imprimer cette étiquette.",
+      "qr": "Étiquette de prélèvement {code}",
+      "born": "Né(e) le {date}",
+      "print": "Imprimer"
+    },
+    "consult": {
+      "title": "Examens de laboratoire",
+      "order": "Prescrire l’examen",
+      "ordered": "Examen prescrit.",
+      "test": "Examen",
+      "choose": "Choisir un examen",
+      "price": "{amount} XAF (prix mis à jour le {date})",
+      "noPrice": "prix non indiqué",
+      "priority": "Priorité",
+      "routine": "Courant",
+      "urgent": "Urgent",
+      "note": "Note clinique pour le laboratoire (facultative, le strict nécessaire)",
+      "noTests": "Aucun laboratoire ne propose encore d’examen.",
+      "review": "Marquer comme revu",
+      "reviewed": "Revu.",
+      "reviewNote": "Note pour le dossier (facultative)",
+      "none": "Aucun examen pour ce patient."
+    },
+    "patient": {
+      "title": "Résultats de laboratoire",
+      "intro": "Les résultats apparaissent une fois validés par le laboratoire. Certains sont montrés après que votre soignant les a revus avec vous.",
+      "none": "Aucun examen de laboratoire."
+    },
+    "load": {
+      "notAllowed": "Vous ne pouvez pas voir ces résultats.",
+      "tryAgain": "Les données du laboratoire n’ont pas pu être chargées.",
+      "text": "Vérifiez que vous êtes connecté, puis réessayez."
+    },
+    "errors": {
+      "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
+      "notNow": "Cette étape n’est pas possible à ce stade.",
+      "reasonRequired": "Indiquez un motif.",
+      "fourEyes": "Vous avez saisi ce résultat : un autre valideur doit le valider.",
+      "testUnavailable": "Cet examen n’est plus proposé.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "identityNotConfirmed": "Confirmez d’abord l’identité du patient.",
+      "encounterClosed": "Cette consultation est close.",
       "tryAgain": "Une erreur est survenue. Réessayez."
     }
   }

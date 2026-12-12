@@ -1505,6 +1505,10 @@
       "community": {
         "title": "Community health",
         "text": "CHWs, activities and visits to review."
+      },
+      "lab": {
+        "title": "Laboratory",
+        "text": "Requests, results and validation."
       }
     },
     "admin": {
@@ -2339,6 +2343,160 @@
       "alreadyDecided": "This visit is already approved.",
       "referenceRequired": "Give the reference of the governance decision.",
       "formNotApproved": "Approve the form first.",
+      "tryAgain": "Something went wrong. Try again."
+    }
+  },
+  "lab": {
+    "status": {
+      "requested": "Ordered",
+      "collected": "Specimen collected",
+      "received": "Received at the lab",
+      "processing": "In progress",
+      "resulted": "Results entered – not released",
+      "released": "Released",
+      "reviewed": "Reviewed by the clinician",
+      "rejected": "Specimen rejected",
+      "cancelled": "Cancelled"
+    },
+    "flag": {
+      "normal": "Normal",
+      "low": "Low",
+      "high": "High",
+      "critical": "Critical",
+      "abnormal": "Abnormal"
+    },
+    "specimen": {
+      "blood": "Blood",
+      "urine": "Urine",
+      "stool": "Stool",
+      "sputum": "Sputum",
+      "swab": "Swab",
+      "other": "Other"
+    },
+    "card": {
+      "ordered": "ordered {time}",
+      "label": "label {code}",
+      "urgent": "Urgent",
+      "note": "Clinical note: {note}",
+      "rejected": "Rejected: {reason}",
+      "notYet": "No result yet.",
+      "waitingReview": "Result released; your clinician will review it with you first.",
+      "results": "Results of {test}",
+      "what": "Test",
+      "value": "Result",
+      "range": "Reference",
+      "corrected": "(corrected)",
+      "released": "Released {time}",
+      "reviewNote": "Clinician's note: {note}"
+    },
+    "worklist": {
+      "title": "Laboratory",
+      "intro": "Requests to process: urgent first, then oldest.",
+      "showAll": "Show all recent",
+      "onlyOpen": "Only open requests",
+      "choose": "Choose a laboratory",
+      "noLab": "You are not staff of a laboratory.",
+      "noLabText": "Lab roles are given by the laboratory's facility admin.",
+      "adminOnly": "Laboratory settings only",
+      "adminOnlyText": "As facility admin you manage tests and validators; lab staff process requests.",
+      "empty": "No open request.",
+      "emptyText": "New requests appear here as soon as a clinician orders a test.",
+      "printLabel": "Print label"
+    },
+    "step": {
+      "collected": "Specimen collected",
+      "received": "Received",
+      "processing": "Start processing",
+      "rejected": "Reject the specimen",
+      "reason": "Reason for rejection (required)"
+    },
+    "entry": {
+      "open": "Enter results",
+      "save": "Save results",
+      "saved": "Results saved (not released).",
+      "help": "Fill one line per result. A new line for a code already entered replaces it; nothing is deleted.",
+      "row": "Result {n}",
+      "code": "Code",
+      "label": "Test",
+      "value": "Result",
+      "unit": "Unit",
+      "range": "Reference range",
+      "flag": "Flag",
+      "noFlag": "—"
+    },
+    "release": {
+      "action": "Release the result",
+      "done": "Result released. The clinician has been told.",
+      "help": "Only a validator who did not enter the result can release it."
+    },
+    "settings": {
+      "title": "Laboratory settings",
+      "intro": "Tests and validators.",
+      "notAdmin": "Only the laboratory's facility admin can change its settings.",
+      "tests": "Tests offered",
+      "sensitive": "Sensitive",
+      "price": "Price in XAF (optional)",
+      "noPrice": "No price",
+      "retired": "Retired",
+      "noTests": "No test yet.",
+      "add": "Add or update a test",
+      "save": "Save",
+      "saved": "Saved.",
+      "code": "Code (e.g. FBC)",
+      "nameFr": "Name in French",
+      "nameEn": "Name in English",
+      "specimen": "Specimen",
+      "sensitiveHelp": "Sensitive test: the patient sees it only after the clinician's review",
+      "validators": "Who may release results",
+      "validatorsHelp": "A validator releases results entered by someone else (four eyes).",
+      "unnamed": "Unnamed",
+      "makeValidator": "Make {name} a validator",
+      "removeValidator": "Remove {name} as validator",
+      "noStaff": "No lab staff yet."
+    },
+    "label": {
+      "notAllowed": "You cannot print this label.",
+      "qr": "Specimen label {code}",
+      "born": "Born {date}",
+      "print": "Print"
+    },
+    "consult": {
+      "title": "Laboratory tests",
+      "order": "Order the test",
+      "ordered": "Test ordered.",
+      "test": "Test",
+      "choose": "Choose a test",
+      "price": "{amount} XAF (price updated {date})",
+      "noPrice": "price not given",
+      "priority": "Priority",
+      "routine": "Routine",
+      "urgent": "Urgent",
+      "note": "Clinical note for the lab (optional, minimum necessary)",
+      "noTests": "No laboratory offers tests yet.",
+      "review": "Mark as reviewed",
+      "reviewed": "Reviewed.",
+      "reviewNote": "Note for the record (optional)",
+      "none": "No lab test for this patient."
+    },
+    "patient": {
+      "title": "Laboratory results",
+      "intro": "Results appear when the laboratory has released them. Some are shown after your clinician reviews them with you.",
+      "none": "No laboratory test."
+    },
+    "load": {
+      "notAllowed": "You cannot see these results.",
+      "tryAgain": "Could not load the laboratory data.",
+      "text": "Check that you are signed in, then try again."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "notNow": "This step is not possible at this stage.",
+      "reasonRequired": "Give a reason.",
+      "fourEyes": "You entered this result: another validator must release it.",
+      "testUnavailable": "This test is no longer offered.",
+      "invalid": "Check what you entered.",
+      "identityNotConfirmed": "Confirm the patient's identity first.",
+      "encounterClosed": "This consultation is closed.",
       "tryAgain": "Something went wrong. Try again."
     }
   }

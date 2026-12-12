@@ -33,6 +33,12 @@ export default async function FacilityAreaPage({ params }: LocaleParams) {
             text={t('dashboard.facility.approvals.text')}
           />
           <DashboardTile
+            href="/facility/lab"
+            icon="file"
+            title={t('dashboard.facility.lab.title')}
+            text={t('dashboard.facility.lab.text')}
+          />
+          <DashboardTile
             href="/facility/community"
             icon="users"
             title={t('dashboard.facility.community.title')}
