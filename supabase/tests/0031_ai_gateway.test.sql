@@ -321,11 +321,14 @@ select is((select count(*)::int from audit.audit_event where patient_id = '00000
   and entity_table = 'medication_request' and action = 'read' and reason = 'ai explanation'), 2, 'and each read is audited');
 select is((select count(*)::int from audit.audit_event where actor_user_id = '00000000-0000-4000-8000-f2a000000004'
   and entity_table = 'patient' and outcome = 'denied'), 1, 'a refused person is audited too');
+-- The database sets created_at itself: the old date is only possible with its trigger off.
+alter table clinical.medication_request disable trigger a_stamp_row;
 insert into clinical.medication_request (id, patient_id, encounter_id, code, dose, route, frequency, duration_days,
   quantity, quantity_unit, authorized_by_role_id, verification_code, created_at) values
   ('00000000-0000-4000-8000-f2f000000002', '00000000-0000-4000-8000-f2b000000001', '00000000-0000-4000-8000-f2f200000001',
    'paracetamol-500-tab', '500 mg', 'oral', '3 times a day', 5, 20, 'tablets',
    '00000000-0000-4000-8000-f2e100000003', 'TAPASSIST235', now() - interval '91 days');
+alter table clinical.medication_request enable trigger a_stamp_row;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is(api.ai_begin('explain_document', 'en', '00000000-0000-4000-8000-f2f000000002') ->> 'status', 'not_found',
