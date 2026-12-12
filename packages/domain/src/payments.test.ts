@@ -34,7 +34,7 @@ describe('payment quotes (0040)', () => {
     );
     expect(sql).toContain("v_platform := private.fee_xaf('platform', v_a.price_xaf);");
     expect(sql).toContain(
-      "v_provider_fee := private.fee_xaf('provider:' || p_provider, v_a.price_xaf + v_platform);",
+      "v_provider_fee := private.fee_xaf('provider:' || v_provider, v_a.price_xaf + v_platform);",
     );
     expect(sql).toContain('ceil(p_amount::numeric * f.percent_bp / 10000)');
   });
@@ -44,7 +44,11 @@ describe('payment quotes (0040)', () => {
     expect(paymentDisplay('issued', 'created')).toBe('pending');
     expect(paymentDisplay('paid', 'succeeded')).toBe('paid');
     expect(paymentDisplay('issued', 'succeeded')).toBe('none');
+    expect(paymentDisplay('issued', 'submitting')).toBe('pending');
     expect(paymentDisplay('issued', 'failed')).toBe('failed');
+    expect(paymentDisplay('issued', 'expired')).toBe('unconfirmed');
+    expect(paymentDisplay('paid', 'succeeded', true)).toBe('refundDue');
+    expect(paymentDisplay('paid', 'succeeded', true, true)).toBe('refundPending');
     expect(paymentDisplay('refunded', 'succeeded')).toBe('refunded');
     expect(paymentDisplay(null, null)).toBe('none');
   });

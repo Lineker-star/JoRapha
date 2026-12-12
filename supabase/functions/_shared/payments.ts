@@ -26,6 +26,7 @@ export interface SubmitResult {
 }
 
 export interface WebhookEvent {
+  ourRef: string | null; // the intentId or refundId we gave the provider, when it echoes it
   eventId: string;
   kind: 'payment' | 'refund';
   providerRef: string;
@@ -104,7 +105,9 @@ function parseEvent(rawBody: string): WebhookEvent | null {
       ? v.amount_xaf
       : null;
   if (!eventId || !providerRef || !kind || !status) return null;
+  const ourRef = text(v.our_ref, 36);
   return {
+    ourRef: ourRef && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ourRef) ? ourRef : null,
     eventId,
     kind,
     providerRef,
@@ -125,15 +128,16 @@ function later(work: () => Promise<void>): void {
 /**
  * Sandbox: no money moves. It accepts the payment and, playing the provider, sends a signed webhook to
  * payments-webhook a moment later (succeeded; failed when the phone number ends in 000). Exercises the same
- * signature and idempotency path as a real provider. Needs PAYMENTS_WEBHOOK_SECRET.
+ * signature and idempotency path as a real provider. Needs PAYMENTS_SANDBOX_WEBHOOK_SECRET (each provider has its own).
  */
 export function sandboxAdapter(): PaymentAdapter {
-  const secret = () => Deno.env.get('PAYMENTS_WEBHOOK_SECRET') ?? '';
+  const secret = () => Deno.env.get('PAYMENTS_SANDBOX_WEBHOOK_SECRET') ?? '';
   const webhookUrl = () =>
     `${Deno.env.get('SUPABASE_URL')}/functions/v1/payments-webhook?provider=sandbox`;
   async function simulate(
     kind: 'payment' | 'refund',
     reference: string,
+    ourRef: string,
     amountXaf: number,
     ok: boolean,
   ) {
@@ -141,6 +145,7 @@ export function sandboxAdapter(): PaymentAdapter {
       event_id: `sbx_evt_${crypto.randomUUID()}`,
       kind,
       reference,
+      our_ref: ourRef,
       status: ok ? 'succeeded' : 'failed',
       amount_xaf: amountXaf,
       raw_status: ok ? 'SUCCESSFUL' : 'FAILED',
@@ -153,17 +158,17 @@ export function sandboxAdapter(): PaymentAdapter {
   }
   return {
     provider: 'sandbox',
-    async initiate({ amountXaf, phone }) {
+    async initiate({ intentId, amountXaf, phone }) {
       if (secret().length < 32) return { accepted: false, errorCode: 'NOT_CONFIGURED' };
       const providerRef = `sbx_${crypto.randomUUID()}`;
       // The webhook arrives after the intent is recorded as pending (the caller awaits submit first).
-      later(() => simulate('payment', providerRef, amountXaf, !phone.endsWith('000')));
+      later(() => simulate('payment', providerRef, intentId, amountXaf, !phone.endsWith('000')));
       return { accepted: true, providerRef };
     },
-    async refund({ amountXaf }) {
+    async refund({ refundId, amountXaf }) {
       if (secret().length < 32) return { accepted: false, errorCode: 'NOT_CONFIGURED' };
       const providerRef = `sbx_rf_${crypto.randomUUID()}`;
-      later(() => simulate('refund', providerRef, amountXaf, true));
+      later(() => simulate('refund', providerRef, refundId, amountXaf, true));
       return { accepted: true, providerRef };
     },
     async verifyWebhook(headers, rawBody) {
@@ -174,6 +179,17 @@ export function sandboxAdapter(): PaymentAdapter {
   };
 }
 
+/** The sandbox marks visits paid without money: only on a local stack or the dev project, and only when enabled. */
+function sandboxAllowed(): boolean {
+  const url = Deno.env.get('SUPABASE_URL') ?? '';
+  return (
+    Deno.env.get('PAYMENTS_SANDBOX_ENABLED') === 'true' &&
+    /^(http:\/\/(localhost|127\.0\.0\.1|kong|host\.docker\.internal)(:\d+)?|https:\/\/okniddsbpzjflpdgtyax\.supabase\.co)\/?$/.test(
+      url,
+    )
+  );
+}
+
 /**
  * The adapter for a provider code. Real providers (Notch Pay, CamPay…) are added here once the owner has chosen
  * one and saved its API documentation in docs/vendors/ (ADR-009).
@@ -181,7 +197,7 @@ export function sandboxAdapter(): PaymentAdapter {
 export function paymentAdapter(provider: string): PaymentAdapter | null {
   switch (provider) {
     case 'sandbox':
-      return Deno.env.get('PAYMENTS_SANDBOX_ENABLED') === 'true' ? sandboxAdapter() : null;
+      return sandboxAllowed() ? sandboxAdapter() : null;
     default:
       return null;
   }

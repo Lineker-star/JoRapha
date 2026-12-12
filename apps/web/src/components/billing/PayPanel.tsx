@@ -20,10 +20,12 @@ export function PayPanel({
   appointmentId,
   payment,
   canPay,
+  awaitingClinician,
 }: {
   appointmentId: string;
   payment: PaymentRow | null;
   canPay: boolean;
+  awaitingClinician: boolean;
 }) {
   const t = useTranslations('billing');
   const format = useFormatter();
@@ -36,7 +38,11 @@ export function PayPanel({
   const [state, run, pending] = useActionState(
     async (prev: PayState, form: FormData): Promise<PayState> => {
       try {
-        return await startPayment(prev, form);
+        const result = await startPayment(prev, form);
+        // A finished attempt needs new ids; after an unknown answer the same ids are kept (OFF-004).
+        if (result.status === 'failed')
+          setKeys({ intentId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() });
+        return result;
       } catch {
         return { error: 'tryAgain' };
       }
@@ -53,12 +59,26 @@ export function PayPanel({
   const shown =
     state.status === 'pending' && !payment
       ? 'pending'
-      : paymentDisplay(payment?.status ?? null, payment?.payment_status ?? null);
+      : paymentDisplay(
+          payment?.status ?? null,
+          payment?.payment_status ?? null,
+          ['cancelled', 'declined'].includes(payment?.appointment_status ?? ''),
+          (payment?.refund_pending_xaf ?? 0) > 0,
+        );
 
-  if (shown === 'paid' || shown === 'refunded' || shown === 'partiallyRefunded') {
+  if (
+    shown === 'paid' ||
+    shown === 'refunded' ||
+    shown === 'partiallyRefunded' ||
+    shown === 'refundDue' ||
+    shown === 'refundPending'
+  ) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-50 p-3 text-sm">
         <span className="font-semibold text-brand-800">{t(`status.${shown}`)}</span>
+        {shown === 'paid' && awaitingClinician ? (
+          <span className="w-full text-ink-800">{t('notConfirmation')}</span>
+        ) : null}
         {payment ? (
           <a
             href={`/${locale}/receipt/${payment.invoice_id}`}
@@ -87,7 +107,9 @@ export function PayPanel({
   if (!quote) {
     return (
       <div className="space-y-2">
-        {shown === 'failed' ? <FormMessage tone="error">{t('status.failed')}</FormMessage> : null}
+        {shown === 'failed' || shown === 'unconfirmed' ? (
+          <FormMessage tone="error">{t(`status.${shown}`)}</FormMessage>
+        ) : null}
         {quoteError ? <FormMessage tone="error">{t(`error.${quoteError}`)}</FormMessage> : null}
         <button
           type="button"
@@ -138,7 +160,7 @@ export function PayPanel({
       <p className="text-xs text-ink-600">
         {t('quote.sources', {
           priceDate: when(quote.price_updated_at),
-          fees: quote.fee_source,
+          feesDate: when(quote.fees_updated_at),
           expires: when(quote.expires_at),
         })}
       </p>
@@ -149,6 +171,9 @@ export function PayPanel({
       <input type="hidden" name="appointmentId" value={appointmentId} />
       <input type="hidden" name="intentId" value={keys?.intentId ?? ''} />
       <input type="hidden" name="idempotencyKey" value={keys?.idempotencyKey ?? ''} />
+      {awaitingClinician ? (
+        <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">{t('notConfirmation')}</p>
+      ) : null}
       <label className="block text-sm font-medium text-ink-900">
         {t('phone')}
         <input

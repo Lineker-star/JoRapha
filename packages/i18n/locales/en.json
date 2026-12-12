@@ -2646,7 +2646,7 @@
     "cancel": "Cancel",
     "phone": "Mobile Money number (Cameroon)",
     "refresh": "Refresh",
-    "pendingHelp": "Confirm the payment on your phone. It will show as paid only after the provider confirms it.",
+    "pendingHelp": "Confirm the payment on your phone. It will show as paid only after the provider confirms it. If nothing changes after a day, contact the facility before paying again.",
     "sandbox": "Test mode: no real money is taken. A number ending in 000 simulates a failure.",
     "quote": {
       "title": "What you will pay",
@@ -2654,14 +2654,17 @@
       "platformFee": "Platform fee",
       "providerFee": "Payment provider fee",
       "total": "Total",
-      "sources": "Price approved by the facility on {priceDate}. Fees: {fees}. This price is valid until {expires}."
+      "sources": "Price accepted when booking on {priceDate}, approved by the facility. Fees set on {feesDate}. This price is valid until {expires}."
     },
     "status": {
       "pending": "Waiting for confirmation",
       "paid": "Paid",
       "failed": "The payment did not go through. No amount was confirmed: you can try again.",
       "refunded": "Refunded",
-      "partiallyRefunded": "Partly refunded"
+      "partiallyRefunded": "Partly refunded",
+      "refundDue": "Appointment cancelled: a refund is due to you. Contact the facility if you receive nothing.",
+      "refundPending": "Refund in progress",
+      "unconfirmed": "We could not confirm this payment. Check your Mobile Money account and contact the facility before paying again."
     },
     "error": {
       "notAllowed": "You cannot do this.",
@@ -2674,7 +2677,8 @@
       "invalid": "Check what you entered.",
       "amountTooHigh": "The amount is more than what is left to refund.",
       "notRefundable": "This invoice cannot be refunded.",
-      "tryAgain": "Something went wrong. Try again."
+      "tryAgain": "Something went wrong. Try again.",
+      "unavailable": "Paying ahead is not available yet."
     },
     "receipt": {
       "download": "Download the receipt (PDF)",
@@ -2716,8 +2720,10 @@
         "stale_payment": "Payment pending for more than 24 h",
         "refund_due": "Paid appointment cancelled: refund to make",
         "stale_refund": "Refund pending for more than 48 h",
-        "refund_failed": "Refund refused by the provider"
+        "refund_failed": "Refund refused by the provider",
+        "conflicting_event": "The provider sent two contradicting answers"
       }
-    }
+    },
+    "notConfirmation": "Paying does not confirm the appointment: the clinician still has to confirm it. If it is declined or cancelled, the facility owes you a refund."
   }
 }

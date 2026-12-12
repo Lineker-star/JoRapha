@@ -63,6 +63,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
       supabase.schema('api').rpc('my_payments', c.isSelf ? {} : { p_patient_id: c.patientId }),
     ),
   );
+  const enabled = await supabase.schema('api').rpc('payments_enabled');
   const payments = new Map<string, PaymentRow>();
   for (const p of paid)
     for (const row of p.error ? [] : (p.data as PaymentRow[]))
@@ -128,7 +129,8 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         <PayPanel
           appointmentId={r.appointment_id}
           payment={payments.get(r.appointment_id) ?? null}
-          canPay={payable(r, now) && r.can_cancel}
+          canPay={enabled.data === true && payable(r, now) && r.can_cancel}
+          awaitingClinician={r.status === 'requested'}
         />
       ) : null}
       {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}

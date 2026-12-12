@@ -52,6 +52,7 @@ Deno.serve(async (req) => {
     p_status: event.status,
     p_amount_xaf: event.amountXaf,
     p_raw_status: event.rawStatus,
+    p_our_ref: event.ourRef,
   });
   if (error) {
     console.error(`payments-webhook: not recorded (${error.code ?? 'unknown'})`);

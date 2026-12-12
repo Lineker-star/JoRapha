@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(68);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_bill', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -24,7 +24,7 @@ create trigger a_tap_bill_verify after insert on provider.practitioner
 select set_config('request.jwt.claims', '', true);
 
 insert into auth.users (id, instance_id, aud, role, email)
-select ('00000000-0000-4000-8000-e1a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
+select ('00000000-0000-4000-8000-e1a0000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', 'tap.bill.' || n || '@jorapha.test'
 from unnest(array['01', '03', '31', '41', '51']) as n;
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status, phone) values
@@ -39,7 +39,7 @@ insert into identity.membership (user_account_id, role, organization_id, granted
   ('00000000-0000-4000-8000-e1a000000031', 'clinician', '00000000-0000-4000-8000-e1b000000001',
    '00000000-0000-4000-8000-e1a000000041');
 insert into identity.person (id, user_account_id, family_name, given_names, sex, birth_date)
-select ('00000000-0000-4000-8000-e1c00000000' || n)::uuid, ('00000000-0000-4000-8000-e1a00000000' || n)::uuid,
+select ('00000000-0000-4000-8000-e1c0000000' || n)::uuid, ('00000000-0000-4000-8000-e1a0000000' || n)::uuid,
   'Bill', 'Person ' || n, 'female', '1985-03-02'
 from unnest(array['01', '03', '31']) as n;
 insert into patient.patient (id, person_id) values
@@ -84,11 +84,11 @@ from tap_bill;
 select ok(not has_function_privilege('anon', 'api.quote_appointment_payment(uuid, uuid, text)', 'execute')
   and not has_function_privilege('anon', 'api.start_payment(uuid, uuid, uuid, text)', 'execute'),
   'anonymous visitors cannot quote or pay');
-select ok(not has_function_privilege('authenticated', 'api.payments_record_event(text, text, text, text, text, integer, text)', 'execute')
+select ok(not has_function_privilege('authenticated', 'api.payments_record_event(text, text, text, text, text, integer, text, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'api.payments_intent_submitted(uuid, text, boolean, text)', 'execute')
   and not has_function_privilege('authenticated', 'api.payments_refund_submitted(uuid, text, boolean, text)', 'execute'),
   'a signed-in user can never record a payment status');
-select ok(has_function_privilege('service_role', 'api.payments_record_event(text, text, text, text, text, integer, text)', 'execute'),
+select ok(has_function_privilege('service_role', 'api.payments_record_event(text, text, text, text, text, integer, text, uuid)', 'execute'),
   'the webhook function (service role) can');
 select is((select count(*)::int from pg_class as c join pg_namespace as n on n.oid = c.relnamespace
   where n.nspname = 'billing' and c.relkind = 'r' and c.relrowsecurity and c.relforcerowsecurity), 7,
@@ -96,6 +96,28 @@ select is((select count(*)::int from pg_class as c join pg_namespace as n on n.o
 select is((select count(*)::int from information_schema.role_table_grants
   where table_schema = 'billing' and grantee in ('anon', 'authenticated')), 0,
   'and no table grant to API roles (everything goes through the checked functions)');
+
+select ok(not has_function_privilege('authenticated', 'api.payments_claim_intent(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'api.payments_claim_refund(uuid)', 'execute'),
+  'nor claim a payment or refund for sending');
+
+-- ── Paying ahead is off until an admin configures a provider ────────────────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select ok(not api.payments_enabled(), 'no provider is configured by the migration');
+select throws_ok($$select api.quote_appointment_payment('00000000-0000-4000-8000-e19000000097',
+  '00000000-0000-4000-8000-e1f000000001')$$, '22023', 'PAYMENTS_OFF', 'so nothing can be priced for payment');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000041","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.set_fee('provider:sandbox', 150, 0, 'Sandbox provider (test only)')$$, '42501', null,
+  'a platform admin needs two-step sign-in to configure one');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000041","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.set_fee('provider:sandbox', 150, 0, 'Sandbox provider (test only)')$$,
+  'and can then do it');
+reset role;
 
 -- ── Price disclosure ────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000003","role":"authenticated","aal":"aal1"}', true);
@@ -147,6 +169,11 @@ reset role;
 -- ── Webhook: forged, wrong amount, applied, duplicate ───────────────────────────────────────────
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
+select ok(api.payments_claim_intent('00000000-0000-4000-8000-e19100000001'), 'the initiate function claims the payment');
+select ok(not api.payments_claim_intent('00000000-0000-4000-8000-e19100000001'),
+  'a second submit gets nothing: the payment is never sent twice');
+select throws_ok($$select api.payments_intent_submitted('00000000-0000-4000-8000-e19100000001', null, true)$$, '22023',
+  'INVALID', 'accepted without a provider reference is refused');
 select lives_ok($$select api.payments_intent_submitted('00000000-0000-4000-8000-e19100000001', 'sbx_ref_1', true)$$,
   'the initiate function records the provider reference');
 select is(api.payments_record_event('sandbox', 'evt-0', 'payment', 'sbx_unknown', 'succeeded', 5075), 'unknown_reference',
@@ -164,7 +191,9 @@ select is(api.payments_record_event('sandbox', 'evt-2', 'payment', 'sbx_ref_1', 
 select is(api.payments_record_event('sandbox', 'evt-2', 'payment', 'sbx_ref_1', 'succeeded', 5075, 'SUCCESSFUL'),
   'duplicate', 'the same webhook again is a duplicate');
 select is(api.payments_record_event('sandbox', 'evt-3', 'payment', 'sbx_ref_1', 'failed', 5075, 'FAILED'),
-  'ignored', 'a later event for the finished payment is stored but ignored');
+  'conflicting_event', 'a contradicting event changes nothing and goes to the admin queue');
+select is(api.payments_record_event('sandbox', 'evt-4', 'payment', 'sbx_ref_1', 'succeeded', 5075), 'ignored',
+  'the same news under another event id is only stored');
 reset role;
 select ok((select status = 'paid' and paid_at is not null from billing.invoice
   where id = (current_setting('tap.p')::jsonb ->> 'invoice_id')::uuid), 'the invoice is paid');
@@ -172,7 +201,7 @@ select is((select status from billing.payment_intent where id = '00000000-0000-4
   'the payment stays succeeded');
 select is((select count(*)::int from notification.outbox where template_code = 'payment_received'
   and entity_id = (current_setting('tap.p')::jsonb ->> 'invoice_id')::uuid), 1, 'one status change: one notice');
-select is((select count(*)::int from billing.payment_transaction where provider_ref = 'sbx_ref_1'), 3,
+select is((select count(*)::int from billing.payment_transaction where provider_ref = 'sbx_ref_1'), 4,
   'every distinct event is kept once');
 
 -- ── After payment: patient side, receipt ────────────────────────────────────────────────────────
@@ -190,6 +219,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a0000
 set local role authenticated;
 select throws_ok($$select api.payment_receipt((current_setting('tap.p')::jsonb ->> 'invoice_id')::uuid)$$, '42501', null,
   'another patient cannot read the receipt');
+select throws_ok($$select api.my_payments('00000000-0000-4000-8000-e1d000000001')$$, '42501', null,
+  'nor the payments of someone else');
+select throws_ok($$select api.facility_payments('00000000-0000-4000-8000-e1b000000001')$$, '42501', null,
+  'nor the facility list');
 reset role;
 
 -- ── Refunds ─────────────────────────────────────────────────────────────────────────────────────
@@ -205,19 +238,29 @@ select throws_ok($$select api.request_refund(gen_random_uuid(), (current_setting
 select lives_ok($$select api.request_refund('00000000-0000-4000-8000-e19300000001',
   (current_setting('tap.p')::jsonb ->> 'invoice_id')::uuid, 5075, 'Visit cancelled by the centre')$$,
   'the facility admin asks for the refund');
-select is(api.refund_for_submission('00000000-0000-4000-8000-e19300000001') ->> 'payment_ref', 'sbx_ref_1',
-  'the initiate function gets what to send to the provider');
+select is(api.refund_for_submission('00000000-0000-4000-8000-e19300000001'), 'requested', 'who may also send it');
+select throws_ok($$select api.request_refund(gen_random_uuid(), (current_setting('tap.p')::jsonb ->> 'invoice_id')::uuid,
+  1, 'One franc too many')$$, '22023', 'AMOUNT_TOO_HIGH', 'a second refund cannot go over what was paid');
 select is((api.facility_payments('00000000-0000-4000-8000-e1b000000001') -> 0 ->> 'refund_pending_xaf')::int, 5075,
   'the facility list shows the refund in progress');
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
+select is(api.payments_claim_refund('00000000-0000-4000-8000-e19300000001') ->> 'payment_ref', 'sbx_ref_1',
+  'the initiate function claims it and gets what to send');
+select ok(api.payments_claim_refund('00000000-0000-4000-8000-e19300000001') is null, 'once: a refund is never sent twice');
 select api.payments_refund_submitted('00000000-0000-4000-8000-e19300000001', 'sbx_rf_1', true);
 select is(api.payments_record_event('sandbox', 'evt-r1', 'refund', 'sbx_rf_1', 'succeeded', 5075), 'applied',
   'the provider confirms the refund');
 reset role;
 select is((select status from billing.invoice where id = (current_setting('tap.p')::jsonb ->> 'invoice_id')::uuid),
   'refunded', 'the invoice is refunded');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.refund_for_submission('00000000-0000-4000-8000-e19300000001')$$, '42501', null,
+  'a patient cannot send a refund');
+reset role;
 
 -- ── Reconciliation ──────────────────────────────────────────────────────────────────────────────
 -- Appointment 3 is paid, then cancelled, and nobody asks for the refund.
@@ -229,11 +272,15 @@ select set_config('tap.p3', api.start_payment('00000000-0000-4000-8000-e19100000
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
-select api.payments_intent_submitted('00000000-0000-4000-8000-e19100000004', 'sbx_ref_3', true);
-select api.payments_record_event('sandbox', 'evt-31', 'payment', 'sbx_ref_3', 'succeeded', 5075);
+-- The webhook arrives before our record of the provider reference: matched on our own reference.
+select api.payments_claim_intent('00000000-0000-4000-8000-e19100000004');
+select is(api.payments_record_event('sandbox', 'evt-31', 'payment', 'sbx_ref_3', 'succeeded', 5075, null,
+  '00000000-0000-4000-8000-e19100000004'), 'applied', 'a webhook faster than our own record still counts');
 reset role;
 update scheduling.appointment set status = 'cancelled', reason_code = 'patient_cancelled'
 where id = '00000000-0000-4000-8000-e1f000000003';
+select is((select count(*)::int from billing.reconciliation_issue where kind = 'refund_due' and status = 'open'
+  and invoice_id = (current_setting('tap.p3')::jsonb ->> 'invoice_id')::uuid), 1, 'the refund is due at once');
 select ok(private.reconcile_payments() >= 1, 'the daily reconciliation runs');
 select is((select count(*)::int from billing.reconciliation_issue where kind = 'refund_due' and status = 'open'
   and invoice_id = (current_setting('tap.p3')::jsonb ->> 'invoice_id')::uuid), 1,
@@ -244,6 +291,8 @@ select is((select count(*)::int from billing.reconciliation_issue where kind = '
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000051","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select throws_ok($$select api.billing_issues()$$, '42501', null, 'the queue is for platform admins');
+select throws_ok($$select api.resolve_billing_issue(gen_random_uuid(), 'Trying to close it')$$, '42501', null,
+  'who alone can close an issue');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e1a000000041","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;

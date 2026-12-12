@@ -2646,7 +2646,7 @@
     "cancel": "Annuler",
     "phone": "Numéro Mobile Money (Cameroun)",
     "refresh": "Actualiser",
-    "pendingHelp": "Confirmez le paiement sur votre téléphone. Il apparaîtra comme payé seulement après la confirmation du fournisseur.",
+    "pendingHelp": "Confirmez le paiement sur votre téléphone. Il apparaîtra comme payé seulement après la confirmation du fournisseur. Si rien ne change après un jour, contactez l’établissement avant de payer à nouveau.",
     "sandbox": "Mode test : aucun argent réel n’est débité. Un numéro se terminant par 000 simule un échec.",
     "quote": {
       "title": "Ce que vous paierez",
@@ -2654,14 +2654,17 @@
       "platformFee": "Frais de la plateforme",
       "providerFee": "Frais du fournisseur de paiement",
       "total": "Total",
-      "sources": "Prix approuvé par l’établissement le {priceDate}. Frais : {fees}. Ce prix est valable jusqu’au {expires}."
+      "sources": "Prix accepté lors de la réservation le {priceDate}, approuvé par l’établissement. Frais fixés le {feesDate}. Ce prix est valable jusqu’au {expires}."
     },
     "status": {
       "pending": "En attente de confirmation",
       "paid": "Payé",
       "failed": "Le paiement n’a pas abouti. Aucun montant n’a été confirmé : vous pouvez réessayer.",
       "refunded": "Remboursé",
-      "partiallyRefunded": "Remboursé en partie"
+      "partiallyRefunded": "Remboursé en partie",
+      "refundDue": "Rendez-vous annulé : un remboursement vous est dû. Contactez l’établissement si vous ne recevez rien.",
+      "refundPending": "Remboursement en cours",
+      "unconfirmed": "Nous n’avons pas pu confirmer ce paiement. Vérifiez votre compte Mobile Money et contactez l’établissement avant de payer à nouveau."
     },
     "error": {
       "notAllowed": "Vous ne pouvez pas faire cela.",
@@ -2674,7 +2677,8 @@
       "invalid": "Vérifiez les informations saisies.",
       "amountTooHigh": "Le montant dépasse ce qui reste à rembourser.",
       "notRefundable": "Cette facture ne peut pas être remboursée.",
-      "tryAgain": "Une erreur est survenue. Réessayez."
+      "tryAgain": "Une erreur est survenue. Réessayez.",
+      "unavailable": "Le paiement à l’avance n’est pas encore disponible."
     },
     "receipt": {
       "download": "Télécharger le reçu (PDF)",
@@ -2716,8 +2720,10 @@
         "stale_payment": "Paiement en attente depuis plus de 24 h",
         "refund_due": "Rendez-vous payé puis annulé : remboursement à faire",
         "stale_refund": "Remboursement en attente depuis plus de 48 h",
-        "refund_failed": "Remboursement refusé par le fournisseur"
+        "refund_failed": "Remboursement refusé par le fournisseur",
+        "conflicting_event": "Le fournisseur a envoyé deux réponses contradictoires"
       }
-    }
+    },
+    "notConfirmation": "Payer ne confirme pas le rendez-vous : le clinicien doit encore le confirmer. S’il est refusé ou annulé, l’établissement doit vous rembourser."
   }
 }

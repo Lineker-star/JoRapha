@@ -5,7 +5,8 @@
 //
 // 1. The caller's JWT is verified; api.start_payment / api.refund_for_submission run AS THE CALLER, so the database
 //    checks who may pay (the patient or a caregiver who books for them) or refund (facility admin with two-step
-//    sign-in). A retry with the same idempotency key returns the same payment and is never sent twice.
+//    sign-in). The service role then claims the row (one claim only), so a retry or a
+//    double click is never sent twice. If the provider's answer is lost, the state stays "waiting", never "failed".
 // 2. The provider's secret key exists only inside the adapter (Edge Function secrets). The client never sends or
 //    receives it, and never sets a payment status: "succeeded" comes only from the provider's signed webhook.
 // 3. The phone number goes to the provider only; the database keeps its last 3 digits.
@@ -50,18 +51,19 @@ const KNOWN = new Set([
   'QUOTE_EXPIRED',
   'PAYMENT_IN_PROGRESS',
   'INVALID',
-  'ALREADY_SENT',
+  'PAYMENTS_OFF',
 ]);
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
   const authorization = req.headers.get('Authorization') ?? '';
   if (!authorization.startsWith('Bearer ')) return refuse(401, 'UNAUTHENTICATED');
-  if (Number(req.headers.get('content-length') ?? '0') > 2048) return refuse(413, 'TOO_LARGE');
+  const text = await req.text();
+  if (text.length > 2048) return refuse(413, 'TOO_LARGE');
 
   let parsed;
   try {
-    parsed = request.safeParse(await req.json());
+    parsed = request.safeParse(JSON.parse(text));
   } catch {
     return refuse(400, 'INVALID');
   }
@@ -97,12 +99,19 @@ Deno.serve(async (req) => {
       amount_xaf: number;
       status: string;
     };
-    // Already sent (a retry): report the current status, never send again.
-    if (intent.status !== 'created') {
+    const claimed =
+      intent.status === 'created'
+        ? await service
+            .schema('api')
+            .rpc('payments_claim_intent', { p_intent_id: intent.intent_id })
+        : null;
+    if (claimed?.error) return refuse(503, 'TRY_AGAIN');
+    // Already sent or being sent (a retry): report the status, never send again.
+    if (claimed?.data !== true) {
       return json(200, {
         intentId: intent.intent_id,
         invoiceId: intent.invoice_id,
-        status: intent.status,
+        status: intent.status === 'created' ? 'pending' : intent.status,
       });
     }
     const adapter = paymentAdapter(intent.provider);
@@ -113,11 +122,20 @@ Deno.serve(async (req) => {
             amountXaf: intent.amount_xaf,
             phone: input.phone,
           })
-          .catch(() => ({ accepted: false, errorCode: 'EXCEPTION' }))
+          .catch(() => null)
       : { accepted: false, errorCode: 'NO_PROVIDER' };
+    if (!result || (result.accepted && !result.providerRef)) {
+      // No clear answer: the provider may have the payment. Its webhook or the reconciliation settles it.
+      console.error('payments-initiate: payment answer unknown');
+      return json(200, {
+        intentId: intent.intent_id,
+        invoiceId: intent.invoice_id,
+        status: 'pending',
+      });
+    }
     const submitted = await service.schema('api').rpc('payments_intent_submitted', {
       p_intent_id: intent.intent_id,
-      p_provider_ref: 'providerRef' in result ? (result.providerRef ?? null) : null,
+      p_provider_ref: result.providerRef ?? null,
       p_accepted: result.accepted,
       p_error_code: result.errorCode ?? null,
     });
@@ -125,7 +143,11 @@ Deno.serve(async (req) => {
       console.error(
         `payments-initiate: submit not recorded (${submitted.error.code ?? 'unknown'})`,
       );
-      return json(503, { error: 'TRY_AGAIN' });
+      return json(200, {
+        intentId: intent.intent_id,
+        invoiceId: intent.invoice_id,
+        status: 'pending',
+      });
     }
     console.log(
       `payments-initiate: payment ${result.accepted ? 'pending' : `failed ${result.errorCode}`}`,
@@ -144,7 +166,13 @@ Deno.serve(async (req) => {
     const code = KNOWN.has(pending.error.message) ? pending.error.message : 'TRY_AGAIN';
     return refuse(code === 'NOT_ALLOWED' ? 403 : code === 'TRY_AGAIN' ? 503 : 409, code);
   }
-  const refund = pending.data as {
+  const claim = await service
+    .schema('api')
+    .rpc('payments_claim_refund', { p_refund_id: input.refundId });
+  if (claim.error) return refuse(503, 'TRY_AGAIN');
+  // Already sent or being sent: report the status, never send again.
+  if (!claim.data) return json(200, { refundId: input.refundId, status: pending.data });
+  const refund = claim.data as {
     refund_id: string;
     provider: string;
     amount_xaf: number;
@@ -158,17 +186,21 @@ Deno.serve(async (req) => {
           paymentRef: refund.payment_ref,
           amountXaf: refund.amount_xaf,
         })
-        .catch(() => ({ accepted: false, errorCode: 'EXCEPTION' }))
+        .catch(() => null)
     : { accepted: false, errorCode: 'NO_PROVIDER' };
+  if (!result || (result.accepted && !result.providerRef)) {
+    console.error('payments-initiate: refund answer unknown');
+    return json(200, { refundId: refund.refund_id, status: 'pending' });
+  }
   const submitted = await service.schema('api').rpc('payments_refund_submitted', {
     p_refund_id: refund.refund_id,
-    p_provider_ref: 'providerRef' in result ? (result.providerRef ?? null) : null,
+    p_provider_ref: result.providerRef ?? null,
     p_accepted: result.accepted,
     p_error_code: result.errorCode ?? null,
   });
   if (submitted.error) {
     console.error(`payments-initiate: refund not recorded (${submitted.error.code ?? 'unknown'})`);
-    return json(503, { error: 'TRY_AGAIN' });
+    return json(200, { refundId: refund.refund_id, status: 'pending' });
   }
   console.log(
     `payments-initiate: refund ${result.accepted ? 'pending' : `failed ${result.errorCode}`}`,

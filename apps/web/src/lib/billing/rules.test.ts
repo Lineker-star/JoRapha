@@ -18,10 +18,12 @@ describe('billing rules', () => {
       price_xaf: 5000,
       status: 'confirmed',
       starts_at: '2026-12-13T08:00:00Z',
+      hold_expires_at: '2026-12-12T09:00:00Z',
     };
     expect(payable(base, now)).toBe(true);
     expect(payable({ ...base, channel: 'video', price_xaf: 0 }, now)).toBe(false);
     expect(payable({ ...base, price_xaf: null }, now)).toBe(false);
+    expect(payable({ ...base, status: 'requested' }, now)).toBe(false); // the hold has lapsed
     expect(payable({ ...base, status: 'cancelled' }, now)).toBe(false);
     expect(payable({ ...base, starts_at: '2026-12-12T09:00:00Z' }, now)).toBe(false);
   });

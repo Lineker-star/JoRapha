@@ -16,8 +16,8 @@
 --   5. A daily reconciliation job puts mismatches in billing.reconciliation_issue (the admin queue).
 --   6. No payment credentials are stored: the phone number goes to the provider; the database keeps its last 3
 --      digits only.
--- Fees are owner decisions (ADR-009 pricing): the platform fee starts at 0 XAF; the sandbox provider fee (1.5 %)
--- exists only to show the separation in tests and in the dev project.
+-- Fees are owner decisions (ADR-009 pricing): the platform fee starts at 0 XAF. No payment provider is configured here:
+-- until a platform admin adds one with api.set_fee('provider:<code>', …), paying ahead is off everywhere.
 
 -- ── 1. Fees ─────────────────────────────────────────────────────────────────────────────────────
 create table if not exists billing.fee_schedule (
@@ -38,8 +38,7 @@ alter table billing.fee_schedule force row level security;
 revoke all on billing.fee_schedule from public, anon, authenticated;
 
 insert into billing.fee_schedule (code, percent_bp, fixed_xaf, source) values
-  ('platform', 0, 0, 'Owner decision pending (ADR-009): no platform fee'),
-  ('provider:sandbox', 150, 0, 'Sandbox provider (test only, no real money)')
+  ('platform', 0, 0, 'Owner decision pending (ADR-009): no platform fee')
 on conflict (code) do nothing;
 
 -- A fee on an amount: percentage rounded up to the next franc, plus the fixed part.
@@ -54,6 +53,32 @@ as $$
                    from billing.fee_schedule as f where f.code = p_code), 0);
 $$;
 revoke execute on function private.fee_xaf(text, integer) from public, anon, authenticated;
+
+-- The payment provider in use: the last one a platform admin configured; null while there is none.
+create or replace function private.payment_provider()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select substr(f.code, 10) from billing.fee_schedule as f where f.code like 'provider:%'
+  order by f.updated_at desc, f.code limit 1;
+$$;
+revoke execute on function private.payment_provider() from public, anon, authenticated;
+
+-- Can appointments be paid ahead at all? (The apps hide the offer otherwise.)
+create or replace function api.payments_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select auth.uid() is not null and private.caller_active() and private.payment_provider() is not null;
+$$;
+revoke execute on function api.payments_enabled() from public, anon;
+grant execute on function api.payments_enabled() to authenticated;
 
 -- A platform admin (two-step sign-in) changes a fee; audited. The current fees are shown with every quote.
 create or replace function api.set_fee(p_code text, p_percent_bp integer, p_fixed_xaf integer, p_source text)
@@ -133,6 +158,9 @@ create table if not exists billing.invoice (
   constraint invoice_paid_time check (status in ('issued', 'void') or paid_at is not null)
 );
 select private.add_row_triggers('billing.invoice', array['status', 'paid_at']);
+create or replace trigger c_status_transition before update on billing.invoice
+  for each row execute function private.guard_status_transition('status', 'issued>paid', 'issued>void',
+    'paid>partially_refunded', 'paid>refunded', 'partially_refunded>refunded');
 alter table billing.invoice enable row level security;
 alter table billing.invoice force row level security;
 revoke all on billing.invoice from public, anon, authenticated;
@@ -150,7 +178,8 @@ create table if not exists billing.payment_intent (
   provider_ref text check (char_length(provider_ref) between 1 and 200),
   amount_xaf integer not null check (amount_xaf > 0),
   phone_hint text check (phone_hint ~ '^[0-9]{3}$'),
-  status text not null default 'created' check (status in ('created', 'pending', 'succeeded', 'failed', 'expired')),
+  status text not null default 'created' check (status in ('created', 'submitting', 'pending', 'succeeded',
+    'failed', 'expired')),
   error_code text check (char_length(error_code) <= 60),
   payer_user_id uuid not null references identity.user_account (id),
   status_changed_at timestamptz not null default now(),
@@ -162,6 +191,11 @@ create table if not exists billing.payment_intent (
 );
 select private.add_row_triggers('billing.payment_intent', array['provider_ref', 'status', 'error_code',
   'status_changed_at']);
+-- submitting = claimed by payments-initiate and possibly already with the provider.
+create or replace trigger c_status_transition before update on billing.payment_intent
+  for each row execute function private.guard_status_transition('status', 'created>submitting', 'created>expired',
+    'submitting>pending', 'submitting>failed', 'submitting>succeeded', 'submitting>expired', 'pending>succeeded',
+    'pending>failed');
 alter table billing.payment_intent enable row level security;
 alter table billing.payment_intent force row level security;
 revoke all on billing.payment_intent from public, anon, authenticated;
@@ -170,7 +204,7 @@ create unique index if not exists payment_intent_ref on billing.payment_intent (
 create index if not exists payment_intent_invoice_idx on billing.payment_intent (invoice_id);
 -- One payment in flight per invoice.
 create unique index if not exists payment_intent_one_open on billing.payment_intent (invoice_id)
-  where status in ('created', 'pending');
+  where status in ('created', 'submitting', 'pending');
 
 create table if not exists billing.refund (
   id uuid primary key, -- client-generated
@@ -180,7 +214,8 @@ create table if not exists billing.refund (
   reason text not null check (char_length(reason) between 5 and 300),
   provider text not null,
   provider_ref text check (char_length(provider_ref) between 1 and 200),
-  status text not null default 'requested' check (status in ('requested', 'pending', 'succeeded', 'failed')),
+  status text not null default 'requested' check (status in ('requested', 'submitting', 'pending', 'succeeded',
+    'failed')),
   error_code text check (char_length(error_code) <= 60),
   requested_by uuid not null references identity.user_account (id),
   status_changed_at timestamptz not null default now(),
@@ -191,6 +226,9 @@ create table if not exists billing.refund (
   row_version integer not null default 1
 );
 select private.add_row_triggers('billing.refund', array['provider_ref', 'status', 'error_code', 'status_changed_at']);
+create or replace trigger c_status_transition before update on billing.refund
+  for each row execute function private.guard_status_transition('status', 'requested>submitting',
+    'submitting>pending', 'submitting>failed', 'submitting>succeeded', 'pending>succeeded', 'pending>failed');
 alter table billing.refund enable row level security;
 alter table billing.refund force row level security;
 revoke all on billing.refund from public, anon, authenticated;
@@ -209,7 +247,8 @@ create table if not exists billing.payment_transaction (
   raw_status text check (char_length(raw_status) <= 60),
   intent_id uuid references billing.payment_intent (id),
   refund_id uuid references billing.refund (id),
-  outcome text not null check (outcome in ('applied', 'ignored', 'unknown_reference', 'amount_mismatch')),
+  outcome text not null check (outcome in ('applied', 'ignored', 'unknown_reference', 'amount_mismatch',
+    'conflicting_event')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   created_by uuid references identity.user_account (id),
@@ -226,7 +265,7 @@ revoke all on billing.payment_transaction from public, anon, authenticated;
 create table if not exists billing.reconciliation_issue (
   id uuid primary key default gen_random_uuid(),
   kind text not null check (kind in ('amount_mismatch', 'unknown_reference', 'stale_payment', 'refund_due',
-    'stale_refund', 'refund_failed')),
+    'stale_refund', 'refund_failed', 'conflicting_event')),
   subject_id uuid not null, -- the invoice, intent, refund or transaction it is about
   invoice_id uuid references billing.invoice (id),
   status text not null default 'open' check (status in ('open', 'resolved')),
@@ -288,7 +327,7 @@ alter table notification.outbox add constraint outbox_entity_table_check check (
  * Replaying the same quote id returns the same quote.
  */
 create or replace function api.quote_appointment_payment(p_quote_id uuid, p_appointment_id uuid,
-  p_provider text default 'sandbox')
+  p_provider text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -299,13 +338,15 @@ declare
   v_q billing.price_quote;
   v_platform integer;
   v_provider_fee integer;
+  v_provider text := coalesce(p_provider, private.payment_provider());
 begin
   if auth.uid() is null or not private.caller_active() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   select * into v_q from billing.price_quote as q where q.id = p_quote_id;
   if v_q.id is not null then
-    if v_q.quoted_by <> auth.uid() or v_q.appointment_id <> p_appointment_id then
+    if v_q.quoted_by <> auth.uid() or v_q.appointment_id <> p_appointment_id
+       or not private.acts_for_patient(v_q.patient_id, 'book_appointments') then
       raise exception 'NOT_ALLOWED' using errcode = '42501';
     end if;
   else
@@ -316,33 +357,38 @@ begin
     if v_a.channel <> 'in_person' or coalesce(v_a.price_xaf, 0) = 0 then
       raise exception 'NOTHING_TO_PAY' using errcode = '22023';
     end if;
-    if v_a.status not in ('requested', 'confirmed') or v_a.starts_at <= now() then
+    if v_a.status not in ('requested', 'confirmed') or v_a.starts_at <= now()
+       or (v_a.status = 'requested' and v_a.hold_expires_at <= now()) then
       raise exception 'NOT_PAYABLE' using errcode = '22023';
     end if;
     if exists (select 1 from billing.invoice as i where i.appointment_id = v_a.id and i.status <> 'void'
                and i.status <> 'issued') then
       raise exception 'ALREADY_PAID' using errcode = '22023';
     end if;
-    if p_provider is null or not exists (select 1 from billing.fee_schedule as f where f.code = 'provider:' || p_provider) then
+    if v_provider is null then
+      raise exception 'PAYMENTS_OFF' using errcode = '22023';
+    end if;
+    if not exists (select 1 from billing.fee_schedule as f where f.code = 'provider:' || v_provider) then
       raise exception 'INVALID' using errcode = '22023';
     end if;
     v_platform := private.fee_xaf('platform', v_a.price_xaf);
-    v_provider_fee := private.fee_xaf('provider:' || p_provider, v_a.price_xaf + v_platform);
+    v_provider_fee := private.fee_xaf('provider:' || v_provider, v_a.price_xaf + v_platform);
     insert into billing.price_quote (id, appointment_id, patient_id, organization_id, provider, service_xaf,
       platform_fee_xaf, provider_fee_xaf, total_xaf, price_source, price_updated_at, fee_source, expires_at, quoted_by)
-    select p_quote_id, v_a.id, v_a.patient_id, v_a.organization_id, p_provider, v_a.price_xaf, v_platform,
+    select p_quote_id, v_a.id, v_a.patient_id, v_a.organization_id, v_provider, v_a.price_xaf, v_platform,
       v_provider_fee, v_a.price_xaf + v_platform + v_provider_fee, 'facility_approved',
-      coalesce(r.decided_at, v_a.created_at),
+      v_a.created_at, -- the price the patient accepted when booking (0028 decision 3)
       (select string_agg(f.source, ' · ' order by f.code) from billing.fee_schedule as f
-       where f.code in ('platform', 'provider:' || p_provider)),
+       where f.code in ('platform', 'provider:' || v_provider)),
       now() + interval '15 minutes', auth.uid()
-    from scheduling.availability_rule as r where r.id = v_a.rule_id
     returning * into v_q;
   end if;
   return jsonb_build_object('quote_id', v_q.id, 'appointment_id', v_q.appointment_id, 'provider', v_q.provider,
     'service_xaf', v_q.service_xaf, 'platform_fee_xaf', v_q.platform_fee_xaf, 'provider_fee_xaf', v_q.provider_fee_xaf,
     'total_xaf', v_q.total_xaf, 'price_source', v_q.price_source, 'price_updated_at', v_q.price_updated_at,
-    'fee_source', v_q.fee_source, 'quoted_at', v_q.created_at, 'expires_at', v_q.expires_at);
+    'fee_source', v_q.fee_source, 'fees_updated_at', (select max(f.updated_at) from billing.fee_schedule as f
+      where f.code in ('platform', 'provider:' || v_q.provider)),
+    'quoted_at', v_q.created_at, 'expires_at', v_q.expires_at);
 end;
 $$;
 revoke execute on function api.quote_appointment_payment(uuid, uuid, text) from public, anon;
@@ -391,23 +437,27 @@ begin
     if not private.acts_for_patient(v_a.patient_id, 'book_appointments') then
       raise exception 'NOT_ALLOWED' using errcode = '42501';
     end if;
-    if v_a.status not in ('requested', 'confirmed') or v_a.starts_at <= now() then
+    if v_a.status not in ('requested', 'confirmed') or v_a.starts_at <= now()
+       or (v_a.status = 'requested' and v_a.hold_expires_at <= now()) then
       raise exception 'NOT_PAYABLE' using errcode = '22023';
     end if;
     select * into v_i from billing.invoice as i
-    where i.appointment_id = v_a.id and i.status in ('issued', 'paid', 'partially_refunded');
+    where i.appointment_id = v_a.id and i.status <> 'void';
     if v_i.id is not null and v_i.status <> 'issued' then
       raise exception 'ALREADY_PAID' using errcode = '22023';
     end if;
     if v_i.id is not null and v_i.quote_id <> v_q.id then
       -- A newer quote replaces an unpaid invoice that has no payment in flight.
-      if exists (select 1 from billing.payment_intent as p where p.invoice_id = v_i.id and p.status in ('created', 'pending')) then
+      if exists (select 1 from billing.payment_intent as p where p.invoice_id = v_i.id and p.status in ('created', 'submitting', 'pending')) then
         raise exception 'PAYMENT_IN_PROGRESS' using errcode = '22023';
       end if;
       update billing.invoice set status = 'void' where id = v_i.id;
       v_i := null;
     end if;
     if v_i.id is null then
+      if exists (select 1 from billing.invoice as i where i.quote_id = v_q.id) then
+        raise exception 'QUOTE_EXPIRED' using errcode = '22023'; -- an older quote, already replaced
+      end if;
       insert into billing.invoice (number, quote_id, appointment_id, patient_id, organization_id, service_xaf,
         platform_fee_xaf, provider_fee_xaf, total_xaf)
       values ('JR-' || to_char(now() at time zone 'Africa/Douala', 'YYYYMMDD') || '-'
@@ -432,6 +482,26 @@ $$;
 revoke execute on function api.start_payment(uuid, uuid, uuid, text) from public, anon;
 grant execute on function api.start_payment(uuid, uuid, uuid, text) to authenticated;
 
+-- payments-initiate (service role) claims the payment just before calling the provider. Only one call ever gets true,
+-- so a double click, a retry or two requests at once never send it twice.
+create or replace function api.payments_claim_intent(p_intent_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  update billing.payment_intent set status = 'submitting', status_changed_at = now()
+  where id = p_intent_id and status = 'created';
+  return found;
+end;
+$$;
+revoke execute on function api.payments_claim_intent(uuid) from public, anon, authenticated;
+grant execute on function api.payments_claim_intent(uuid) to service_role;
+
 -- payments-initiate (service role) reports what the provider answered when the payment was sent.
 create or replace function api.payments_intent_submitted(p_intent_id uuid, p_provider_ref text, p_accepted boolean,
   p_error_code text default null)
@@ -444,12 +514,15 @@ begin
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
+  if p_accepted and coalesce(p_provider_ref, '') = '' then
+    raise exception 'INVALID' using errcode = '22023'; -- no webhook could ever match it
+  end if;
   update billing.payment_intent
   set provider_ref = case when p_accepted then p_provider_ref else provider_ref end,
       status = case when p_accepted then 'pending' else 'failed' end,
       error_code = case when p_accepted then null else left(p_error_code, 60) end,
       status_changed_at = now()
-  where id = p_intent_id and status = 'created';
+  where id = p_intent_id and status = 'submitting';
 end;
 $$;
 revoke execute on function api.payments_intent_submitted(uuid, text, boolean, text) from public, anon, authenticated;
@@ -462,7 +535,8 @@ grant execute on function api.payments_intent_submitted(uuid, text, boolean, tex
  * An event for a payment or refund that is already final is stored but changes nothing.
  */
 create or replace function api.payments_record_event(p_provider text, p_event_id text, p_kind text,
-  p_provider_ref text, p_status text, p_amount_xaf integer, p_raw_status text default null)
+  p_provider_ref text, p_status text, p_amount_xaf integer, p_raw_status text default null,
+  p_our_ref uuid default null)
 returns text
 language plpgsql
 security definer
@@ -489,22 +563,42 @@ begin
   if p_kind = 'payment' then
     select * into v_p from billing.payment_intent as p where p.provider = p_provider and p.provider_ref = p_provider_ref
     for update;
+    if v_p.id is null and p_our_ref is not null then
+      -- The provider accepted it but its reference was never recorded (payments-initiate failed after sending):
+      -- match on our own reference, which the adapter gives the provider as its idempotency key.
+      select * into v_p from billing.payment_intent as p
+      where p.id = p_our_ref and p.provider = p_provider and p.provider_ref is null and p.status <> 'created' for update;
+      if v_p.id is not null then
+        update billing.payment_intent set provider_ref = p_provider_ref where id = v_p.id;
+      end if;
+    end if;
     if v_p.id is null then
       v_outcome := 'unknown_reference';
     else
       select * into v_i from billing.invoice as i where i.id = v_p.invoice_id for update;
-      if v_p.status in ('succeeded', 'failed', 'expired') then
+      if v_p.status in ('succeeded', 'failed') and v_p.status = p_status then
         v_outcome := 'ignored';
+      elsif v_p.status in ('succeeded', 'failed', 'expired') then
+        v_outcome := 'conflicting_event'; -- money may have moved: an admin checks with the provider
       elsif p_status = 'succeeded' and p_amount_xaf is distinct from v_p.amount_xaf then
         v_outcome := 'amount_mismatch';
       end if;
     end if;
   else
     select * into v_r from billing.refund as r where r.provider = p_provider and r.provider_ref = p_provider_ref for update;
+    if v_r.id is null and p_our_ref is not null then
+      select * into v_r from billing.refund as r
+      where r.id = p_our_ref and r.provider = p_provider and r.provider_ref is null and r.status <> 'requested' for update;
+      if v_r.id is not null then
+        update billing.refund set provider_ref = p_provider_ref where id = v_r.id;
+      end if;
+    end if;
     if v_r.id is null then
       v_outcome := 'unknown_reference';
-    elsif v_r.status in ('succeeded', 'failed') then
+    elsif v_r.status = p_status then
       v_outcome := 'ignored';
+    elsif v_r.status in ('succeeded', 'failed') then
+      v_outcome := 'conflicting_event';
     elsif p_status = 'succeeded' and p_amount_xaf is distinct from v_r.amount_xaf then
       v_outcome := 'amount_mismatch';
     end if;
@@ -520,7 +614,7 @@ begin
     return 'duplicate'; -- the same event arrived twice at the same moment
   end;
 
-  if v_outcome in ('unknown_reference', 'amount_mismatch') then
+  if v_outcome in ('unknown_reference', 'amount_mismatch', 'conflicting_event') then
     perform private.billing_issue(v_outcome, v_tx, coalesce(v_i.id, v_r.invoice_id));
     return v_outcome;
   elsif v_outcome = 'ignored' then
@@ -534,6 +628,11 @@ begin
     if p_status = 'succeeded' then
       update billing.invoice set status = 'paid', paid_at = now() where id = v_i.id and status = 'issued';
       perform private.notify_patient_side(v_i.patient_id, 'payment_received', 'billing.invoice', v_i.id);
+      -- Paid after the appointment was cancelled or declined: the refund is due now, not at the next daily run.
+      if exists (select 1 from scheduling.appointment as a where a.id = v_i.appointment_id
+                 and a.status in ('cancelled', 'declined')) then
+        perform private.billing_issue('refund_due', v_i.id, v_i.id);
+      end if;
     else
       perform private.notify_patient_side(v_i.patient_id, 'payment_failed', 'billing.invoice', v_i.id);
     end if;
@@ -555,8 +654,8 @@ begin
   return v_outcome;
 end;
 $$;
-revoke execute on function api.payments_record_event(text, text, text, text, text, integer, text) from public, anon, authenticated;
-grant execute on function api.payments_record_event(text, text, text, text, text, integer, text) to service_role;
+revoke execute on function api.payments_record_event(text, text, text, text, text, integer, text, uuid) from public, anon, authenticated;
+grant execute on function api.payments_record_event(text, text, text, text, text, integer, text, uuid) to service_role;
 
 -- ── 6. Refunds ─────────────────────────────────────────────────────────────────────────────────
 create or replace function private.may_refund(p_organization_id uuid)
@@ -586,7 +685,8 @@ declare
 begin
   select * into v_r from billing.refund as r where r.id = p_refund_id;
   if v_r.id is not null then
-    if v_r.requested_by <> auth.uid() then
+    if v_r.requested_by is distinct from auth.uid() or not private.may_refund(
+        (select i.organization_id from billing.invoice as i where i.id = v_r.invoice_id)) then
       raise exception 'NOT_ALLOWED' using errcode = '42501';
     end if;
     return jsonb_build_object('refund_id', v_r.id, 'status', v_r.status, 'amount_xaf', v_r.amount_xaf);
@@ -600,7 +700,7 @@ begin
   end if;
   select * into v_p from billing.payment_intent as p where p.invoice_id = v_i.id and p.status = 'succeeded' limit 1;
   select coalesce(sum(r.amount_xaf), 0) into v_taken from billing.refund as r
-  where r.invoice_id = v_i.id and r.status in ('requested', 'pending', 'succeeded');
+  where r.invoice_id = v_i.id and r.status in ('requested', 'submitting', 'pending', 'succeeded');
   if p_amount_xaf is null or p_amount_xaf <= 0 or p_amount_xaf > v_i.total_xaf - v_taken then
     raise exception 'AMOUNT_TOO_HIGH' using errcode = '22023';
   end if;
@@ -621,34 +721,55 @@ $$;
 revoke execute on function api.request_refund(uuid, uuid, integer, text) from public, anon;
 grant execute on function api.request_refund(uuid, uuid, integer, text) to authenticated;
 
--- payments-initiate, AS THE CALLER: what to send to the provider for a requested refund (rights checked again).
+-- payments-initiate, AS THE CALLER: may this person send this refund? (Rights checked again; nothing is revealed.)
 create or replace function api.refund_for_submission(p_refund_id uuid)
-returns jsonb
+returns text
 language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
 declare
-  v_r billing.refund;
+  v_status text;
   v_org uuid;
-  v_ref text;
 begin
-  select * into v_r from billing.refund as r where r.id = p_refund_id;
-  select i.organization_id into v_org from billing.invoice as i where i.id = v_r.invoice_id;
-  if v_r.id is null or not private.may_refund(v_org) then
+  select r.status, i.organization_id into v_status, v_org
+  from billing.refund as r join billing.invoice as i on i.id = r.invoice_id where r.id = p_refund_id;
+  if v_org is null or not private.may_refund(v_org) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  if v_r.status <> 'requested' then
-    raise exception 'ALREADY_SENT' using errcode = '22023';
-  end if;
-  select p.provider_ref into v_ref from billing.payment_intent as p where p.id = v_r.intent_id;
-  return jsonb_build_object('refund_id', v_r.id, 'provider', v_r.provider, 'amount_xaf', v_r.amount_xaf,
-    'payment_ref', v_ref);
+  return v_status;
 end;
 $$;
 revoke execute on function api.refund_for_submission(uuid) from public, anon;
 grant execute on function api.refund_for_submission(uuid) to authenticated;
+
+-- payments-initiate (service role) claims the refund just before calling the provider; null when it was already
+-- claimed, so a refund is never sent twice.
+create or replace function api.payments_claim_refund(p_refund_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_r billing.refund;
+begin
+  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  update billing.refund set status = 'submitting', status_changed_at = now()
+  where id = p_refund_id and status = 'requested'
+  returning * into v_r;
+  if v_r.id is null then
+    return null;
+  end if;
+  return jsonb_build_object('refund_id', v_r.id, 'provider', v_r.provider, 'amount_xaf', v_r.amount_xaf,
+    'payment_ref', (select p.provider_ref from billing.payment_intent as p where p.id = v_r.intent_id));
+end;
+$$;
+revoke execute on function api.payments_claim_refund(uuid) from public, anon, authenticated;
+grant execute on function api.payments_claim_refund(uuid) to service_role;
 
 create or replace function api.payments_refund_submitted(p_refund_id uuid, p_provider_ref text, p_accepted boolean,
   p_error_code text default null)
@@ -663,12 +784,15 @@ begin
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
+  if p_accepted and coalesce(p_provider_ref, '') = '' then
+    raise exception 'INVALID' using errcode = '22023'; -- no webhook could ever match it
+  end if;
   update billing.refund
   set provider_ref = case when p_accepted then p_provider_ref else provider_ref end,
       status = case when p_accepted then 'pending' else 'failed' end,
       error_code = case when p_accepted then null else left(p_error_code, 60) end,
       status_changed_at = now()
-  where id = p_refund_id and status = 'requested'
+  where id = p_refund_id and status = 'submitting'
   returning invoice_id into v_invoice;
   if v_invoice is not null and not p_accepted then
     perform private.billing_issue('refund_failed', p_refund_id, v_invoice);
@@ -709,7 +833,10 @@ begin
         'payment_status', (select p.status from billing.payment_intent as p where p.invoice_id = i.id
                            order by p.created_at desc limit 1),
         'refunded_xaf', (select coalesce(sum(r.amount_xaf), 0) from billing.refund as r
-                         where r.invoice_id = i.id and r.status = 'succeeded'))
+                         where r.invoice_id = i.id and r.status = 'succeeded'),
+        'refund_pending_xaf', (select coalesce(sum(r.amount_xaf), 0) from billing.refund as r
+                               where r.invoice_id = i.id and r.status in ('requested', 'submitting', 'pending')),
+        'appointment_status', (select a.status from scheduling.appointment as a where a.id = i.appointment_id))
       order by i.created_at desc)
     from billing.invoice as i where i.patient_id = v_patient and i.status <> 'void'), '[]'::jsonb);
 end;
@@ -742,7 +869,9 @@ begin
       'service_xaf', v_i.service_xaf, 'platform_fee_xaf', v_i.platform_fee_xaf,
       'provider_fee_xaf', v_i.provider_fee_xaf, 'total_xaf', v_i.total_xaf, 'paid_at', v_i.paid_at,
       'status', v_i.status, 'provider', p.provider,
-      'provider_ref_tail', right(p.provider_ref, 6), 'phone_hint', p.phone_hint,
+      'provider_ref_tail', right(p.provider_ref, 6),
+      'phone_hint', case when p.payer_user_id = auth.uid() or identity.has_role('facility_admin', v_i.organization_id)
+                         then p.phone_hint end,
       'refunds', coalesce((select jsonb_agg(jsonb_build_object('amount_xaf', r.amount_xaf, 'at', r.status_changed_at)
                                             order by r.status_changed_at)
                            from billing.refund as r where r.invoice_id = v_i.id and r.status = 'succeeded'), '[]'::jsonb))
@@ -782,7 +911,7 @@ begin
         'refunded_xaf', (select coalesce(sum(r.amount_xaf), 0) from billing.refund as r
                          where r.invoice_id = i.id and r.status = 'succeeded'),
         'refund_pending_xaf', (select coalesce(sum(r.amount_xaf), 0) from billing.refund as r
-                               where r.invoice_id = i.id and r.status in ('requested', 'pending'))) as x
+                               where r.invoice_id = i.id and r.status in ('requested', 'submitting', 'pending'))) as x
       from billing.invoice as i
       join scheduling.appointment as a on a.id = i.appointment_id
       join patient.patient as pa on pa.id = i.patient_id
@@ -845,9 +974,33 @@ $$;
 revoke execute on function api.resolve_billing_issue(uuid, text) from public, anon;
 grant execute on function api.resolve_billing_issue(uuid, text) to authenticated;
 
+-- A paid appointment that is cancelled or declined puts "refund due" in the admin queue at once.
+create or replace function private.refund_due_on_cancel()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status in ('cancelled', 'declined') and old.status is distinct from new.status then
+    perform private.billing_issue('refund_due', i.id, i.id)
+    from billing.invoice as i
+    where i.appointment_id = new.id and i.status in ('paid', 'partially_refunded')
+      and not exists (select 1 from billing.refund as r where r.invoice_id = i.id
+                      and r.status in ('requested', 'submitting', 'pending', 'succeeded'));
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function private.refund_due_on_cancel() from public, anon, authenticated;
+drop trigger if exists z_refund_due on scheduling.appointment;
+create trigger z_refund_due after update of status on scheduling.appointment
+  for each row execute function private.refund_due_on_cancel();
+
 -- ── 8. Daily reconciliation ────────────────────────────────────────────────────────────────────
 /*
- * - an intent never sent to the provider for 1 h: expired (nobody was charged);
+ * - an intent never sent after 1 h: expired; one sent without a recorded answer: expired and stale_payment (the
+ *   provider may have charged);
  * - an intent still pending after 24 h: stale_payment (ask the provider);
  * - a paid appointment that was cancelled or declined, with no refund asked: refund_due;
  * - a refund still requested or pending after 48 h: stale_refund.
@@ -864,6 +1017,12 @@ declare
 begin
   update billing.payment_intent set status = 'expired', status_changed_at = now(), error_code = 'NOT_SENT'
   where status = 'created' and created_at < now() - interval '1 hour';
+  -- Claimed but no answer recorded after 1 h: the provider may have charged, so an admin checks it.
+  for v_row in update billing.payment_intent set status = 'expired', status_changed_at = now(), error_code = 'NOT_CONFIRMED'
+               where status = 'submitting' and status_changed_at < now() - interval '1 hour'
+               returning id, invoice_id loop
+    perform private.billing_issue('stale_payment', v_row.id, v_row.invoice_id);
+  end loop;
   for v_row in select p.id, p.invoice_id from billing.payment_intent as p
                where p.status = 'pending' and p.status_changed_at < now() - interval '24 hours' loop
     perform private.billing_issue('stale_payment', v_row.id, v_row.invoice_id);
@@ -871,11 +1030,11 @@ begin
   for v_row in select i.id from billing.invoice as i join scheduling.appointment as a on a.id = i.appointment_id
                where i.status in ('paid', 'partially_refunded') and a.status in ('cancelled', 'declined')
                  and not exists (select 1 from billing.refund as r where r.invoice_id = i.id
-                                 and r.status in ('requested', 'pending', 'succeeded')) loop
+                                 and r.status in ('requested', 'submitting', 'pending', 'succeeded')) loop
     perform private.billing_issue('refund_due', v_row.id, v_row.id);
   end loop;
   for v_row in select r.id, r.invoice_id from billing.refund as r
-               where r.status in ('requested', 'pending') and r.status_changed_at < now() - interval '48 hours' loop
+               where r.status in ('requested', 'submitting', 'pending') and r.status_changed_at < now() - interval '48 hours' loop
     perform private.billing_issue('stale_refund', v_row.id, v_row.invoice_id);
   end loop;
   return (select count(*)::integer from billing.reconciliation_issue where status = 'open');

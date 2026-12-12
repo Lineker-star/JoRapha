@@ -11,6 +11,7 @@ export type PayError =
   | 'invalid'
   | 'amountTooHigh'
   | 'notRefundable'
+  | 'unavailable'
   | 'tryAgain';
 
 const CODES: Record<string, PayError> = {
@@ -23,7 +24,7 @@ const CODES: Record<string, PayError> = {
   INVALID: 'invalid',
   AMOUNT_TOO_HIGH: 'amountTooHigh',
   NOT_REFUNDABLE: 'notRefundable',
-  ALREADY_SENT: 'inProgress',
+  PAYMENTS_OFF: 'unavailable',
 };
 
 /** A database or Edge Function error code to a translated message key; unknown codes become "try again". */
@@ -41,7 +42,7 @@ export interface Quote {
   total_xaf: number;
   price_source: string;
   price_updated_at: string;
-  fee_source: string;
+  fees_updated_at: string;
   quoted_at: string;
   expires_at: string;
 }
@@ -57,8 +58,10 @@ export interface PaymentRow {
   status: 'issued' | 'paid' | 'partially_refunded' | 'refunded' | 'void';
   paid_at: string | null;
   created_at: string;
-  payment_status: 'created' | 'pending' | 'succeeded' | 'failed' | 'expired' | null;
+  payment_status: 'created' | 'submitting' | 'pending' | 'succeeded' | 'failed' | 'expired' | null;
   refunded_xaf: number;
+  refund_pending_xaf: number;
+  appointment_status: string;
 }
 
 /** Can this appointment be paid ahead in the app? (Only in person, with a price, before it starts.) */
@@ -68,13 +71,15 @@ export function payable(
     price_xaf: number | null;
     status: string;
     starts_at: string;
+    hold_expires_at: string;
   },
   now: number,
 ): boolean {
   return (
     a.channel === 'in_person' &&
     (a.price_xaf ?? 0) > 0 &&
-    (a.status === 'requested' || a.status === 'confirmed') &&
+    (a.status === 'confirmed' ||
+      (a.status === 'requested' && new Date(a.hold_expires_at).getTime() > now)) &&
     new Date(a.starts_at).getTime() > now
   );
 }

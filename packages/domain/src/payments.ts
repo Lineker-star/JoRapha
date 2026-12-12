@@ -34,7 +34,8 @@ export function quoteLines(serviceXaf: number, platform: Fee, provider: Fee): Qu
   };
 }
 
-export type PaymentStatus = 'created' | 'pending' | 'succeeded' | 'failed' | 'expired';
+export type PaymentStatus =
+  'created' | 'submitting' | 'pending' | 'succeeded' | 'failed' | 'expired';
 export type InvoiceStatus = 'issued' | 'paid' | 'partially_refunded' | 'refunded' | 'void';
 
 /**
@@ -44,11 +45,28 @@ export type InvoiceStatus = 'issued' | 'paid' | 'partially_refunded' | 'refunded
 export function paymentDisplay(
   invoice: InvoiceStatus | null,
   payment: PaymentStatus | null,
-): 'none' | 'pending' | 'paid' | 'failed' | 'refunded' | 'partiallyRefunded' {
-  if (invoice === 'paid') return 'paid';
+  appointmentCancelled = false,
+  refundPending = false,
+):
+  | 'none'
+  | 'refundDue'
+  | 'refundPending'
+  | 'unconfirmed'
+  | 'pending'
+  | 'paid'
+  | 'failed'
+  | 'refunded'
+  | 'partiallyRefunded' {
   if (invoice === 'refunded') return 'refunded';
+  if (invoice === 'paid' || invoice === 'partially_refunded') {
+    if (refundPending) return 'refundPending';
+    if (appointmentCancelled && invoice === 'paid') return 'refundDue';
+  }
+  if (invoice === 'paid') return 'paid';
   if (invoice === 'partially_refunded') return 'partiallyRefunded';
-  if (payment === 'created' || payment === 'pending') return 'pending';
-  if (payment === 'failed' || payment === 'expired') return 'failed';
+  if (payment === 'created' || payment === 'submitting' || payment === 'pending') return 'pending';
+  // Expired: we never heard back, so money may have moved. Never called "failed".
+  if (payment === 'expired') return 'unconfirmed';
+  if (payment === 'failed') return 'failed';
   return 'none';
 }

@@ -14,7 +14,8 @@ interface Issue {
     | 'stale_payment'
     | 'refund_due'
     | 'stale_refund'
-    | 'refund_failed';
+    | 'refund_failed'
+    | 'conflicting_event';
   created_at: string;
   invoice_number: string | null;
   organization_name: string | null;
