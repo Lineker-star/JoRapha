@@ -11,9 +11,19 @@ describe('assistant form', () => {
   });
 
   it('accepts a ticked danger sign without a question, and nothing empty', () => {
-    const base = { task: 'educate', locale: 'fr', question: '', symptoms: [], documentId: null };
+    const base = {
+      task: 'educate',
+      locale: 'fr',
+      question: '',
+      symptoms: [],
+      documentId: null,
+      patientId: null,
+    };
     expect(askSchema.safeParse(base).success).toBe(false);
     expect(askSchema.safeParse({ ...base, symptoms: ['breathing'] }).success).toBe(true);
     expect(askSchema.safeParse({ ...base, task: 'explain_document' }).success).toBe(false);
+    expect(
+      askSchema.safeParse({ ...base, task: 'explain_document', symptoms: ['chest_pain'] }).success,
+    ).toBe(true);
   });
 });

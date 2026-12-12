@@ -7,6 +7,8 @@ export type ContentError =
   | 'notApproved'
   | 'fileMissing'
   | 'policyNotApproved'
+  | 'ownApproval'
+  | 'clinicalHold'
   | 'bitrate'
   | 'invalid'
   | 'tryAgain';
@@ -19,6 +21,8 @@ const CODES: Record<string, ContentError> = {
   ASSET_NOT_APPROVED: 'notApproved',
   FILE_MISSING: 'fileMissing',
   POLICY_NOT_APPROVED: 'policyNotApproved',
+  OWN_APPROVAL: 'ownApproval',
+  CLINICAL_HOLD: 'clinicalHold',
   INVALID: 'invalid',
 };
 

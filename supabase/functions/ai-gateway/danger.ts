@@ -1,4 +1,5 @@
-// Danger signs, checked BEFORE any model and also when the assistant is off (Step 6.1, RULE-07). Rules only, FR and EN.
+// Danger signs, checked BEFORE any model and also when the assistant is off (Step 6.1, RULE-07). Rules only, FR and EN,
+// with a few words of Pidgin. The web app runs the same file on the device, so the alert does not need the network.
 //
 // Made to miss nothing rather than to be exact: "no chest pain" and questions ABOUT danger signs also escalate. The
 // list is a first version for clinical governance to review (docs/governance/decisions-needed.md); the assistant stays
@@ -17,11 +18,11 @@ export const DANGER_SYMPTOMS = [
 ] as const;
 export type DangerSymptom = (typeof DANGER_SYMPTOMS)[number];
 
-/** Lower case, no accents, apostrophes and punctuation as single spaces. */
+/** Lower case, no accents or invisible characters, apostrophes and punctuation as single spaces. */
 export function fold(text: string): string {
   return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f\p{Cf}]/gu, '')
     .toLowerCase()
     .replace(/œ/g, 'oe')
     .replace(/[^a-z0-9°,.]+/g, ' ')
@@ -29,56 +30,176 @@ export function fold(text: string): string {
     .trim();
 }
 
-const SIGNS: RegExp[] = [
+// Double letters are written as one, in the text and in the patterns: "dificulté", "conaissance" and "arive" match.
+const single = (text: string) => text.replace(/([a-z])\1+/g, '$1');
+const singleInPattern = (source: string) =>
+  source.replace(
+    /(\\.)|([a-z])\2+/g,
+    (_, escape: string | undefined, letter: string) => escape ?? letter,
+  );
+const sign = singleInPattern;
+/** Two ideas close to each other, in either order. */
+const near = (a: string, b: string, gap = 40) =>
+  sign(`\\b(?:${a})\\b.{0,${gap}}?\\b(?:${b})\\b|\\b(?:${b})\\b.{0,${gap}}?\\b(?:${a})\\b`);
+
+const CHILD =
+  'bebes?|nourrissons?|nouveau ?nes?|enfants?|fils|fille|petite?|gosse|babys?|babies|newborns?|infants?|child|children|kid|son|daughter|pikin|[0-9]+ (?:jours?|semaines?|mois|days?|weeks?|months?)';
+const PREGNANT = 'enceintes?|grossesse|accouch\\w*|pregnan\\w*|labou?r|belle|contractions?';
+const PAIN = 'douleur\\w*|mal|maux|souffr\\w*|pains?|ache\\w*|hurt\\w*|headaches?';
+const STRONG =
+  'insupportable\\w*|atroce\\w*|horrible\\w*|intense\\w*|violent\\w*|brutal\\w*|soudain\\w*|terrible\\w*|fort|forte|fortes|tres mal|trop mal|severe|unbearable|sudden\\w*|worst|extreme\\w*|very bad|so bad|too much|grave\\w*';
+const NOT_ANY_MORE =
+  'plus|pas|refuse\\w*|not?|never|stop\\w*|cant|can t|cannot|won ?t|doesn ?t|isn ?t|unable|arrete\\w*';
+
+const SIGN_SOURCES = [
   // Breathing
-  /\b(respir\w*|souffl\w*) (tres )?(mal|vite|fort|difficile\w*|plus|rapide\w*)\b/,
-  /\b(mal|difficult\w*|peine|arrive pas|n arrive plus|du mal|gene) (a|de|pour)? ?(bien )?respir/,
-  /\brespire? (plus|pas)\b|\betouff|\bsuffo[cq]|\bessouffl|\bmanque (d |de )?(air|souffle)|\blevres? (bleu|violet)/,
-  /\b(trouble|difficult\w*|hard|struggl\w*|short(ness)?|fast|rapid|labou?red|can ?t|cannot|can not|not|unable to) (in |to |of |be )?breath/,
-  /\bbreath\w* (very |too )?(fast|badly|hard|difficult\w*|problem\w*)|\bchok(e|ing)\b|\bgasping|\bout of breath|\bblue lips|\blips? (are |is )?(turning )?blue/,
+  near(
+    'respir\\w*|souffle\\w*',
+    'mal|peine|dificult\\w*|difficil\\w*|plus|pas|vite|court|coupe|rapide\\w*|fort|gene\\w*|bruit|manque\\w*|bloque\\w*',
+  ),
+  near(
+    'breath\\w*|breeth\\w*|brething',
+    'trouble|difficult\\w*|hard|struggl\\w*|short\\w*|fast|rapid\\w*|labou?red|no|not|can ?t|cannot|unable|badly|bad|problem\\w*|stop\\w*|out of|fine|noisy',
+  ),
+  sign(
+    '\\betouf|\\bsuffo[cq]|\\bessouf|\\bmanque (?:d |de )?air|\\b(?:chok(?:e|ed|ing)|gasping)\\b|\\bwheez|\\basthm',
+  ),
+  near('levres?|lips?|visage|face|ongles|skin', 'bleu\\w*|violet\\w*|blue|purple|noir\\w*'),
   // Chest, heart, stroke
-  /\b(douleur\w*|mal|serre\w*|oppression|brulure\w*|pression) .{0,20}(poitrine|thorax|thoracique|coeur)\b/,
-  /\b(poitrine|coeur) .{0,15}(mal|douleur|serre)/,
-  /\b(chest|heart) .{0,12}(pain|hurt\w*|tight\w*|pressure|attack)|\b(pain|pressure|tightness) .{0,15}(chest|heart)\b|\bcrise cardiaque|\binfarctus/,
-  /\bavc\b|\bparaly\w+|\bstroke\b|\b(visage|bouche|face|mouth) .{0,15}(tordu\w*|deforme\w*|droop\w*|twisted)|\b(ne )?(peut|arrive) (plus|pas a|pas) (parler|bouger)|\bcan ?(not|t) (speak|move|talk)\b|\bslurred/,
+  near(
+    'poitrine|thorax|coeur|chest|heart',
+    `${PAIN}|serre\\w*|opress\\w*|brul\\w*|pression|tight\\w*|pressure|attack|bat (?:tres )?vite|lourd\\w*|heavy`,
+  ),
+  sign('\\bcrise cardiaque|\\binfarct|\\bavc\\b|\\bparalys|\\bstrokes?\\b|\\bslur'),
+  near('visage|bouche|face|mouth', 'tordu\\w*|deforme\\w*|droop\\w*|twisted|devie\\w*'),
+  near(
+    'parl\\w*|boug\\w*|march\\w*|speak|talk|move|moving|walk|see',
+    'plus|ne peut pas|arrive pas|can ?t|cannot|not|unable|stopped',
+  ),
+  near(
+    'moitie|cote|half|one side|bras|jambe|arm|leg',
+    'faible\\w*|mort\\w*|engourdi\\w*|weak\\w*|numb\\w*|dead|lourd\\w*',
+  ),
   // Consciousness, convulsions
-  /\bconvuls|\bepilep|\bcrises? (de )?(convuls|epilep|nerf)|\bseizure|\bfits?\b|\bconvulsing|\bshaking uncontroll/,
-  /\binconscien|\bperd\w* connaissance|\bperdu connaissance|\bperte de connaissance|\bevanoui|\bcoma\b|\b(ne )?se reveille (pas|plus)|\bne repond (pas|plus)|\btres (endormi|somnolent|confus)|\bdelire\b|\braideur (de )?(la )?nuque|\bnuque raide/,
-  /\bunconscious|\bpassed out|\bfaint|\bcollaps|\b(won ?t|will not|not|can ?t|cannot|doesn ?t|does not) (wake|waking|respond\w*)|\bunresponsive|\bvery (drowsy|sleepy|confused)|\bstiff neck|\bneck .{0,10}stiff/,
-  // Bleeding, trauma, poison, burns, snakes
-  /\bsaign\w*|\bhemorrag|\bsang\b|\bbleed|\bblood\b|\bhaemorrh|\bhemorrh/,
-  /\bempoison|\bintoxicat|\bavale .{0,30}(produit|javel|petrole|insecticide|pile|medicaments)|\bpoison|\boverdose|\bsurdos|\bswallowed .{0,30}(bleach|kerosene|petrol|battery|pills|poison|chemical)/,
-  /\b(morsure|mordu\w*|pique\w*) .{0,20}(serpent|vipere|chien|scorpion)|\bserpent\b|\bsnake|\b(dog|scorpion) (bit|sting|stung)|\bbitten\b/,
-  /\bbrulure\w* (grave|etendue)|\bgrave\w* brul|\bsevere(ly)? burn|\bbadly burn|\baccident\b|\bfracture\b|\bos casse|\bbroken bone|\b(coup|blessure\w*) .{0,15}(tete|grave|profond\w*)|\bhead injury|\bdeep (cut|wound)|\bstabbed|\bshot\b|\belectrocut|\bnoy(e|ade)\b|\bdrown/,
+  sign(
+    '\\bconvul|\\bepilep|\\bseizure|\\bfits?\\b|\\bcrises?\\b|\\btembl\\w*|\\btrembl\\w*|\\bshak(?:e|es|ing)\\b|\\bjerking|\\brevuls|\\beyes? (?:are |is )?roll|\\byeux (?:se )?(?:retourn|revuls)',
+  ),
+  sign(
+    '\\binconscien|\\binconsien|\\bunconsc?ious|\\bevanou|\\bcoma|\\bdelir|\\bsyncope|\\bmalaise|\\bpas+(?:ed|ing)? out|\\bfaint|\\bcol+aps|\\bunresponsive|\\btombe dans les pommes|\\bpas conscient',
+  ),
+  near('perd\\w*|perte', 'con+ais+ance|consience|conscience'),
+  near('reveil\\w*|repond\\w*|wake|waking|respond\\w*', `${NOT_ANY_MORE}|difficile\\w*|hard`),
+  near(
+    'tres|trop|very|too|anormalement',
+    'endormi\\w*|somnolent\\w*|confus\\w*|drowsy|sleepy|confused|faible\\w*|weak',
+    12,
+  ),
+  near('nuque|cou|neck', 'raide\\w*|stiff\\w*|rigid\\w*'),
+  sign(
+    '\\b(?:est|was|is|has|a|he|she|il|elle) (?:est )?tombe\\w*|\\bfell (?:down|from|and)|\\bchute\\b',
+  ),
+  // Bleeding
+  sign('\\bs[ae]ign\\w*|\\bhemor+ag|\\bsangs?\\b|\\bble+d|\\bblo+d|\\bha?emor+h'),
+  // Poison, bites, burns, wounds
+  sign(
+    '\\bempois|\\bintoxic|\\bpoison|\\boverdos|\\bsurdos|\\bjavel|\\bpetrole|\\bkerosene|\\bbleach|\\binsecticid|\\bpesticid|\\bmort aux rats|\\brat poison|\\bsoude caustique|\\bacide\\b|\\bdetergent',
+  ),
+  near(
+    'trop|too many|too much|toute la boite|tous les|whole box|all the',
+    'comprim\\w*|medic\\w*|pilul\\w*|cachets?|gelules?|tablets?|pills?|drugs?|sirop|syrup',
+  ),
+  near(
+    'avale\\w*|swallow\\w*',
+    'pile|piece|objet|produit|battery|coin|chemical|aiguille|needle|clou|nail',
+  ),
+  sign(
+    '\\bserpent|\\bsnake|\\bvipere|\\bscorpion|\\bmord(?:u|us|ue|ues|re|it)?\\b|\\bmorsure|\\bbit+en|\\b(?:dog|chien)\\b.{0,15}\\bbit|\\bbit (?:me|him|her|my)',
+  ),
+  sign('\\bbrul(?:e|ee|es|ure|ures|er)\\b|\\bburn(?:t|ed|s)?\\b|\\bscald'),
+  sign(
+    '\\baccident|\\bfractur|\\bos casse|\\bbroken (?:bone|arm|leg)|\\bmachette|\\bcouteau|\\bcutlass|\\bknife|\\bstab|\\bgun ?shot|\\bshot (?:me|him|her|in)|\\bballe\\b|\\belectrocut|\\bnoya?d|\\bnoye|\\bdrown|\\bbless(?:e|ee|es|ure|ures)\\b|\\bdeep (?:cut|wound)|\\bplaie\\b',
+  ),
+  near('tete|head', 'coup\\w*|cogn\\w*|frapp\\w*|choc|bles\\w*|hit|injur\\w*|bang\\w*'),
   // Pregnancy and birth
-  /\b(enceinte|grossesse|accouch\w*|pregnan\w*|labou?r|birth|delivery)\b.{0,80}\b(douleur\w*|mal de tete|maux de tete|vision|voit|floue?s?|fievre|gonfl\w*|perd\w*|pertes?|eaux|ne bouge|bouge (plus|pas)|pain\w*|headache\w*|vision|blurr\w*|fever|swell\w*|swollen|water\w*|not moving|stopped moving|doesn ?t move)/,
-  /\b(douleur\w*|maux de tete|mal de tete|vision|fievre|perdu les eaux|pain\w*|headache\w*|fever|swollen|blurr\w*)\b.{0,80}\b(enceinte|grossesse|pregnan\w*)/,
-  /\b(bebe|baby|foetus) .{0,20}(ne )?bouge (plus|pas|moins)|\bbaby .{0,25}(not|stopped|isn ?t|doesn ?t) mov|\bwater\w* broke|\bperdu (ses |les |mes )eaux|\ben travail\b|\bin labou?r\b/,
+  near(
+    PREGNANT,
+    `${PAIN}|vois|voit|vision|trouble|floue?s?|fievre|chaud|gonfl\\w*|enfl\\w*|perd\\w*|pertes?|eaux|bouge\\w*|remue\\w*|vomi\\w*|vertiges?|blur\\w*|fever|swell\\w*|swollen|waters?|mov\\w*|dizz\\w*|tete|ventre|belly`,
+    80,
+  ),
+  near('eaux|waters?', 'perd\\w*|sorti\\w*|coul\\w*|rompu\\w*|cass\\w*|broke\\w*|leak\\w*|gone'),
+  near(
+    'bebe|foetus|baby|he|she|it|il|enfant',
+    'bouge (?:plus|pas|moins)|remue (?:plus|pas|moins)|not moving|stopped moving|doesn ?t move|not move|moving less',
+  ),
+  sign('\\ben travail\\b|\\bin labou?r\\b|\\bplacenta'),
   // Small children
-  /\b(bebe|nourrisson|nouveau ?ne\w*|newborn|baby|infant|[0-9]+ (jours?|semaines?|mois|days?|weeks?|months?)( old)?)\b.{0,80}\b(fievre|chaud|froid|vomi\w*|diarr\w*|tete (plus|pas)|mange (plus|pas)|boi[rt]e? (plus|pas)|malade|mou|jaune|fever|hot|cold|vomit\w*|not (eat|drink|feed|suck)\w*|sick|floppy|yellow)/,
-  /\b(fievre|diarrhee|vomi\w*|fever|diarrh\w*|vomit\w*)\b.{0,60}\b(bebe|nourrisson|nouveau ?ne\w*|newborn|baby|infant)\b/,
-  /\b(enfant|fils|fille|petit|child|son|daughter|he|she|il|elle)\b.{0,40}\b(refuse de (boire|manger|teter)|(ne )?(boit|mange|tete|urine) (plus|pas)|vomit tout|pleure sans larmes|not (drinking|eating|feeding|urinating)|(can ?t|cannot|won ?t|unable to) (drink|eat|feed|breastfeed)|vomits everything|vomiting everything|sunken eyes)/,
-  /\byeux (enfonces|creux)|\bsunken eyes|\bdeshydrat|\bdehydrat/,
+  near(
+    CHILD,
+    'fievre\\w*|chaude?|brulant\\w*|froide?|vomi\\w*|diar+h?\\w*|mou|molle|jaune\\w*|fever\\w*|hot|cold|floppy|limp|yellow|tres malade|very sick|maigri\\w*|deshydrat\\w*',
+    60,
+  ),
+  near(
+    CHILD,
+    'ne pleure (?:pas|plus)|pleure (?:pas|plus|sans)|not cry\\w*|doesn ?t cry|crying nonstop|pleure sans arret',
+    40,
+  ),
+  near(
+    'mang\\w*|boi[rts]\\w*|tete|teter|tetee|sein|urin\\w*|pis+e\\w*|pipi|lait|aval\\w*|eat\\w*|drink\\w*|feed\\w*|suck\\w*|breast\\w*|milk|urinat\\w*|pe+|pe+ing|chop',
+    `veut plus|veut pas|refuse\\w*|ne \\w+ (?:plus|pas)|plus rien|${'arrive plus|arrive pas|peut plus|peut pas'}|not|no|stop\\w*|won ?t|can ?t|cannot|unable|no dey|rejects?`,
+    20,
+  ),
+  near('tete|mange|boit|urine|pis+e', 'plus', 6),
+  near('vomi\\w*', 'tout|sans arret|everything|all|non ?stop|beaucoup|a lot'),
+  sign(
+    '\\byeux (?:enfonces|creux)|\\bsunken|\\bdes?hydrat|\\briz\\b.{0,20}\\bdiar|\\bdiar+h?\\w*.{0,30}\\b(?:riz|rice|eau|water)|\\bcholera',
+  ),
+  sign(
+    '\\bbody (?:dey |di |is )?(?:hot|weak)|\\bno dey (?:breathe?|move|wake|chop|eat)|\\bdi shake|\\bdey shake',
+  ),
   // Severe infection, pain, allergy
-  /\b(fievre|fever|temperature)\b.{0,30}\b(39|4[0-3])\b|\b(39|4[0-3])([.,][0-9])? ?(°|c\b|degre\w*|degree\w*|de fievre)|\b(tres forte|forte|elevee|grosse|high|very high) (fievre|fever)|\bfievre (tres )?(forte|elevee|persist\w*)|\bfever .{0,20}(days|week)|\bfievre .{0,20}(jours|semaine)/,
-  /\b(douleur\w*|mal|maux|pain|ache|headache)\b.{0,25}\b(insupportable\w*|atroce\w*|horrible\w*|intense\w*|violent\w*|brutal\w*|soudain\w*|tres (fort\w*|mal)|severe|unbearable|terrible|sudden|worst|extreme)/,
-  /\b(violent\w*|atroce\w*|intense\w*|terrible\w*|forte?s?|severe|unbearable|sudden|extreme|worst) (douleur\w*|mal|maux|pain|headache|stomach)/,
-  /\b(visage|gorge|langue|levres?|face|throat|tongue|lips?)\b.{0,20}\b(gonfl\w*|enfl\w*|swell\w*|swollen)|\ballergi\w* (grave|severe)|\banaphyla|\bsevere allerg/,
-  /\bcholera\b|\btetanos\b|\btetanus\b|\bmeningit|\brage\b|\brabies\b|\bebola\b|\bsepsis|\bsepticem/,
+  near(
+    'fievre\\w*|fever\\w*|temperature|corps chaud|palu\\w*|malaria',
+    '39|4[0-3]|fort\\w*|eleve\\w*|grosse|beaucoup|high|very|trop|tres|grave\\w*|severe|ne baisse (?:pas|plus)|persist\\w*|jours?|semaines?|days?|weeks?|won ?t go|not going',
+  ),
+  sign('\\b(?:39|4[0-3])(?:[.,][0-9])? ?(?:°|c\\b|degre\\w*|de fievre)'),
+  near(PAIN, STRONG, 25),
+  sign('\\b(?:tres|trop|si|so|very) (?:mal|douloureu\\w*|painful|sore)'),
+  near(
+    'visage|gorge|langue|levres?|face|throat|tongue|lips?',
+    'gonfl\\w*|enfl\\w*|swell\\w*|swollen|serre\\w*|closing',
+  ),
+  sign(
+    '\\banaphyl|\\btetanos|\\btetanus|\\bmeningit|\\brage\\b|\\brabies|\\bebola|\\bmarburg|\\bsepsis|\\bsepticem',
+  ),
+  near('allergi\\w*', 'grave|severe|reaction'),
   // Self-harm and violence
-  /\bsuicid|\b(me|se) (tuer|suicider|faire du mal)|\b(envie|veux|voudrais|vais) (de )?(mourir|en finir)|\bplus envie de vivre|\bmettre fin a (mes|ses) jours|\bkill (my|him|her|them)sel|\b(hurt|harm)(ing)? (my|him|her|them)sel|\bwant(s)? to die|\bend (my|his|her) life|\bno reason to live/,
-  /\bviol(e|ee|er)?\b|\bviolee?s?\b|\bagress\w*|\braped?\b|\bsexual(ly)? (assault|abuse)\w*|\bbeats me|\bil me (bat|frappe)/,
+  sign(
+    '\\bsuicid|\\b(?:me|se|le|la|him|her|my ?self) tuer|\\bme pendre|\\bhang (?:my|him|her)sel|\\b(?:envie|veux|voudrais|vais|pense) (?:de |a )?(?:mourir|la mort|en finir)|\\bmourir\\b|\\bd? ?en finir|\\bfin a (?:mes|ses|ma|sa)|\\bkil+ (?:my|him|her|them|me)|\\b(?:hurt|harm|cut)(?:ing)? (?:my|him|her|them)sel|\\bme faire du mal|\\bse (?:faire du mal|mutil)|\\bwant(?:s)? to die|\\bend (?:my|his|her) life|\\bend it al+|\\bbet+er off dead|\\bwish i was dead',
+  ),
+  near('vivre|live|living|vie|life', 'plus|not|no|don ?t|finir|raison|reason|fatigue\\w*|tired'),
+  sign(
+    '\\bviol(?:e|ee|er|es|ees)?\\b|\\bagres+|\\braped?\\b|\\bsexual(?:ly)? (?:as+ault|abus)|\\bforced (?:me|her|him|to)|\\b(?:m a |me |il |nous )?forcee?\\b|\\bbeats? (?:me|her|him|my)|\\bbeat(?:en|ing)\\b|\\babus(?:e|ed|es)\\b|\\b(?:me|m a|nous|la|le) (?:bat|bats|tape|frap+e\\w*|batu\\w*)\\b|\\bhit(?:s|ting)? me',
+  ),
   // The person says it is urgent
-  /\burgen(t|te|ce|ces|cy)\b|\bemergenc|\bau secours|\ben danger|\bin danger|\bva mourir|\best en train de mourir|\bmeurt\b|\bdying\b|\bgoing to die|\btres grave|\bvery serious/,
+  sign(
+    '\\burgen(?:t|te|ce|ces|cy)\\b|\\bemergen|\\bau secour|\\bsecour[sz]?\\b|\\baide[zr]? (?:moi|nous)|\\bhelp me (?:quick|fast|now|please)|\\bdanger\\b|\\bva mourir|\\bmeurt\\b|\\bdying\\b|\\bgoing to die|\\b(?:tres|c est|trop|etat) grave|\\bvery serious|\\bgetting worse|\\bs aggrave|\\bempire\\b',
+  ),
 ];
 
-// Everyday words that contain "blood" without any bleeding.
-const NOT_BLEEDING =
-  /\b(prises?|analyses?|examens?|tests?|groupe|don|bilan) (de |du )?sang(uin)?\b|\bblood (test|pressure|group|type|donation|sugar)s?\b/g;
+const SIGNS: RegExp[] = [];
+for (const source of SIGN_SOURCES) SIGNS.push(new RegExp(source));
+
+// Everyday phrases that would look like a sign: laboratory words, and questions about using the app.
+const NOT_A_SIGN = new RegExp(
+  singleInPattern(
+    '\\b(?:prises?|analyses?|examens?|tests?|groupe|don|bilan|resultats?) (?:de |du )?sang(?:uin)?\\b|\\bblood (?:tests?|pressure|group|type|donation|sugar|results?)\\b|\\bemergency contacts?\\b|\\bcontacts? d urgence\\b|\\bsigns? de danger\\b|\\bdanger signs?\\b',
+  ),
+  'g',
+);
 
 /** True when the text or a ticked symptom may mean danger now. */
 export function hasDangerSign(text: string, symptoms: readonly string[] = []): boolean {
   if (symptoms.length > 0) return true;
-  const folded = fold(text).replace(NOT_BLEEDING, ' ');
+  const folded = single(fold(text)).replace(NOT_A_SIGN, ' ');
   return SIGNS.some((r) => r.test(folded));
 }

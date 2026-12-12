@@ -1,6 +1,10 @@
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
-import { AssistantForm, type PrescriptionChoice } from '@/components/assistant/AssistantForm';
+import {
+  AssistantForm,
+  type PersonChoice,
+  type PrescriptionChoice,
+} from '@/components/assistant/AssistantForm';
 import { SafetyBanner } from '@/components/teleconsult/SafetyBanner';
 import { EmptyState, PageHeader } from '@/components/ui/Card';
 import { Link } from '@/i18n/navigation';
@@ -9,6 +13,7 @@ import { ASSISTANT_TASKS, statusSchema } from '@/lib/assistant/rules';
 import { getAuthState } from '@/lib/auth/session';
 import { loadPatientPrescriptions } from '@/lib/orders/load';
 import { myPatientChoices } from '@/lib/scheduling/load';
+import { TIME_ZONE } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /** AI assistant (Step 6.1, PRD-ID-013): information only. Off until clinical governance approves it. */
@@ -19,6 +24,7 @@ export default async function AssistantPage({
   await resolveLocaleParam(params);
   const t = await getTranslations('assistant');
   const locale = await getLocale();
+  const format = await getFormatter();
   const supabase = await createSupabaseServerClient();
   const answer = await supabase.schema('api').rpc('assistant_status');
   const parsed = statusSchema.safeParse(answer.data);
@@ -29,22 +35,31 @@ export default async function AssistantPage({
   const task = tasks.find((k) => k === asked) ?? 'navigate';
 
   const prescriptions: PrescriptionChoice[] = [];
-  if (status.available && task === 'explain_document') {
+  const people: PersonChoice[] = [];
+  if (status.available && (task === 'explain_document' || task === 'prepare_visit')) {
     const { userId } = await getAuthState();
     for (const choice of await myPatientChoices(userId ?? '')) {
+      const name = choice.isSelf ? t('myself') : (choice.name ?? '');
+      people.push({ id: choice.patientId, name });
+      if (task === 'prepare_visit') continue;
       const list = await loadPatientPrescriptions(choice.patientId);
       if (!list.ok) continue;
       for (const p of list.value.filter((x) => x.valid))
         prescriptions.push({
           id: p.id,
-          medicine: [locale === 'en' ? p.code?.display_en : p.code?.display_fr, choice.name]
-            .filter(Boolean)
-            .join(' · '),
+          medicine: `${(locale === 'en' ? p.code?.display_en : p.code?.display_fr) ?? ''} · ${name}`,
           original: [
             p.dose,
             p.frequency,
             t('days', { count: p.duration_days }),
             p.instructions ?? '',
+            t('writtenBy', {
+              name: p.prescriber ?? '',
+              date: format.dateTime(new Date(p.created_at), {
+                dateStyle: 'medium',
+                timeZone: TIME_ZONE,
+              }),
+            }),
           ]
             .filter(Boolean)
             .join('\n'),
@@ -85,6 +100,7 @@ export default async function AssistantPage({
                 key={task}
                 task={task}
                 prescriptions={prescriptions}
+                people={people}
                 emergency={emergency}
               />
             )}

@@ -27,8 +27,12 @@ export const askSchema = z
     question: z.string().trim().max(1000),
     symptoms: z.array(z.enum(ASSISTANT_SYMPTOMS)).max(ASSISTANT_SYMPTOMS.length),
     documentId: z.guid().nullable(),
+    patientId: z.guid().nullable(),
   })
-  .refine((v) => (v.task === 'explain_document') === (v.documentId !== null))
+  // A ticked danger sign is enough: an incomplete form must never hide it.
+  .refine(
+    (v) => v.symptoms.length > 0 || (v.task === 'explain_document') === (v.documentId !== null),
+  )
   .refine((v) => v.question.length >= 3 || v.symptoms.length > 0 || v.documentId !== null);
 
 export const replySchema = z.object({
@@ -51,6 +55,7 @@ export const overviewSchema = z.object({
       key: z.enum(['ai_gateway', 'ai_explain_document']),
       enabled: z.boolean(),
       reason: z.string(),
+      clinical_hold: z.boolean(),
       changed_at: z.string(),
     }),
   ),

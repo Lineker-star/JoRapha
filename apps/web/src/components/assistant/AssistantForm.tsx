@@ -9,6 +9,8 @@ import { buttonClass } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Link } from '@/i18n/navigation';
 import { askAssistant } from '@/lib/assistant/actions';
+// The same rules as the gateway, on the device: the alert must not wait for the network.
+import { hasDangerSign } from '../../../../../supabase/functions/ai-gateway/danger';
 import { ASSISTANT_SYMPTOMS, type AssistantReply, type AssistantTask } from '@/lib/assistant/rules';
 
 export interface PrescriptionChoice {
@@ -18,6 +20,11 @@ export interface PrescriptionChoice {
   original: string;
 }
 
+export interface PersonChoice {
+  id: string;
+  name: string;
+}
+
 /**
  * One question, one answer: no conversation is kept. A danger sign replaces the answer with the emergency notice
  * (passed in by the server, so the text is the platform's own and never the model's).
@@ -25,16 +32,20 @@ export interface PrescriptionChoice {
 export function AssistantForm({
   task,
   prescriptions = [],
+  people = [],
   emergency,
 }: {
   task: AssistantTask;
   prescriptions?: PrescriptionChoice[];
+  /** prepare_visit: who the visit is for. */
+  people?: PersonChoice[];
   emergency: ReactNode;
 }) {
   const t = useTranslations('assistant');
   const locale = useLocale();
   const [pending, start] = useTransition();
   const [reply, setReply] = useState<AssistantReply | 'invalid' | null>(null);
+  const [explained, setExplained] = useState<PrescriptionChoice | null>(null);
   const result = useRef<HTMLDivElement>(null);
   const answer = reply === 'invalid' ? null : reply;
   const outcome = answer?.outcome;
@@ -52,18 +63,20 @@ export function AssistantForm({
             event.preventDefault();
             if (pending) return;
             const data = new FormData(event.currentTarget);
-            setReply(data.getAll('symptoms').length > 0 ? { outcome: 'escalate' } : null);
+            const danger = hasDangerSign(
+              String(data.get('question') ?? ''),
+              data.getAll('symptoms').map(String),
+            );
+            setReply(danger ? { outcome: 'escalate' } : null);
+            setExplained(prescriptions.find((p) => p.id === data.get('documentId')) ?? null);
             start(async () => {
-              try {
-                const r = await askAssistant(data);
-                setReply('invalid' in r ? 'invalid' : r);
-              } catch {
-                setReply({
-                  outcome: data.getAll('symptoms').length > 0 ? 'escalate' : 'unavailable',
-                });
-              }
+              // With a danger sign the call only records the alert: no answer may replace it.
+              const r = await askAssistant(data).catch(() => ({ outcome: 'unavailable' }) as const);
+              if (danger) return;
+              setReply('invalid' in r ? 'invalid' : r);
               result.current?.focus();
             });
+            if (danger) result.current?.focus();
           }}
         >
           <input type="hidden" name="task" value={task} />
@@ -104,6 +117,19 @@ export function AssistantForm({
                 ))}
               </fieldset>
             ) : null}
+            {task === 'prepare_visit' ? (
+              <label className={label}>
+                {t('forWhom')}
+                <select name="patientId" className={`${inputClass} font-normal`}>
+                  <option value="">{t('notSaid')}</option>
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <label className={label}>
               {document ? t('questionOptional') : t('question')}
               <textarea
@@ -143,6 +169,13 @@ export function AssistantForm({
         {outcome === 'answer' ? (
           <Card>
             <h2 className="text-lg font-semibold">{t('answer.title')}</h2>
+            {explained ? (
+              <div className="mt-3 rounded-xl border border-slate-300 p-3">
+                <h3 className="text-sm font-semibold">{t('answer.original')}</h3>
+                <p className="font-semibold">{explained.medicine}</p>
+                <p className="whitespace-pre-line">{explained.original}</p>
+              </div>
+            ) : null}
             <p className="mt-2 whitespace-pre-line text-ink-800">{answer?.text}</p>
             {answer?.citations?.length ? (
               <>
@@ -169,6 +202,14 @@ export function AssistantForm({
           <FormMessage tone="info">{t('unavailable')}</FormMessage>
         ) : null}
         {outcome === 'limited' ? <FormMessage tone="info">{t('limited')}</FormMessage> : null}
+        {outcome && outcome !== 'answer' && outcome !== 'escalate' ? (
+          <div className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
+            <p className="font-semibold">{t('ifWorse')}</p>
+            <Link href="/directory" className={buttonClass('secondary')}>
+              {t('escalate.directory')}
+            </Link>
+          </div>
+        ) : null}
         {outcome === 'abstain' || outcome === 'refuse' ? (
           <Link href="/patient/book" className={buttonClass('secondary')}>
             {t('book')}

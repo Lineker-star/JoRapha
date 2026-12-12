@@ -71,7 +71,9 @@ anthropic.com/legal/commercial-terms, anthropic.com/legal/aup.
   offer an English embedding model, and another provider would receive the questions. It matches words, not meanings, so
   it abstains more often than a multilingual model would.
 - **De-identification:** names, phones, places and IDs known to the database; patterns for contacts, dates, numbers,
-  positions and exact ages; unknown capitalised words. If a known identifier is still present, nothing is sent.
+  positions and exact ages; unknown capitalised words. If a known identifier is still present, nothing is sent. A
+  prescription is sent exactly as written or not at all: one that holds a name is not explained. The list of known names
+  is given to the gateway only, never to the app.
   **Known limit:** the name of a person unknown to JoRapha, typed in lower case with no word such as "appelle" before
   it, is not recognised. The screen asks people not to write names. The text must therefore be treated as
   pseudonymised personal data, not as anonymous data.

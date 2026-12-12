@@ -1,6 +1,6 @@
 // ai-gateway — the only path from any JoRapha app to a language model (Step 6.1, migration 0042, ADR-010).
 //
-//   POST { task, locale, question, symptoms?, documentId? }  →  200 { outcome, text?, citations?, reference? }
+//   POST { task, locale, question, symptoms?, documentId?, patientId? }  →  200 { outcome, text?, citations?, reference? }
 //     task: navigate | educate | prepare_visit | explain_document
 //     outcome: answer | abstain | refuse | escalate | unavailable | limited
 //
@@ -12,7 +12,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.17.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 
 import { hasDangerSign } from './danger.ts';
-import { ask, type Begin, type Deps, parseInput, type Policy } from './gateway.ts';
+import { ask, type Begin, type Context, type Deps, parseInput } from './gateway.ts';
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
         p_task: i.task,
         p_locale: i.locale,
         p_document_id: i.documentId,
+        p_patient_id: i.patientId,
       });
       if (error) {
         denied =
@@ -68,15 +69,17 @@ Deno.serve(async (req) => {
       }
       return data as Begin;
     },
-    async context(i) {
+    async context(i, userId) {
       // The question stays in our own database here; it is compared with approved content and not stored.
       const { data, error } = await service.schema('api').rpc('ai_context', {
         p_task: i.task,
         p_locale: i.locale,
         p_question: i.question,
+        p_user_id: userId,
+        p_document_id: i.documentId,
       });
       if (error) throw new Error('CONTEXT');
-      return data as { policy: Policy | null; sources: never[] };
+      return data as Context;
     },
     async finish(f) {
       const { data, error } = await service.schema('api').rpc('ai_finish', {

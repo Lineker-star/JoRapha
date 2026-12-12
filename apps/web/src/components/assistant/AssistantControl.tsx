@@ -2,7 +2,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { ContentForm, inputClass } from '@/components/content/ContentForm';
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/Card';
-import { approvePolicy, setFlag } from '@/lib/assistant/actions';
+import { approvePolicy, releaseHold, setFlag } from '@/lib/assistant/actions';
 import { overviewSchema } from '@/lib/assistant/rules';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -50,7 +50,32 @@ export async function AssistantControl() {
             <p className="mt-1 mb-4 text-sm text-ink-600">
               {t('changed', { date: day(f.changed_at), reason: f.reason })}
             </p>
-            {f.enabled || view.can_enable ? (
+            {f.clinical_hold ? (
+              <div className="mb-4 space-y-3 rounded-xl bg-amber-50 p-4 text-amber-900">
+                <p className="font-semibold">{t('hold')}</p>
+                {view.can_approve ? (
+                  <ContentForm
+                    action={releaseHold}
+                    hidden={{ key: f.key }}
+                    submitLabel={t('release')}
+                    doneMessage={t('saved')}
+                    tone="secondary"
+                  >
+                    <label className={label}>
+                      {t('reason')}
+                      <input
+                        name="reason"
+                        required
+                        minLength={5}
+                        maxLength={300}
+                        className={inputClass}
+                      />
+                    </label>
+                  </ContentForm>
+                ) : null}
+              </div>
+            ) : null}
+            {f.enabled || (view.can_enable && !f.clinical_hold) ? (
               <ContentForm
                 key={String(f.enabled)}
                 action={setFlag}

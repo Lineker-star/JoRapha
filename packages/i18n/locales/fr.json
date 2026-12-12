@@ -2819,7 +2819,9 @@
       "bitrate": "Le débit est trop élevé pour les connexions lentes. Compressez l’enregistrement.",
       "invalid": "Vérifiez les informations saisies.",
       "tryAgain": "Une erreur est survenue. Réessayez.",
-      "policyNotApproved": "Un relecteur clinique doit d’abord approuver les règles de l’assistant."
+      "policyNotApproved": "Un relecteur clinique doit d’abord approuver les règles de l’assistant.",
+      "ownApproval": "Une autre personne doit activer : vous avez approuvé les règles ou levé l’arrêt clinique.",
+      "clinicalHold": "Un relecteur clinique doit d’abord lever l’arrêt clinique."
     },
     "length": "Durée : {seconds} s.",
     "noTranscript": "Pas de transcription.",
@@ -2874,7 +2876,8 @@
       "sources": "Sources approuvées par des soignants",
       "source": "{title} (version {version})",
       "check": "Réponse écrite par une intelligence artificielle. En cas de doute, demandez à un soignant.",
-      "checkDocument": "Explication écrite par une intelligence artificielle. Suivez l’ordonnance telle que le soignant l’a écrite. En cas de doute, demandez-lui ou au pharmacien."
+      "checkDocument": "Explication écrite par une intelligence artificielle. Suivez l’ordonnance telle que le soignant l’a écrite. En cas de doute, demandez-lui ou au pharmacien.",
+      "original": "Ce que le soignant a écrit"
     },
     "abstain": "L’assistant n’a pas d’information approuvée pour répondre. Posez la question à un soignant.",
     "abstainDocument": "L’assistant ne peut pas expliquer cette ordonnance. Demandez au soignant qui l’a écrite ou au pharmacien.",
@@ -2918,7 +2921,14 @@
       "approved": "Approuvée le {date}. Référence : {reference}",
       "approve": "Approuver cette version",
       "reference": "Référence de la décision",
-      "confirm": "J’ai lu tout le texte et la gouvernance clinique l’a approuvé."
-    }
+      "confirm": "J’ai lu tout le texte et la gouvernance clinique l’a approuvé.",
+      "hold": "Arrêté par un relecteur clinique. Un relecteur clinique doit lever cet arrêt avant toute remise en marche.",
+      "release": "Lever l’arrêt clinique"
+    },
+    "myself": "Moi",
+    "forWhom": "Pour qui est la consultation ?",
+    "notSaid": "Je ne précise pas",
+    "writtenBy": "Écrite par {name} le {date}",
+    "ifWorse": "Si la personne va plus mal ou a un signe de danger, n’attendez pas : allez maintenant à l’établissement de santé le plus proche."
   }
 }

@@ -9,8 +9,7 @@
 
 import { fold } from './danger.ts';
 
-const LETTER = "A-Za-zÀ-ÖØ-öø-ÿŒœƁƂƊƴŊŋɓɗ'’-";
-const WORD = new RegExp(`[${LETTER}]+`, 'g');
+const WORD = /[\p{L}\p{M}'’-]+/gu;
 
 const TOWNS =
   'cameroun cameroon bertoua batouri abong mbang yokadouma garoua boulai belabo doume lomie ngoura mandjou betare oya ' +
@@ -54,25 +53,6 @@ const GENERIC = new Set(
   ).split(' '),
 );
 
-const ACCENTS: Record<string, string> = {
-  a: 'aàâäáã',
-  c: 'cç',
-  e: 'eéèêë',
-  i: 'iíìîï',
-  n: 'nñ',
-  o: 'oóòôöõ',
-  u: 'uúùûü',
-};
-
-/** Finds a known value whatever its case, accents and punctuation. */
-function valuePattern(folded: string): RegExp {
-  const words = folded.split(/[ .,°]+/).filter(Boolean);
-  const body = words
-    .map((w) => [...w].map((c) => (ACCENTS[c] ? `[${ACCENTS[c]}]` : c)).join(''))
-    .join("[\\s.,;:'’°/-]+");
-  return new RegExp(`(?<![\\p{L}\\d])${body}(?![\\p{L}\\d])`, 'giu');
-}
-
 const MONTH =
   'janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|f[ée]v|apr|avr|jun|jul|juil|aug|sept?|oct|nov|d[ée]c';
 
@@ -86,15 +66,29 @@ function ageBand(years: number): string {
   return '65 or older';
 }
 
+/**
+ * One form for every way to write the same thing: full-width letters, invisible characters, other digits. Square
+ * brackets are ours alone afterwards, so nobody can hide a name by typing [name].
+ */
+function tidy(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\p{Nd}/gu, (n) => (/[0-9]/.test(n) ? n : '0'))
+    .replace(/[[\]]/g, ' ');
+}
+
 function patterns(text: string): string {
+  const age = (_: string, n: string) => `[age ${ageBand(Number(n))}]`;
   return (
     text
       .replace(/\S+@\S+/g, '[contact]')
       .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[link]')
+      .replace(/\b[\w-]+\.(?:com|cm|org|net|fr|me|info|io)\b(?:\/\S*)?/gi, '[link]')
       .replace(/\bJR[-\s]?[2-9A-Z]{4}[-\s]?[2-9A-Z]{4}[-\s]?[2-9A-Z]\b/gi, '[id]')
       // Positions, then dates, then any long number (phones, ID cards, insurance numbers)
       .replace(
-        /-?\d{1,3}[.,]\d{3,}\s*°?\s*[NSEOW]?\s*[,;/ ]\s*-?\d{1,3}[.,]\d{3,}\s*°?\s*[NSEOW]?/gi,
+        /-?\d{1,3}[.,]\d{2,}\s*°?\s*[NSEOW]?\s*[,;/ ]\s*-?\d{1,3}[.,]\d{2,}\s*°?\s*[NSEOW]?/gi,
         '[place]',
       )
       .replace(/\b\d{1,4}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{1,4}\b/g, '[date]')
@@ -107,40 +101,82 @@ function patterns(text: string): string {
       )
       .replace(/\b(le|du|au|on|since|depuis le)\s+\d{1,2}\s*\/\s*\d{1,2}\b/gi, '$1 [date]')
       .replace(new RegExp(`\\b(?:${MONTH})\\s+(?:19|20)\\d{2}\\b`, 'gi'), '[date]')
-      .replace(/\+?\d(?:[\s().-]*\d){5,}/g, '[number]')
+      // Six digits or more with anything but letters between them
+      .replace(/\+?\d(?:[^\p{L}\d[\]\n]{0,4}\d){5,}/gu, '[number]')
       .replace(/\b(?:19|20)\d{2}\b/g, '[date]')
-      .replace(/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,}\b/g, '[id]')
+      .replace(/(n[ée]+e?s?|born)\s+(en|in)\s+'?\d{2}\b/gi, '$1 $2 [date]')
+      .replace(
+        /\b(?!\d+(?:mg|ml|mcg|ug|g|ui|iu)\b)(?!covid)(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{6,}\b/gi,
+        '[id]',
+      )
+      .replace(
+        /\b(matricule|num[ée]ro|number|carte|card|cni|passeport|passport|dossier|badge)((?:\s+(?:de|d|of|no|n|id|is|est|carte|card|cni))*)\s*[°:'’]?\s*[a-z]{0,4}\d+\w*/gi,
+        '$1$2 [id]',
+      )
       .replace(/\b(?:B\.?P\.?|P\.?O\.?\s*Box)\s*:?\s*\d+/gi, '[place]')
       // Exact ages become bands; "depuis 3 ans" and "for 3 years" are durations and stay.
+      .replace(/(?<!\p{L})[âa]g[ée]+e?s?\s+de\s+(\d{1,3})(?:\s*ans\b)?/giu, age)
       .replace(
         /(\b(?:depuis|pendant|il y a|dans|apr[èe]s|durant)\s+)?\b(\d{1,3})\s*ans\b/gi,
         (all: string, duration: string | undefined, n: string) =>
           duration ? all : `[age ${ageBand(Number(n))}]`,
       )
-      .replace(
-        /\b(\d{1,3})[\s-]*years?[\s-]*old\b/gi,
-        (_, n: string) => `[age ${ageBand(Number(n))}]`,
-      )
-      .replace(/\baged?\s+(\d{1,3})\b/gi, (_, n: string) => `[age ${ageBand(Number(n))}]`)
+      .replace(/\b(\d{1,3})[\s-]*(?:(?:years?|yrs?)[\s-]*old|y\/?o)\b/gi, age)
+      .replace(/(?<!\[)\baged?\s+(\d{1,3})\b/gi, age)
+      .replace(/\bi\s?['’]?\s?a?m\s+(\d{1,3})\b(?!\s*(?:weeks?|months?|days?))/gi, age)
   );
 }
 
-const INTRODUCES_NAME =
-  /(\b(?:je m['’ ]?appelle|m['’ ]?appelle|s['’ ]?appelle|nomm[ée]e?|mon nom est|son nom est|my name is|(?:his|her) name is|called|named|monsieur|madame|mme|mr|mrs|ms|dr|docteur|doctor|pr|ma[iî]tre)\b\.?\s+)((?:[^\s.,;:!?[\]]+)(?:\s+[A-ZÀ-Ý][^\s.,;:!?[\]]*)*)/gi;
-const INTRODUCES_PLACE =
-  /(\b(?:quartier|village|rue|avenue|carrefour|j['’ ]?habite(?: [àa]| au| en)?|je vis(?: [àa]| au| en)?|i live (?:in|at|near)|neighbou?rhood of|street)\s+)((?:[^\s.,;:!?[\]]+)(?:\s+[A-ZÀ-Ý][^\s.,;:!?[\]]*)*)/gi;
+const NAME_CUES =
+  /(?<!\p{L})(?:je m\s?['’]?\s?appell?e|m\s?['’]?\s?appell?e|s\s?['’]?\s?appell?e|nomm[ée]e?|(?:mon|son|le|votre) (?:pr[ée])?nom(?: est)?|(?:my|his|her) (?:first |last )?name(?: is|['’]s)?|called|named|monsieur|madame|mme|mr|mrs|ms|dr|docteur|doctor|pr|ma[iî]tre)(?!\p{L})[.\s]*:?/giu;
+const PLACE_CUES =
+  /(?<!\p{L})(?:quartier|village|rue|avenue|carrefour|j\s?['’]?\s?habite(?: [àa]| au| en)?|je vis(?: [àa]| au| en)?|i live (?:in|at|near)|neighbou?rhood of|street)(?!\p{L})\s*:?/giu;
 
-// The regexes above are case-insensitive for the introduction, so the "capital" continuation is checked here.
-function afterIntroduction(text: string, r: RegExp, label: string): string {
-  return text.replace(r, (_, intro: string, rest: string) => {
-    const words = rest.split(/\s+/);
-    let n = 1;
-    while (n < words.length && /^[A-ZÀ-Ý]/.test(words[n]!)) n += 1;
-    const first = fold(words[0]!);
-    if (n === 1 && PLAIN.has(first)) return intro + rest;
-    return `${intro}${label}${words.length > n ? ` ${words.slice(n).join(' ')}` : ''}`;
-  });
+/** Removes up to three words after a cue such as "Dr", until an everyday word or a punctuation mark. */
+function afterCue(text: string, cue: RegExp, label: string, plain: (w: string) => boolean): string {
+  let out = '';
+  let from = 0;
+  for (const m of text.matchAll(cue)) {
+    const start = m.index + m[0].length;
+    if (m.index < from) continue;
+    let end = start;
+    for (let n = 0; n < 3; n += 1) {
+      const next = /^\s*([\p{L}\p{M}'’-]+)/u.exec(text.slice(end));
+      if (!next || plain(next[1]!)) break;
+      end += next[0].length;
+    }
+    if (end === start) continue;
+    out += `${text.slice(from, start).trimEnd()} ${label}`;
+    from = end;
+  }
+  return out + text.slice(from);
 }
+
+/** Removes a known value whatever its case, accents and punctuation: compares the words one after the other. */
+function withoutValue(text: string, value: string[]): string {
+  const words = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].flatMap((m) =>
+    fold(m[0])
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => ({
+        w: text[m.index - 1] === '[' ? '' : w,
+        start: m.index,
+        end: m.index + m[0].length,
+      })),
+  );
+  let out = '';
+  let from = 0;
+  for (let i = 0; i + value.length <= words.length; i += 1) {
+    if (words[i]!.start < from || !value.every((v, k) => words[i + k]!.w === v)) continue;
+    out += `${text.slice(from, words[i]!.start)}[name]`;
+    from = words[i + value.length - 1]!.end;
+  }
+  return out + text.slice(from);
+}
+
+const PLACEHOLDER = /\[(?:name|place|date|number|id|contact|link|age [^\]]*)\]/g;
+const PARTS = /(\[(?:name|place|date|number|id|contact|link|age [^\]]*)\])/;
+const split = (folded: string) => folded.split(/[ .,°]+/).filter(Boolean);
 
 /**
  * The text without identifiers. `allowed`: words of the approved passages, which are not names.
@@ -150,57 +186,64 @@ export function deidentify(text: string, identifiers: readonly string[], allowed
   // Full values first ("Centre de Santé de Nkolbikon"), then each word of a person's name or a place.
   const full = new Set<string>();
   const single = new Set<string>();
+  const phones: string[] = [];
   for (const value of identifiers) {
-    const f = fold(value);
+    const words = split(fold(value));
+    const f = words.join(' ');
     if (f.length < 2) continue;
     full.add(f);
-    for (const w of f.split(/[ .,]+/))
-      if (w.length >= 2 && !PLAIN.has(w) && !GENERIC.has(w)) single.add(w);
+    const digits = value.replace(/\D/g, '');
+    if (digits.length >= 8) phones.push(digits.slice(-8));
+    for (const w of words) if (w.length >= 2 && !PLAIN.has(w) && !GENERIC.has(w)) single.add(w);
   }
-  let out = patterns(text.normalize('NFC'));
-  for (const f of [...full].sort((a, b) => b.length - a.length))
-    out = out.replace(valuePattern(f), '[name]');
-  out = afterIntroduction(out, INTRODUCES_NAME, '[name]');
-  out = afterIntroduction(out, INTRODUCES_PLACE, '[place]');
-
   const allowedWords = new Set(
     (allowed.match(WORD) ?? []).filter((w) => w === w.toLowerCase()).map(fold),
   );
-  const known = (w: string) =>
-    fold(w)
-      .split(' ')
-      .some((p) => single.has(p));
   const plain = (w: string) => {
-    const parts = fold(w).split(' ').filter(Boolean);
+    const parts = split(fold(w));
     return parts.length > 0 && parts.every((p) => PLAIN.has(p) || allowedWords.has(p));
   };
-  // A text typed in capitals says nothing about names: then only a word we know may stay.
+
+  let out = patterns(tidy(text));
+  for (const f of [...full].sort((a, b) => b.length - a.length)) out = withoutValue(out, split(f));
+  out = afterCue(out, NAME_CUES, '[name]', plain);
+  out = afterCue(out, PLACE_CUES, '[place]', plain);
   out = out
-    .split(/(\[[^\]]*\])/)
-    .map((part) =>
-      part.startsWith('[')
+    .split(PARTS)
+    .map((part, i) =>
+      i % 2 === 1
         ? part
         : part.replace(WORD, (w) => {
-            if (!/[A-Za-zÀ-ÿ]/.test(w)) return w;
-            if (known(w)) return '[name]';
-            if (
-              fold(w)
-                .split(' ')
-                .some((p) => TOWN_SET.has(p))
-            )
-              return '[place]';
-            return /^['’-]*[A-ZÀ-ÝŒƁƊŊ]/.test(w) || /['’-][A-ZÀ-Ý]/.test(w)
-              ? plain(w)
-                ? w
-                : '[name]'
-              : w;
+            if (!/\p{L}/u.test(w)) return w;
+            // Another script (Arabic, for example) cannot be checked.
+            if (/[^\p{Script=Latin}\p{M}'’-]/u.test(w)) return '[name]';
+            const parts = split(fold(w));
+            if (parts.some((p) => single.has(p))) return '[name]';
+            if (parts.some((p) => TOWN_SET.has(p))) return '[place]';
+            return /^['’-]*\p{Lu}|['’-]\p{Lu}/u.test(w) && !plain(w) ? '[name]' : w;
           }),
     )
     .join('')
     .replace(/(\[name\])(?:[\s-]+\[name\])+/g, '$1');
 
-  const left = ` ${fold(out.replace(/\[[^\]]*\]/g, ' '))} `;
-  for (const f of full) if (left.includes(` ${f} `)) throw new Error('IDENTIFIER_LEFT');
-  for (const w of single) if (left.split(/[ .,]+/).includes(w)) throw new Error('IDENTIFIER_LEFT');
+  const rest = out.replace(PLACEHOLDER, ' ; ');
+  const left = split(fold(rest));
+  const line = ` ${left.join(' ')} `;
+  const digits = rest.replace(/\D/g, '');
+  if (
+    [...full].some((f) => line.includes(` ${f} `)) ||
+    left.some((w) => single.has(w)) ||
+    phones.some((p) => digits.includes(p))
+  )
+    throw new Error('IDENTIFIER_LEFT');
   return out;
+}
+
+/** True when removing identifiers would change the text at all. */
+export function wouldChange(text: string, identifiers: readonly string[], allowed = ''): boolean {
+  try {
+    return deidentify(text, identifiers, allowed) !== text.normalize('NFKC');
+  } catch {
+    return true;
+  }
 }

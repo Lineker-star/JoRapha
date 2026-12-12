@@ -166,14 +166,18 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
   diagnosis, "is it serious", "can I wait")?
 - **Danger signs:** the list in `supabase/functions/ai-gateway/danger.ts`, in French and English, was written by the
   software team. It must be reviewed and signed clinically. It is wide on purpose: "no chest pain" also shows the
-  emergency message. It does not cover Fulfulde or Gbaya.
+  emergency message. It covers common mistakes and a few words of Pidgin, not Fulfulde or Gbaya. The phrases it is tested
+  with are in `apps/web/src/lib/assistant/danger.test.ts`; please add those you hear.
+- **The sentence shown with every refusal:** "If the person is getting worse or has a sign of danger, do not wait: go to the
+  nearest health facility now." Please approve or replace it.
 - **Rules given to the model:** version 1 is a draft on the page "AI assistant". A clinician with a verified, valid
   registration approves it with the decision reference.
 - **Emergency message:** the assistant shows the platform's emergency notice. It still needs your approved text and number.
 - **Support for a person who speaks of self-harm or violence:** today they see the same emergency notice. Is there a local
   service to show?
-- **Stopping it:** any platform administrator or clinical reviewer can stop it at once, with a reason; only an
-  administrator can start it. Who is on call to do this, and after which events?
+- **Stopping it:** any platform administrator or clinical reviewer can stop it at once, with a reason. Only an
+  administrator can start it, and never the person who approved the rules. After a stop by a clinical reviewer, a
+  reviewer must release it first. Approving new rules also stops it. Who is on call to do this, and after which events?
 - **Evaluation:** results of Step 6.2 to sign before use.
 - **Counsel:** provider terms and the transfer to the United States (ADR-010), and the wording shown to patients.
 

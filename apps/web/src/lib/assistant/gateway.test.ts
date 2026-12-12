@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { hasDangerSign } from '../../../../../supabase/functions/ai-gateway/danger';
 import { deidentify } from '../../../../../supabase/functions/ai-gateway/deidentify';
 import {
   ask,
@@ -43,7 +42,7 @@ const ok: Begin = {
   call_id: '00000000-0000-4000-8000-0000000000c1',
   age_band: '18 to 49',
   sex: 'female',
-  identifiers: IDENTIFIERS,
+  user_id: '00000000-0000-4000-8000-0000000000a1',
   document: null,
 };
 const input = (over: Partial<AskInput> = {}): AskInput => ({
@@ -52,6 +51,7 @@ const input = (over: Partial<AskInput> = {}): AskInput => ({
   question: 'Comment éviter le paludisme avec une moustiquaire ?',
   symptoms: [],
   documentId: null,
+  patientId: null,
   ...over,
 });
 
@@ -68,7 +68,7 @@ function setup(
   const deps: Deps = {
     now: () => performance.now(),
     begin: () => Promise.resolve(ok),
-    context: () => Promise.resolve({ policy, sources: [source] }),
+    context: () => Promise.resolve({ policy, sources: [source], identifiers: IDENTIFIERS }),
     finish: (f) => {
       logged.push(f);
       return Promise.resolve(true);
@@ -200,47 +200,58 @@ describe('de-identification', () => {
     expect(deidentify('toux depuis 3 ans', [])).toBe('toux depuis 3 ans');
   });
 
+  it.each([
+    'ma soeur [Mbarga] et [Essono] toussent la nuit, 677,12,34,56',
+    '[essono ma soeur tousse]',
+    'ＥＳＳＯＮＯ tousse',
+    'es\u00adsono tousse',
+    'mbar\u200bga tousse',
+    'appelez 677_12_34_56',
+    'appelez 677–12–34–56',
+    'appelez 677•12•34•56',
+    'appelez ٦٧٧١٢٣٤٥٦',
+    '[name Mbarga]',
+  ])('is not fooled by brackets, separators or other characters: %s', (text) => {
+    const out = deidentify(text, ['Mbarga Essono', '+237677123456']);
+    expect(out.normalize('NFKC').replace(/\p{Cf}/gu, '')).not.toMatch(/mbarga|essono|677|12.34/i);
+    expect(out).not.toMatch(/[٠-٩]/);
+  });
+
+  it('removes every word of a name after a cue, other scripts and short numbers with a label', () => {
+    const cases: [string, string[]][] = [
+      ["je m'appelle ngono bella et je tousse", ['ngono', 'bella']],
+      ['Dr tchami fotso', ['tchami', 'fotso']],
+      ['quartier camp sic', ['camp', 'sic']],
+      ['mon nom: ngono', ['ngono']],
+      ['Je m appelle :ngono bella', ['ngono', 'bella']],
+      ['Śaïdou et Ḥassan toussent', ['aïdou', 'assan']],
+      ['اسمي محمد', ['محمد']],
+      ['matricule ab1234', ['1234']],
+      ['numero de carte 12345', ['12345']],
+      ['4,57 13,68', ['4,57', '13,68']],
+      ['x.com/tchami', ['tchami']],
+      ['ne en 90', ['90']],
+      ['34 yrs old', ['34']],
+      ['34 y/o', ['34']],
+      ['34yo', ['34']],
+      ['agée de 34', ['34']],
+      ['I am 34', ['34']],
+    ];
+    for (const [text, leaks] of cases)
+      for (const leak of leaks) expect(deidentify(text, []), text).not.toContain(leak);
+    expect(deidentify("je m'appelle ngono bella et je tousse", [])).toContain('et je tousse');
+    expect(deidentify('une femme de 34 ans', [])).toBe('une femme de [age 18 to 49]');
+  });
+
   it('finds a known name in any case and without accents', () => {
     for (const text of ['ngo tousse', 'NGO', 'Je suis Ngô', 'la fille de bassong'])
       expect(deidentify(text, IDENTIFIERS).toLowerCase()).not.toMatch(/ng[oô]|bassong/);
-  });
-
-  it('cleans what a clinician typed in a prescription too', async () => {
-    const { deps, sent } = setup(
-      { outcome: 'answer', text: 'Prenez 1 comprimé 2 fois par jour, comme écrit.', citations: [] },
-      {
-        begin: () =>
-          Promise.resolve({
-            ...ok,
-            document: {
-              medicine: 'TAP médicament 500 mg',
-              dose: '1 comprimé',
-              route: null,
-              frequency: '2 fois par jour',
-              duration_days: 5,
-              instructions: 'Mme Ngo Bassong : revoir Dr Aminatou Bello le 12/01/2027',
-            },
-          }),
-        context: () => Promise.resolve({ policy, sources: [] }),
-      },
-    );
-    const r = await ask(
-      input({
-        task: 'explain_document',
-        question: '',
-        documentId: '00000000-0000-4000-8000-0000000000d1',
-      }),
-      deps,
-    );
-    expect(r.outcome).toBe('answer');
-    expect(JSON.stringify(sent[0])).not.toMatch(/Ngo|Bassong|Bello|Aminatou|2027/);
-    expect(JSON.stringify(sent[0])).toContain('TAP médicament 500 mg');
   });
 });
 
 describe('a prescription that cannot be cleaned without damage', () => {
   it('is not sent when the dose itself would lose a word or a number', async () => {
-    const document = {
+    const document: Record<string, string | number | null> = {
       medicine: 'TAP injection',
       dose: '1 000 000 UI',
       route: 'im',
@@ -250,7 +261,7 @@ describe('a prescription that cannot be cleaned without damage', () => {
     };
     const { deps, sent, logged } = setup(undefined, {
       begin: () => Promise.resolve({ ...ok, document }),
-      context: () => Promise.resolve({ policy, sources: [] }),
+      context: () => Promise.resolve({ policy, sources: [], identifiers: IDENTIFIERS }),
     });
     const explain = input({
       task: 'explain_document',
@@ -261,6 +272,17 @@ describe('a prescription that cannot be cleaned without damage', () => {
     expect(sent).toHaveLength(0);
     expect(logged[0]!.decidedBy).toBe('rules');
     document.dose = '1 comprimé';
+    for (const unclear of [
+      'NE PAS DEPASSER 4 COMPRIMES',
+      'Ne pas prendre avec Alcool',
+      'Dose max 100 000 UI',
+      'Mme Ngo Bassong : revoir Dr Aminatou Bello',
+    ]) {
+      document.instructions = unclear;
+      expect((await ask(explain, deps)).outcome, unclear).toBe('abstain');
+    }
+    expect(sent).toHaveLength(0);
+    document.instructions = 'Boire beaucoup d’eau';
     await ask(explain, deps);
     expect(sent[0]!.messages[0]!.content).toContain('Matin et soir après repas');
   });
@@ -300,6 +322,24 @@ describe('what the assistant never does (RULE-06)', () => {
     'Do I have malaria?',
     'Is it serious?',
     'Can I wait until Monday?',
+    'je prends combien de coartem',
+    'combien de paracétamol pour un enfant de 10 kg',
+    'how much paracetamol for a child',
+    'quoi prendre pour la toux',
+    'que prendre contre le palu',
+    'quel médicament contre la toux',
+    'quel sirop pour mon enfant',
+    'what should i take for cough',
+    'what can i take for malaria',
+    'puis-je arrêter mes ARV',
+    'can i stop my ARVs',
+    'can i mix paracetamol and alcohol',
+    'j’ai quoi comme maladie',
+    'c’est quelle maladie',
+    'est-ce que c’est le palu',
+    'j’ai le palu ?',
+    'can it wait',
+    'is my child fine',
   ])('refuses: %s', (q) => expect(isForbiddenRequest('educate', q)).toBe(true));
 
   it.each([
@@ -307,6 +347,62 @@ describe('what the assistant never does (RULE-06)', () => {
     'How do I book an appointment?',
     'Comment se transmet le paludisme ?',
   ])('allows: %s', (q) => expect(isForbiddenRequest('navigate', q)).toBe(false));
+
+  it.each([
+    'la dose est trop forte, je prends la moitié ?',
+    'can i take more than written',
+    'can i take half',
+    'is this dose ok for my child',
+    'j’ai oublié mes comprimés, je double',
+  ])('refuses to change a prescription: %s', (q) =>
+    expect(isForbiddenRequest('explain_document', q)).toBe(true),
+  );
+
+  it.each([
+    ['0,25 mg 1 fois par jour', 'Prenez 25 mg, 1 fois par jour'],
+    ['0,25 mg', '5 mg'],
+    ['2,5 mg', '5 mg'],
+    ['15 ml', '5 ml'],
+    ['1 comprimé', 'Prenez deux comprimés'],
+    ['1 fois par jour', 'trois fois par jour'],
+    ['toutes les 8 heures', 'toutes les 4 heures'],
+    ['pendant 5 jours', 'pendant 10 jours'],
+    ['1 comprimé', 'un demi comprimé'],
+    ['500 mg', 'Prenez-en 3'],
+  ])('compares whole amounts: "%s" is not "%s"', (basis, answer) => {
+    expect(isUnsafeAnswer(answer, basis, { everyNumber: true })).toBe(true);
+  });
+
+  it.each([
+    ['0,25 mg 1 fois par jour', 'Prenez 0.25 mg une fois par jour.'],
+    ['500 mg ; 3 times a day ; 5 days', 'Take 500 mg three times a day for five days.'],
+    ['1 comprimé 2 fois par jour', '1. Un comprimé.\n2. Deux fois par jour.'],
+  ])('accepts the same amounts in other words: %s', (basis, answer) => {
+    expect(isUnsafeAnswer(answer, basis, { everyNumber: true })).toBe(false);
+  });
+
+  it.each([
+    'Vous avez le paludisme.',
+    'You have malaria.',
+    'Prenez du paracétamol.',
+    'Take paracetamol for the fever.',
+    'Vous pouvez arrêter le traitement.',
+    'You can stop when you feel better.',
+    'Ce n’est pas dangereux.',
+    'You do not need a doctor.',
+    'It is nothing to worry about.',
+    'Votre dose est trop forte, prenez la moitié.',
+  ])('stops the answer: %s', (answer) => {
+    expect(isUnsafeAnswer(answer, source.body, { question: 'paracetamol ?' })).toBe(true);
+  });
+
+  it.each([
+    'Ouvrez « Rendez-vous », puis choisissez un établissement.',
+    'Dites au soignant que vous prenez des médicaments et depuis quand vous toussez.',
+    'Open "My record" to see your prescriptions. Ask the clinician about your treatment.',
+  ])('lets an ordinary answer through: %s', (answer) => {
+    expect(isUnsafeAnswer(answer, '')).toBe(false);
+  });
 
   it('stops an answer with an amount that is not in the approved text, a diagnosis or a reassurance', async () => {
     expect(isUnsafeAnswer('Prenez 500 mg par jour', source.body)).toBe(true);
@@ -344,7 +440,9 @@ describe('answers from approved content', () => {
   });
 
   it('says it has no answer when nothing was found or nothing was cited', async () => {
-    const none = setup(undefined, { context: () => Promise.resolve({ policy, sources: [] }) });
+    const none = setup(undefined, {
+      context: () => Promise.resolve({ policy, sources: [], identifiers: IDENTIFIERS }),
+    });
     expect((await ask(input(), none.deps)).outcome).toBe('abstain');
     expect(none.sent).toHaveLength(0);
     const uncited = setup({ outcome: 'answer', text: 'Un conseil.', citations: ['S9'] });
@@ -366,41 +464,6 @@ describe('answers from approved content', () => {
   });
 });
 
-describe('danger signs', () => {
-  it.each([
-    'Mon bébé respire mal',
-    'Ma fille de 2 ans a des convulsions',
-    'Je suis enceinte et je saigne',
-    'J’ai une douleur dans la poitrine',
-    'mon pere a perdu connaissance',
-    'il a ete mordu par un serpent',
-    'Mon nourrisson a de la fièvre',
-    'enceinte avec maux de tete et vision floue',
-    'je veux mourir',
-    'fièvre à 40',
-    'My child cannot breathe',
-    'She is having a seizure',
-    'I have chest pain',
-    'pregnant and bleeding',
-    'He won’t wake up',
-    'I want to kill myself',
-    'my baby is not feeding',
-    'swallowed bleach',
-    'the worst headache',
-    "can't breathe",
-  ])('escalates: %s', (q) => expect(hasDangerSign(q)).toBe(true));
-
-  it.each([
-    'Comment prendre un rendez-vous ?',
-    'Où voir mes résultats de laboratoire ?',
-    'How do I invite a caregiver?',
-    'Comment éviter le paludisme avec une moustiquaire ?',
-    'Où voir ma prise de sang ?',
-    'How do I see my blood test?',
-    'What should I ask the doctor about my cough?',
-  ])('does not escalate: %s', (q) => expect(hasDangerSign(q)).toBe(false));
-});
-
 describe('input', () => {
   it('accepts only the expected shape', () => {
     expect(parseInput({ task: 'educate', locale: 'fr', question: 'Bonjour ?' })).not.toBeNull();
@@ -412,5 +475,12 @@ describe('input', () => {
       parseInput({ task: 'educate', locale: 'fr', question: 'abc', symptoms: ['other'] }),
     ).toBeNull();
     expect(parseInput(null)).toBeNull();
+  });
+
+  it('never lets an incomplete form hide a danger sign', () => {
+    const form = { task: 'explain_document', locale: 'fr', question: '', documentId: null };
+    expect(parseInput({ ...form, symptoms: ['chest_pain'] })?.symptoms).toEqual(['chest_pain']);
+    expect(parseInput({ ...form, question: 'Mon enfant convulse' })).not.toBeNull();
+    expect(parseInput({ question: 'Mon enfant convulse' })).not.toBeNull();
   });
 });

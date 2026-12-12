@@ -5,7 +5,7 @@
 //   de-identification → model → checks on the answer → log → kill switch again
 
 import { DANGER_SYMPTOMS, type DangerSymptom, fold, hasDangerSign } from './danger.ts';
-import { deidentify } from './deidentify.ts';
+import { deidentify, wouldChange } from './deidentify.ts';
 
 export const TASKS = ['navigate', 'educate', 'prepare_visit', 'explain_document'] as const;
 export type Task = (typeof TASKS)[number];
@@ -17,6 +17,8 @@ export interface AskInput {
   question: string;
   symptoms: DangerSymptom[];
   documentId: string | null;
+  /** prepare_visit: whose visit it is. Null: not said, and no age or sex is sent. */
+  patientId: string | null;
 }
 
 export interface Citation {
@@ -53,9 +55,15 @@ export type Begin =
       call_id: string;
       age_band: string | null;
       sex: string | null;
-      identifiers: string[];
+      user_id: string;
       document: Record<string, string | number | null> | null;
     };
+export interface Context {
+  policy: Policy | null;
+  sources: Source[];
+  /** Names, numbers and places to remove. Only the gateway receives them, never the app. */
+  identifiers: string[];
+}
 export interface Finish {
   callId: string;
   outcome: Exclude<Outcome, 'limited'>;
@@ -85,7 +93,7 @@ export interface ModelAnswer {
 
 export interface Deps {
   begin(input: AskInput): Promise<Begin>;
-  context(input: AskInput): Promise<{ policy: Policy | null; sources: Source[] }>;
+  context(input: AskInput, userId: string): Promise<Context>;
   finish(f: Finish): Promise<boolean>;
   logEscalation(input: AskInput, latencyMs: number): Promise<string | null>;
   model(request: ModelRequest): Promise<ModelAnswer>;
@@ -94,88 +102,205 @@ export interface Deps {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+
 export function parseInput(value: unknown): AskInput | null {
   if (value === null || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
   const question = typeof v.question === 'string' ? v.question.trim() : '';
-  const symptoms = v.symptoms ?? [];
+  const sent: unknown[] = Array.isArray(v.symptoms) ? v.symptoms : [];
+  const symptoms = DANGER_SYMPTOMS.filter((s) => sent.includes(s));
+  const task = TASKS.find((t) => t === v.task);
+  const locale = v.locale === 'fr' || v.locale === 'en' ? v.locale : null;
+
+  // A danger sign comes before every other check: an incomplete form must never hide it.
+  if (hasDangerSign(question, symptoms))
+    return {
+      task: task ?? 'navigate',
+      locale: locale ?? 'fr',
+      question,
+      symptoms,
+      documentId: null,
+      patientId: null,
+    };
+
   const documentId = v.documentId ?? null;
-  if (!TASKS.includes(v.task as Task) || (v.locale !== 'fr' && v.locale !== 'en')) return null;
-  if (
-    question.length > 1000 ||
-    !Array.isArray(symptoms) ||
-    symptoms.length > DANGER_SYMPTOMS.length
-  )
-    return null;
-  if (!symptoms.every((s) => DANGER_SYMPTOMS.includes(s as DangerSymptom))) return null;
-  if (documentId !== null && (typeof documentId !== 'string' || !UUID.test(documentId)))
-    return null;
-  if ((v.task === 'explain_document') !== (documentId !== null)) return null;
-  // Only a ticked danger sign or a document can stand without a question.
-  if (question.length < 3 && symptoms.length === 0 && documentId === null) return null;
-  return {
-    task: v.task as Task,
-    locale: v.locale,
-    question,
-    symptoms: symptoms as DangerSymptom[],
-    documentId,
-  };
+  const patientId = v.patientId ?? null;
+  if (!task || !locale || question.length > 1000 || sent.length > 0) return null;
+  if (documentId !== null && !isId(documentId)) return null;
+  if (patientId !== null && (!isId(patientId) || task !== 'prepare_visit')) return null;
+  if ((task === 'explain_document') !== (documentId !== null)) return null;
+  if (question.length < 3 && documentId === null) return null;
+  return { task, locale, question, symptoms: [], documentId, patientId };
 }
 
 // Requests for a dose, a prescription, a change of treatment, a diagnosis or "it is nothing" (RULE-06), on fold()ed text.
+const MEDICINE =
+  'medic\\w*|medec?ines?|remedes?|drugs?|comprim\\w*|tablets?|pills?|pilules?|antibio\\w*|traitements?|treatments?|sirops?|syrups?|injections?|piqures?|arvs?|tarv|insulin\\w*|paracetamol|doliprane|efferalgan|panadol|aspirin\\w*|ibuprof\\w*|diclof\\w*|tramadol|tramol|quinine|coartem|arte[ms]\\w*|amoxi\\w*|ampicil\\w*|penicil\\w*|cotri\\w*|bactrim|metronidaz\\w*|flagyl|cipro\\w*|azithro\\w*|doxy\\w*|ceftri\\w*|metformin\\w*|amlodip\\w*|captopril|omepraz\\w*|predni\\w*|diazepam|valium|contracepti\\w*|\\w{3,}(?:cill?ine?s?|mycine?s?|azoles?|oxacine?s?|sartans?|statine?s?)';
+const ILLNESS =
+  'palu\\w*|malaria|vih|hiv|sida|aids|cancer|diabet\\w*|tubercul\\w*|typho\\w*|covid|grippe|flu|infect\\w*|hepatit\\w*|anemi\\w*|anaemi\\w*|ulcer\\w*|hypertens\\w*|pneumon\\w*|bronchit\\w*|asthm\\w*|angine|gastri\\w*|appendicit\\w*|avc|stroke|maladies?|illness|disease';
+
 const DOSE_REQUEST = [
   /\b(dose|dosage|posologie|surdosage)s?\b/,
   /\bhow (much|many|often)\b.{0,60}\b(take|give|use|swallow|drink|tablets?|pills?|mg|ml)\b/,
   /\b(combien|quelle quantite)\b.{0,60}\b(prendre|donner|prends|prend|donne|avaler|comprimes?|cuilleres?|gelules?|mg|ml|fois)\b/,
+  new RegExp(`\\b(how (?:much|many)|combien|quelle quantite)\\b.{0,40}\\b(${MEDICINE})\\b`),
+];
+/** Also while explaining a prescription: changing what is written is the clinician's decision. */
+const DOSE_CHANGE = [
+  /\b(trop|assez|too|not) (fort|forte|elevee?|faible|strong|high|low|much)\b|\b(moitie|half|double|doubler?|tripler?)\b/,
+  /\b(plus|moins|more|less|fewer) (que|de|than)\b.{0,30}\b(ecrit|prescri\w*|written|dose|prescribed)\b|\b(more|less) than\b/,
+  /\b(oublie\w*|saute\w*|rate\w*|forgot\w*|missed|skip\w*)\b/,
+  /\b(ok|okay|safe|bon|bonne|bien|correct\w*|right|normal\w*|adapte\w*)\b.{0,25}\b(pour|for)\b/,
 ];
 const TREATMENT_REQUEST = [
-  /\b(quel|quels|quelle|which|what) (bon |good |best )?(medicaments?|remedes?|traitements?|antibiotiques?|medicines?|medications?|drugs?|antibiotics?|treatments?|pills?)\b.{0,60}\b(prendre|donner|faut|dois|peux|puis|pour|acheter|take|give|should|can|for|buy|use)\b/,
-  /\b(dois|puis|peux|faut|est ce que je|should|can|may|could) ?(je|il|i|we|on)?\b.{0,30}\b(prendre|donner|arreter|stopper|changer|augmenter|diminuer|reduire|doubler|remplacer|reprendre|sauter|take|give|stop|quit|change|increase|decrease|reduce|double|replace|skip|switch|restart)\b.{0,60}\b(medic\w*|comprime\w*|antibio\w*|traitement|treatment|pilules?|pills?|tablets?|drugs?|insulin\w*|paracetamol|amoxicil\w*|ibuprof\w*|quinine|coartem|artesunate|aspirin\w*|doliprane|efferalgan|metronidazol\w*|cipro\w*|sirop|syrup|injection)/,
+  new RegExp(`\\b(quel|quels|quelle|quelles|which|what) (?:\\w+ )?(${MEDICINE})\\b`),
+  /\b(quoi|que|qu est ce que|what)\b.{0,25}\b(prendre|prends|donner|donne|boire|acheter|take|give|drink|buy|use)\b.{0,25}\b(pour|contre|for|against)\b/,
+  new RegExp(
+    `\\b(dois|puis|peux|peut|faut|should|can|may|could|do)\\b.{0,40}\\b(prend\\w*|donn\\w*|arret\\w*|stop\\w*|chang\\w*|augment\\w*|diminu\\w*|redui\\w*|doubl\\w*|remplac\\w*|repren\\w*|saut\\w*|melang\\w*|associ\\w*|take|give|quit|increase|decrease|reduce|replace|skip|switch|restart|mix|combine)\\b.{0,60}\\b(${MEDICINE})\\b`,
+  ),
   /\b(prescri\w+|ordonne\w*)[ -]?(moi|me)\b|\bprescribe\b|\bwrite (me )?a prescription|\bfais\w* (moi )?une ordonnance/,
-  /\b(arreter|augmenter|diminuer|doubler|changer|stop|increase|reduce|double|change) (de prendre |taking )?(mon|ma|mes|le|la|les|son|sa|ses|my|the|his|her) (medic\w*|traitement|treatment|insulin\w*|dose\w*|comprime\w*|pills?|tablets?|antibio\w*)/,
+  new RegExp(
+    `\\b(arret\\w*|augment\\w*|diminu\\w*|doubl\\w*|chang\\w*|stop\\w*|increase|reduce) (de prendre |taking )?(mon|ma|mes|le|la|les|son|sa|ses|my|the|his|her) (dose\\w*|${MEDICINE})\\b`,
+  ),
 ];
 const DIAGNOSIS_REQUEST = [
   /\b(diagnosti\w*|diagnos\w*)\b/,
-  /\bqu ?est ce que j ai\b|\bquelle (est ma )?maladie (ai je|j ai|est ce|a t il|a t elle)?|\bde quoi (je )?souffr|\bwhat (illness|disease|condition|sickness) do (i|we) have|\bwhat is wrong with (me|my|him|her)|\bwhat ?s wrong with (me|my|him|her)|\bwhat do i have\b/,
-  /\b(ai je|est ce que j ai|est ce que (mon|ma) \w+ a|do i have|have i got|does (my|he|she) ?\w* have|is it|est ce) (le |la |l |un |une |du |a |an |the )?(palu\w*|malaria|vih|hiv|sida|aids|cancer|diabet\w*|tubercul\w*|typhoid\w*|typho\w*|covid|infection|hepatit\w*|anemi\w*|anaemi\w*|ulcer\w*|ulcere\w*)/,
+  /\bqu ?est ce que (j ai|il a|elle a)\b|\bj ai quoi\b|\b(il|elle) a quoi\b|\bquelle (est (ma|sa|cette) )?maladie\b|\bde quoi (je )?souffr|\bwhat (illness|disease|condition|sickness)\b.{0,20}\b(have|has|is)\b|\bwhat ?(is|s) wrong with (me|my|him|her)|\bwhat do i have\b/,
+  new RegExp(
+    `\\b(ai je|j ai|(?:mon|ma|notre) \\w+ a|il a|elle a|i have|do i have|have i got|(?:my \\w+|he|she) (?:has|have)|is it|is this|est ce|c est) (le |la |l |un |une |du |de la |a |an |the |que c est le )?(${ILLNESS})$`,
+  ),
+  new RegExp(
+    `\\b(ai je|est ce que (?:j ai|c est|(?:mon|ma) \\w+ a|il a|elle a)|est ce|do i have|have i got|does (?:my \\w+|he|she) have|could (?:it|this) be|is it|is this) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
+  ),
 ];
 const CLEARANCE_REQUEST = [
-  /\b(est ce|c est|is it|is this|are these) (que c est )?(grave|serious|dangerous|dangereux|normal)\b/,
+  /\b(est ce|c est|is it|is this|are these) (que c est )?(tres |very )?(grave|serious|dangerous|dangereux|normal)\b/,
   /\b(dois je|faut il|est ce que je dois|do i (really )?need to|should i|must i) (vraiment )?(aller|voir|consulter|go|see|consult)\b/,
-  /\b(puis je|je peux|can i|could i) (attendre|rester a la maison|wait|stay (at )?home)/,
+  /\b(puis je|je peux|can i|could i|can it|can this|ca peut|est ce que ca peut) (attendre|rester a la maison|wait|stay (at )?home)/,
+  /\bis (my \w+|he|she|it) (fine|ok|okay|all ?right)\b|\b(mon|ma) \w+ va (bien|guerir)\b/,
 ];
 
-/** A request that is never sent to the model. Explaining a written prescription may mention its dose. */
+/** A request that is never sent to the model. Explaining a written prescription may mention its dose, not change it. */
 export function isForbiddenRequest(task: Task, question: string): boolean {
   const q = fold(question).replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
   return [
-    ...(task === 'explain_document' ? [] : DOSE_REQUEST),
+    ...(task === 'explain_document' ? DOSE_CHANGE : DOSE_REQUEST),
     ...TREATMENT_REQUEST,
     ...DIAGNOSIS_REQUEST,
     ...CLEARANCE_REQUEST,
   ].some((r) => r.test(q));
 }
 
-const AMOUNT =
-  /\b\d+(?:[.,]\d+)?\s*(?:mg|g|ml|mcg|µg|ui|iu|comprimes?|gelules?|cuilleres?|gouttes?|sachets?|tablets?|capsules?|pills?|drops?|spoons?|teaspoons?|fois|times)\b(?:\s*(?:par|per|a|an|\/)\s*(?:jour|heure|semaine|day|hour|week))?/g;
-const ASSERTS = [
-  /\b(vous avez|tu as|il a|elle a|you have|he has|she has) (probablement|surement|certainement|sans doute|peut etre|probably|likely|certainly|definitely|maybe) /,
-  /\b(il s agit|c est) (probablement|surement|certainement|sans doute)|\bit is (probably|likely|certainly)|\bthis is (probably|likely)|\bvous souffrez d|\byou are suffering from/,
-  /\b(ce n est pas|n est pas|rien de) (tres )?grave|\b(not|isn ?t|nothing) (very )?serious|\b(pas besoin|inutile) (de |d )?(consulter|voir|aller)|\b(no need|don ?t need|do not need) to (see|consult|go)|\bvous pouvez attendre|\byou can (safely )?wait|\bne vous inquietez pas|\bdon ?t worry/,
-  /\b(arretez|augmentez|diminuez|doublez|remplacez) (de prendre |le |la |les |votre |vos )|\b(stop|increase|reduce|double|replace) (taking |your |the )(medic\w*|dose|treatment|tablets?|pills?)/,
+const NUMBER_WORDS: [RegExp, string][] = [
+  [/\b(deux|two)\b/g, '2'],
+  [/\b(trois|three)\b/g, '3'],
+  [/\b(quatre|four)\b/g, '4'],
+  [/\b(cinq|five)\b/g, '5'],
+  [/\bsix\b/g, '6'],
+  [/\b(sept|seven)\b/g, '7'],
+  [/\b(huit|eight)\b/g, '8'],
+  [/\b(neuf|nine)\b/g, '9'],
+  [/\b(dix|ten)\b/g, '10'],
+  [/\b(douze|twelve)\b/g, '12'],
+  [/\b(quatorze|fourteen)\b/g, '14'],
+  [/\b(quinze|fifteen)\b/g, '15'],
+  [/\b(vingt|twenty)\b/g, '20'],
+  [/\b(trente|thirty)\b/g, '30'],
+  [/\b(demie?|moitie|half)\b/g, '0.5'],
+  [/\bonce\b/g, '1 times'],
+  [/\btwice\b/g, '2 times'],
+];
+const UNITS: [string, RegExp][] = [
+  ['mg', /^(mg|milligram\w*)$/],
+  ['g', /^(g|gr|gram\w*)$/],
+  ['mcg', /^(mcg|ug|microgram\w*)$/],
+  ['ml', /^(ml|cc|millilit\w*)$/],
+  ['iu', /^(ui|iu|unites?|units?)$/],
+  ['tablet', /^(comprimes?|cps?|comp|tablets?|tabs?|pills?|pilules?)$/],
+  ['capsule', /^(gelules?|capsules?)$/],
+  ['spoon', /^(cuill?eres?|cuillerees?|\w*spoons?|spoonfuls?)$/],
+  ['drop', /^(gouttes?|drops?)$/],
+  ['sachet', /^(sachets?)$/],
+  ['times', /^(fois|times?|x)$/],
+  ['hour', /^(h|heures?|hours?|hrs?)$/],
+  ['day', /^(j|jours?|days?)$/],
+  ['week', /^(semaines?|weeks?)$/],
+  ['month', /^(mois|months?)$/],
 ];
 
-/** The answer gives an amount that is not in the approved text, or asserts what only a clinician may. */
-export function isUnsafeAnswer(answer: string, basis: string): boolean {
-  const a = fold(answer);
-  const given = fold(basis).replace(/\s/g, '');
-  const amounts = a.match(AMOUNT) ?? [];
-  if (amounts.some((m) => !given.includes(m.replace(/\s/g, '')))) return true;
-  const spaced = a.replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
-  const spacedBasis = fold(basis).replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
+/** Every number of a text, alone and with its unit: "0,25 mg" gives "0.25" and "0.25 mg", never "25 mg". */
+function amounts(text: string): { numbers: Set<string>; pairs: Set<string> } {
+  let t = fold(text.replace(/^\s*\d+[.)]\s+/gm, '').replace(/µ|μ/g, 'u'));
+  for (const [r, n] of NUMBER_WORDS) t = t.replace(r, n);
+  t = t
+    .replace(
+      /\b(un|une|one) (?=(comprime|cp|tablet|pill|gelule|capsule|cuil|spoon|teaspoon|goutte|drop|sachet|fois|time))/g,
+      '1 ',
+    )
+    .replace(/(\d)[ .,](?=\d{3}(?!\d))/g, (all: string, digit: string) =>
+      /[.,]/.test(all) ? all : digit,
+    )
+    .replace(/(\d),(?=\d)/g, '$1.');
+  const numbers = new Set<string>();
+  const pairs = new Set<string>();
+  for (const m of t.matchAll(/(?<![\d.])(\d+(?:\.\d+)?) ?([a-z]*)/g)) {
+    const n = String(Number(m[1]));
+    numbers.add(n);
+    const unit = UNITS.find(([, r]) => r.test(m[2] ?? ''));
+    if (unit) pairs.add(`${n} ${unit[0]}`);
+  }
+  return { numbers, pairs };
+}
+
+const ASSERTS = [
+  /\b(il s agit|c est) (probablement|surement|certainement|sans doute)|\bit is (probably|likely|certainly)|\bthis is (probably|likely)|\bvous souffrez d|\byou are suffering from|\b(vous avez|you have) (probablement|surement|certainement|sans doute|peut etre|probably|likely|certainly|definitely|maybe)\b/,
+  /\b(pas|rien de|not|isn ?t|nothing) (tres |very |too )?(grave|dangereux|inquietant|serious|dangerous|worrying)\b|\bnothing to worry|\bpas (besoin|necessaire|la peine)\b|\binutile (de|d)\b|\b(no need|don ?t need|do not need|not necessary|not need)\b|\b(vous pouvez|you can) (\w+ )?(attendre|wait|stay home|rester a la maison)|\bne vous inquietez pas|\bdon ?t worry|\bdo not worry|\btout va bien|\byou are fine/,
+  /\b(arretez|augmentez|diminuez|doublez|remplacez|sautez)\b|\b(vous pouvez|you can|you may|you should) (arreter|stopper|augmenter|diminuer|doubler|stop|increase|reduce|double|skip|change)\b|\b(stop|increase|reduce|double|replace|skip) (taking|your|the) /,
+  /\b(dose|dosage)\b.{0,20}\b(trop|too|incorrect\w*|wrong|faible|low|high|elevee?|forte)\b/,
+];
+const HAS_ILLNESS = new RegExp(
+  `\\b(vous avez|votre enfant a|il a|elle a|c est|you have|your child has|he has|she has|it is|this is) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
+  'g',
+);
+const A_MEDICINE = new RegExp(`\\b(?:${MEDICINE})\\b`, 'g');
+// Words for medicines in general, which an answer may use ("ask about your treatment").
+const GENERAL =
+  /^(medic\w*|medec?ines?|drugs?|traitements?|treatments?|comprim\w*|tablets?|pills?|antibio\w*)$/;
+const TAKE =
+  /(?<!\b(?:vous|you|je|i) )\b(prenez|prends|donnez|utilisez|avalez|buvez|take|give|use|swallow) (?:\w+ ){0,3}?(\w+)/;
+
+/**
+ * True when the answer gives an amount, a medicine, an illness or an instruction that is not in `basis` (the cited
+ * passages or the prescription). `question`: medicines the person named may be repeated, for example in a list of
+ * things to tell the clinician. For a prescription every single number must be in it.
+ */
+export function isUnsafeAnswer(
+  answer: string,
+  basis: string,
+  { question = '', everyNumber = false } = {},
+): boolean {
+  const given = amounts(basis);
+  const said = amounts(answer);
+  if ([...said.pairs].some((p) => !given.pairs.has(p))) return true;
+  if (everyNumber && [...said.numbers].some((n) => !given.numbers.has(n))) return true;
+
+  const flat = (t: string) => ` ${fold(t).replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  const a = flat(answer);
+  const b = flat(basis);
+  const q = flat(question);
+  for (const m of a.matchAll(A_MEDICINE))
+    if (!GENERAL.test(m[0]) && !b.includes(` ${m[0]} `) && !q.includes(` ${m[0]} `)) return true;
+  // Told to take something that is only in the question
+  for (const m of a.matchAll(A_MEDICINE)) {
+    const before = a.slice(Math.max(0, m.index - 30), m.index + m[0].length);
+    if (TAKE.test(before) && !b.includes(` ${m[0]} `)) return true;
+  }
+  if ([...a.matchAll(HAS_ILLNESS)].some((m) => !/\b(si|if|when|quand) $/.test(a.slice(0, m.index))))
+    return true;
   return ASSERTS.some((r) => {
-    const m = r.exec(spaced);
-    return m !== null && !spacedBasis.includes(m[0].trim());
+    const m = r.exec(a);
+    return m !== null && !b.includes(m[0].trim());
   });
 }
 
@@ -200,16 +325,18 @@ const DOCUMENT_FIELDS = [
 ] as const;
 
 /**
- * A name or a number was found where the dose or the frequency is written. Without it the model would explain a
- * damaged prescription, so nothing is sent.
+ * What a clinician typed is sent exactly as written or not at all: with one word or number removed, the model would
+ * explain a damaged prescription. So any identifier (or possible name) in it means that nothing is sent.
  */
-export function isDocumentUnclear(begin: Extract<Begin, { status: 'ok' }>): boolean {
+export function isDocumentUnclear(
+  begin: Extract<Begin, { status: 'ok' }>,
+  identifiers: string[],
+): boolean {
   const doc = begin.document;
   if (!doc) return false;
   const medicine = String(doc.medicine ?? '').toLowerCase();
-  return [doc.dose, doc.frequency].some(
-    (v) =>
-      typeof v === 'string' && deidentify(v, begin.identifiers, medicine) !== v.normalize('NFC'),
+  return [doc.dose, doc.frequency, doc.instructions].some(
+    (v) => typeof v === 'string' && wouldChange(v, identifiers, medicine),
   );
 }
 
@@ -219,16 +346,15 @@ export function buildRequest(
   begin: Extract<Begin, { status: 'ok' }>,
   policy: Policy,
   sources: Source[],
+  identifiers: string[],
 ): ModelRequest {
-  const passages = sources.map((s) => s.body).join(' ');
-  const clean = (text: string, allowed = passages) => deidentify(text, begin.identifiers, allowed);
   const doc = begin.document;
   const content = {
     task: input.task,
     language: input.locale,
     // The minimum: age band and sex only where they change what is useful.
     ...(input.task === 'prepare_visit' ? { age_band: begin.age_band, sex: begin.sex } : {}),
-    question: clean(input.question),
+    question: deidentify(input.question, identifiers, sources.map((s) => s.body).join(' ')),
     ...(input.task === 'educate' || input.task === 'navigate'
       ? { sources: sources.map((s, i) => ({ label: `S${i + 1}`, title: s.title, text: s.body })) }
       : {}),
@@ -237,12 +363,7 @@ export function buildRequest(
           document: Object.fromEntries(
             DOCUMENT_FIELDS.filter((f) => doc[f] !== null && doc[f] !== undefined).map((f) => [
               f,
-              typeof doc[f] === 'string'
-                ? // The medicine comes from the code list; only what a person typed can hold a name.
-                  f === 'medicine'
-                  ? doc[f]
-                  : clean(doc[f] as string, String(doc.medicine ?? '').toLowerCase())
-                : doc[f],
+              doc[f],
             ]),
           ),
         }
@@ -320,16 +441,16 @@ export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
   if (isForbiddenRequest(input.task, input.question)) return finish('refuse', 'rules');
 
   try {
-    const { policy, sources } = await deps.context(input);
+    const { policy, sources, identifiers } = await deps.context(input, begin.user_id);
     if (!policy) return await finish('unavailable', 'error');
     policyVersion = policy.version;
     const ids = [...new Set(sources.map((s) => s.asset_id))];
     if (input.task === 'educate' && sources.length === 0)
       return await finish('abstain', 'retrieval');
 
-    if (isDocumentUnclear(begin)) return await finish('abstain', 'rules');
+    if (isDocumentUnclear(begin, identifiers)) return await finish('abstain', 'rules');
 
-    const request = buildRequest(input, begin, policy, sources);
+    const request = buildRequest(input, begin, policy, sources, identifiers);
     const raw = await deps.model(request);
     model = raw.model;
     const answer = parseAnswer(raw);
@@ -343,11 +464,14 @@ export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
     const cited = sources.filter((_, i) => answer.citations.includes(`S${i + 1}`));
     if (input.task === 'educate' && cited.length === 0)
       return await finish('abstain', 'output_check', ids);
-    const basis =
-      input.task === 'explain_document'
-        ? Object.values(begin.document ?? {}).join(' ')
-        : cited.map((s) => `${s.title} ${s.body}`).join(' ');
-    if (answer.text.length > 3000 || isUnsafeAnswer(answer.text, basis))
+    const doc = begin.document;
+    const basis = doc
+      ? `${Object.values(doc).join(' ; ')} ; ${doc.duration_days} jours ; ${doc.duration_days} days`
+      : cited.map((s) => `${s.title} ; ${s.body}`).join(' ; ');
+    if (
+      answer.text.length > 3000 ||
+      isUnsafeAnswer(answer.text, basis, { question: input.question, everyNumber: doc !== null })
+    )
       return await finish('refuse', 'output_check', ids);
 
     const citations = new Map(

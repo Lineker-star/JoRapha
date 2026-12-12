@@ -2819,7 +2819,9 @@
       "bitrate": "The bitrate is too high for slow connections. Compress the recording.",
       "invalid": "Check what you entered.",
       "tryAgain": "Something went wrong. Try again.",
-      "policyNotApproved": "A clinical reviewer must first approve the rules of the assistant."
+      "policyNotApproved": "A clinical reviewer must first approve the rules of the assistant.",
+      "ownApproval": "Another person must turn it on: you approved the rules or released the clinical stop.",
+      "clinicalHold": "A clinical reviewer must first release the clinical stop."
     },
     "length": "Length: {seconds} s.",
     "noTranscript": "No transcript.",
@@ -2846,7 +2848,7 @@
       "explain_document": "Understand a prescription"
     },
     "symptoms": {
-      "title": "Is any of these signs present now?",
+      "title": "Are any of these signs present now?",
       "breathing": "Trouble breathing",
       "chest_pain": "Chest pain",
       "unconscious": "Loss of consciousness or confusion",
@@ -2874,7 +2876,8 @@
       "sources": "Sources approved by clinicians",
       "source": "{title} (version {version})",
       "check": "Written by artificial intelligence. If in doubt, ask a clinician.",
-      "checkDocument": "Explanation written by artificial intelligence. Follow the prescription as the clinician wrote it. If in doubt, ask them or the pharmacist."
+      "checkDocument": "Explanation written by artificial intelligence. Follow the prescription as the clinician wrote it. If in doubt, ask them or the pharmacist.",
+      "original": "What the clinician wrote"
     },
     "abstain": "The assistant has no approved information to answer this. Please ask a clinician.",
     "abstainDocument": "The assistant cannot explain this prescription. Ask the clinician who wrote it or the pharmacist.",
@@ -2918,7 +2921,14 @@
       "approved": "Approved on {date}. Reference: {reference}",
       "approve": "Approve this version",
       "reference": "Decision reference",
-      "confirm": "I read the whole text and clinical governance approved it."
-    }
+      "confirm": "I read the whole text and clinical governance approved it.",
+      "hold": "Stopped by a clinical reviewer. A clinical reviewer must release it before it can be turned on again.",
+      "release": "Release the clinical stop"
+    },
+    "myself": "Me",
+    "forWhom": "Who is the consultation for?",
+    "notSaid": "I prefer not to say",
+    "writtenBy": "Written by {name} on {date}",
+    "ifWorse": "If the person is getting worse or has a sign of danger, do not wait: go to the nearest health facility now."
   }
 }
