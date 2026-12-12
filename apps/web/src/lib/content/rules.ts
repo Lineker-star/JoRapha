@@ -6,6 +6,7 @@ export type ContentError =
   | 'superseded'
   | 'notApproved'
   | 'fileMissing'
+  | 'policyNotApproved'
   | 'bitrate'
   | 'invalid'
   | 'tryAgain';
@@ -17,6 +18,7 @@ const CODES: Record<string, ContentError> = {
   NOT_FOUND: 'superseded',
   ASSET_NOT_APPROVED: 'notApproved',
   FILE_MISSING: 'fileMissing',
+  POLICY_NOT_APPROVED: 'policyNotApproved',
   INVALID: 'invalid',
 };
 

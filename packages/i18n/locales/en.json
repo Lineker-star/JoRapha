@@ -2818,7 +2818,8 @@
       "fileMissing": "The file was not found. Send it again.",
       "bitrate": "The bitrate is too high for slow connections. Compress the recording.",
       "invalid": "Check what you entered.",
-      "tryAgain": "Something went wrong. Try again."
+      "tryAgain": "Something went wrong. Try again.",
+      "policyNotApproved": "A clinical reviewer must first approve the rules of the assistant."
     },
     "length": "Length: {seconds} s.",
     "noTranscript": "No transcript.",
@@ -2832,5 +2833,92 @@
       "retire": "Withdraw this pack"
     },
     "correction": "To check: this content was corrected in {language} (version {version}) after this version was approved."
+  },
+  "assistant": {
+    "title": "Assistant",
+    "intro": "Information to use JoRapha and prepare your care. It does not replace a clinician.",
+    "notice": "These answers are written by artificial intelligence and may contain mistakes. Your text is sent to a provider in the United States, without the names, numbers, dates and places we recognise. The assistant gives no diagnosis, medicine or dose.",
+    "tasks": "What would you like to do?",
+    "task": {
+      "navigate": "Use JoRapha",
+      "educate": "Health information",
+      "prepare_visit": "Prepare a consultation",
+      "explain_document": "Understand a prescription"
+    },
+    "symptoms": {
+      "title": "Is any of these signs present now?",
+      "breathing": "Trouble breathing",
+      "chest_pain": "Chest pain",
+      "unconscious": "Loss of consciousness or confusion",
+      "convulsions": "Convulsions",
+      "heavy_bleeding": "Heavy bleeding",
+      "pregnancy_danger": "Pregnancy with strong pain, bleeding or blurred vision",
+      "sick_baby": "Small baby who is sick or no longer feeding",
+      "self_harm": "Thoughts of self-harm"
+    },
+    "question": "Your question",
+    "questionOptional": "Your question (optional)",
+    "chooseDocument": "Choose the prescription",
+    "noDocument": "No valid prescription to explain.",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "noNames": "Do not write any name, phone number or address.",
+    "submit": "Ask",
+    "waiting": "Preparing the answer…",
+    "invalid": "Write a question or choose a document.",
+    "escalate": {
+      "title": "This may be a sign of danger",
+      "directory": "Find a health facility"
+    },
+    "answer": {
+      "title": "Answer",
+      "sources": "Sources approved by clinicians",
+      "source": "{title} (version {version})",
+      "check": "Written by artificial intelligence. If in doubt, ask a clinician.",
+      "checkDocument": "Explanation written by artificial intelligence. Follow the prescription as the clinician wrote it. If in doubt, ask them or the pharmacist."
+    },
+    "abstain": "The assistant has no approved information to answer this. Please ask a clinician.",
+    "abstainDocument": "The assistant cannot explain this prescription. Ask the clinician who wrote it or the pharmacist.",
+    "refuse": "The assistant cannot answer this question. Diagnosis, medicines and doses are decided by a clinician: please ask them.",
+    "unavailable": "The assistant is unavailable at the moment.",
+    "limited": "You have asked many questions. Please try again later.",
+    "book": "Book an appointment",
+    "reference": "Reference: {id}",
+    "control": {
+      "title": "AI assistant",
+      "tile": "Kill switch, rules and number of answers.",
+      "intro": "The switch takes effect from the next request. Questions and answers are never recorded.",
+      "notAllowed": "Only for administrators and verified clinicians, with two-step sign-in.",
+      "flag": {
+        "ai_gateway": "Assistant",
+        "ai_explain_document": "Explaining prescriptions"
+      },
+      "on": "On",
+      "off": "Off",
+      "changed": "{date}: {reason}",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off now",
+      "reason": "Reason or decision reference",
+      "saved": "Saved.",
+      "counts": "Last 30 days",
+      "outcome": {
+        "answer": "Answers",
+        "abstain": "No approved answer",
+        "refuse": "Refusals",
+        "escalate": "Danger alerts",
+        "unavailable": "Unavailable",
+        "unfinished": "Interrupted"
+      },
+      "policy": "Rules given to the model, version {version}",
+      "model": "Model: {model}",
+      "status": {
+        "draft": "To approve",
+        "approved": "Approved",
+        "retired": "Retired"
+      },
+      "approved": "Approved on {date}. Reference: {reference}",
+      "approve": "Approve this version",
+      "reference": "Decision reference",
+      "confirm": "I read the whole text and clinical governance approved it."
+    }
   }
 }

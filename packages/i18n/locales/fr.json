@@ -2818,7 +2818,8 @@
       "fileMissing": "Le fichier n’a pas été trouvé. Envoyez-le à nouveau.",
       "bitrate": "Le débit est trop élevé pour les connexions lentes. Compressez l’enregistrement.",
       "invalid": "Vérifiez les informations saisies.",
-      "tryAgain": "Une erreur est survenue. Réessayez."
+      "tryAgain": "Une erreur est survenue. Réessayez.",
+      "policyNotApproved": "Un relecteur clinique doit d’abord approuver les règles de l’assistant."
     },
     "length": "Durée : {seconds} s.",
     "noTranscript": "Pas de transcription.",
@@ -2832,5 +2833,92 @@
       "retire": "Retirer ce pack"
     },
     "correction": "À vérifier : ce contenu a été corrigé en {language} (version {version}) après l’approbation de cette version."
+  },
+  "assistant": {
+    "title": "Assistant",
+    "intro": "Des informations pour utiliser JoRapha et préparer vos soins. Il ne remplace pas un soignant.",
+    "notice": "Ces réponses sont écrites par une intelligence artificielle et peuvent contenir des erreurs. Votre texte est envoyé à un prestataire aux États-Unis, sans les noms, numéros, dates et lieux que nous reconnaissons. L’assistant ne donne ni diagnostic, ni médicament, ni dose.",
+    "tasks": "Que voulez-vous faire ?",
+    "task": {
+      "navigate": "Utiliser JoRapha",
+      "educate": "Information santé",
+      "prepare_visit": "Préparer une consultation",
+      "explain_document": "Comprendre une ordonnance"
+    },
+    "symptoms": {
+      "title": "Y a-t-il un de ces signes maintenant ?",
+      "breathing": "Difficulté à respirer",
+      "chest_pain": "Douleur dans la poitrine",
+      "unconscious": "Perte de connaissance ou confusion",
+      "convulsions": "Convulsions",
+      "heavy_bleeding": "Saignement important",
+      "pregnancy_danger": "Grossesse avec douleur forte, saignement ou vue trouble",
+      "sick_baby": "Petit bébé malade ou qui ne tète plus",
+      "self_harm": "Envie de se faire du mal"
+    },
+    "question": "Votre question",
+    "questionOptional": "Votre question (facultatif)",
+    "chooseDocument": "Choisissez l’ordonnance",
+    "noDocument": "Aucune ordonnance valable à expliquer.",
+    "days": "{count, plural, one {# jour} other {# jours}}",
+    "noNames": "N’écrivez pas de nom, de numéro de téléphone ni d’adresse.",
+    "submit": "Demander",
+    "waiting": "Réponse en cours…",
+    "invalid": "Écrivez une question ou choisissez un document.",
+    "escalate": {
+      "title": "Cela peut être un signe de danger",
+      "directory": "Trouver un établissement de santé"
+    },
+    "answer": {
+      "title": "Réponse",
+      "sources": "Sources approuvées par des soignants",
+      "source": "{title} (version {version})",
+      "check": "Réponse écrite par une intelligence artificielle. En cas de doute, demandez à un soignant.",
+      "checkDocument": "Explication écrite par une intelligence artificielle. Suivez l’ordonnance telle que le soignant l’a écrite. En cas de doute, demandez-lui ou au pharmacien."
+    },
+    "abstain": "L’assistant n’a pas d’information approuvée pour répondre. Posez la question à un soignant.",
+    "abstainDocument": "L’assistant ne peut pas expliquer cette ordonnance. Demandez au soignant qui l’a écrite ou au pharmacien.",
+    "refuse": "L’assistant ne peut pas répondre à cette question. Le diagnostic, les médicaments et les doses sont décidés par un soignant : posez-lui la question.",
+    "unavailable": "L’assistant n’est pas disponible pour le moment.",
+    "limited": "Vous avez posé beaucoup de questions. Réessayez plus tard.",
+    "book": "Prendre un rendez-vous",
+    "reference": "Référence : {id}",
+    "control": {
+      "title": "Assistant IA",
+      "tile": "Arrêt d’urgence, règles et nombre de réponses.",
+      "intro": "L’arrêt agit dès la demande suivante. Les questions et les réponses ne sont jamais enregistrées.",
+      "notAllowed": "Réservé aux administrateurs et aux cliniciens vérifiés, avec la connexion en deux étapes.",
+      "flag": {
+        "ai_gateway": "Assistant",
+        "ai_explain_document": "Explication des ordonnances"
+      },
+      "on": "Activé",
+      "off": "Arrêté",
+      "changed": "{date} : {reason}",
+      "turnOn": "Activer",
+      "turnOff": "Arrêter maintenant",
+      "reason": "Motif ou référence de la décision",
+      "saved": "Enregistré.",
+      "counts": "30 derniers jours",
+      "outcome": {
+        "answer": "Réponses",
+        "abstain": "Sans réponse approuvée",
+        "refuse": "Refus",
+        "escalate": "Alertes de danger",
+        "unavailable": "Indisponible",
+        "unfinished": "Interrompus"
+      },
+      "policy": "Règles données au modèle, version {version}",
+      "model": "Modèle : {model}",
+      "status": {
+        "draft": "À approuver",
+        "approved": "Approuvée",
+        "retired": "Retirée"
+      },
+      "approved": "Approuvée le {date}. Référence : {reference}",
+      "approve": "Approuver cette version",
+      "reference": "Référence de la décision",
+      "confirm": "J’ai lu tout le texte et la gouvernance clinique l’a approuvé."
+    }
   }
 }

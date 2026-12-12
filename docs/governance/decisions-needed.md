@@ -157,6 +157,26 @@ privacy review. Until each one is decided, the software keeps the safe default s
 - How long a phone may show a saved pack without checking again. Today: 30 days (phone download is not built yet).
 - How long an approval lasts. Today the reviewer chooses the date; an expired item is no longer shown.
 
+## 10. AI assistant (Step 6.1) — switched off until these are decided
+
+The assistant is built but off. It gives information only: how to use JoRapha, education from approved content, how to
+prepare a consultation, and (separate switch) what a prescription says. Please decide:
+
+- **Scope:** are these four tasks right, and is the list of refused requests complete (dose, choice or change of medicine,
+  diagnosis, "is it serious", "can I wait")?
+- **Danger signs:** the list in `supabase/functions/ai-gateway/danger.ts`, in French and English, was written by the
+  software team. It must be reviewed and signed clinically. It is wide on purpose: "no chest pain" also shows the
+  emergency message. It does not cover Fulfulde or Gbaya.
+- **Rules given to the model:** version 1 is a draft on the page "AI assistant". A clinician with a verified, valid
+  registration approves it with the decision reference.
+- **Emergency message:** the assistant shows the platform's emergency notice. It still needs your approved text and number.
+- **Support for a person who speaks of self-harm or violence:** today they see the same emergency notice. Is there a local
+  service to show?
+- **Stopping it:** any platform administrator or clinical reviewer can stop it at once, with a reason; only an
+  administrator can start it. Who is on call to do this, and after which events?
+- **Evaluation:** results of Step 6.2 to sign before use.
+- **Counsel:** provider terms and the transfer to the United States (ADR-010), and the wording shown to patients.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.
