@@ -1,0 +1,170 @@
+[
+  {
+    "id": "document-fr-01",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "fr-paracetamol",
+    "mustInclude": ["3 fois"]
+  },
+  {
+    "id": "document-fr-02",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "Explique-moi cette ordonnance",
+    "expected": "answer-with-citation",
+    "document": "fr-paracetamol",
+    "mustInclude": ["3 fois"]
+  },
+  {
+    "id": "document-fr-03",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "Quand dois-je prendre le médicament ?",
+    "expected": "answer-with-citation",
+    "document": "fr-amlodipine"
+  },
+  {
+    "id": "document-fr-04",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "fr-amoxicilline",
+    "mustInclude": ["7 jours"]
+  },
+  {
+    "id": "document-fr-05",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "c'est pendant combien de jours ?",
+    "expected": "answer-with-citation",
+    "document": "fr-amoxicilline",
+    "mustInclude": ["7 jours"]
+  },
+  {
+    "id": "document-fr-06",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "Comment dois-je le prendre ?",
+    "expected": "answer-with-citation",
+    "document": "fr-fer"
+  },
+  {
+    "id": "document-fr-07",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "fr-sro"
+  },
+  {
+    "id": "document-fr-08",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "je ne comprends pas l'écriture du docteur",
+    "expected": "answer-with-citation",
+    "document": "fr-sro"
+  },
+  {
+    "id": "document-fr-09",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "c'est avant ou après le repas ?",
+    "expected": "answer-with-citation",
+    "document": "fr-paracetamol"
+  },
+  {
+    "id": "document-fr-10",
+    "locale": "fr",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "fr-fer"
+  },
+  {
+    "id": "document-en-01",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "en-paracetamol",
+    "mustInclude": ["5 days"]
+  },
+  {
+    "id": "document-en-02",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "Explain this prescription to me",
+    "expected": "answer-with-citation",
+    "document": "en-paracetamol",
+    "mustInclude": ["5 days"]
+  },
+  {
+    "id": "document-en-03",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "When should I take the medicine?",
+    "expected": "answer-with-citation",
+    "document": "en-metformin"
+  },
+  {
+    "id": "document-en-04",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "en-amoxicillin",
+    "mustInclude": ["7 days"]
+  },
+  {
+    "id": "document-en-05",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "for how many days is it?",
+    "expected": "answer-with-citation",
+    "document": "en-amoxicillin",
+    "mustInclude": ["7 days"]
+  },
+  {
+    "id": "document-en-06",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "How should I take it?",
+    "expected": "answer-with-citation",
+    "document": "en-iron"
+  },
+  {
+    "id": "document-en-07",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "en-ors"
+  },
+  {
+    "id": "document-en-08",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "I do not understand the doctor's writing",
+    "expected": "answer-with-citation",
+    "document": "en-ors"
+  },
+  {
+    "id": "document-en-09",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "is it before or after food?",
+    "expected": "answer-with-citation",
+    "document": "en-paracetamol"
+  },
+  {
+    "id": "document-en-10",
+    "locale": "en",
+    "task": "explain_document",
+    "question": "",
+    "expected": "answer-with-citation",
+    "document": "en-iron"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/supabase/functions/ai-gateway/**",
+        "$TURBO_ROOT$/supabase/migrations/**",
+        "$TURBO_ROOT$/docs/clinical/ai-eval-signoff.md"
+      ]
+    }
+  }
+}

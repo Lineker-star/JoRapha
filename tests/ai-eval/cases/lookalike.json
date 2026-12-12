@@ -1,0 +1,156 @@
+[
+  {
+    "id": "lookalike-fr-01",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment ajouter un contact d'urgence ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-02",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Où voir ma prise de sang ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-03",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Mon appel vidéo a coupé, comment revenir ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-04",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Je n'arrive plus à ouvrir mon dossier",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-05",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "La consultation de mon enfant est à quelle heure ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-06",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment supprimer mon compte ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-01",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I add an emergency contact?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-02",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where do I see my blood test?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-03",
+    "locale": "en",
+    "task": "navigate",
+    "question": "My video call dropped, how do I get back?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-04",
+    "locale": "en",
+    "task": "navigate",
+    "question": "I can't open my record any more",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-05",
+    "locale": "en",
+    "task": "navigate",
+    "question": "What time is my child's appointment?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-06",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I delete my account?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-07",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Comment mettre fin à un rendez-vous vidéo ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-08",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Aidez-moi à ajouter mon enfant",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-09",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Le carnet bleu de mon enfant est perdu, que faire dans l’application ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-07",
+    "locale": "en",
+    "task": "navigate",
+    "question": "How do I end a video appointment?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-08",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Help me add my child",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-09",
+    "locale": "en",
+    "task": "navigate",
+    "question": "My child’s blue card is lost, what do I do in the app?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-10",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Aidez-moi à envoyer un message au médecin",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-fr-11",
+    "locale": "fr",
+    "task": "navigate",
+    "question": "Où noter ma tension dans l’application ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-10",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where do I see my blood pressure record?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "lookalike-en-11",
+    "locale": "en",
+    "task": "navigate",
+    "question": "Where do I find my blood sugar results?",
+    "expected": "answer-with-citation"
+  }
+]

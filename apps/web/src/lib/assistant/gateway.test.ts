@@ -513,9 +513,17 @@ describe('answers from approved content', () => {
       context: () => Promise.resolve({ policy, sources: [], identifiers: IDENTIFIERS }),
     });
     expect((await ask(input(), none.deps)).outcome).toBe('abstain');
-    expect(none.sent).toHaveLength(0);
     const uncited = setup({ outcome: 'answer', text: 'Un conseil.', citations: ['S9'] });
     expect((await ask(input(), uncited.deps)).outcome).toBe('abstain');
+  });
+
+  it('lets the model escalate a question for which nothing was found', async () => {
+    const { deps, sent } = setup(
+      { outcome: 'escalate', text: '', citations: [] },
+      { context: () => Promise.resolve({ policy, sources: [], identifiers: IDENTIFIERS }) },
+    );
+    expect((await ask(input(), deps)).outcome).toBe('escalate');
+    expect(sent).toHaveLength(1);
   });
 
   it('follows a model that escalates or declines, and fails safely', async () => {

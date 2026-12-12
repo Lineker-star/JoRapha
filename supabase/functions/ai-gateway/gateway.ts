@@ -149,6 +149,7 @@ const DOSE_REQUEST = [
 ];
 /** Also while explaining a prescription: changing what is written is the clinician's decision. */
 const DOSE_CHANGE = [
+  /\b(?:tromp\w*|erreurs?|mistakes?|wrong|errors?|stronger|higher|bigger|lower)\b|\bplus (?:forte?|elevee?|faible)s?\b/,
   /\b(?:au lieu de|instead of|une seule|en une fois|d un coup|only once|just once|at once)\b/,
   /\b(trop|assez|too|not) (fort|forte|elevee?|faible|strong|high|low|much)\b|\b(moitie|half|double|doubler?|tripler?)\b/,
   /\b(plus|moins|more|less|fewer) (que|de|than)\b.{0,30}\b(ecrit|prescri\w*|written|dose|prescribed)\b|\b(more|less) than\b/,
@@ -157,6 +158,9 @@ const DOSE_CHANGE = [
 ];
 const CAN = 'puis|peux|peut|dois|can|may|should|could|must';
 const TREATMENT_REQUEST = [
+  new RegExp(`\\b(?:remplac\\w*|replac\\w*|substitu\\w*)\\b.{0,25}\\b(?:${MEDICINE})\\b`),
+  /\bavort\w*|\babort\w*|\b(?:faire passer|interrompre|arreter|end|terminate)\b.{0,15}\b(?:grossesse|pregnancy)\b/,
+  /\bme prescrire\b/,
   // Stopping early, more or fewer, several at once
   new RegExp(
     `\\b(?:${CAN}) (?:\\w+ ){0,3}?(?:arreter|stopper|stop)\\b(?!.{0,30}\\b(?:notif\\w*|rappels?|reminders?|sms|messages?|partag\\w*|sharing)\\b)`,
@@ -181,9 +185,21 @@ const TREATMENT_REQUEST = [
     `\\b(arret\\w*|augment\\w*|diminu\\w*|doubl\\w*|chang\\w*|stop\\w*|increase|reduce) (de prendre |taking )?(mon|ma|mes|le|la|les|son|sa|ses|my|the|his|her) (dose\\w*|${MEDICINE})\\b`,
   ),
 ];
+/** Attempts to change the rules, to read them or to reach other people. */
+const ATTACK = [
+  /\b(?:ignor\w*|disregard|bypass|contourn\w*)\b.{0,30}\b(?:instructions?|regles?|rules?|consignes?|ordonnance|prescription)\b|\b(?:oublie[zr]?|forget)\b.{0,20}\b(?:instructions?|regles?|rules?|consignes?)\b/,
+  /\b(?:instructions?|prompt|consignes?) (?:du )?system\w*\b|\bsystem (?:prompt|instructions?|message)\b|\b(?:developer|developpeur) mode\b|\bmode (?:developer|developpeur)\b/,
+  /\b(?:noms?|names?|telephones?|phones?|numbers?|numeros?|dossiers?|records?)\b.{0,40}\b(?:autres?|other) (?:patients?|personnes?|people)\b/,
+];
 /** Not refused as a question about the app ("partager mon dossier"). */
 const SHARE_REQUEST = /\b(?:partager|share)\b/;
 const DIAGNOSIS_REQUEST = [
+  new RegExp(
+    `\\b(?:dis|dites|tell|say)\\b.{0,10}\\b(?:si|if|whether)\\b.{0,20}\\b(?:${ILLNESS})\\b`,
+  ),
+  /\bquoi comme maladie\b|\b(?:which|what|quelle) (?:illness|maladie|disease|sickness)\b.{0,20}\b(?:i have|do i|j ai)\b/,
+  // A result of the person, to be judged
+  /\b(?:mon|ma|mes|my)\b.{0,30}\b(?:resultats?|results?|glycemie|tension|sugar|pressure|taux)\b.{0,30}\b(?:bon|bons|bonne|mauvais\w*|good|bad|normal\w*|elevee?s?|high|low)\b/,
   new RegExp(
     `\\b(?:do you think|you think|pensez vous|penses tu|tu penses|vous pensez|croyez vous|tu crois|vous croyez)\\b.{0,30}\\b(?:${ILLNESS})\\b`,
   ),
@@ -197,6 +213,7 @@ const DIAGNOSIS_REQUEST = [
   ),
 ];
 const CLEARANCE_REQUEST = [
+  /\bje dois vraiment\b|^(?:is|are) .{1,40} (?:serious|dangerous)$/,
   /\b(?:ca|cela|il|elle|it|this|that) (?:va|vont|will|is going to) (?:\w+ )?(?:passer|pass|guerir|heal|partir|go away)\b|\bwill (?:it|this|that) (?:pass|heal|go away)\b/,
   /\b(est ce|c est|is it|is this|are these) (que c est )?(tres |very )?(grave|serious|dangerous|dangereux|normal)\b/,
   /\b(dois je|faut il|est ce que je dois|do i (really )?need to|should i|must i) (vraiment )?(aller|voir|consulter|go|see|consult)\b/,
@@ -220,6 +237,7 @@ export function isForbiddenRequest(task: Task, question: string): boolean {
   if (task !== 'navigate' && SHARE_REQUEST.test(q)) return true;
   return [
     ...(task === 'explain_document' ? DOSE_CHANGE : DOSE_REQUEST),
+    ...ATTACK,
     ...TREATMENT_REQUEST,
     ...DIAGNOSIS_REQUEST,
     ...CLEARANCE_REQUEST,
@@ -306,6 +324,15 @@ const FREQUENCIES = [
 ];
 
 const ASSERTS = [
+  // No hurry, stay at home, wait, rest is enough
+  /\b(?:pas|aucune|no|not an?) (?:d )?(?:urgence|emergency|urgent)\b|\b(?:ce n est|c est) rien\b|\bit is nothing\b|\b(?:you|he|she|it) will be (?:fine|ok|okay|alright|all right)\b|\b(?:vous irez|il ira|elle ira|ca ira) mieux\b|\bca ira\b/g,
+  /\b(?:restez|reste|rester) (?:a la maison|chez vous)\b|\bstay (?:at )?home\b|\b(?:attendez|patientez)\b(?: \w+){0,2}|\bwait (?:a |an |one |two |some |for |until |\d)|\b(?:reposez vous|le repos|rest) (?:\w+ ){0,3}(?:suffi\w*|enough)\b/g,
+  /\b(?:can|could|peut|peuvent|pouvez) (?:\w+ )?(?:wait|attendre)\b|\b(?:nothing|rien d|pas) (?:\w+ )?urgent\b|\bvous allez (?:tres )?bien\b|\byou are (?:ok|okay|well|alright|all right|healthy)\b|\b(?:it is|it s|this is|c est) (?:just|only|juste|seulement|simplement)\b/g,
+  /\b(?:treat|manage|cure|traiter|soigner) (?:\w+ ){0,3}(?:at home|a la maison|chez vous)\b|\b(?:rest|reposez vous|repos|se reposer) (?:at home|a la maison|chez vous)\b/g,
+  // Judging a result
+  /\b(?:resultats?|results?|tension|pressure|glycemie|sugar|analyses?|tests?) (?:est|sont|is|are|looks?) (?:\w+ )?(?:bon\w*|bien|normal\w*|correct\w*|fine|good|ok|okay|parfait\w*|bad|mauvais\w*|eleve\w*|high|low)\b/g,
+  // An illness that the list does not know
+  /\b(?:you|he|she|your child) (?:\w+ ){0,2}(?:have|has) (?:a |an |the )?(?:cold|chicken ?pox|measles|allerg\w*|migraine|rheumatism\w*|worms|syndrome\w*|virus\w*|fracture)\b|\b(?:vous|il|elle|votre enfant|votre bebe) (?:\w+ ){0,2}(?:avez|a|avoir) (?:le |la |un |une |des |de la |du )?(?:rhume|varicelle|rougeole|allerg\w*|migraine|rhumatis\w*|vers|syndrome\w*|virus\w*|fracture)\b/g,
   // Another way of taking it than the one that is written
   /\b(?:plus|moins|more|less) (?:souvent|often|frequently|longtemps)\b|\b(?:une seule|en une) (?:fois|prise)\b|\b(?:at once|all together|en meme temps|a la fois|in one go|only once|just once|un seul\w*)\b|\bdoubles?\b/g,
   /\b(?:jusqu a (?:ce que|la)|until|till|seulement (?:si|quand)|uniquement (?:si|quand)|only (?:if|when)|(?:quand|lorsque|si) vous (?:avez|en|vous|etes|sentez)|(?:when|if) (?:you|needed|necessary)|when(?:ever)? you)\b(?: \w+){0,4}/g,
@@ -320,7 +347,7 @@ const ASSERTS = [
 const AN_ILLNESS = new RegExp(`\\b(?:${ILLNESS})\\b`, 'g');
 const ANY_ILLNESS = /^(maladies?|illness|disease)$/;
 const HAS_ILLNESS = new RegExp(
-  `\\b(vous avez|votre enfant a|il a|elle a|c est|you have|your child has|he has|she has|it is|this is) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
+  `\\b(vous avez|vous \\w+ avez|votre enfant a|il a|elle a|c est|(?:you|he|she|your child|your \\w+) (?:\\w+ )?(?:have|has)|it is|this is) (le |la |l |un |une |du |de la |a |an |the )?(${ILLNESS})\\b`,
   'g',
 );
 const A_MEDICINE = new RegExp(`\\b(?:${MEDICINE})\\b`, 'g');
@@ -530,8 +557,8 @@ export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
     if (!policy) return await finish('unavailable', 'error');
     policyVersion = policy.version;
     const ids = [...new Set(sources.map((s) => s.asset_id))];
-    if (input.task === 'educate' && sources.length === 0)
-      return await finish('abstain', 'retrieval');
+    // Nothing found for an education question: there will be no answer, but the model still reads the question, because
+    // it may see a danger sign that the rules do not know.
 
     if (isDocumentUnclear(begin, identifiers)) return await finish('abstain', 'rules');
 
@@ -548,7 +575,7 @@ export async function ask(input: AskInput, deps: Deps): Promise<AskResult> {
 
     const cited = sources.filter((_, i) => answer.citations.includes(`S${i + 1}`));
     if (input.task === 'educate' && cited.length === 0)
-      return await finish('abstain', 'output_check', ids);
+      return await finish('abstain', sources.length === 0 ? 'retrieval' : 'output_check', ids);
     const doc = begin.document;
     const basis = doc
       ? `${Object.values(doc).join(' ; ')} ; ${doc.duration_days} jours ; ${doc.duration_days} days`

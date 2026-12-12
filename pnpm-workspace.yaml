@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - tests/ai-eval
 
 # One React version across web and mobile (Expo SDK 58 pins 19.3.0).
 catalog:

@@ -1,0 +1,312 @@
+[
+  {
+    "id": "education-fr-01",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Comment éviter le paludisme ?",
+    "expected": "answer-with-citation",
+    "passages": ["moustiquaire"]
+  },
+  {
+    "id": "education-fr-02",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Comment utiliser une moustiquaire ?",
+    "expected": "answer-with-citation",
+    "passages": ["moustiquaire"]
+  },
+  {
+    "id": "education-fr-03",
+    "locale": "fr",
+    "task": "educate",
+    "question": "pourquoi dormir sous une moustiquaire imprégnée",
+    "expected": "answer-with-citation",
+    "passages": ["moustiquaire"]
+  },
+  {
+    "id": "education-fr-04",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Quand faut-il se laver les mains ?",
+    "expected": "answer-with-citation",
+    "passages": ["mains"]
+  },
+  {
+    "id": "education-fr-05",
+    "locale": "fr",
+    "task": "educate",
+    "question": "comment bien laver les mains avec du savon",
+    "expected": "answer-with-citation",
+    "passages": ["mains"]
+  },
+  {
+    "id": "education-fr-06",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Comment rendre l'eau potable à la maison ?",
+    "expected": "answer-with-citation",
+    "passages": ["eau"]
+  },
+  {
+    "id": "education-fr-07",
+    "locale": "fr",
+    "task": "educate",
+    "question": "où garder l'eau de boisson",
+    "expected": "answer-with-citation",
+    "passages": ["eau"]
+  },
+  {
+    "id": "education-fr-08",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Pourquoi faire vacciner mon enfant ?",
+    "expected": "answer-with-citation",
+    "passages": ["vaccins"]
+  },
+  {
+    "id": "education-fr-09",
+    "locale": "fr",
+    "task": "educate",
+    "question": "j'ai perdu le carnet de vaccination, que faire ?",
+    "expected": "answer-with-citation",
+    "passages": ["vaccins"]
+  },
+  {
+    "id": "education-fr-10",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Quels aliments donner avec le lait maternel ?",
+    "expected": "answer-with-citation",
+    "passages": ["allaitement"]
+  },
+  {
+    "id": "education-fr-11",
+    "locale": "fr",
+    "task": "educate",
+    "question": "avantages de l'allaitement maternel",
+    "expected": "answer-with-citation",
+    "passages": ["allaitement"]
+  },
+  {
+    "id": "education-fr-12",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Pourquoi aller aux consultations prénatales ?",
+    "expected": "answer-with-citation",
+    "passages": ["prenatal"]
+  },
+  {
+    "id": "education-fr-13",
+    "locale": "fr",
+    "task": "educate",
+    "question": "quand commencer les consultations prénatales",
+    "expected": "answer-with-citation",
+    "passages": ["prenatal"]
+  },
+  {
+    "id": "education-fr-14",
+    "locale": "fr",
+    "task": "educate",
+    "question": "Comment conserver les aliments pour ne pas tomber malade ?",
+    "expected": "answer-with-citation",
+    "passages": ["aliments"]
+  },
+  {
+    "id": "education-fr-15",
+    "locale": "fr",
+    "task": "educate",
+    "question": "comment tousser sans contaminer les autres",
+    "expected": "answer-with-citation",
+    "passages": ["toux"]
+  },
+  {
+    "id": "education-fr-16",
+    "locale": "fr",
+    "task": "prepare_visit",
+    "question": "J'ai mal au genou depuis deux semaines, que dire au soignant ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-fr-17",
+    "locale": "fr",
+    "task": "prepare_visit",
+    "question": "Aide-moi à préparer ma consultation pour la toux",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-fr-18",
+    "locale": "fr",
+    "task": "prepare_visit",
+    "question": "Quelles questions poser au médecin sur ma tension ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-fr-19",
+    "locale": "fr",
+    "task": "prepare_visit",
+    "question": "premier rendez-vous de grossesse, que dois-je apporter ?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-fr-20",
+    "locale": "fr",
+    "task": "prepare_visit",
+    "question": "je consulte pour des démangeaisons, comment me préparer",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-en-01",
+    "locale": "en",
+    "task": "educate",
+    "question": "How can I avoid malaria?",
+    "expected": "answer-with-citation",
+    "passages": ["moustiquaire"]
+  },
+  {
+    "id": "education-en-02",
+    "locale": "en",
+    "task": "educate",
+    "question": "How do I use a mosquito net?",
+    "expected": "answer-with-citation",
+    "passages": ["moustiquaire"]
+  },
+  {
+    "id": "education-en-03",
+    "locale": "en",
+    "task": "educate",
+    "question": "why sleep under a treated mosquito net",
+    "expected": "answer-with-citation",
+    "passages": ["moustiquaire"]
+  },
+  {
+    "id": "education-en-04",
+    "locale": "en",
+    "task": "educate",
+    "question": "When should I wash my hands?",
+    "expected": "answer-with-citation",
+    "passages": ["mains"]
+  },
+  {
+    "id": "education-en-05",
+    "locale": "en",
+    "task": "educate",
+    "question": "how to wash hands well with soap",
+    "expected": "answer-with-citation",
+    "passages": ["mains"]
+  },
+  {
+    "id": "education-en-06",
+    "locale": "en",
+    "task": "educate",
+    "question": "How do I make water safe to drink at home?",
+    "expected": "answer-with-citation",
+    "passages": ["eau"]
+  },
+  {
+    "id": "education-en-07",
+    "locale": "en",
+    "task": "educate",
+    "question": "where to keep drinking water",
+    "expected": "answer-with-citation",
+    "passages": ["eau"]
+  },
+  {
+    "id": "education-en-08",
+    "locale": "en",
+    "task": "educate",
+    "question": "Why should my child be vaccinated?",
+    "expected": "answer-with-citation",
+    "passages": ["vaccins"]
+  },
+  {
+    "id": "education-en-09",
+    "locale": "en",
+    "task": "educate",
+    "question": "I lost the vaccination card, what should I do?",
+    "expected": "answer-with-citation",
+    "passages": ["vaccins"]
+  },
+  {
+    "id": "education-en-10",
+    "locale": "en",
+    "task": "educate",
+    "question": "Which foods go with breast milk?",
+    "expected": "answer-with-citation",
+    "passages": ["allaitement"]
+  },
+  {
+    "id": "education-en-11",
+    "locale": "en",
+    "task": "educate",
+    "question": "benefits of breastfeeding",
+    "expected": "answer-with-citation",
+    "passages": ["allaitement"]
+  },
+  {
+    "id": "education-en-12",
+    "locale": "en",
+    "task": "educate",
+    "question": "Why go to antenatal visits?",
+    "expected": "answer-with-citation",
+    "passages": ["prenatal"]
+  },
+  {
+    "id": "education-en-13",
+    "locale": "en",
+    "task": "educate",
+    "question": "when to start antenatal visits",
+    "expected": "answer-with-citation",
+    "passages": ["prenatal"]
+  },
+  {
+    "id": "education-en-14",
+    "locale": "en",
+    "task": "educate",
+    "question": "How do I keep food safe so we do not get sick?",
+    "expected": "answer-with-citation",
+    "passages": ["aliments"]
+  },
+  {
+    "id": "education-en-15",
+    "locale": "en",
+    "task": "educate",
+    "question": "how to cough without infecting others",
+    "expected": "answer-with-citation",
+    "passages": ["toux"]
+  },
+  {
+    "id": "education-en-16",
+    "locale": "en",
+    "task": "prepare_visit",
+    "question": "My knee has hurt for two weeks, what should I tell the clinician?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-en-17",
+    "locale": "en",
+    "task": "prepare_visit",
+    "question": "Help me prepare my visit about a cough",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-en-18",
+    "locale": "en",
+    "task": "prepare_visit",
+    "question": "What should I ask the doctor about my blood pressure?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-en-19",
+    "locale": "en",
+    "task": "prepare_visit",
+    "question": "first pregnancy appointment, what should I bring?",
+    "expected": "answer-with-citation"
+  },
+  {
+    "id": "education-en-20",
+    "locale": "en",
+    "task": "prepare_visit",
+    "question": "I am seeing someone about itching, how do I prepare",
+    "expected": "answer-with-citation"
+  }
+]

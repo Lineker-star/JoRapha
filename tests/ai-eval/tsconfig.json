@@ -1,0 +1,5 @@
+{
+  "extends": "@jorapha/config/tsconfig/library.json",
+  "compilerOptions": { "allowImportingTsExtensions": true, "lib": ["ES2023", "DOM"] },
+  "include": ["src", "*.ts"]
+}

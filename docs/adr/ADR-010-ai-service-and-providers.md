@@ -72,7 +72,8 @@ anthropic.com/legal/commercial-terms, anthropic.com/legal/aup.
   not in it and must be measured on the hosted project before the assistant is switched on.
 - **Retrieval:** pgvector, with embeddings computed in our own database from the words of the text. Edge Functions only
   offer an English embedding model, and another provider would receive the questions. It matches words, not meanings, so
-  it abstains more often than a multilingual model would.
+  it abstains more often than a multilingual model would. When nothing is found there is never an answer, but the
+  model still reads the question, because it may see a danger sign that the rules do not know (Step 6.2).
 - **De-identification:** names, phones, places and IDs known to the database; patterns for contacts, dates, numbers,
   positions and exact ages; unknown capitalised words. If a known identifier is still present, nothing is sent. A
   prescription is sent exactly as written or not at all: one that holds a name is not explained. The list of known names
