@@ -19,7 +19,7 @@
     "@jorapha/sync": "workspace:*",
     "@jorapha/ui": "workspace:*",
     "@noble/hashes": "2.4.0",
-    "@op-engineering/op-sqlite": "18.2.5",
+    "@op-engineering/op-sqlite": "19.0.7",
     "@supabase/supabase-js": "2.119.1",
     "expo": "58.0.26",
     "expo-constants": "~58.0.16",
