@@ -150,8 +150,11 @@ privacy review. Until each one is decided, the software keeps the safe default s
 ## 9. Health content in four languages (Step 5.5)
 
 - The texts and recordings themselves. None exists in the app: the team does not write health content.
-- Who reviews it. Today: any active clinician with two-step sign-in who did not add the item. For Fulfulde and Gbaya,
-  the reviewer should also speak the language; the app cannot check that, so the rule is yours to set.
+- Who reviews it. Today: any clinician with a verified, valid registration and two-step sign-in who did not add the item.
+  The reviewer confirms that they read or heard all of it and understand the language, and this is recorded. Decide
+  whether only named reviewers may do this, above all for Fulfulde and Gbaya.
+- The emergency notice in Fulfulde and Gbaya, as text and as a recording. Today it is in French and English only.
+- How long a phone may show a saved pack without checking again. Today: 30 days (phone download is not built yet).
 - How long an approval lasts. Today the reviewer chooses the date; an expired item is no longer shown.
 
 ## How to send your decisions

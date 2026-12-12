@@ -10,6 +10,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
+
 export const LOCALES = ['fr', 'en'];
 const SOURCE = 'fr';
 const localesDir = fileURLToPath(new URL('../locales/', import.meta.url));
@@ -34,36 +36,31 @@ export function unflatten(shape, flat, prefix = '') {
   );
 }
 
-/** ICU argument names, also inside plural and select branches: "{n, plural, one {# of {total}}}" → n, total. */
-export function placeholders(text) {
+const PLURALS = /^(zero|one|two|few|many|other|=\d+)$/;
+
+/**
+ * The argument and tag names of an ICU message, with the options of a select ("sex:female|male|other"), also inside
+ * plural and select branches. Throws when the message cannot be shown.
+ */
+export function placeholders(message) {
+  // The phone apps write {{name}}, the web {name}: kept apart, because one does not work in the other.
+  const text = message.replace(/\{\{\s*(\w+)\s*\}\}/g, '{phone_$1}');
   const names = new Set();
-  let i = 0;
-  // A message runs to the "}" that closes its branch (or to the end of the text).
-  function message() {
-    while (i < text.length && text[i] !== '}') {
-      if (text[i] === '{') argument();
-      else i += 1;
+  const walk = (nodes) => {
+    for (const n of nodes) {
+      if (n.type === TYPE.literal || n.type === TYPE.pound) continue;
+      const options = n.options ? Object.keys(n.options).sort() : [];
+      if (n.type === TYPE.plural && options.some((o) => !PLURALS.test(o)))
+        throw new Error(`unknown plural form in {${n.value}}`);
+      names.add(n.type === TYPE.select ? `${n.value}:${options.join('|')}` : n.value);
+      for (const o of Object.values(n.options ?? {})) walk(o.value);
+      if (n.children) walk(n.children);
     }
-  }
-  function argument() {
-    const head = /^\{\s*([\w]+)\s*(?:,\s*(plural|select|selectordinal)\s*,)?/.exec(text.slice(i));
-    if (!head) {
-      i += 1;
-      return;
-    }
-    names.add(head[1]);
-    i += head[0].length;
-    while (i < text.length && text[i] !== '}') {
-      const branch = head[2] && text[i] === '{';
-      i += 1;
-      if (branch) {
-        message();
-        i += 1; // the branch's "}"
-      }
-    }
-    i += 1; // the argument's "}"
-  }
-  message();
+  };
+  // The parser stops at a stray "}" and returns what came before it, so ask for the position it reached.
+  const nodes = parse(text, { captureLocation: true });
+  if ((nodes.at(-1)?.location?.end.offset ?? 0) !== text.length) throw new Error('unexpected "}"');
+  walk(nodes);
   return [...names].sort();
 }
 
@@ -76,9 +73,13 @@ export function problems(source, flat, locale) {
     else if (typeof value !== 'string' || value.trim() === '')
       found.push(`${locale}: empty ${key}`);
     else {
-      const want = placeholders(source[key]).join(', ');
-      const got = placeholders(value).join(', ');
-      if (want !== got) found.push(`${locale}: ${key} has {${got}}, expected {${want}}`);
+      try {
+        const want = placeholders(source[key]).join(', ');
+        const got = placeholders(value).join(', ');
+        if (want !== got) found.push(`${locale}: ${key} has {${got}}, expected {${want}}`);
+      } catch (e) {
+        found.push(`${locale}: ${key} is not a valid message (${e.message})`);
+      }
     }
   }
   return found;
@@ -111,7 +112,13 @@ function main([command, dir]) {
       LOCALES.map((l) => [l, read(join(resolve(dir), `${l}.json`))]),
     );
     stopOn(LOCALES.flatMap((l) => problems(source, incoming[l], l)));
-    for (const l of LOCALES)
+    // French is edited here, never in the tool: a difference means it changed since the export.
+    stopOn(
+      Object.keys(source)
+        .filter((k) => source[k] !== incoming[SOURCE][k])
+        .map((k) => `${SOURCE}: ${k} changed since the export; export and translate again`),
+    );
+    for (const l of LOCALES.filter((x) => x !== SOURCE))
       writeFileSync(
         join(localesDir, `${l}.json`),
         `${JSON.stringify(unflatten(nested[SOURCE], incoming[l]), null, 2)}\n`,

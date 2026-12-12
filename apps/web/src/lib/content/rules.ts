@@ -38,7 +38,23 @@ export interface AssetRow {
   duration_seconds: number | null;
   expires_at: string | null;
   approval_reference: string | null;
+  sha256: string | null;
+  withdrawal_reason: string | null;
+  /** The live version that approving this draft would replace. */
+  replaces: number | null;
+  /** The last withdrawal of the same code, in any language, since this version was approved. */
+  withdrawal: { locale: ContentLocale; version: number; reason: string } | null;
   mine: boolean;
+}
+
+export interface PackRow {
+  id: string;
+  code: string;
+  locale: ContentLocale;
+  version: number;
+  expires_at: string;
+  total: number;
+  live: number;
 }
 
 /** File types the bucket accepts, with the extension used in the storage path. */

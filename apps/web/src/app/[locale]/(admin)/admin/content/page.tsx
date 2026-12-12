@@ -3,10 +3,11 @@ import { getTranslations } from 'next-intl/server';
 
 import { AssetList } from '@/components/content/AssetList';
 import { AssetForm, ContentForm, inputClass } from '@/components/content/ContentForm';
+import { PackList } from '@/components/content/PackList';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { publishPack } from '@/lib/content/actions';
-import type { AssetRow } from '@/lib/content/rules';
+import type { AssetRow, PackRow } from '@/lib/content/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
@@ -17,9 +18,12 @@ export default async function ContentPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('content');
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.schema('api').rpc('content_assets');
-  if (error) throw new Error('could not read the content');
-  const assets = data as AssetRow[];
+  const [list, published] = await Promise.all([
+    supabase.schema('api').rpc('content_assets'),
+    supabase.schema('api').rpc('content_pack_overview'),
+  ]);
+  if (list.error || published.error) throw new Error('could not read the content');
+  const assets = list.data as AssetRow[];
   const now = new Date().getTime();
   const label = 'block text-sm font-semibold text-ink-900';
 
@@ -51,33 +55,31 @@ export default async function ContentPage({ params }: LocaleParams) {
                 submitLabel={t('publish.submit')}
                 doneMessage={t('publish.done')}
               >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className={label}>
-                    {t('code')}
-                    <input
-                      name="code"
-                      required
-                      pattern="[a-z0-9][a-z0-9_\-]{1,59}"
-                      className={inputClass}
-                    />
-                  </label>
-                  <label className={label}>
-                    {t('titleField')}
-                    <input
-                      name="title"
-                      required
-                      minLength={2}
-                      maxLength={200}
-                      className={inputClass}
-                    />
-                  </label>
-                </div>
+                <label className={label}>
+                  {t('code')}
+                  <input
+                    name="code"
+                    required
+                    pattern="[a-z0-9][a-z0-9_\-]{1,59}"
+                    className={inputClass}
+                  />
+                </label>
                 <fieldset>
                   <legend className={label}>{t('publish.items')}</legend>
                   {ready.map((a) => (
                     <label key={a.id} className="flex min-h-12 items-center gap-3">
                       <input type="checkbox" name="assets" value={a.id} className="h-5 w-5" />
-                      {a.title}
+                      <span>
+                        {a.title}
+                        <span className="block text-sm text-ink-600">
+                          {t('meta', {
+                            code: a.code,
+                            language: t(`locale.${a.locale}`),
+                            kind: t(`kind.${a.kind}`),
+                            version: a.version,
+                          })}
+                        </span>
+                      </span>
                     </label>
                   ))}
                 </fieldset>
@@ -85,6 +87,7 @@ export default async function ContentPage({ params }: LocaleParams) {
             </Card>
           );
         })}
+        <PackList packs={published.data as PackRow[]} />
         <section aria-labelledby="all" className="space-y-3">
           <h2 id="all" className="text-lg font-semibold">
             {t('all')}

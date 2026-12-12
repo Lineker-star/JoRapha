@@ -26,7 +26,27 @@ describe('translator export and import', () => {
   it('reads ICU arguments, also inside plural branches', () => {
     expect(placeholders('Payer {amount} FCFA le {date}')).toEqual(['amount', 'date']);
     expect(placeholders('{n, plural, one {# of {total}} other {none}}')).toEqual(['n', 'total']);
-    expect(placeholders('{about, select, true {About} other {}}, {age}')).toEqual(['about', 'age']);
+    expect(placeholders('{about, select, true {About} other {}}, {age}')).toEqual([
+      'about:other|true',
+      'age',
+    ]);
+  });
+
+  it('keeps the phone form {{name}} apart from the web form {name}', () => {
+    const source = { a: 'Bonjour {{name}}' };
+    expect(problems(source, { a: 'Hello {{name}}' }, 'en')).toEqual([]);
+    expect(problems(source, { a: 'Hello {name}' }, 'en')).toHaveLength(1);
+    expect(problems(source, { a: 'Hello {{name}' }, 'en')).toHaveLength(1);
+  });
+
+  it('refuses messages that cannot be shown', () => {
+    for (const bad of [
+      'Hi {name} } <b> {evil}',
+      '{name, plural, un {# x} other {#}}',
+      'Hi {name',
+      '{n',
+    ])
+      expect(problems({ a: 'Bonjour {name}' }, { a: bad }, 'en'), bad).toHaveLength(1);
   });
 
   it('refuses what would break a screen', () => {

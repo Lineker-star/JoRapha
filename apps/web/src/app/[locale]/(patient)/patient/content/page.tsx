@@ -24,6 +24,10 @@ export default async function HealthInformationPage({ params }: LocaleParams) {
     <>
       <PageHeader title={t('packs.title')} intro={t('packs.intro')} icon="globe" />
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+        <p className="flex gap-2 rounded-xl bg-accent-50 p-4 text-sm font-medium text-accent-700">
+          <Icon name="alert" className="h-5 w-5 shrink-0" />
+          {emergency('book.emergency')}
+        </p>
         {parsed.data.packs.length === 0 ? <EmptyState icon="file" title={t('packs.none')} /> : null}
         {parsed.data.packs.map((pack) => {
           const bytes = packBytes(pack);
@@ -31,10 +35,10 @@ export default async function HealthInformationPage({ params }: LocaleParams) {
             <section key={pack.id} aria-labelledby={pack.id}>
               <Card>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 id={pack.id} className="text-lg font-semibold" lang={pack.locale}>
-                    {pack.title}
+                  <h2 id={pack.id} className="text-lg font-semibold">
+                    {t('packs.heading', { language: t(`locale.${pack.locale}`) })}
                   </h2>
-                  <Badge tone="brand">{t(`locale.${pack.locale}`)}</Badge>
+                  <Badge tone="neutral">{pack.code}</Badge>
                 </div>
                 <p className="text-sm text-ink-600">
                   {t('packs.meta', {
@@ -56,17 +60,25 @@ export default async function HealthInformationPage({ params }: LocaleParams) {
                   <p className="mt-2 text-sm font-medium text-amber-900">{t('packs.incomplete')}</p>
                 )}
                 <ul className="mt-4 space-y-5">
-                  {usableItems(pack, now).map((item) => (
+                  {usableItems(pack, parsed.data.checked_at, now).map((item) => (
                     <li key={item.id}>
                       <h3 className="font-semibold text-ink-900" lang={pack.locale}>
                         {item.title}
                       </h3>
+                      <p className="text-sm text-ink-600">
+                        {t('packs.approvedOn', {
+                          date: format.dateTime(new Date(item.approved_on), {
+                            dateStyle: 'medium',
+                            timeZone: TIME_ZONE,
+                          }),
+                        })}
+                      </p>
                       {item.path && item.kind !== 'text' ? (
                         <MediaPlayer
                           path={item.path}
                           kind={item.kind}
                           sha256={item.sha256}
-                          fileName={`${item.code}-${pack.locale}-v${item.version}.${item.path.split('.').pop()}`}
+                          fileName={`${item.code}-${pack.locale}-v${item.version}-${item.expires_at.slice(0, 10)}.${item.path.split('.').pop()}`}
                         />
                       ) : null}
                       {item.body ? (
@@ -81,10 +93,6 @@ export default async function HealthInformationPage({ params }: LocaleParams) {
             </section>
           );
         })}
-        <p className="flex gap-2 rounded-xl bg-accent-50 p-4 text-sm font-medium text-accent-700">
-          <Icon name="alert" className="h-5 w-5 shrink-0" />
-          {emergency('book.emergency')}
-        </p>
       </div>
     </>
   );

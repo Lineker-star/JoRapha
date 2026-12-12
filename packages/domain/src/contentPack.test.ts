@@ -6,6 +6,7 @@ import {
   matchesChecksum,
   needsUpdate,
   packBytes,
+  packsToDelete,
   usableItems,
 } from './contentPack';
 
@@ -30,7 +31,6 @@ const pack: ContentPack = contentPackSchema.parse({
   code: 'tap-pack',
   locale: 'gba',
   version: 2,
-  title: 'TAP',
   published_at: '2026-12-01T00:00:00Z',
   expires_at: '2027-01-01T00:00:00Z',
   complete: true,
@@ -39,11 +39,28 @@ const pack: ContentPack = contentPackSchema.parse({
 
 describe('offline content packs (OFF-009)', () => {
   it('shows nothing after the pack or the item expires, also without a connection', () => {
-    expect(usableItems(pack, Date.parse('2026-12-31T00:00:00Z'))).toHaveLength(1);
-    expect(usableItems(pack, Date.parse('2027-01-01T00:00:00Z'))).toHaveLength(0);
+    expect(
+      usableItems(pack, '2026-12-20T00:00:00Z', Date.parse('2026-12-31T00:00:00Z')),
+    ).toHaveLength(1);
+    expect(
+      usableItems(pack, '2026-12-20T00:00:00Z', Date.parse('2027-01-01T00:00:00Z')),
+    ).toHaveLength(0);
     const early = { ...pack, items: [{ ...pack.items[0]!, expires_at: '2026-12-10T00:00:00Z' }] };
-    expect(usableItems(early, Date.parse('2026-12-12T00:00:00Z'))).toHaveLength(0);
-    expect(usableItems({ ...pack, expires_at: 'not a date' }, 0)).toHaveLength(0);
+    expect(
+      usableItems(early, '2026-12-12T00:00:00Z', Date.parse('2026-12-12T00:00:00Z')),
+    ).toHaveLength(0);
+    expect(
+      usableItems({ ...pack, expires_at: 'not a date' }, '1970-01-01T00:00:00Z', 0),
+    ).toHaveLength(0);
+  });
+
+  it('drops withdrawn packs and shows nothing from a list that was not checked for a month', () => {
+    expect(packsToDelete([pack], [])).toEqual([pack]);
+    expect(packsToDelete([pack], [{ ...pack, version: 3 }])).toEqual([]);
+    const now = Date.parse('2026-12-31T00:00:00Z');
+    expect(usableItems(pack, '2026-11-15T00:00:00Z', now)).toHaveLength(0);
+    expect(usableItems(pack, '2027-06-01T00:00:00Z', now)).toHaveLength(0);
+    expect(usableItems(pack, 'unknown', now)).toHaveLength(0);
   });
 
   it('refuses a recording without a checksum, an unknown language and a damaged file', () => {

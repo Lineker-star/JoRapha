@@ -4,12 +4,14 @@
 --   1. UI strings live in packages/i18n (fr, en). This is CONTENT (health messages as text, audio or video), kept apart
 --      from UI translation. Codes are ISO 639: fr, en, ff (Fulfulde), gba (Gbaya).
 --   2. content.asset: one row per version, code and language. A platform admin adds a draft; an active clinician with
---      two-step sign-in who did not add it approves it (approved_by = the clinical reviewer), with the governance
+--      a verified licence (RULE-01) and two-step sign-in who did not add it approves it (approved_by = the clinical
+--      reviewer), confirming that they read or heard all of it and understand the language, with the governance
 --      reference and an expiry of at most 2 years. A version never changes: a correction is a new version (RULE-04).
---   3. Low bitrate: audio at most 48 kbit/s, video at most 500 kbit/s. Files are in the private bucket content-assets,
+--   3. Low bitrate: audio at most 48 kbit/s, video at most 500 kbit/s (the length is measured by the admin's browser, so
+--      this guards against mistakes; the reviewer sees the length). Files are in the private bucket content-assets,
 --      never overwritten, and readable by signed-in users only while their asset is approved and unexpired.
---   4. content.pack: approved items of one language, versioned; it expires with its first item. The manifest gives
---      language, version, expiry, sizes and SHA-256 so a phone can check a download and drop an expired pack.
+--   4. content.pack: approved items of one language, versioned; it expires with its first item. It has no text
+--      of its own: everything patients read was clinically approved. The manifest gives language, version, expiry, sizes and SHA-256 so a phone can check a download and drop an expired pack.
 -- No content is seeded: texts and recordings come from clinical governance and native reviewers, never from AI.
 
 create table if not exists content.asset (
@@ -29,8 +31,12 @@ create table if not exists content.asset (
   author_id uuid not null references identity.user_account (id),
   approved_by uuid references identity.user_account (id),
   approval_reference text check (char_length(approval_reference) between 3 and 300),
+  approval_confirmed boolean, -- "I read or listened to all of it and I understand the language"
   approved_on timestamptz,
   expires_at timestamptz,
+  withdrawn_by uuid references identity.user_account (id),
+  withdrawn_on timestamptz,
+  withdrawal_reason text check (char_length(withdrawal_reason) between 5 and 200), -- null when replaced by a new version
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   created_by uuid references identity.user_account (id),
@@ -45,11 +51,11 @@ create table if not exists content.asset (
   constraint asset_low_bitrate check (kind = 'text'
     or byte_size::bigint * 8 <= duration_seconds::bigint * case kind when 'audio' then 50400 else 525000 end + 80000),
   constraint asset_approval check (status <> 'approved' or (approved_by is not null and approved_on is not null
-    and approval_reference is not null and expires_at is not null)),
+    and approval_reference is not null and approval_confirmed and expires_at is not null)),
   constraint asset_four_eyes check (approved_by is null or approved_by <> author_id)
 );
-select private.add_row_triggers('content.asset', array['status', 'approved_by', 'approval_reference', 'approved_on',
-  'expires_at']);
+select private.add_row_triggers('content.asset', array['status', 'approved_by', 'approval_reference',
+  'approval_confirmed', 'approved_on', 'expires_at', 'withdrawn_by', 'withdrawn_on', 'withdrawal_reason']);
 create or replace trigger c_status_transition before update on content.asset
   for each row execute function private.guard_status_transition('status', 'draft>approved', 'draft>retired',
     'approved>retired');
@@ -63,7 +69,6 @@ create table if not exists content.pack (
   code text not null check (code ~ '^[a-z0-9][a-z0-9_-]{1,59}$'),
   locale text not null check (locale in ('fr', 'en', 'ff', 'gba')),
   version integer not null check (version >= 1),
-  title text not null check (char_length(title) between 2 and 200),
   status text not null default 'published' check (status in ('published', 'retired')),
   published_by uuid not null references identity.user_account (id),
   expires_at timestamptz not null,
@@ -123,14 +128,14 @@ set search_path = ''
 as $$
   select auth.uid() is not null and private.caller_active() and identity.aal2() and identity.has_role('clinician')
     and exists (select 1 from provider.practitioner as pr join identity.person as pe on pe.id = pr.person_id
-                where pe.user_account_id = auth.uid() and pr.status = 'active');
+                where pe.user_account_id = auth.uid() and private.can_practise(pr.id));
 $$;
 revoke execute on function private.is_clinical_reviewer() from public, anon;
 grant execute on function private.is_clinical_reviewer() to authenticated;
 
 -- ── Assets ─────────────────────────────────────────────────────────────────────────────────────
 -- A draft, as the next version of the code in that language. A recording must already be in the bucket; its size and
--- type are read from storage, not from the caller. The same id again returns the same draft.
+-- type are read from storage, not from the caller. The same id and content again return the same draft.
 create or replace function api.add_content_asset(p_id uuid, p_code text, p_kind text, p_locale text, p_title text,
   p_body text default null, p_storage_path text default null, p_duration_seconds integer default null,
   p_sha256 text default null)
@@ -147,6 +152,7 @@ begin
   if not private.is_content_admin() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended('content.asset.id:' || p_id::text, 0)); -- two retries at once
   select * into v_a from content.asset as a where a.id = p_id;
   if v_a.id is null then
     if v_media then
@@ -172,6 +178,10 @@ begin
     perform private.log_event('create', 'content', 'asset', v_a.id, p_actor_role => 'platform_admin');
   elsif v_a.author_id <> auth.uid() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
+  elsif (v_a.code, v_a.kind, v_a.locale, v_a.title) is distinct from (p_code, p_kind, p_locale, trim(p_title))
+     or v_a.body is distinct from nullif(trim(p_body), '')
+     or (v_media and (v_a.storage_path, v_a.sha256) is distinct from (p_storage_path, lower(p_sha256))) then
+    raise exception 'INVALID' using errcode = '22023'; -- never a silent "saved" for different content
   end if;
   return jsonb_build_object('id', v_a.id, 'version', v_a.version, 'status', v_a.status);
 end;
@@ -180,7 +190,8 @@ revoke execute on function api.add_content_asset(uuid, text, text, text, text, t
 grant execute on function api.add_content_asset(uuid, text, text, text, text, text, text, integer, text) to authenticated;
 
 -- The clinical reviewer approves a draft somebody else added; the version approved before it is retired.
-create or replace function api.approve_content_asset(p_asset_id uuid, p_reference text, p_expires_on date)
+create or replace function api.approve_content_asset(p_asset_id uuid, p_reference text, p_expires_on date,
+  p_confirmed boolean)
 returns void
 language plpgsql
 security definer
@@ -199,27 +210,31 @@ begin
   if v_a.author_id = auth.uid() then
     raise exception 'OWN_CONTENT' using errcode = '42501';
   end if;
-  if p_expires_on is null or p_expires_on <= private.douala_date(now())
+  if p_confirmed is not true or p_expires_on is null or p_expires_on <= private.douala_date(now())
      or p_expires_on > private.douala_date(now()) + 731
      or char_length(coalesce(trim(p_reference), '')) not between 3 and 300 then
     raise exception 'INVALID' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('content.asset:' || concat_ws(':', v_a.code, v_a.locale), 0));
-  -- An older draft must not replace a newer approved version.
+  -- An older draft never replaces a newer version that was approved, also when that one was withdrawn since.
   if exists (select 1 from content.asset as a where a.code = v_a.code and a.locale = v_a.locale
-             and a.status = 'approved' and a.version > v_a.version) then
+             and a.approved_on is not null and a.version > v_a.version) then
     raise exception 'SUPERSEDED' using errcode = '22023';
   end if;
+  perform private.log_event('revoke', 'content', 'asset', a.id, p_reason => 'replaced by a new version',
+    p_actor_role => 'clinician')
+  from content.asset as a where a.code = v_a.code and a.locale = v_a.locale and a.status = 'approved';
   update content.asset set status = 'retired' where code = v_a.code and locale = v_a.locale and status = 'approved';
   update content.asset set status = 'approved', approved_by = auth.uid(), approval_reference = trim(p_reference),
-    approved_on = now(), expires_at = (p_expires_on::timestamp at time zone 'Africa/Douala')
+    approval_confirmed = true, approved_on = now(),
+    expires_at = ((p_expires_on + 1)::timestamp at time zone 'Africa/Douala') - interval '1 second' -- the whole day
   where id = v_a.id;
   perform private.log_event('grant', 'content', 'asset', v_a.id, p_reason => 'clinical approval',
     p_actor_role => 'clinician');
 end;
 $$;
-revoke execute on function api.approve_content_asset(uuid, text, date) from public, anon;
-grant execute on function api.approve_content_asset(uuid, text, date) to authenticated;
+revoke execute on function api.approve_content_asset(uuid, text, date, boolean) from public, anon;
+grant execute on function api.approve_content_asset(uuid, text, date, boolean) to authenticated;
 
 -- Wrong or outdated content is withdrawn at once by an admin or a clinical reviewer; packs stop listing it.
 create or replace function api.retire_content_asset(p_asset_id uuid, p_reason text)
@@ -232,20 +247,25 @@ begin
   if not (private.is_content_admin() or private.is_clinical_reviewer()) then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  if char_length(coalesce(trim(p_reason), '')) < 5 then
+  if char_length(coalesce(trim(p_reason), '')) not between 5 and 200 then
     raise exception 'INVALID' using errcode = '22023';
   end if;
-  update content.asset set status = 'retired' where id = p_asset_id and status in ('draft', 'approved');
+  update content.asset set status = 'retired', withdrawn_by = auth.uid(), withdrawn_on = now(),
+    withdrawal_reason = trim(p_reason)
+  where id = p_asset_id and status in ('draft', 'approved');
   if not found then
     raise exception 'NOT_FOUND' using errcode = '22023';
   end if;
-  perform private.log_event('revoke', 'content', 'asset', p_asset_id, p_reason => left(trim(p_reason), 200));
+  perform private.log_event('revoke', 'content', 'asset', p_asset_id, p_reason => trim(p_reason),
+    p_actor_role => case when private.is_content_admin() then 'platform_admin' else 'clinician' end);
 end;
 $$;
 revoke execute on function api.retire_content_asset(uuid, text) from public, anon;
 grant execute on function api.retire_content_asset(uuid, text) to authenticated;
 
--- Every version, for the admin and the reviewers.
+-- Every version, for the admin and the reviewers. "replaces": the live version an approval would retire. "withdrawal":
+-- the last withdrawal of the same code in any language since this version was approved, so that a wrong message is not
+-- left in another language or approved again unnoticed.
 create or replace function api.content_assets()
 returns jsonb
 language plpgsql
@@ -261,7 +281,16 @@ begin
     select jsonb_agg(jsonb_build_object('id', a.id, 'code', a.code, 'kind', a.kind, 'locale', a.locale,
         'version', a.version, 'title', a.title, 'body', a.body, 'status', a.status, 'path', a.storage_path,
         'byte_size', a.byte_size, 'duration_seconds', a.duration_seconds, 'expires_at', a.expires_at,
-        'approval_reference', a.approval_reference, 'mine', a.author_id = auth.uid())
+        'approval_reference', a.approval_reference, 'sha256', a.sha256,
+        'withdrawal_reason', a.withdrawal_reason, 'mine', a.author_id = auth.uid(),
+        'replaces', case when a.status = 'draft' then (select b.version from content.asset as b
+          where b.code = a.code and b.locale = a.locale and b.status = 'approved') end,
+        'withdrawal', case when a.status <> 'retired' then (
+          select jsonb_build_object('locale', b.locale, 'version', b.version, 'reason', b.withdrawal_reason)
+          from content.asset as b
+          where b.code = a.code and b.id <> a.id and b.withdrawn_on is not null and b.approved_on is not null
+            and b.withdrawn_on > coalesce(a.approved_on, '-infinity'::timestamptz)
+          order by b.withdrawn_on desc limit 1) end)
       order by a.code, a.locale, a.version desc)
     from content.asset as a), '[]'::jsonb);
 end;
@@ -270,7 +299,7 @@ revoke execute on function api.content_assets() from public, anon;
 grant execute on function api.content_assets() to authenticated;
 
 -- ── Packs ──────────────────────────────────────────────────────────────────────────────────────
-create or replace function api.publish_content_pack(p_code text, p_locale text, p_title text, p_asset_ids uuid[])
+create or replace function api.publish_content_pack(p_code text, p_locale text, p_asset_ids uuid[])
 returns jsonb
 language plpgsql
 security definer
@@ -293,10 +322,10 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('content.pack:' || concat_ws(':', p_code, p_locale), 0));
   begin
     update content.pack set status = 'retired' where code = p_code and locale = p_locale and status = 'published';
-    insert into content.pack (code, locale, version, title, published_by, expires_at)
+    insert into content.pack (code, locale, version, published_by, expires_at)
     values (p_code, p_locale,
       coalesce((select max(k.version) from content.pack as k where k.code = p_code and k.locale = p_locale), 0) + 1,
-      trim(p_title), auth.uid(), v_expires)
+      auth.uid(), v_expires)
     returning * into v_p;
     insert into content.pack_item (pack_id, asset_id, position)
     select v_p.id, x.id, x.ord::integer from unnest(p_asset_ids) with ordinality as x (id, ord);
@@ -307,8 +336,59 @@ begin
   return jsonb_build_object('id', v_p.id, 'version', v_p.version, 'expires_at', v_p.expires_at);
 end;
 $$;
-revoke execute on function api.publish_content_pack(text, text, text, uuid[]) from public, anon;
-grant execute on function api.publish_content_pack(text, text, text, uuid[]) to authenticated;
+revoke execute on function api.publish_content_pack(text, text, uuid[]) from public, anon;
+grant execute on function api.publish_content_pack(text, text, uuid[]) to authenticated;
+
+-- A published pack is withdrawn as a whole, with a reason.
+create or replace function api.retire_content_pack(p_pack_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not (private.is_content_admin() or private.is_clinical_reviewer()) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  if char_length(coalesce(trim(p_reason), '')) not between 5 and 200 then
+    raise exception 'INVALID' using errcode = '22023';
+  end if;
+  update content.pack set status = 'retired' where id = p_pack_id and status = 'published';
+  if not found then
+    raise exception 'NOT_FOUND' using errcode = '22023';
+  end if;
+  perform private.log_event('revoke', 'content', 'pack', p_pack_id, p_reason => trim(p_reason),
+    p_actor_role => case when private.is_content_admin() then 'platform_admin' else 'clinician' end);
+end;
+$$;
+revoke execute on function api.retire_content_pack(uuid, text) from public, anon;
+grant execute on function api.retire_content_pack(uuid, text) to authenticated;
+
+-- Published packs for the admin and the reviewers. live < total: an item was corrected, withdrawn or expired since, and
+-- patients miss it until the pack is published again.
+create or replace function api.content_pack_overview()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not (private.is_content_admin() or private.is_clinical_reviewer()) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', k.id, 'code', k.code, 'locale', k.locale, 'version', k.version,
+      'expires_at', k.expires_at, 'total', n.total, 'live', n.live) order by k.code, k.locale)
+    from content.pack as k
+    cross join lateral (
+      select count(*) as total, count(*) filter (where a.status = 'approved' and a.expires_at > now()) as live
+      from content.pack_item as i join content.asset as a on a.id = i.asset_id where i.pack_id = k.id) as n
+    where k.status = 'published'), '[]'::jsonb);
+end;
+$$;
+revoke execute on function api.content_pack_overview() from public, anon;
+grant execute on function api.content_pack_overview() to authenticated;
 
 /*
  * The manifests of published, unexpired packs for signed-in users (OFF-009). An item withdrawn or expired since is
@@ -328,7 +408,7 @@ begin
   end if;
   return jsonb_build_object('checked_at', now(), 'packs', coalesce((
     select jsonb_agg(jsonb_build_object('id', k.id, 'code', k.code, 'locale', k.locale, 'version', k.version,
-        'title', k.title, 'published_at', k.created_at, 'expires_at', k.expires_at,
+        'published_at', k.created_at, 'expires_at', k.expires_at,
         'complete', jsonb_array_length(l.items) = l.total, 'items', l.items) order by k.locale, k.code)
     from content.pack as k
     cross join lateral (
@@ -376,7 +456,8 @@ begin
   execute 'drop policy if exists content_assets_insert on storage.objects';
   execute $p$
     create policy content_assets_insert on storage.objects for insert to authenticated
-    with check (bucket_id = 'content-assets' and private.is_content_admin())$p$;
+    with check (bucket_id = 'content-assets' and private.is_content_admin()
+      and name ~ '^[0-9a-f-]{36}\.(mp3|ogg|m4a|mp4|webm)$')$p$;
   execute 'drop policy if exists content_assets_select on storage.objects';
   execute $p$
     create policy content_assets_select on storage.objects for select to authenticated

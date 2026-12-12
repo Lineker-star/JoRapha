@@ -16,11 +16,13 @@ export function MediaPlayer({
   kind,
   sha256 = null,
   fileName,
+  onReady,
 }: {
   path: string;
   kind: 'audio' | 'video';
   sha256?: string | null;
   fileName?: string;
+  onReady?: () => void;
 }) {
   const t = useTranslations('content');
   const [url, setUrl] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function MediaPlayer({
       }
       setUrl(URL.createObjectURL(data));
       setState('idle');
+      onReady?.();
     } catch {
       setState('failed');
     }
@@ -55,9 +58,12 @@ export function MediaPlayer({
           <video controls src={url} className="w-full rounded-xl" />
         )}
         {fileName ? (
-          <a href={url} download={fileName} className={buttonClass('secondary')}>
-            {t('packs.save')}
-          </a>
+          <>
+            <a href={url} download={fileName} className={buttonClass('secondary')}>
+              {t('packs.save')}
+            </a>
+            <p className="text-sm text-ink-600">{t('packs.saveHelp')}</p>
+          </>
         ) : null}
       </div>
     );

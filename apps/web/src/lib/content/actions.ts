@@ -59,13 +59,19 @@ export async function addAsset(_prev: ContentState, form: FormData): Promise<Con
 
 export async function approveAsset(_prev: ContentState, form: FormData): Promise<ContentState> {
   const p = z
-    .object({ assetId: id, reference: z.string().trim().min(3).max(300), expires: z.iso.date() })
+    .object({
+      assetId: id,
+      reference: z.string().trim().min(3).max(300),
+      expires: z.iso.date(),
+      confirmed: z.literal('yes'),
+    })
     .safeParse(Object.fromEntries(form));
   if (!p.success) return { error: 'invalid' };
   return call('approve_content_asset', {
     p_asset_id: p.data.assetId,
     p_reference: p.data.reference,
     p_expires_on: p.data.expires,
+    p_confirmed: true,
   });
 }
 
@@ -82,7 +88,6 @@ export async function publishPack(_prev: ContentState, form: FormData): Promise<
     .object({
       code,
       locale: z.enum(CONTENT_LOCALES),
-      title: z.string().trim().min(2).max(200),
       assets: z.array(id).min(1).max(200),
     })
     .safeParse({ ...Object.fromEntries(form), assets: form.getAll('assets') });
@@ -90,7 +95,14 @@ export async function publishPack(_prev: ContentState, form: FormData): Promise<
   return call('publish_content_pack', {
     p_code: p.data.code,
     p_locale: p.data.locale,
-    p_title: p.data.title,
     p_asset_ids: p.data.assets,
   });
+}
+
+export async function retirePack(_prev: ContentState, form: FormData): Promise<ContentState> {
+  const p = z
+    .object({ packId: id, reason: z.string().trim().min(5).max(200) })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return call('retire_content_pack', { p_pack_id: p.data.packId, p_reason: p.data.reason });
 }

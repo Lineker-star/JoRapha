@@ -554,6 +554,9 @@ importers:
 
   packages/i18n:
     devDependencies:
+      '@formatjs/icu-messageformat-parser':
+        specifier: 3.5.23
+        version: 3.5.23
       '@jorapha/config':
         specifier: workspace:*
         version: link:../config

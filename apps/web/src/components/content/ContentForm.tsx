@@ -2,7 +2,7 @@
 
 import { CONTENT_LOCALES } from '@jorapha/domain';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, startTransition, useActionState, useState } from 'react';
+import { type ReactNode, startTransition, useActionState, useRef, useState } from 'react';
 
 import { FormMessage } from '@/components/auth/FormParts';
 import { buttonClass, type ButtonTone } from '@/components/ui/Button';
@@ -86,16 +86,27 @@ function mediaSeconds(file: File): Promise<number> {
 export function AssetForm() {
   const t = useTranslations('content');
   const [kind, setKind] = useState<'text' | 'audio' | 'video'>('text');
+  const attempt = useRef({ content: '', id: '' });
 
   async function add(prev: ContentState, form: FormData): Promise<ContentState> {
-    // Made when sending, not while rendering. The database gives each new draft the next version number.
-    const assetId = crypto.randomUUID();
-    form.set('assetId', assetId);
     const file = form.get('file');
     form.delete('file');
+    let sha256 = '';
+    if (file instanceof File) {
+      const digest = new Uint8Array(
+        await crypto.subtle.digest('SHA-256', await file.arrayBuffer()),
+      );
+      sha256 = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    // Sending the same content again (a lost answer) keeps its id, so it is not saved twice.
+    const content = JSON.stringify([...form, sha256]);
+    if (attempt.current.content !== content) attempt.current = { content, id: crypto.randomUUID() };
+    const assetId = attempt.current.id;
+    form.set('assetId', assetId);
     if (kind !== 'text') {
       if (!(file instanceof File) || !file.type.startsWith(`${kind}/`)) return { error: 'invalid' };
-      const extension = MEDIA_TYPES[file.type];
+      const type = file.type === 'audio/x-m4a' ? 'audio/mp4' : file.type; // some browsers' name for .m4a
+      const extension = MEDIA_TYPES[type];
       if (!extension) return { error: 'invalid' };
       let seconds: number;
       try {
@@ -104,17 +115,15 @@ export function AssetForm() {
         return { error: 'invalid' };
       }
       if (!lowBitrate(kind, file.size, seconds)) return { error: 'bitrate' };
-      const digest = new Uint8Array(
-        await crypto.subtle.digest('SHA-256', await file.arrayBuffer()),
-      );
       const path = `${assetId}.${extension}`;
       const { error } = await supabaseBrowser()
         .storage.from('content-assets')
-        .upload(path, file, { contentType: file.type, upsert: false });
-      if (error) return { error: 'tryAgain' };
+        .upload(path, file, { contentType: type, upsert: false });
+      // Already there: the first attempt of this same file arrived.
+      if (error && !/exists|duplicate/i.test(error.message)) return { error: 'tryAgain' };
       form.set('path', path);
       form.set('seconds', String(seconds));
-      form.set('sha256', [...digest].map((b) => b.toString(16).padStart(2, '0')).join(''));
+      form.set('sha256', sha256);
     }
     return addAsset(prev, form);
   }
@@ -164,7 +173,7 @@ export function AssetForm() {
             type="file"
             name="file"
             required
-            accept={Object.keys(MEDIA_TYPES)
+            accept={[...Object.keys(MEDIA_TYPES), 'audio/x-m4a']
               .filter((m) => m.startsWith(kind))
               .join(',')}
             className={`${inputClass} py-2`}

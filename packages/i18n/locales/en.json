@@ -2741,7 +2741,8 @@
     "status": {
       "draft": "To review",
       "approved": "Approved",
-      "retired": "Withdrawn"
+      "retired": "Withdrawn",
+      "expired": "Expired"
     },
     "code": "Code (lower case, digits, hyphens)",
     "titleField": "Title",
@@ -2757,7 +2758,7 @@
     "all": "All content",
     "admin": {
       "title": "Health content",
-      "tile": "Texts and recordings in four languages, and offline packs.",
+      "tile": "Texts and recordings in four languages.",
       "intro": "Add the texts and recordings provided by clinical governance. A clinician who did not add them must approve them before they are published."
     },
     "review": {
@@ -2774,7 +2775,10 @@
       "submit": "Approve",
       "done": "Approved.",
       "reference": "Decision reference",
-      "expires": "Valid until"
+      "expires": "Valid until",
+      "replaces": "Approving it retires version {version}, which is live today. Packs that contain it must then be published again.",
+      "confirm": "I read or listened to the whole item and I understand this language: {language}.",
+      "listenFirst": "Download and listen to the recording to be able to approve it."
     },
     "retire": {
       "title": "Withdraw this content",
@@ -2790,18 +2794,21 @@
     },
     "packs": {
       "title": "Health information",
-      "intro": "Information reviewed by clinicians, in French, English, Fulfulde and Gbaya.",
+      "intro": "Information checked and approved by clinicians, in French, English, Fulfulde and Gbaya.",
       "none": "No information is available yet.",
       "meta": "Version {version} · valid until {date}",
       "size": "Recordings: {size} MB to download",
-      "incomplete": "An item of this pack was withdrawn.",
+      "incomplete": "An item is no longer available in this pack.",
       "save": "Save on this device",
       "load": {
         "audio": "Download and listen",
         "video": "Download and watch"
       },
-      "failed": "The download failed. Try again.",
-      "damaged": "The file received is not the approved one. Try again."
+      "failed": "The download failed, or this content is no longer available. Refresh the page.",
+      "damaged": "The file received is not the approved one. Try again.",
+      "heading": "Information: {language}",
+      "approvedOn": "Approved on {date}",
+      "saveHelp": "The saved copy is not updated. Do not use it after the date in the file name."
     },
     "errors": {
       "notAllowed": "You cannot do this. It needs the right role and two-step sign-in.",
@@ -2812,6 +2819,17 @@
       "bitrate": "The bitrate is too high for slow connections. Compress the recording.",
       "invalid": "Check what you entered.",
       "tryAgain": "Something went wrong. Try again."
+    },
+    "length": "Length: {seconds} s.",
+    "noTranscript": "No transcript.",
+    "withdrawal": "Caution: version {version} of this content in {language} was withdrawn. Reason: {reason}",
+    "withdrawnBecause": "Reason for withdrawal: {reason}",
+    "published": {
+      "title": "Published packs",
+      "meta": "{code} · {language} · version {version} · until {date}",
+      "complete": "{live} of {total} items visible.",
+      "incomplete": "{live} of {total} items visible. Publish the pack again with the current versions.",
+      "retire": "Withdraw this pack"
     }
   }
 }

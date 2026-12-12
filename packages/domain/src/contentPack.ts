@@ -34,7 +34,6 @@ export const contentPackSchema = z.object({
   code: z.string().min(1),
   locale: z.enum(CONTENT_LOCALES),
   version: z.number().int().positive(),
-  title: z.string().min(1),
   published_at: z.string(),
   expires_at: z.string(),
   complete: z.boolean(),
@@ -47,8 +46,14 @@ export const contentPacksSchema = z.object({
   packs: z.array(contentPackSchema),
 });
 
-/** What may be shown from a pack at this moment, with or without a connection: nothing past its expiry. */
-export function usableItems(pack: ContentPack, now: number): ContentItem[] {
+/** A saved list older than this is not shown until the phone has checked again: something may have been withdrawn. */
+export const MAX_OFFLINE_DAYS = 30;
+
+/** What may be shown from a pack at this moment, with or without a connection: nothing past its expiry, from an old list,
+ *  or from a list dated in the future (wrong clock). */
+export function usableItems(pack: ContentPack, checkedAt: string, now: number): ContentItem[] {
+  const age = now - Date.parse(checkedAt);
+  if (!(age >= -5 * 60_000 && age <= MAX_OFFLINE_DAYS * 86_400_000)) return [];
   if (!(Date.parse(pack.expires_at) > now)) return [];
   return pack.items.filter((i) => Date.parse(i.expires_at) > now);
 }
@@ -66,4 +71,10 @@ export function needsUpdate(saved: ContentPack | null, offered: ContentPack): bo
 /** The downloaded file is exactly the approved one. Anything else is thrown away, never played. */
 export function matchesChecksum(item: ContentItem, sha256Hex: string): boolean {
   return item.sha256 !== null && item.sha256 === sha256Hex.toLowerCase();
+}
+
+/** After a successful check of the full list: saved packs the server no longer offers were withdrawn, so delete them. */
+export function packsToDelete(saved: ContentPack[], offered: ContentPack[]): ContentPack[] {
+  const live = new Set(offered.map((p) => `${p.code}:${p.locale}`));
+  return saved.filter((p) => !live.has(`${p.code}:${p.locale}`));
 }

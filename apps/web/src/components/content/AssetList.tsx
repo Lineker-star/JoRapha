@@ -1,9 +1,11 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { FormMessage } from '@/components/auth/FormParts';
+import { ApproveForm } from '@/components/content/ApproveForm';
 import { ContentForm, inputClass } from '@/components/content/ContentForm';
 import { MediaPlayer } from '@/components/content/MediaPlayer';
 import { Badge, Card, EmptyState } from '@/components/ui/Card';
-import { approveAsset, retireAsset } from '@/lib/content/actions';
+import { retireAsset } from '@/lib/content/actions';
 import type { AssetRow } from '@/lib/content/rules';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
@@ -13,6 +15,9 @@ const TONES = { draft: 'warning', approved: 'brand', retired: 'neutral' } as con
 export async function AssetList({ assets, review }: { assets: AssetRow[]; review: boolean }) {
   const t = await getTranslations('content');
   const format = await getFormatter();
+  const now = new Date().getTime();
+  const expired = (a: AssetRow) =>
+    a.status === 'approved' && a.expires_at !== null && new Date(a.expires_at).getTime() <= now;
   if (assets.length === 0) return <EmptyState icon="file" title={t('none')} />;
   return (
     <ul className="space-y-3">
@@ -33,7 +38,9 @@ export async function AssetList({ assets, review }: { assets: AssetRow[]; review
                   })}
                 </p>
               </div>
-              <Badge tone={TONES[a.status]}>{t(`status.${a.status}`)}</Badge>
+              <Badge tone={expired(a) ? 'danger' : TONES[a.status]}>
+                {t(`status.${expired(a) ? 'expired' : a.status}`)}
+              </Badge>
             </div>
             {a.status === 'approved' && a.expires_at ? (
               <p className="mt-1 text-sm text-ink-600">
@@ -51,33 +58,45 @@ export async function AssetList({ assets, review }: { assets: AssetRow[]; review
                 {a.body}
               </p>
             ) : null}
-            {a.path && a.kind !== 'text' ? <MediaPlayer path={a.path} kind={a.kind} /> : null}
-            {review && a.status === 'draft' && !a.mine ? (
-              <div className="mt-4 border-t border-slate-200 pt-4">
-                <ContentForm
-                  action={approveAsset}
-                  hidden={{ assetId: a.id }}
-                  submitLabel={t('approve.submit')}
-                  doneMessage={t('approve.done')}
-                >
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="text-sm font-semibold text-ink-900">
-                      {t('approve.reference')}
-                      <input
-                        name="reference"
-                        required
-                        minLength={3}
-                        maxLength={300}
-                        className={inputClass}
-                      />
-                    </label>
-                    <label className="text-sm font-semibold text-ink-900">
-                      {t('approve.expires')}
-                      <input type="date" name="expires" required className={inputClass} />
-                    </label>
-                  </div>
-                </ContentForm>
+            {a.kind === 'text' ? null : (
+              <p className="mt-2 text-sm text-ink-600">
+                {t('length', { seconds: a.duration_seconds ?? 0 })}
+                {a.body ? null : ` ${t('noTranscript')}`}
+              </p>
+            )}
+            {a.withdrawal ? (
+              <div className="mt-3">
+                <FormMessage tone="error">
+                  {t('withdrawal', {
+                    language: t(`locale.${a.withdrawal.locale}`),
+                    version: a.withdrawal.version,
+                    reason: a.withdrawal.reason,
+                  })}
+                </FormMessage>
               </div>
+            ) : null}
+            {a.withdrawal_reason ? (
+              <p className="mt-2 text-sm text-ink-600">
+                {t('withdrawnBecause', { reason: a.withdrawal_reason })}
+              </p>
+            ) : null}
+            {review && a.status === 'draft' && a.replaces ? (
+              <p className="mt-2 text-sm font-medium text-amber-900">
+                {t('approve.replaces', { version: a.replaces })}
+              </p>
+            ) : null}
+            {review && a.status === 'draft' && !a.mine ? (
+              <ApproveForm
+                assetId={a.id}
+                language={t(`locale.${a.locale}`)}
+                media={
+                  a.path && a.kind !== 'text'
+                    ? { path: a.path, kind: a.kind, sha256: a.sha256 }
+                    : null
+                }
+              />
+            ) : a.path && a.kind !== 'text' ? (
+              <MediaPlayer path={a.path} kind={a.kind} sha256={a.sha256} />
             ) : null}
             {a.status === 'retired' ? null : (
               <details className="mt-3">

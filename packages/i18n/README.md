@@ -6,7 +6,8 @@
 2. In Tolgee or Weblate, create a project with French as the base language and upload both files (flat JSON, ICU
    messages). Translators work there.
 3. Export the files from the tool into a folder and run `pnpm i18n:import <folder>`. It refuses the whole return if a
-   key is missing, a text is empty or a `{placeholder}` differs.
+   key is missing, a text is empty, a message is not valid ICU or a `{placeholder}` differs, and when the French text
+   changed since the export. French is edited here, not in the tool.
 4. Review the diff in a pull request like any other change. Clinical wording also needs clinical governance.
 
 `pnpm i18n:check` runs the same checks; the tests run them in CI, so a missing French or English key fails the build.
