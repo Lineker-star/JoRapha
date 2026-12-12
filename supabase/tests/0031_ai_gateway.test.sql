@@ -298,13 +298,16 @@ set local role authenticated;
 select is(api.ai_begin('explain_document', 'en', '00000000-0000-4000-8000-f2f000000001') ->> 'status', 'ok',
   'a caregiver with "view record" may have it explained');
 reset role;
-update patient.related_person set authority_scope = array['book_appointments']
-where id = '00000000-0000-4000-8000-f2f300000001';
+insert into patient.related_person (id, patient_id, person_id, relationship, authority_scope, verification_status,
+  verified_by, verified_at) values
+  ('00000000-0000-4000-8000-f2f300000002', '00000000-0000-4000-8000-f2b000000001', '00000000-0000-4000-8000-f2d000000003',
+   'other', array['book_appointments'], 'verified', '00000000-0000-4000-8000-f2a000000009', now());
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000003","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is(api.ai_begin('explain_document', 'en', '00000000-0000-4000-8000-f2f000000001') ->> 'status', 'not_found',
   'nor does a caregiver who may only book');
 reset role;
-update patient.related_person set authority_scope = array['view_record'] where id = '00000000-0000-4000-8000-f2f300000001';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f2a000000004","role":"authenticated","aal":"aal1"}', true);
 update patient.related_person set verification_status = 'revoked', revoked_at = now(),
   revoked_by = '00000000-0000-4000-8000-f2a000000009' where id = '00000000-0000-4000-8000-f2f300000001';
 set local role authenticated;
