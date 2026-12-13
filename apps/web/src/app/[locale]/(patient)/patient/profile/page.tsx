@@ -6,6 +6,7 @@ import {
   CorrectionForm,
   EndContactForm,
 } from '@/components/registration/PatientForms';
+import { SyntheticNotice } from '@/components/registration/SyntheticNotice';
 import { PageHeader } from '@/components/ui/Card';
 import { redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -28,7 +29,7 @@ export default async function ProfilePage({ params }: LocaleParams) {
   const tp = await getTranslations('profilePage');
   const t = await getTranslations('registration');
   const format = await getFormatter();
-  const { me } = await loadMe();
+  const { me, synthetic } = await loadMe();
   if (!me) return redirect({ href: '/patient', locale });
   const p = me.person;
   const supabase = await createSupabaseServerClient();
@@ -56,6 +57,7 @@ export default async function ProfilePage({ params }: LocaleParams) {
     <>
       <PageHeader title={tp('title')} intro={tp('intro')} icon="user" />
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+        {synthetic ? <SyntheticNotice /> : null}
         <Section title={t('profile.details')}>
           <p className="text-lg font-medium">
             {p.given_names} {p.family_name}

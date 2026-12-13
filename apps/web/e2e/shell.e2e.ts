@@ -36,6 +36,13 @@ test('a phone shows tabs and a slide-up menu, and the menu opens pages', async (
   await expect(page.getByRole('heading', { level: 1, name: tx('inbox.title') })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
+  // The offline page kept on the phone is asked for without cookies: nothing in it says who is signed in.
+  const html = await page.evaluate(async () =>
+    (await fetch('/fr/offline', { credentials: 'omit' })).text(),
+  );
+  expect(html).toMatch(/signedIn[\\"]+:false/);
+  expect(await (await page.request.get('/sw.js')).text()).toContain("credentials: 'omit'");
+
   // The installed app opens here: the person's own area, without asking to sign in again.
   await page.goto('/fr/start');
   await expect(page).toHaveURL(/\/fr\/patient$/);

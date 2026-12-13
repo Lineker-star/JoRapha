@@ -9,6 +9,7 @@ import {
   GiveConsentForm,
   WithdrawConsentForm,
 } from '@/components/registration/PatientForms';
+import { SyntheticNotice } from '@/components/registration/SyntheticNotice';
 import { PageHeader } from '@/components/ui/Card';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -33,7 +34,7 @@ export default async function FamilyPage({ params }: LocaleParams) {
   const format = await getFormatter();
   const date = (value: string | null | undefined) =>
     value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : '';
-  const { me, version, open } = await loadMe();
+  const { me, version, open, synthetic } = await loadMe();
   if (!me) return redirect({ href: '/patient', locale });
   const now = new Date().toISOString();
   const supabase = await createSupabaseServerClient();
@@ -62,6 +63,7 @@ export default async function FamilyPage({ params }: LocaleParams) {
     <>
       <PageHeader title={tp('title')} intro={tp('intro')} icon="users" />
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+        {synthetic ? <SyntheticNotice /> : null}
         <Section title={t('access.title')}>
           {links.about_me.length === 0 ? <p>{t('access.none')}</p> : null}
           <ul className="space-y-6">

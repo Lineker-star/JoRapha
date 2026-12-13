@@ -13,7 +13,7 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
   const supabase = await createSupabaseServerClient();
   const schedule = await supabase
     .schema('api')
-    .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 7 });
+    .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 28 });
   const rows = schedule.error
     ? null
     : (schedule.data as (DayRow & { patient_name: string | null })[]).map((r) => ({

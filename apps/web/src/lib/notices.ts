@@ -6,6 +6,62 @@ import type { Role } from './access';
 
 export type NoticeCode = keyof Messages['credentialing']['notices']['templates'];
 
+/**
+ * Notices that ask the reader to do something. They are shown first, and "mark all as read" leaves them unread.
+ */
+const ACTION: readonly string[] = [
+  'appointment_requested',
+  'appointment_cancelled',
+  'appointment_declined',
+  'availability_requested',
+  'caregiver_requested',
+  'credential_expired',
+  'credential_expiring',
+  'directory_dropped',
+  'directory_held',
+  'directory_removal',
+  'document_quarantined',
+  'lab_request_received',
+  'lab_result_available',
+  'lab_result_released',
+  'lab_specimen_rejected',
+  'prescription_cancelled',
+  'prescription_received',
+  'referral_received',
+  'referral_unanswered',
+];
+export const needsAction = (code: string) => ACTION.includes(code);
+
+/** Those that ask for something first; otherwise the order given (newest first). */
+export const byNeed = <T extends { code: string }>(list: readonly T[]): T[] => [
+  ...list.filter((n) => needsAction(n.code)),
+  ...list.filter((n) => !needsAction(n.code)),
+];
+
+/** Only the patient side receives these, whatever other roles the reader has. */
+const PATIENT_ONLY: readonly string[] = [
+  'appointment_confirmed',
+  'appointment_declined',
+  'appointment_reminder_24h',
+  'appointment_reminder_1h',
+];
+/** A clinician who is also a patient can receive these for either side: the codes do not say which. */
+const BOTH_SIDES: Readonly<Record<string, string>> = {
+  appointment_cancelled: '/patient/appointments',
+  consultation_message: '/patient/appointments',
+  referral_status: '/patient/health',
+  lab_specimen_rejected: '/patient/health',
+};
+
+/** Every place a notice may lead to: one link, or two when only the reader can tell which side it is about. */
+export function noticeLinks(code: string, roles: readonly Role[]): string[] {
+  const main = noticeHref(code, roles);
+  if (!main) return [];
+  const other = BOTH_SIDES[code];
+  const patient = roles.includes('patient') || roles.includes('caregiver');
+  return other && patient && main !== other ? [main, other] : [main];
+}
+
 /** Where a notice leads. Depends on who reads it: the same code goes to patients and to clinicians. */
 export function noticeHref(code: string, roles: readonly Role[]): string | null {
   const clinician = roles.includes('clinician');
@@ -17,6 +73,7 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
   if (code === 'availability_requested') return '/facility/approvals';
   if (code === 'availability_decided') return '/clinician/availability';
   if (code === 'appointment_requested') return '/clinician/schedule';
+  if (PATIENT_ONLY.includes(code)) return '/patient/appointments';
   if (code.startsWith('appointment_') || code === 'consultation_message')
     return clinician
       ? '/clinician/schedule'
@@ -53,7 +110,7 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
     code.startsWith('affiliation_') ||
     code === 'verification_decision'
   )
-    return '/apply';
+    return roles.includes('platform_admin') ? '/admin/verification' : '/apply';
   if (code === 'practitioner_activated') return '/clinician';
   if (code === 'staff_activated') return '/facility/staff';
   return null;

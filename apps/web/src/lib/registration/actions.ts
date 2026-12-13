@@ -60,7 +60,11 @@ async function call(fn: string, args: Record<string, unknown>): Promise<RegActio
 }
 
 function refresh(locale: Locale, ...paths: string[]) {
-  for (const path of paths) revalidatePath(`/${locale}${path}`);
+  // '/patient' also stands for the pages that show the same record.
+  const all = paths.includes('/patient')
+    ? [...paths, '/patient/profile', '/patient/family']
+    : paths;
+  for (const path of all) revalidatePath(`/${locale}${path}`);
 }
 
 function personOf(form: FormData) {

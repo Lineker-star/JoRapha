@@ -4,7 +4,8 @@ import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { getAuthState } from '@/lib/auth/session';
 import { markNoticeRead } from '@/lib/credentialing/actions';
-import { type NoticeCode, noticeHref, noticeIcon } from '@/lib/notices';
+import { areaOf } from '@/lib/nav';
+import { byNeed, type NoticeCode, noticeIcon, noticeLinks } from '@/lib/notices';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export interface Notice {
@@ -25,13 +26,14 @@ export async function NoticeRow({
 }) {
   const t = await getTranslations('credentialing.notices');
   const ti = await getTranslations('inbox');
+  const ta = await getTranslations('areas');
   const format = await getFormatter();
   const locale = await getLocale();
   const { roles } = await getAuthState();
   const key = `templates.${notice.code}` as `templates.${NoticeCode}`;
-  const href = notice.practitionerId
-    ? `/admin/verification?id=${notice.practitionerId}`
-    : noticeHref(notice.code, roles);
+  const links = notice.practitionerId
+    ? [`/admin/verification?id=${notice.practitionerId}`]
+    : noticeLinks(notice.code, roles);
   return (
     <li className={`${className} gap-3 p-4 ${notice.read ? '' : 'bg-brand-50/60'}`}>
       <span
@@ -52,15 +54,18 @@ export async function NoticeRow({
           })}
         </p>
         <div className="-mb-2 flex flex-wrap items-center gap-x-5">
-          {href ? (
+          {links.map((href) => (
             <Link
+              key={href}
               href={href}
               prefetch={false}
               className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700"
             >
-              {ti('open')}
+              {links.length > 1
+                ? ti('openIn', { place: ta(`${areaOf(href, roles)}.title`) })
+                : ti('open')}
             </Link>
-          ) : null}
+          ))}
           {notice.read ? null : (
             <form action={markNoticeRead}>
               <input type="hidden" name="locale" value={locale} />
@@ -76,13 +81,13 @@ export async function NoticeRow({
   );
 }
 
-/** My newest unread notices, on the home pages. All of them are in the inbox. */
+/** My unread notices on the home pages, those that ask for something first. All of them are in the inbox. */
 export async function Notices({ compact = false }: { compact?: boolean }) {
   const shown = 3;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .schema('api')
-    .rpc('my_unread_notifications', { p_limit: shown });
+    .rpc('my_unread_notifications', { p_limit: 20 });
   const t = await getTranslations('credentialing.notices');
   const frame = compact ? '' : 'mx-auto max-w-6xl px-4 pt-5';
   if (error) {
@@ -93,14 +98,16 @@ export async function Notices({ compact = false }: { compact?: boolean }) {
       </p>
     );
   }
-  const rows = data as {
+  const all = data as {
     id: string;
     template_code: string;
     about_date: string;
     practitioner_id: string | null;
     unread_total: number;
   }[];
-  if (!rows[0]) return null;
+  if (!all[0]) return null;
+  const total = all[0].unread_total;
+  const rows = byNeed(all.map((n) => ({ ...n, code: n.template_code }))).slice(0, shown);
   const ti = await getTranslations('inbox');
   return (
     <section className={frame} aria-labelledby="notices">
@@ -112,7 +119,7 @@ export async function Notices({ compact = false }: { compact?: boolean }) {
           {rows.map((n, i) => (
             <NoticeRow
               key={n.id}
-              // A phone shows the newest only, so that the home page stays in view.
+              // A phone shows one only, so that the home page stays in view.
               className={i === 0 ? 'flex' : 'hidden lg:flex'}
               notice={{
                 id: n.id,
@@ -124,14 +131,14 @@ export async function Notices({ compact = false }: { compact?: boolean }) {
             />
           ))}
         </ul>
-        {rows[0].unread_total > 1 ? (
+        {total > 1 ? (
           <Link
             href="/account/inbox"
             className={`min-h-12 items-center justify-center ${
-              rows[0].unread_total > rows.length ? 'flex' : 'flex lg:hidden'
+              total > rows.length ? 'flex' : 'flex lg:hidden'
             } border-t border-slate-200/70 text-sm font-semibold text-brand-700`}
           >
-            {ti('more')}
+            {ti('more', { count: total })}
           </Link>
         ) : null}
       </div>

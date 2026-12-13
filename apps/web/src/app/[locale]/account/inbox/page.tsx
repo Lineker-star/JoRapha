@@ -8,6 +8,7 @@ import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
 import { markAllNoticesRead } from '@/lib/credentialing/actions';
+import { needsAction } from '@/lib/notices';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /** All my notices, read and unread, newest first. */
@@ -25,7 +26,9 @@ export default async function InboxPage({ params }: LocaleParams) {
     about_date: string;
     read_at: string | null;
   }[];
-  const unread = rows.filter((n) => !n.read_at);
+  // What still asks for an answer is marked one by one.
+  const unread = rows.filter((n) => !n.read_at && !needsAction(n.template_code));
+  const waiting = rows.filter((n) => !n.read_at && needsAction(n.template_code)).length;
 
   return (
     <>
@@ -34,7 +37,7 @@ export default async function InboxPage({ params }: LocaleParams) {
         intro={t('intro')}
         icon="bell"
         actions={
-          unread.length > 1 ? (
+          unread.length > 0 ? (
             <form action={markAllNoticesRead}>
               <input type="hidden" name="locale" value={await getLocale()} />
               {unread.map((n) => (
@@ -49,6 +52,11 @@ export default async function InboxPage({ params }: LocaleParams) {
         }
       />
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+        {waiting > 0 ? (
+          <p className="rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-950">
+            {t('waiting', { count: waiting })}
+          </p>
+        ) : null}
         {rows.length === 0 ? (
           <EmptyState icon="bell" title={t('empty')} text={t('emptyText')} />
         ) : (

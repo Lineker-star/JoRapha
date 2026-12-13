@@ -679,11 +679,11 @@
         "availability_requested": "New consultation hours were proposed on {date}. Check them.",
         "availability_decided": "Your consultation hours were answered on {date}.",
         "appointment_requested": "An appointment was requested on {date}. Please answer it.",
-        "appointment_confirmed": "An appointment was confirmed. Notice of {date}.",
-        "appointment_declined": "An appointment request was declined. Notice of {date}.",
+        "appointment_confirmed": "An appointment was confirmed, for you or a person you help. Notice of {date}.",
+        "appointment_declined": "An appointment request was declined, for you or a person you help. Notice of {date}.",
         "appointment_cancelled": "An appointment was cancelled. Notice of {date}.",
-        "appointment_reminder_24h": "Reminder: you have an appointment soon. Notice of {date}.",
-        "appointment_reminder_1h": "Reminder: your appointment starts in about an hour. Notice of {date}.",
+        "appointment_reminder_24h": "Reminder: an appointment is coming up, for you or a person you help. Notice of {date}.",
+        "appointment_reminder_1h": "Reminder: an appointment starts in about an hour, for you or a person you help. Notice of {date}.",
         "referral_received": "A referral was received on {date}.",
         "referral_status": "A referral changed status on {date}.",
         "referral_unanswered": "A referral is still waiting for an answer. Notice of {date}.",
@@ -691,21 +691,19 @@
         "consultation_message": "You received a message on {date}.",
         "lab_request_received": "A laboratory request was received on {date}.",
         "lab_result_released": "A laboratory result was released on {date}. Please review it.",
-        "lab_result_available": "A laboratory result is available since {date}.",
+        "lab_result_available": "A laboratory result is available since {date}, for you or a person you help.",
         "lab_specimen_rejected": "A laboratory sample could not be used. Notice of {date}.",
         "prescription_received": "A prescription was received on {date}.",
-        "prescription_decided": "The pharmacy answered about your prescription on {date}.",
-        "medication_dispensed": "Medicine was given out on {date}.",
-        "medication_reminder": "A reminder about your medicine. Notice of {date}.",
+        "prescription_decided": "The pharmacy answered on {date} about a prescription, for you or a person you help.",
+        "medication_dispensed": "Medicine was given out on {date}, for you or a person you help.",
+        "medication_reminder": "A reminder about a medicine, for you or a person you help. Notice of {date}.",
         "payment_received": "A payment was received on {date}.",
         "payment_failed": "A payment did not go through on {date}.",
         "refund_processed": "A refund was processed on {date}.",
         "other": "You have a notice dated {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
-      "openFile": "Open the file",
-      "more": "{count, plural, one {# more unread notification} other {# more unread notifications}}. Mark these as read to see more.",
-      "openDirectory": "Check the list"
+      "openFile": "Open the file"
     },
     "errors": {
       "applicationExists": "You have already applied.",
@@ -1690,9 +1688,9 @@
     },
     "schedule": {
       "title": "My appointments",
-      "intro": "Requests to answer and appointments for the next 14 days, in Cameroon time.",
+      "intro": "Requests to answer and appointments for the next 28 days, in Cameroon time.",
       "pending": "{count, plural, one {# request waits for your answer.} other {# requests wait for your answer.}}",
-      "empty": "No appointments in the next 14 days",
+      "empty": "No appointments in the next 28 days",
       "emptyText": "Publish your availability so patients can book.",
       "patient": "Patient",
       "answerBy": "Answer before {time}"
@@ -1759,7 +1757,7 @@
     },
     "facilitySchedule": {
       "title": "Facility schedule",
-      "intro": "Appointments at your facilities for the next 14 days. Patient names are not shown here."
+      "intro": "Appointments at your facilities for the next 28 days. Patient names are not shown here."
     },
     "appointments": {
       "title": "My appointments",
@@ -3019,7 +3017,8 @@
     "offline": "You are offline. Nothing you do now is sent.",
     "skip": "Skip to the content",
     "loading": "Loading",
-    "emergency": "Emergency? Go to the nearest health facility now. JoRapha is not an emergency service."
+    "emergency": "Emergency? Go to the nearest health facility now. JoRapha is not an emergency service.",
+    "unreadUnknown": "Notifications, number unknown"
   },
   "home2": {
     "hello": "Hello",
@@ -3043,7 +3042,10 @@
     "messages": "Messages",
     "family": "My family",
     "learn": "Advice",
-    "profile": "My profile"
+    "profile": "My profile",
+    "forMe": "For me",
+    "forWho": "For {name}",
+    "accessRequests": "{count, plural, one {# person asks to see your record} other {# people ask to see your record}}"
   },
   "profilePage": {
     "title": "My profile",
@@ -3061,9 +3063,11 @@
     "new": "New",
     "open": "Open",
     "markRead": "Mark as read",
-    "markAll": "Mark all as read",
+    "markAll": "Mark information as read",
     "settings": "Choose how we tell you",
-    "more": "There are more notices. See all."
+    "more": "See all {count} unread notices",
+    "openIn": "Open: {place}",
+    "waiting": "{count, plural, one {# notice needs your attention} other {# notices need your attention}}. Mark them one by one."
   },
   "staffHome": {
     "today": "Today",

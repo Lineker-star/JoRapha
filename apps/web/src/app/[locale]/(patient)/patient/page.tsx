@@ -12,7 +12,9 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { statusSchema } from '@/lib/assistant/rules';
+import { getAuthState } from '@/lib/auth/session';
 import { loadCareLinks, loadMe } from '@/lib/registration/load';
+import { myPatientChoices } from '@/lib/scheduling/load';
 import {
   type AppointmentStatus,
   type Channel,
@@ -71,6 +73,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
   const t = await getTranslations('registration');
   const ts = await getTranslations('scheduling');
   const ta = await getTranslations('assistant');
+  const tc = await getTranslations('clinical');
   const format = await getFormatter();
   const { me, version, open, synthetic } = await loadMe();
   const testNotice = synthetic ? (
@@ -95,16 +98,30 @@ export default async function PatientHomePage({ params }: LocaleParams) {
   }
 
   const supabase = await createSupabaseServerClient();
+  const choices = await myPatientChoices((await getAuthState()).userId ?? '');
   const [visits, links, assistantStatus] = await Promise.all([
-    supabase.schema('api').rpc('my_appointments', {}),
+    // Mine and those of the people I help: an empty card must not hide a child's appointment.
+    Promise.all(
+      choices.map((c) =>
+        supabase
+          .schema('api')
+          .rpc('my_appointments', c.isSelf ? {} : { p_patient_id: c.patientId }),
+      ),
+    ),
     loadCareLinks(),
     supabase.schema('api').rpc('assistant_status'),
   ]);
-  if (visits.error) throw new Error('could not read the appointments');
+  if (visits.some((v) => v.error)) throw new Error('could not read the appointments');
   // Off by default; the link appears only when the assistant may answer.
   const assistant = statusSchema.safeParse(assistantStatus.data);
   const now = new Date().getTime();
-  const next = (visits.data as Visit[])
+  const next = visits
+    .flatMap((v, i) =>
+      (v.data as Visit[]).map((row) => ({
+        ...row,
+        who: choices[i]?.isSelf ? null : (choices[i]?.name ?? tc('health.someone')),
+      })),
+    )
     .filter(
       (v) =>
         ['requested', 'confirmed', 'checked_in', 'in_progress'].includes(v.status) &&
@@ -112,6 +129,8 @@ export default async function PatientHomePage({ params }: LocaleParams) {
         new Date(v.ends_at).getTime() > now,
     )
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+  const pending = next?.status === 'requested';
+  const requests = links.about_me.filter((l) => l.type === 'request').length;
   const people = links.as_caregiver.filter((l) => l.effective && l.patient_id);
 
   return (
@@ -123,6 +142,16 @@ export default async function PatientHomePage({ params }: LocaleParams) {
         <p className="mt-1 text-ink-600">{h('subtitle')}</p>
       </div>
       {testNotice}
+      {requests > 0 ? (
+        <Link
+          href="/patient/family"
+          className="flex min-h-16 items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 font-semibold text-amber-950 active:scale-[0.99]"
+        >
+          <Icon name="users" className="h-6 w-6 shrink-0" />
+          <span className="min-w-0 flex-1">{h('accessRequests', { count: requests })}</span>
+          <Icon name="chevronRight" className="h-5 w-5 shrink-0" />
+        </Link>
+      ) : null}
       <Notices compact />
 
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -136,9 +165,18 @@ export default async function PatientHomePage({ params }: LocaleParams) {
           {next ? (
             <Link
               href="/patient/appointments"
-              className="mt-3 flex items-center gap-4 rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white shadow-lift transition active:scale-[0.99]"
+              className={`mt-3 flex items-center gap-4 rounded-3xl p-5 transition active:scale-[0.99] ${
+                // A request is not an appointment yet: it must not look like one.
+                pending
+                  ? 'border-2 border-dashed border-amber-400 bg-white text-ink-900'
+                  : 'bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-lift'
+              }`}
             >
-              <span className="flex w-16 shrink-0 flex-col items-center rounded-2xl bg-white/15 py-2 ring-1 ring-white/20">
+              <span
+                className={`flex w-16 shrink-0 flex-col items-center rounded-2xl py-2 ring-1 ${
+                  pending ? 'bg-amber-50 ring-amber-200' : 'bg-white/15 ring-white/20'
+                }`}
+              >
                 <span className="text-2xl leading-none font-bold">
                   {format.dateTime(new Date(next.starts_at), {
                     day: 'numeric',
@@ -156,8 +194,13 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                 <span className="block truncate text-lg font-semibold">
                   {next.practitioner_name ?? ts('book.clinician')}
                 </span>
-                <span className="block truncate text-sm text-brand-50">
+                <span
+                  className={`block truncate text-sm ${pending ? 'text-ink-600' : 'text-brand-50'}`}
+                >
                   {next.organization_name}
+                </span>
+                <span className="mt-1 block truncate text-sm font-semibold">
+                  {next.who ? h('forWho', { name: next.who }) : h('forMe')}
                 </span>
                 <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                   <span className="inline-flex items-center gap-1.5">
@@ -175,6 +218,17 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                   </span>
                   <Badge tone={statusTone(next.status)}>{ts(`status.${next.status}`)}</Badge>
                 </span>
+                {pending ? (
+                  <span className="mt-1 block text-sm text-ink-600">
+                    {ts('appointments.waiting', {
+                      time: format.dateTime(new Date(next.hold_expires_at), {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: TIME_ZONE,
+                      }),
+                    })}
+                  </span>
+                ) : null}
               </span>
               <Icon name="chevronRight" className="h-5 w-5 shrink-0" />
             </Link>
@@ -257,7 +311,9 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-900">
                     <Icon name="user" />
                   </span>
-                  <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
+                  <span className="min-w-0 truncate text-sm font-semibold">
+                    {p.name ?? tc('health.someone')}
+                  </span>
                 </Link>
               </li>
             ))}

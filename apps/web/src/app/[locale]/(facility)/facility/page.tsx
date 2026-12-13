@@ -26,7 +26,7 @@ const TOOLS: { key: Tool; icon: IconName; roles: readonly Role[] }[] = [
   { key: 'payments', icon: 'wallet', roles: ['facility_admin'] },
 ];
 
-/** The week of every facility I administer, or null when one of them could not be read. No patient names. */
+/** The next 28 days of every facility I administer, or null when one of them could not be read. No patient names. */
 async function facilityWeek(userId: string): Promise<DayRow[] | null> {
   try {
     const supabase = await createSupabaseServerClient();
@@ -34,7 +34,7 @@ async function facilityWeek(userId: string): Promise<DayRow[] | null> {
       (await myAdminFacilities(userId)).map((f) =>
         supabase
           .schema('api')
-          .rpc('facility_schedule', { p_organization_id: f.id, p_from: doualaToday(), p_days: 7 }),
+          .rpc('facility_schedule', { p_organization_id: f.id, p_from: doualaToday(), p_days: 28 }),
       ),
     );
     if (lists.some((l) => l.error)) return null;

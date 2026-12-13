@@ -39,12 +39,15 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
 }
 
 /** Who is signed in, for the menus only: every page and the database check access themselves. */
-async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread: number }> {
+async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread: number | null }> {
   try {
     const { signedIn, roles } = await getAuthState();
     if (!signedIn) return { signedIn, roles, unread: 0 };
     const supabase = await createSupabaseServerClient();
-    const { data } = await supabase.schema('api').rpc('my_unread_notifications', { p_limit: 1 });
+    const { data, error } = await supabase
+      .schema('api')
+      .rpc('my_unread_notifications', { p_limit: 1 });
+    if (error) return { signedIn, roles, unread: null };
     const first = (data as { unread_total: number }[] | null)?.[0];
     return { signedIn, roles, unread: first?.unread_total ?? 0 };
   } catch {

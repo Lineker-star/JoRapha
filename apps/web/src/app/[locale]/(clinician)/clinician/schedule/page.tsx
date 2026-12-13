@@ -33,7 +33,7 @@ interface Row {
   encounter_id: string | null;
 }
 
-/** The clinician's appointments for the next 14 days (Cameroon time), with the next step for each one. */
+/** The clinician's appointments for the next 28 days (Cameroon time), with the next step for each one. */
 export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('scheduling');
@@ -42,7 +42,7 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .schema('api')
-    .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 14 });
+    .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 28 });
   // A failed read must never look like an empty schedule.
   if (error) throw new Error('could not read the schedule');
   const rows = data as Row[];

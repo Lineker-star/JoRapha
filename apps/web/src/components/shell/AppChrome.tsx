@@ -36,7 +36,8 @@ const onNetwork = (notify: () => void) => {
   };
 };
 
-function OfflineBar() {
+/** `pinned`: stays above the tabs, so it is seen from anywhere in a long form. */
+function OfflineBar({ pinned = false }: { pinned?: boolean }) {
   const t = useTranslations('app');
   const online = useSyncExternalStore(
     onNetwork,
@@ -44,7 +45,15 @@ function OfflineBar() {
     () => true,
   );
   return (
-    <div role="status" className="print:hidden">
+    <div
+      // Not role="status": pages have their own, and a frame must not answer for them.
+      aria-live="polite"
+      className={`print:hidden ${
+        pinned
+          ? 'fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 lg:bottom-0 lg:left-[17rem]'
+          : ''
+      }`}
+    >
       {online ? null : (
         <p className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-950">
           <Icon name="offline" className="h-4 w-4 shrink-0" />
@@ -55,21 +64,22 @@ function OfflineBar() {
   );
 }
 
-function Bell({ unread }: { unread: number }) {
+/** `unread` null: the notices could not be read, which must not look like "nothing new". */
+function Bell({ unread }: { unread: number | null }) {
   const t = useTranslations('app');
   return (
     <Link
       href="/account/inbox"
-      aria-label={t('unread', { count: unread })}
+      aria-label={unread === null ? t('unreadUnknown') : t('unread', { count: unread })}
       className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-700 transition active:scale-95 active:bg-brand-100 lg:hover:bg-brand-50"
     >
       <Icon name="bell" className="h-6 w-6" />
-      {unread > 0 ? (
+      {unread !== 0 ? (
         <span
           aria-hidden="true"
           className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-700 px-1 text-[11px] font-bold text-white ring-2 ring-white"
         >
-          {unread > 9 ? '9+' : unread}
+          {unread === null ? '?' : unread > 9 ? '9+' : unread}
         </span>
       ) : null}
     </Link>
@@ -104,7 +114,7 @@ function AppFrame({
 }: {
   path: string;
   roles: readonly Role[];
-  unread: number;
+  unread: number | null;
   children: ReactNode;
 }) {
   const t = useTranslations();
@@ -173,7 +183,7 @@ function AppFrame({
                   >
                     <Icon name={i.icon} className="h-5 w-5 shrink-0" />
                     <span className="min-w-0 truncate">{t(`app.nav.${i.key}`)}</span>
-                    {i.key === 'notifications' && unread > 0 ? (
+                    {i.key === 'notifications' && unread !== null && unread > 0 ? (
                       <span className="ml-auto rounded-full bg-accent-700 px-2 text-xs font-bold text-white">
                         {unread}
                       </span>
@@ -277,7 +287,7 @@ function AppFrame({
             </Link>
           </div>
         </header>
-        <OfflineBar />
+        <OfflineBar pinned={!full} />
 
         <main
           id="content"
@@ -396,7 +406,7 @@ export function AppChrome({
 }: {
   signedIn: boolean;
   roles: readonly Role[];
-  unread: number;
+  unread: number | null;
   header: ReactNode;
   footer: ReactNode;
   children: ReactNode;

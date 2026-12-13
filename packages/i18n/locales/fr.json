@@ -679,11 +679,11 @@
         "availability_requested": "De nouveaux horaires de consultation ont été proposés le {date}. Vérifiez-les.",
         "availability_decided": "Une réponse a été donnée à vos horaires de consultation le {date}.",
         "appointment_requested": "Un rendez-vous a été demandé le {date}. Merci d’y répondre.",
-        "appointment_confirmed": "Un rendez-vous a été confirmé. Avis du {date}.",
-        "appointment_declined": "Une demande de rendez-vous a été refusée. Avis du {date}.",
+        "appointment_confirmed": "Un rendez-vous a été confirmé, pour vous ou une personne que vous aidez. Avis du {date}.",
+        "appointment_declined": "Une demande de rendez-vous a été refusée, pour vous ou une personne que vous aidez. Avis du {date}.",
         "appointment_cancelled": "Un rendez-vous a été annulé. Avis du {date}.",
-        "appointment_reminder_24h": "Rappel : vous avez bientôt un rendez-vous. Avis du {date}.",
-        "appointment_reminder_1h": "Rappel : votre rendez-vous commence dans une heure environ. Avis du {date}.",
+        "appointment_reminder_24h": "Rappel : un rendez-vous approche, pour vous ou une personne que vous aidez. Avis du {date}.",
+        "appointment_reminder_1h": "Rappel : un rendez-vous commence dans une heure environ, pour vous ou une personne que vous aidez. Avis du {date}.",
         "referral_received": "Une référence a été reçue le {date}.",
         "referral_status": "Une référence a changé de statut le {date}.",
         "referral_unanswered": "Une référence attend toujours une réponse. Avis du {date}.",
@@ -691,21 +691,19 @@
         "consultation_message": "Vous avez reçu un message le {date}.",
         "lab_request_received": "Une demande d’analyse a été reçue le {date}.",
         "lab_result_released": "Un résultat d’analyse a été publié le {date}. Merci de le lire.",
-        "lab_result_available": "Un résultat d’analyse est disponible depuis le {date}.",
+        "lab_result_available": "Un résultat d’analyse est disponible depuis le {date}, pour vous ou une personne que vous aidez.",
         "lab_specimen_rejected": "Un prélèvement n’a pas pu être utilisé. Avis du {date}.",
         "prescription_received": "Une ordonnance a été reçue le {date}.",
-        "prescription_decided": "La pharmacie a répondu au sujet de votre ordonnance le {date}.",
-        "medication_dispensed": "Un médicament a été remis le {date}.",
-        "medication_reminder": "Un rappel au sujet de votre médicament. Avis du {date}.",
+        "prescription_decided": "La pharmacie a répondu le {date} au sujet d’une ordonnance, pour vous ou une personne que vous aidez.",
+        "medication_dispensed": "Un médicament a été remis le {date}, pour vous ou une personne que vous aidez.",
+        "medication_reminder": "Un rappel au sujet d’un médicament, pour vous ou une personne que vous aidez. Avis du {date}.",
         "payment_received": "Un paiement a été reçu le {date}.",
         "payment_failed": "Un paiement n’a pas abouti le {date}.",
         "refund_processed": "Un remboursement a été traité le {date}.",
         "other": "Vous avez un avis daté du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
-      "openFile": "Ouvrir le dossier",
-      "more": "{count, plural, one {# autre notification non lue} other {# autres notifications non lues}}. Marquez celles-ci comme lues pour voir les suivantes.",
-      "openDirectory": "Vérifier la liste"
+      "openFile": "Ouvrir le dossier"
     },
     "errors": {
       "applicationExists": "Vous avez déjà déposé une candidature.",
@@ -1690,9 +1688,9 @@
     },
     "schedule": {
       "title": "Mes rendez-vous",
-      "intro": "Demandes à traiter et rendez-vous des 14 prochains jours, à l’heure du Cameroun.",
+      "intro": "Demandes à traiter et rendez-vous des 28 prochains jours, à l’heure du Cameroun.",
       "pending": "{count, plural, one {# demande attend votre réponse.} other {# demandes attendent votre réponse.}}",
-      "empty": "Aucun rendez-vous dans les 14 prochains jours",
+      "empty": "Aucun rendez-vous dans les 28 prochains jours",
       "emptyText": "Publiez vos disponibilités pour que les patients puissent réserver.",
       "patient": "Patient",
       "answerBy": "Répondre avant {time}"
@@ -1759,7 +1757,7 @@
     },
     "facilitySchedule": {
       "title": "Planning de l’établissement",
-      "intro": "Rendez-vous dans vos établissements pour les 14 prochains jours. Les noms des patients ne sont pas affichés ici."
+      "intro": "Rendez-vous dans vos établissements pour les 28 prochains jours. Les noms des patients ne sont pas affichés ici."
     },
     "appointments": {
       "title": "Mes rendez-vous",
@@ -3019,7 +3017,8 @@
     "offline": "Vous êtes hors ligne. Rien de ce que vous faites maintenant n’est envoyé.",
     "skip": "Aller au contenu",
     "loading": "Chargement",
-    "emergency": "Urgence ? Allez tout de suite à la formation sanitaire la plus proche. JoRapha n’est pas un service d’urgence."
+    "emergency": "Urgence ? Allez tout de suite à la formation sanitaire la plus proche. JoRapha n’est pas un service d’urgence.",
+    "unreadUnknown": "Notifications, nombre inconnu"
   },
   "home2": {
     "hello": "Bonjour",
@@ -3043,7 +3042,10 @@
     "messages": "Messages",
     "family": "Ma famille",
     "learn": "Conseils",
-    "profile": "Mon profil"
+    "profile": "Mon profil",
+    "forMe": "Pour moi",
+    "forWho": "Pour {name}",
+    "accessRequests": "{count, plural, one {# personne demande à voir votre dossier} other {# personnes demandent à voir votre dossier}}"
   },
   "profilePage": {
     "title": "Mon profil",
@@ -3061,9 +3063,11 @@
     "new": "Nouveau",
     "open": "Ouvrir",
     "markRead": "Marquer comme lu",
-    "markAll": "Tout marquer comme lu",
+    "markAll": "Marquer les informations comme lues",
     "settings": "Choisir comment vous prévenir",
-    "more": "Il y a d’autres avis. Tout voir."
+    "more": "Voir les {count} avis non lus",
+    "openIn": "Ouvrir : {place}",
+    "waiting": "{count, plural, one {# avis demande votre attention} other {# avis demandent votre attention}}. Marquez-les un par un."
   },
   "staffHome": {
     "today": "Aujourd’hui",
