@@ -53,19 +53,19 @@ export default async function HomePage({ params }: LocaleParams) {
           className="-z-10 object-cover object-right opacity-60"
         />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-700 via-brand-600/90 to-brand-400/30" />
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-24 lg:py-28">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20 sm:text-sm">
+        <div className="mx-auto flex min-h-[min(34rem,78svh)] max-w-6xl flex-col justify-end px-4 py-10 sm:min-h-0 sm:block sm:py-24 lg:py-28">
+          <p className="inline-flex items-center gap-2 self-start rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20 sm:text-sm">
             <span className="h-2 w-2 rounded-full bg-accent-500" aria-hidden="true" />
             {t('landing.badge')}
           </p>
-          <h1 className="mt-5 max-w-2xl text-3xl leading-tight font-bold tracking-tight text-white sm:text-5xl">
+          <h1 className="mt-5 max-w-2xl text-[2rem] leading-tight font-bold tracking-tight text-white sm:text-5xl">
             {t('landing.title')}
           </h1>
           <p className="mt-5 max-w-xl text-base text-brand-100 sm:text-lg">{t('landing.lead')}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {signedIn ? (
-              <Link href="/patient" className={buttonClass('accent')}>
-                {t('auth.header.account')}
+              <Link href="/start" className={buttonClass('accent')}>
+                {t('landing.openApp')}
                 <Icon name="arrowRight" />
               </Link>
             ) : (
@@ -105,33 +105,37 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* Features */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-20" aria-labelledby="features">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:py-20" aria-labelledby="features">
         <div className="max-w-2xl">
           <h2 id="features" className="text-2xl font-bold tracking-tight sm:text-3xl">
             {t('landing.features.title')}
           </h2>
           <p className="mt-3 text-ink-600">{t('landing.features.intro')}</p>
         </div>
-        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-6 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {FEATURES.map(({ key, icon }) => (
             <li
               key={key}
-              className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+              className="flex gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition sm:block sm:p-6 sm:hover:-translate-y-0.5 sm:hover:shadow-lift"
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
                 <Icon name={icon} className="h-6 w-6" />
               </span>
-              <h3 className="mt-5 text-lg font-semibold">{t(`landing.features.${key}.title`)}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-600">
-                {t(`landing.features.${key}.text`)}
-              </p>
+              <div>
+                <h3 className="font-semibold sm:mt-5 sm:text-lg">
+                  {t(`landing.features.${key}.title`)}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-600 sm:mt-2">
+                  {t(`landing.features.${key}.text`)}
+                </p>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
       {/* How it works */}
-      <section className="bg-white py-16 sm:py-20" aria-labelledby="how">
+      <section className="bg-white py-12 sm:py-20" aria-labelledby="how">
         <div className="mx-auto max-w-6xl px-4">
           <h2 id="how" className="text-2xl font-bold tracking-tight sm:text-3xl">
             {t('landing.how.title')}
@@ -223,9 +227,9 @@ export default async function HomePage({ params }: LocaleParams) {
         <h2 id="areas" className="text-xl font-bold tracking-tight">
           {t('landing.areas')}
         </h2>
-        <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
           {areas.map(({ id, image }) => (
-            <li key={id}>
+            <li key={id} className="w-64 shrink-0 snap-start sm:w-auto">
               <Link
                 href={areaHref(id)}
                 className="group block h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lift"

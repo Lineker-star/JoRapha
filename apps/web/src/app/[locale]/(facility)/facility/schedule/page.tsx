@@ -25,7 +25,7 @@ interface Row {
   location_name: string | null;
 }
 
-/** All appointments at my facilities for 14 days. No patient names here: only the clinician sees who it is. */
+/** All appointments at my facilities for 28 days. No patient names here: only the clinician sees who it is. */
 export default async function FacilitySchedulePage({ params }: LocaleParams) {
   const locale = await resolveLocaleParam(params);
   const { userId, roles } = await requireArea('facility', locale);
@@ -38,7 +38,7 @@ export default async function FacilitySchedulePage({ params }: LocaleParams) {
     facilities.map((f) =>
       supabase
         .schema('api')
-        .rpc('facility_schedule', { p_organization_id: f.id, p_from: doualaToday(), p_days: 14 }),
+        .rpc('facility_schedule', { p_organization_id: f.id, p_from: doualaToday(), p_days: 28 }),
     ),
   );
   if (lists.some((l) => l.error)) throw new Error('could not read the schedule');

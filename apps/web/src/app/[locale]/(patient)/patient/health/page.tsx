@@ -7,6 +7,7 @@ import { PatientLabResults } from '@/components/lab/PatientLabResults';
 import { PatientPharmacy } from '@/components/pharmacy/PatientPharmacy';
 import { PatientReferralList, PrescriptionList } from '@/components/orders/OrderLists';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
+import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
@@ -31,11 +32,37 @@ export default async function MyHealthPage({
   const { userId } = await getAuthState();
   const choices = await myPatientChoices(userId ?? '');
   const wanted = z.guid().safeParse((await searchParams).for);
-  const current =
-    (wanted.success ? choices.find((c) => c.patientId === wanted.data) : undefined) ??
-    choices.find((c) => c.isSelf) ??
-    choices[0];
+  // With several people, never guess: a notice does not say whose record it is about.
+  const current = wanted.success
+    ? choices.find((c) => c.patientId === wanted.data)
+    : choices.length === 1
+      ? choices[0]
+      : undefined;
 
+  if (!current && choices.length > 0) {
+    return (
+      <>
+        <PageHeader title={t('health.title')} intro={t('health.whose')} icon="heart" />
+        <ul className="mx-auto max-w-3xl space-y-3 px-4 py-5">
+          {choices.map((c) => (
+            <li key={c.patientId}>
+              <Link
+                href={`/patient/health?for=${c.patientId}`}
+                prefetch={false}
+                className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 text-lg font-semibold shadow-card active:scale-[0.99]"
+              >
+                <Icon name="user" className="h-6 w-6 shrink-0 text-brand-700" />
+                <span className="min-w-0 flex-1">
+                  {c.isSelf ? t('health.myself') : (c.name ?? t('health.someone'))}
+                </span>
+                <Icon name="chevronRight" className="h-5 w-5 shrink-0 text-ink-400" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   if (!current) {
     return (
       <>
@@ -57,13 +84,13 @@ export default async function MyHealthPage({
       <PageHeader title={t('health.title')} intro={t('health.intro')} icon="heart" />
       {choices.length > 1 ? (
         <nav aria-label={t('health.whose')} className="mx-auto max-w-6xl px-4 pt-4">
-          <ul className="flex flex-wrap gap-2">
+          <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
             {choices.map((c) => (
               <li key={c.patientId}>
                 <Link
                   href={`/patient/health?for=${c.patientId}`}
                   aria-current={c.patientId === current.patientId ? 'page' : undefined}
-                  className={`inline-flex min-h-12 items-center rounded-full px-4 text-sm font-semibold ring-1 ${
+                  className={`inline-flex min-h-12 items-center rounded-full whitespace-nowrap px-4 text-sm font-semibold ring-1 ${
                     c.patientId === current.patientId
                       ? 'bg-brand-700 text-white ring-brand-700'
                       : 'bg-white text-ink-800 ring-slate-300'
@@ -85,7 +112,10 @@ export default async function MyHealthPage({
             <p className="rounded-xl bg-brand-50 px-4 py-3 text-ink-800">{t('health.explain')}</p>
             <AllergyPanel allergies={chart.value.allergies} />
             <ChartView chart={chart.value} mode="patient" />
-            <PatientLabResults patientId={current.patientId} />
+            <div id="results" className="scroll-mt-56">
+              <PatientLabResults patientId={current.patientId} />
+            </div>
+            <div id="medicines" className="scroll-mt-56" />
             <Card>
               <h2 className="text-lg font-bold text-ink-900">
                 {t('orders.patientPrescriptions.title')}

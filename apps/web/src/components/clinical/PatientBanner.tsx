@@ -32,7 +32,7 @@ export async function PatientBanner({
   return (
     <section
       aria-label={t('banner.label')}
-      className="sticky top-16 z-20 border-b border-brand-600 bg-brand-700 text-white shadow-lift"
+      className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 lg:top-16 border-b border-brand-600 bg-brand-700 text-white shadow-lift"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
         <p className="flex items-center gap-2 text-lg font-bold" data-testid="patient-name">

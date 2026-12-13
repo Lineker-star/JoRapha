@@ -429,3 +429,16 @@ export async function markNoticeRead(form: FormData): Promise<void> {
   }
   revalidatePath(`/${localeOf(form)}`, 'layout');
 }
+
+/** Marks the unread notices of the list shown as read, one by one: the database accepts only the person's own. */
+export async function markAllNoticesRead(form: FormData): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const ids = z.array(id).max(100).safeParse(form.getAll('noticeId'));
+  if (ids.success)
+    await Promise.all(
+      ids.data.map((n) =>
+        supabase.schema('api').rpc('mark_notification_read', { p_notification_id: n }),
+      ),
+    );
+  revalidatePath(`/${localeOf(form)}`, 'layout');
+}
