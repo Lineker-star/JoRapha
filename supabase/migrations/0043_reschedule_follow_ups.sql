@@ -141,6 +141,31 @@ $$;
 revoke execute on function api.reschedule_appointment(uuid, uuid, uuid, uuid, integer, timestamptz) from public, anon;
 grant execute on function api.reschedule_appointment(uuid, uuid, uuid, uuid, integer, timestamptz) to authenticated;
 
+-- The free times an appointment can move to: the same clinician and facility, next 28 days. Columns as api.find_slots.
+create or replace function api.reschedule_slots(p_appointment_id uuid)
+returns table (slot_id uuid, starts_at timestamptz, ends_at timestamptz, channel text, connectivity text,
+  practitioner_id uuid, practitioner_name text, organization_id uuid, organization_name text, location_id uuid,
+  location_name text, price_xaf integer, price_source text, price_updated_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_a scheduling.appointment%rowtype;
+begin
+  select a.* into v_a from scheduling.appointment as a where a.id = p_appointment_id;
+  if auth.uid() is null or not private.caller_active() or v_a.id is null
+     or not private.acts_for_patient(v_a.patient_id, 'book_appointments') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  return query
+  select f.* from api.find_slots(v_a.organization_id, v_a.practitioner_id, null, private.douala_date(now()), 28) as f;
+end;
+$$;
+revoke execute on function api.reschedule_slots(uuid) from public, anon;
+grant execute on function api.reschedule_slots(uuid) to authenticated;
+
 -- The new time is confirmed: the old appointment ends, in the same transaction. One that already started, or was
 -- closed meanwhile, is left alone.
 create or replace function private.close_replaced_appointment()
@@ -400,7 +425,7 @@ begin
   set status = p_outcome, done_on = case when p_outcome = 'done' then p_done_on end, closed_at = now(),
       closed_by = auth.uid(), closed_note = v_note
   where id = v_f.id;
-  perform private.log_event('update', 'clinical', 'follow_up', v_f.id, v_f.patient_id, p_reason => p_outcome,
+  perform private.log_event('amend', 'clinical', 'follow_up', v_f.id, v_f.patient_id, p_reason => p_outcome,
     p_actor_role => 'clinician', p_purpose_of_use => 'care');
   return p_outcome;
 end;

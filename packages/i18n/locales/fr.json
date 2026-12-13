@@ -700,7 +700,10 @@
         "payment_received": "Un paiement a été reçu le {date}.",
         "payment_failed": "Un paiement n’a pas abouti le {date}.",
         "refund_processed": "Un remboursement a été traité le {date}.",
-        "other": "Vous avez un avis daté du {date}."
+        "other": "Vous avez un avis daté du {date}.",
+        "follow_up_due": "Une visite prévue approche, pour vous ou une personne que vous aidez. Avis du {date}.",
+        "follow_up_missed": "Une visite prévue n’a pas été enregistrée, pour vous ou une personne que vous aidez. Avis du {date}.",
+        "follow_up_overdue": "Une visite de suivi que vous avez prévue est en retard. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -1602,7 +1605,10 @@
       "tooManyRequests": "Cette personne a déjà 3 demandes en attente de réponse.",
       "priceChanged": "Le prix a changé. Vérifiez le nouveau prix avant de redemander.",
       "invalid": "Vérifiez ce que vous avez saisi.",
-      "rateLimited": "Trop de tentatives. Attendez un moment et réessayez."
+      "rateLimited": "Trop de tentatives. Attendez un moment et réessayez.",
+      "tooLateToMove": "Ce rendez-vous ne peut plus être déplacé.",
+      "alreadyAsked": "Vous avez déjà demandé une autre heure. Attendez la réponse du soignant.",
+      "paidAhead": "Ce rendez-vous est déjà payé. Annulez-le pour être remboursé, puis prenez un nouveau rendez-vous."
     },
     "channel": {
       "in_person": "Sur place",
@@ -1641,7 +1647,8 @@
       "clinician_cancelled": "Annulé par le clinicien.",
       "clinician_unavailable": "Le clinicien n’est plus disponible.",
       "place_unavailable": "Le lieu n’est pas disponible.",
-      "patient_left": "Le patient est parti avant la consultation."
+      "patient_left": "Le patient est parti avant la consultation.",
+      "rescheduled": "Remplacé par un rendez-vous à une autre heure."
     },
     "ruleStatus": {
       "pending": "En attente d’approbation",
@@ -1771,6 +1778,22 @@
       "cancel": "Annuler",
       "cancelConfirm": "Oui, annuler",
       "cancelQuestion": "Annuler ce rendez-vous ?"
+    },
+    "move": {
+      "action": "Changer l’heure",
+      "title": "Changer l’heure",
+      "intro": "Choisissez une autre heure avec le même soignant. Votre rendez-vous actuel reste valable tant que la nouvelle heure n’est pas confirmée.",
+      "instead": "À la place de : {when}",
+      "submit": "Demander cette heure",
+      "note": "Le soignant doit confirmer. S’il refuse ou ne répond pas, votre rendez-vous actuel est gardé.",
+      "sentText": "Le soignant va répondre. D’ici là, votre rendez-vous actuel est gardé.",
+      "replaces": "Demande pour remplacer le rendez-vous du {when}",
+      "replacesClinician": "Changement d’heure : si vous confirmez, le rendez-vous du {when} sera annulé.",
+      "pending": "Vous avez demandé une autre heure. Ce rendez-vous reste valable en attendant la réponse.",
+      "notPossible": "Ce rendez-vous ne peut pas être déplacé",
+      "notPossibleText": "Il a commencé, il est terminé, ou vous ne pouvez pas réserver pour cette personne.",
+      "noTimes": "Aucune autre heure libre",
+      "noTimesText": "Ce soignant n’a pas d’autre heure libre dans les 28 prochains jours. Votre rendez-vous actuel est gardé."
     }
   },
   "clinical": {
@@ -2995,7 +3018,8 @@
       "content": "Contenus",
       "billing": "Rapprochement",
       "test": "Environnement de test",
-      "more": "Plus"
+      "more": "Plus",
+      "followUps": "Visites de suivi"
     },
     "group": {
       "care": "Mes soins",
@@ -3084,5 +3108,75 @@
     "cancelled": "Annulés",
     "unavailable": "Non disponible",
     "toApprove": "Horaires à valider"
+  },
+  "followUp": {
+    "programme": {
+      "general": "Suivi général",
+      "antenatal": "Suivi de grossesse",
+      "postnatal": "Suivi après l’accouchement",
+      "child": "Suivi de l’enfant",
+      "vaccination": "Vaccination",
+      "chronic": "Maladie de longue durée"
+    },
+    "status": {
+      "planned": "Prévue",
+      "overdue": "En retard",
+      "done": "Faite",
+      "cancelled": "Annulée"
+    },
+    "dueOn": "Prévue le {date}",
+    "doneOn": "Faite le {date}",
+    "note": "Note : {note}",
+    "plannedBy": "Prévue par {name}, le {date}",
+    "loadFailed": "Les visites de suivi n’ont pas pu être lues. Rechargez la page.",
+    "close": {
+      "open": "Clôturer cette visite",
+      "done": "La visite a eu lieu",
+      "doneOn": "Jour de la visite",
+      "note": "Note (facultatif)",
+      "cancel": "Annuler la visite prévue",
+      "reason": "Raison de l’annulation",
+      "patientSees": "Le patient voit la note et la raison. Une visite clôturée ne peut plus changer : en cas d’erreur, prévoyez-en une nouvelle."
+    },
+    "consult": {
+      "title": "Visites de suivi",
+      "none": "Aucune visite prévue.",
+      "add": "Prévoir une visite",
+      "programme": "Type de suivi",
+      "choose": "Choisir",
+      "dueOn": "Jour prévu",
+      "what": "Objet de la visite",
+      "instructions": "Consignes pour le patient (facultatif)",
+      "hint": "Le patient voit ces informations et reçoit un rappel 3 jours avant. La date est votre décision : JoRapha n’en propose aucune.",
+      "submit": "Enregistrer la visite",
+      "saved": "Visite enregistrée."
+    },
+    "worklist": {
+      "title": "Visites de suivi",
+      "tile": "Voir les visites prévues qui approchent et celles en retard.",
+      "intro": "Les visites que vous avez prévues, en retard ou dans les 14 prochains jours.",
+      "asOf": "À jour à {time}",
+      "late": "{count, plural, one {# visite en retard} other {# visites en retard}}",
+      "soon": "{count, plural, one {# visite à venir} other {# visites à venir}}",
+      "empty": "Aucune visite à suivre",
+      "emptyText": "Rien n’est en retard ni prévu dans les 14 prochains jours."
+    },
+    "mine": {
+      "title": "Mes visites de suivi",
+      "intro": "Les visites prévues par votre soignant.",
+      "book": "Prendre rendez-vous",
+      "none": "Aucune visite prévue.",
+      "late": "Cette date est passée. Prenez rendez-vous ou contactez la formation sanitaire."
+    },
+    "errors": {
+      "notAllowed": "Vous n’avez pas le droit de faire cela.",
+      "consultationClosed": "Cette consultation est clôturée.",
+      "identity": "Confirmez d’abord l’identité du patient.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "date": "Vérifiez la date.",
+      "reason": "Donnez une raison d’au moins 5 caractères.",
+      "alreadyClosed": "Cette visite est déjà clôturée. Rechargez la page.",
+      "tryAgain": "Un problème est survenu. Réessayez."
+    }
   }
 }

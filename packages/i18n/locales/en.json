@@ -700,7 +700,10 @@
         "payment_received": "A payment was received on {date}.",
         "payment_failed": "A payment did not go through on {date}.",
         "refund_processed": "A refund was processed on {date}.",
-        "other": "You have a notice dated {date}."
+        "other": "You have a notice dated {date}.",
+        "follow_up_due": "A planned visit is coming up, for you or a person you help. Notice of {date}.",
+        "follow_up_missed": "A planned visit was not recorded, for you or a person you help. Notice of {date}.",
+        "follow_up_overdue": "A follow-up visit you planned is late. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -1602,7 +1605,10 @@
       "tooManyRequests": "This person already has 3 requests waiting for an answer.",
       "priceChanged": "The price has changed. Check the new price before asking again.",
       "invalid": "Check what you entered.",
-      "rateLimited": "Too many attempts. Wait a moment and try again."
+      "rateLimited": "Too many attempts. Wait a moment and try again.",
+      "tooLateToMove": "This appointment can no longer be moved.",
+      "alreadyAsked": "You have already asked for another time. Wait for the clinician’s answer.",
+      "paidAhead": "This appointment is already paid. Cancel it to be refunded, then book a new one."
     },
     "channel": {
       "in_person": "In person",
@@ -1641,7 +1647,8 @@
       "clinician_cancelled": "Cancelled by the clinician.",
       "clinician_unavailable": "The clinician is no longer available.",
       "place_unavailable": "The place is not available.",
-      "patient_left": "The patient left before the consultation."
+      "patient_left": "The patient left before the consultation.",
+      "rescheduled": "Replaced by an appointment at another time."
     },
     "ruleStatus": {
       "pending": "Waiting for approval",
@@ -1771,6 +1778,22 @@
       "cancel": "Cancel",
       "cancelConfirm": "Yes, cancel",
       "cancelQuestion": "Cancel this appointment?"
+    },
+    "move": {
+      "action": "Change the time",
+      "title": "Change the time",
+      "intro": "Choose another time with the same clinician. Your current appointment stays valid until the new time is confirmed.",
+      "instead": "Instead of: {when}",
+      "submit": "Ask for this time",
+      "note": "The clinician must confirm. If they decline or do not answer, your current appointment is kept.",
+      "sentText": "The clinician will answer. Until then, your current appointment is kept.",
+      "replaces": "Request to replace the appointment of {when}",
+      "replacesClinician": "Change of time: if you confirm, the appointment of {when} will be cancelled.",
+      "pending": "You asked for another time. This appointment stays valid until there is an answer.",
+      "notPossible": "This appointment cannot be moved",
+      "notPossibleText": "It has started, it is over, or you cannot book for this person.",
+      "noTimes": "No other free time",
+      "noTimesText": "This clinician has no other free time in the next 28 days. Your current appointment is kept."
     }
   },
   "clinical": {
@@ -2995,7 +3018,8 @@
       "content": "Content",
       "billing": "Reconciliation",
       "test": "Test environment",
-      "more": "More"
+      "more": "More",
+      "followUps": "Follow-up visits"
     },
     "group": {
       "care": "My care",
@@ -3084,5 +3108,75 @@
     "cancelled": "Cancelled",
     "unavailable": "Not available",
     "toApprove": "Hours to approve"
+  },
+  "followUp": {
+    "programme": {
+      "general": "General follow-up",
+      "antenatal": "Pregnancy care",
+      "postnatal": "Care after birth",
+      "child": "Child care",
+      "vaccination": "Vaccination",
+      "chronic": "Long-term condition"
+    },
+    "status": {
+      "planned": "Planned",
+      "overdue": "Late",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "dueOn": "Planned for {date}",
+    "doneOn": "Done on {date}",
+    "note": "Note: {note}",
+    "plannedBy": "Planned by {name}, on {date}",
+    "loadFailed": "The follow-up visits could not be read. Reload the page.",
+    "close": {
+      "open": "Close this visit",
+      "done": "The visit took place",
+      "doneOn": "Day of the visit",
+      "note": "Note (optional)",
+      "cancel": "Cancel the planned visit",
+      "reason": "Reason for cancelling",
+      "patientSees": "The patient sees the note and the reason. A closed visit cannot change: if it is a mistake, plan a new one."
+    },
+    "consult": {
+      "title": "Follow-up visits",
+      "none": "No visit planned.",
+      "add": "Plan a visit",
+      "programme": "Kind of follow-up",
+      "choose": "Choose",
+      "dueOn": "Planned day",
+      "what": "What the visit is for",
+      "instructions": "Instructions for the patient (optional)",
+      "hint": "The patient sees this and gets a reminder 3 days before. The date is your decision: JoRapha does not suggest one.",
+      "submit": "Save the visit",
+      "saved": "Visit saved."
+    },
+    "worklist": {
+      "title": "Follow-up visits",
+      "tile": "See planned visits that are coming up and those that are late.",
+      "intro": "The visits you planned that are late or due in the next 14 days.",
+      "asOf": "Up to date at {time}",
+      "late": "{count, plural, one {# late visit} other {# late visits}}",
+      "soon": "{count, plural, one {# visit coming up} other {# visits coming up}}",
+      "empty": "No visit to follow",
+      "emptyText": "Nothing is late or planned in the next 14 days."
+    },
+    "mine": {
+      "title": "My follow-up visits",
+      "intro": "The visits your clinician planned.",
+      "book": "Book a visit",
+      "none": "No visit planned.",
+      "late": "This date has passed. Book a visit or contact the health facility."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "consultationClosed": "This consultation is closed.",
+      "identity": "Confirm the patient’s identity first.",
+      "invalid": "Check what you entered.",
+      "date": "Check the date.",
+      "reason": "Give a reason of at least 5 characters.",
+      "alreadyClosed": "This visit is already closed. Reload the page.",
+      "tryAgain": "Something went wrong. Try again."
+    }
   }
 }

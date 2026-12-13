@@ -19,12 +19,15 @@ describe('notices', () => {
       'payment_received',
       'refund_processed',
       'caregiver_requested',
+      'follow_up_due',
+      'follow_up_missed',
     ])
       expect(noticeHref(code, ['patient']), code).toMatch(/^\/patient/);
   });
 
   it('send a clinician to their own schedule', () => {
     expect(noticeHref('appointment_cancelled', ['clinician'])).toBe('/clinician/schedule');
+    expect(noticeHref('follow_up_overdue', ['patient', 'clinician'])).toBe('/clinician/follow-ups');
     expect(noticeHref('consultation_message', ['patient', 'clinician'])).toBe(
       '/clinician/schedule',
     );

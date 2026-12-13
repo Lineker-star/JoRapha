@@ -29,6 +29,7 @@ export default async function MyHealthPage({
 }) {
   await resolveLocaleParam(params);
   const t = await getTranslations('clinical');
+  const tf = await getTranslations('followUp');
   const { userId } = await getAuthState();
   const choices = await myPatientChoices(userId ?? '');
   const wanted = z.guid().safeParse((await searchParams).for);
@@ -111,6 +112,14 @@ export default async function MyHealthPage({
           <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
             <p className="rounded-xl bg-brand-50 px-4 py-3 text-ink-800">{t('health.explain')}</p>
             <AllergyPanel allergies={chart.value.allergies} />
+            <Link
+              href="/patient/follow-ups"
+              className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 font-semibold shadow-card active:scale-[0.99]"
+            >
+              <Icon name="clipboard" className="h-6 w-6 shrink-0 text-brand-700" />
+              <span className="min-w-0 flex-1">{tf('mine.title')}</span>
+              <Icon name="chevronRight" className="h-5 w-5 shrink-0 text-ink-400" />
+            </Link>
             <ChartView chart={chart.value} mode="patient" />
             <div id="results" className="scroll-mt-56">
               <PatientLabResults patientId={current.patientId} />

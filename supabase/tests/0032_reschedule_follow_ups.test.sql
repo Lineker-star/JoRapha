@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(56);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_move', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -83,6 +83,7 @@ select is((select count(*)::int from information_schema.role_table_grants
     and grantee in ('anon', 'authenticated')), 0, 'and no table grant to API roles');
 select ok(not has_function_privilege('anon', 'api.reschedule_appointment(uuid, uuid, uuid, uuid, integer, timestamptz)', 'execute')
   and not has_function_privilege('anon', 'api.my_reschedules(uuid)', 'execute')
+  and not has_function_privilege('anon', 'api.reschedule_slots(uuid)', 'execute')
   and not has_function_privilege('anon', 'api.clinician_reschedules()', 'execute')
   and not has_function_privilege('anon', 'api.plan_follow_up(uuid, uuid, text, text, date, text, timestamptz)', 'execute')
   and not has_function_privilege('anon', 'api.close_follow_up(uuid, text, date, text)', 'execute')
@@ -114,6 +115,8 @@ select throws_ok($$select api.reschedule_appointment('00000000-0000-4000-8000-f1
   '00000000-0000-4000-8000-f1f200000002', 5000)$$, '42501', 'NOT_ALLOWED', 'another patient cannot move it');
 select throws_ok($$select * from api.my_reschedules('00000000-0000-4000-8000-f1d000000001')$$, '42501', 'NOT_ALLOWED',
   'nor see its moves');
+select throws_ok($select * from api.reschedule_slots('00000000-0000-4000-8000-f1f000000001')$, '42501', 'NOT_ALLOWED',
+  'nor the times it could move to');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000002","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
@@ -125,6 +128,9 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
+select is((select string_agg(right(slot_id::text, 1), ',' order by starts_at)
+  from api.reschedule_slots('00000000-0000-4000-8000-f1f000000001')), '2,3,4',
+  'P is offered only D''s free times at the same facility');
 select throws_ok($$select api.reschedule_appointment('00000000-0000-4000-8000-f1f000000001',
   '00000000-0000-4000-8000-f1f000000005', '00000000-0000-4000-8000-f1f900000005',
   '00000000-0000-4000-8000-f1f200000005', 5000)$$, '22023', 'OTHER_CLINICIAN',

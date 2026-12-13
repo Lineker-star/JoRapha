@@ -14,6 +14,7 @@ import {
   doualaToday,
   groupByDay,
   holdExpired,
+  movesSchema,
   type ReasonCode,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
@@ -47,6 +48,10 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   if (error) throw new Error('could not read the schedule');
   const rows = data as Row[];
   const pending = rows.filter((r) => r.status === 'requested').length;
+  const moved = movesSchema.safeParse(
+    (await supabase.schema('api').rpc('clinician_reschedules')).data,
+  );
+  const moves = new Map((moved.success ? moved.data : []).map((m) => [m.appointment_id, m]));
 
   return (
     <>
@@ -105,6 +110,14 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                                 timeStyle: 'short',
                                 timeZone: TIME_ZONE,
                               }),
+                            })
+                          : null,
+                        r.status === 'requested' && moves.has(r.appointment_id)
+                          ? t('move.replacesClinician', {
+                              when: format.dateTime(
+                                new Date(moves.get(r.appointment_id)!.replaced_starts_at),
+                                { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE },
+                              ),
                             })
                           : null,
                       ]}

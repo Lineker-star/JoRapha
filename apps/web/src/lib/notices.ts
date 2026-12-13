@@ -21,6 +21,9 @@ const ACTION: readonly string[] = [
   'directory_held',
   'directory_removal',
   'document_quarantined',
+  'follow_up_due',
+  'follow_up_missed',
+  'follow_up_overdue',
   'lab_request_received',
   'lab_result_available',
   'lab_result_released',
@@ -74,6 +77,8 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
   if (code === 'availability_decided') return '/clinician/availability';
   if (code === 'appointment_requested') return '/clinician/schedule';
   if (PATIENT_ONLY.includes(code)) return '/patient/appointments';
+  if (code === 'follow_up_overdue') return '/clinician/follow-ups';
+  if (code.startsWith('follow_up_')) return '/patient/follow-ups';
   if (code.startsWith('appointment_') || code === 'consultation_message')
     return clinician
       ? '/clinician/schedule'
@@ -120,6 +125,7 @@ const ICONS: [prefix: string, icon: IconName][] = [
   ['appointment_', 'calendar'],
   ['availability_', 'clock'],
   ['consultation_', 'message'],
+  ['follow_up_', 'clipboard'],
   ['referral_', 'share'],
   ['lab_', 'flask'],
   ['prescription_', 'pill'],
