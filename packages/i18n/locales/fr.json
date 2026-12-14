@@ -707,7 +707,10 @@
         "follow_up_unassigned": "Un clinicien n’exerce plus chez vous et des visites prévues attendent un autre clinicien. Avis du {date}.",
         "follow_up_assigned": "Votre structure vous a confié une visite de suivi. Avis du {date}.",
         "appointment_moved": "L’heure d’un rendez-vous a changé, pour vous ou une personne que vous aidez : l’ancien est annulé. Vérifiez la nouvelle heure. Avis du {date}.",
-        "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}."
+        "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}.",
+        "support_received": "Une demande d’aide attend l’équipe. Avis du {date}.",
+        "support_answered": "L’équipe JoRapha a répondu à votre demande. Avis du {date}.",
+        "incident_opened": "Un incident a été enregistré et doit être suivi. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -3029,7 +3032,10 @@
       "billing": "Rapprochement",
       "test": "Environnement de test",
       "more": "Plus",
-      "followUps": "Visites de suivi"
+      "followUps": "Visites de suivi",
+      "support": "Aide et réclamations",
+      "requests": "Demandes d’aide",
+      "incidents": "Incidents"
     },
     "group": {
       "care": "Mes soins",
@@ -3220,6 +3226,121 @@
       "to": "Confier à",
       "assign": "Confier",
       "nobody": "Aucun clinicien de cette structure ne peut la reprendre pour l’instant."
+    }
+  },
+  "support": {
+    "title": "Aide et réclamations",
+    "intro": "Écrivez à l’équipe JoRapha et suivez les réponses.",
+    "mine": "Mes demandes",
+    "none": "Vous ne nous avez pas encore écrit.",
+    "loadFailed": "Le chargement a échoué. Cela ne veut pas dire qu’il n’y a rien. Réessayez.",
+    "noHealth": "N’écrivez ici ni information de santé, ni mot de passe, ni code. L’équipe d’aide ne peut pas voir votre dossier.",
+    "noName": "Nom non renseigné",
+    "number": "N° {number}",
+    "category": {
+      "account": "Compte et connexion",
+      "appointment": "Rendez-vous",
+      "payment": "Paiement ou remboursement",
+      "record": "Mon dossier ou le partage",
+      "facility": "Une structure de santé",
+      "privacy": "Vie privée",
+      "technical": "Problème technique",
+      "complaint": "Réclamation",
+      "other": "Autre chose"
+    },
+    "status": {
+      "open": "Envoyée à l’équipe",
+      "waiting": "Réponse reçue",
+      "closed": "Clôturée"
+    },
+    "staffStatus": {
+      "open": "À traiter",
+      "waiting": "En attente de la personne",
+      "closed": "Clôturées"
+    },
+    "new": {
+      "title": "Nouvelle demande",
+      "category": "De quoi s’agit-il ?",
+      "choose": "Choisir…",
+      "subject": "Objet",
+      "body": "Votre message",
+      "complaint": "Les réclamations sont lues seulement par les administrateurs de la plateforme, pas par l’équipe d’aide.",
+      "send": "Envoyer",
+      "sent": "Votre demande a été reçue. La réponse apparaîtra ici et dans vos notifications."
+    },
+    "thread": {
+      "me": "Moi",
+      "team": "Équipe JoRapha",
+      "write": "Votre message",
+      "reopens": "Un nouveau message rouvre cette demande. N’écrivez ni information de santé, ni mot de passe, ni code.",
+      "send": "Envoyer",
+      "sent": "Message reçu.",
+      "close": "Ma demande est réglée"
+    },
+    "staff": {
+      "title": "Demandes d’aide",
+      "tile": "Répondre aux questions et aux réclamations des utilisateurs.",
+      "intro": "Les plus anciennes d’abord. Chaque demande que vous ouvrez est enregistrée.",
+      "filter": "Afficher les demandes par statut",
+      "empty": "Aucune demande ici",
+      "asOf": "À jour à {time}.",
+      "more": "Seules les 100 premières sont affichées.",
+      "from": "De {name}",
+      "mine": "Vous suivez cette demande",
+      "takenBy": "Suivie par {name}",
+      "take": "Suivre cette demande",
+      "answer": "Réponse",
+      "hint": "Ne demandez jamais d’information de santé, de mot de passe ni de code.",
+      "internal": "Note pour l’équipe seulement : la personne ne la voit pas",
+      "note": "Note de l’équipe",
+      "close": "Clôturer la demande"
+    },
+    "incident": {
+      "title": "Incidents",
+      "tile": "Enregistrer et suivre les incidents cliniques, de vie privée, de sécurité et de service.",
+      "intro": "Ce qui s’est passé, la gravité et ce qui a été fait. Rien n’est supprimé.",
+      "new": "Enregistrer un incident",
+      "noNames": "Ne nommez aucun patient et n’écrivez aucune information de santé.",
+      "kindLabel": "Type",
+      "severityLabel": "Gravité",
+      "statusLabel": "Statut",
+      "name": "Titre court",
+      "noticedAt": "Constaté le",
+      "localTime": "Heure du Cameroun.",
+      "what": "Ce qui s’est passé",
+      "done": "Ce qui a été constaté ou fait",
+      "save": "Enregistrer",
+      "saved": "Enregistré.",
+      "follow": "Ajouter un suivi",
+      "noticed": "constaté le {time}",
+      "empty": "Aucun incident enregistré",
+      "emptyMine": "Vous n’avez enregistré aucun incident",
+      "kind": {
+        "clinical_safety": "Sécurité clinique",
+        "privacy": "Vie privée",
+        "security": "Sécurité",
+        "outage": "Panne de service",
+        "other": "Autre"
+      },
+      "severity": {
+        "critical": "Critique",
+        "high": "Élevée",
+        "medium": "Moyenne",
+        "low": "Faible"
+      },
+      "status": {
+        "open": "Non commencé",
+        "investigating": "En cours d’examen",
+        "resolved": "Résolu"
+      }
+    },
+    "errors": {
+      "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "tooMany": "Vous avez trop de demandes ouvertes. Continuez dans l’une d’elles, ou attendez demain.",
+      "answerFirst": "Répondez à la personne avant de clôturer la demande.",
+      "alreadySent": "Une première version a déjà été reçue. Vérifiez-la dans la liste.",
+      "tryAgain": "Une erreur s’est produite. Réessayez."
     }
   }
 }

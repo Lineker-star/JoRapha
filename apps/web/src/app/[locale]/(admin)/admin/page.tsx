@@ -11,6 +11,7 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
   const { roles } = await getAuthState();
   const platform = roles.includes('platform_admin');
   const records = roles.includes('records_reviewer');
+  const team = platform || roles.includes('platform_support');
   return (
     <AreaHome
       title={t('areas.admin.title')}
@@ -19,6 +20,22 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
       icon="settings"
       tools={t('staffHome.tools')}
     >
+      {team ? (
+        <>
+          <DashboardTile
+            href="/admin/support"
+            icon="message"
+            title={t('support.staff.title')}
+            text={t('support.staff.tile')}
+          />
+          <DashboardTile
+            href="/admin/incidents"
+            icon="alert"
+            title={t('support.incident.title')}
+            text={t('support.incident.tile')}
+          />
+        </>
+      ) : null}
       {platform ? (
         <>
           <DashboardTile
@@ -79,7 +96,7 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
           text={t('dashboard.admin.records.text')}
         />
       ) : null}
-      {platform || records ? null : (
+      {team || records ? null : (
         <p className="rounded-2xl border border-slate-200/80 bg-white shadow-card p-5 text-ink-600 sm:col-span-2 lg:col-span-3">
           {t('dashboard.admin.noRole')}
         </p>

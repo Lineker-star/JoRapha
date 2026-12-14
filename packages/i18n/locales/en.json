@@ -707,7 +707,10 @@
         "follow_up_unassigned": "A clinician no longer works with you and planned visits are waiting for another clinician. Notice of {date}.",
         "follow_up_assigned": "Your facility gave you a follow-up visit to look after. Notice of {date}.",
         "appointment_moved": "The time of an appointment changed, for you or a person you help: the earlier one is cancelled. Check the new time. Notice of {date}.",
-        "appointment_move_refused": "The change of time you asked for was not accepted: the original appointment is kept. Notice of {date}."
+        "appointment_move_refused": "The change of time you asked for was not accepted: the original appointment is kept. Notice of {date}.",
+        "support_received": "A support request is waiting for the team. Notice of {date}.",
+        "support_answered": "The JoRapha team answered your request. Notice of {date}.",
+        "incident_opened": "An incident was recorded and must be followed up. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -3029,7 +3032,10 @@
       "billing": "Reconciliation",
       "test": "Test environment",
       "more": "More",
-      "followUps": "Follow-up visits"
+      "followUps": "Follow-up visits",
+      "support": "Help and complaints",
+      "requests": "Support requests",
+      "incidents": "Incidents"
     },
     "group": {
       "care": "My care",
@@ -3220,6 +3226,121 @@
       "to": "Give to",
       "assign": "Give",
       "nobody": "No clinician of this facility can take it over for now."
+    }
+  },
+  "support": {
+    "title": "Help and complaints",
+    "intro": "Write to the JoRapha team and follow the answers.",
+    "mine": "My requests",
+    "none": "You have not written to us yet.",
+    "loadFailed": "This could not be loaded. This does not mean that there is nothing. Try again.",
+    "noHealth": "Do not write health information, passwords or codes here. The support team cannot see your record.",
+    "noName": "Name not given",
+    "number": "No. {number}",
+    "category": {
+      "account": "Account and sign-in",
+      "appointment": "Appointment",
+      "payment": "Payment or refund",
+      "record": "My record or sharing",
+      "facility": "A health facility",
+      "privacy": "Privacy",
+      "technical": "Technical problem",
+      "complaint": "Complaint",
+      "other": "Something else"
+    },
+    "status": {
+      "open": "Sent to the team",
+      "waiting": "Answered",
+      "closed": "Closed"
+    },
+    "staffStatus": {
+      "open": "To answer",
+      "waiting": "Waiting for the person",
+      "closed": "Closed"
+    },
+    "new": {
+      "title": "New request",
+      "category": "What is it about?",
+      "choose": "Choose…",
+      "subject": "Subject",
+      "body": "Your message",
+      "complaint": "Complaints are read by platform administrators only, not by the support team.",
+      "send": "Send",
+      "sent": "Your request was received. The answer will appear here and in your notifications."
+    },
+    "thread": {
+      "me": "Me",
+      "team": "JoRapha team",
+      "write": "Your message",
+      "reopens": "A new message opens this request again. Do not write health information, passwords or codes.",
+      "send": "Send",
+      "sent": "Message received.",
+      "close": "My request is settled"
+    },
+    "staff": {
+      "title": "Support requests",
+      "tile": "Answer the questions and complaints of users.",
+      "intro": "The longest waiting first. Each request you open is recorded.",
+      "filter": "Show requests by status",
+      "empty": "No request here",
+      "asOf": "Up to date at {time}.",
+      "more": "Only the first 100 are shown.",
+      "from": "From {name}",
+      "mine": "You look after this request",
+      "takenBy": "Looked after by {name}",
+      "take": "Look after this request",
+      "answer": "Answer",
+      "hint": "Never ask for health information, passwords or codes.",
+      "internal": "Note for the team only: the person does not see it",
+      "note": "Team note",
+      "close": "Close the request"
+    },
+    "incident": {
+      "title": "Incidents",
+      "tile": "Record and follow clinical, privacy, security and service incidents.",
+      "intro": "What went wrong, how serious it is and what was done. Nothing is deleted.",
+      "new": "Record an incident",
+      "noNames": "Do not name a patient and do not write health information.",
+      "kindLabel": "Kind",
+      "severityLabel": "Severity",
+      "statusLabel": "Status",
+      "name": "Short title",
+      "noticedAt": "Noticed on",
+      "localTime": "Cameroon time.",
+      "what": "What happened",
+      "done": "What was found or done",
+      "save": "Save",
+      "saved": "Saved.",
+      "follow": "Add a follow-up",
+      "noticed": "noticed {time}",
+      "empty": "No incident recorded",
+      "emptyMine": "You have not recorded any incident",
+      "kind": {
+        "clinical_safety": "Clinical safety",
+        "privacy": "Privacy",
+        "security": "Security",
+        "outage": "Service outage",
+        "other": "Other"
+      },
+      "severity": {
+        "critical": "Critical",
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "status": {
+        "open": "Not started",
+        "investigating": "Being investigated",
+        "resolved": "Resolved"
+      }
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "invalid": "Check what you entered.",
+      "tooMany": "You have too many open requests. Continue in one of them, or wait until tomorrow.",
+      "answerFirst": "Answer the person before you close the request.",
+      "alreadySent": "A first version was already received. Check it in the list.",
+      "tryAgain": "Something went wrong. Try again."
     }
   }
 }

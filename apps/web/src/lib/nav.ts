@@ -25,10 +25,12 @@ const COMMON: NavItem[] = [
   { href: '/directory', key: 'findCare', icon: 'mapPin', group: 'account' },
   { href: '/account/inbox', key: 'notifications', icon: 'bell', group: 'account' },
   { href: '/account', key: 'account', icon: 'lock', group: 'account' },
+  { href: '/account/support', key: 'support', icon: 'message', group: 'account' },
 ];
 
 const ADMIN: readonly Role[] = ['facility_admin'];
 const PLATFORM: readonly Role[] = ['platform_admin'];
+const TEAM: readonly Role[] = ['platform_admin', 'platform_support'];
 
 const AREA_NAV: Record<AreaId, NavItem[]> = {
   patient: [
@@ -177,6 +179,22 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       icon: 'mapPin',
       group: 'platform',
       roles: PLATFORM,
+      tab: true,
+    },
+    {
+      href: '/admin/support',
+      key: 'requests',
+      icon: 'message',
+      group: 'reviews',
+      roles: TEAM,
+      tab: true,
+    },
+    {
+      href: '/admin/incidents',
+      key: 'incidents',
+      icon: 'alert',
+      group: 'reviews',
+      roles: TEAM,
       tab: true,
     },
     { href: '/admin/content', key: 'content', icon: 'book', group: 'platform', roles: PLATFORM },

@@ -36,6 +36,9 @@ const ACTION: readonly string[] = [
   'prescription_received',
   'referral_received',
   'referral_unanswered',
+  'incident_opened',
+  'support_answered',
+  'support_received',
 ];
 export const needsAction = (code: string) => ACTION.includes(code);
 
@@ -123,6 +126,9 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
     code === 'verification_decision'
   )
     return roles.includes('platform_admin') ? '/admin/verification' : '/apply';
+  if (code === 'support_answered') return '/account/support';
+  if (code === 'support_received') return '/admin/support';
+  if (code === 'incident_opened') return '/admin/incidents';
   if (code === 'practitioner_activated') return '/clinician';
   if (code === 'staff_activated') return '/facility/staff';
   return null;
@@ -132,6 +138,8 @@ const ICONS: [prefix: string, icon: IconName][] = [
   ['appointment_', 'calendar'],
   ['availability_', 'clock'],
   ['consultation_', 'message'],
+  ['support_', 'message'],
+  ['incident_', 'alert'],
   ['follow_up_', 'clipboard'],
   ['referral_', 'share'],
   ['lab_', 'flask'],

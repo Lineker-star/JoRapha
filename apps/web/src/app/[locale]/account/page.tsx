@@ -39,6 +39,7 @@ export default async function AccountPage({ params }: LocaleParams) {
   const devices = (data ?? []) as DeviceRow[];
   const t = await getTranslations('auth.account');
   const tc = await getTranslations('common');
+  const ts = await getTranslations('support');
   const format = await getFormatter();
 
   return (
@@ -57,6 +58,12 @@ export default async function AccountPage({ params }: LocaleParams) {
             icon="bell"
             title={t('notifications')}
             text={t('notificationsIntro')}
+          />
+          <SettingsLink
+            href="/account/support"
+            icon="message"
+            title={ts('title')}
+            text={ts('intro')}
           />
           <li className="flex min-h-16 items-center gap-3 px-4 py-2">
             <SettingsIcon name="globe" />
