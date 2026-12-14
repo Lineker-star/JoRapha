@@ -181,6 +181,23 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
 - **Evaluation:** results of Step 6.2 to sign before use.
 - **Counsel:** provider terms and the transfer to the United States (ADR-010), and the wording shown to patients.
 
+## 11. Support requests and incidents
+
+- **Who looks into a complaint about care, a facility or a clinician.** Today platform administrators read them; they may
+  have no clinical role. A complaint about an administrator can be read by that same administrator,
+  who can also hide a message in it (this is audited).
+- **Incidents:** response times by severity, who is on call, when a notice is repeated, and the person to call when there
+  is no other administrator. Notices are only inside the app for now.
+- **Who may report an incident.** Today only the platform team. Clinicians, community health workers, laboratories and
+  pharmacies have no direct way.
+- **Health information typed by mistake.** An administrator can hide a message or a subject, with a reason; the original
+  stays in the database. The title and entries of an incident cannot be hidden yet. Decide who may see originals, how long requests and incidents are
+  kept, and when text must be erased.
+- **Wording to approve** (written by the software team): the sentence saying that the team gives no medical advice, the
+  instruction to staff when a person describes an emergency or harm, and the hint for complaints about care. A ready-made
+  reply for emergencies would help.
+- **Another way to reach you** for people who cannot sign in or whose account is suspended.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.

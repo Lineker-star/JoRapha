@@ -707,7 +707,10 @@
         "follow_up_unassigned": "Un clinicien n’exerce plus chez vous et des visites prévues attendent un autre clinicien. Avis du {date}.",
         "follow_up_assigned": "Votre structure vous a confié une visite de suivi. Avis du {date}.",
         "appointment_moved": "L’heure d’un rendez-vous a changé, pour vous ou une personne que vous aidez : l’ancien est annulé. Vérifiez la nouvelle heure. Avis du {date}.",
-        "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}."
+        "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}.",
+        "support_received": "Une demande au support attend une réponse. Avis du {date}.",
+        "support_answered": "L’équipe JoRapha a répondu à votre demande. Avis du {date}.",
+        "incident_opened": "Un incident a été enregistré et doit être suivi. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -3029,7 +3032,10 @@
       "billing": "Rapprochement",
       "test": "Environnement de test",
       "more": "Plus",
-      "followUps": "Visites de suivi"
+      "followUps": "Visites de suivi",
+      "support": "Aide et réclamations",
+      "requests": "Demandes d’aide",
+      "incidents": "Incidents"
     },
     "group": {
       "care": "Mes soins",
@@ -3221,5 +3227,143 @@
       "assign": "Confier",
       "nobody": "Aucun clinicien de cette structure ne peut la reprendre pour l’instant."
     }
+  },
+  "support": {
+    "title": "Aide et réclamations",
+    "intro": "Écrivez à l’équipe JoRapha et suivez les réponses.",
+    "mine": "Mes demandes",
+    "none": "Vous ne nous avez pas encore écrit.",
+    "loadFailed": "Le chargement a échoué. Cela ne veut pas dire qu’il n’y a rien. Réessayez.",
+    "noHealth": "N’écrivez ni mot de passe ni code, et aucune information de santé sauf pour un problème de soins. L’équipe ne peut pas voir votre dossier.",
+    "noName": "Nom non renseigné",
+    "number": "N° {number}",
+    "category": {
+      "account": "Compte et connexion",
+      "appointment": "Rendez-vous",
+      "payment": "Paiement ou remboursement",
+      "record": "Mon dossier ou le partage",
+      "facility": "Une structure de santé",
+      "privacy": "Vie privée",
+      "technical": "Problème technique",
+      "complaint": "Réclamation",
+      "other": "Autre chose",
+      "care": "Un problème de soins ou de sécurité"
+    },
+    "status": {
+      "open": "Envoyée à l’équipe",
+      "waiting": "Réponse reçue",
+      "closed": "Clôturée"
+    },
+    "staffStatus": {
+      "open": "À traiter",
+      "waiting": "En attente de la personne",
+      "closed": "Clôturée"
+    },
+    "new": {
+      "title": "Nouvelle demande",
+      "category": "De quoi s’agit-il ?",
+      "choose": "Choisir…",
+      "subject": "Objet",
+      "body": "Votre message",
+      "complaint": "Pour une réclamation ou un problème de soins, dites ce qui s’est passé, où et quand, et donnez seulement les détails de santé nécessaires. Seuls les administrateurs de la plateforme la lisent, pas l’équipe d’aide.",
+      "send": "Envoyer",
+      "sent": "Votre demande a été reçue. La réponse apparaîtra ici et dans vos notifications.",
+      "nobody": "Votre demande est enregistrée, mais personne dans l’équipe ne peut la lire pour l’instant. Si elle concerne votre santé, contactez votre soignant ou une structure de santé."
+    },
+    "thread": {
+      "me": "Moi",
+      "team": "Équipe JoRapha",
+      "write": "Votre message",
+      "reopens": "Un nouveau message rouvre cette demande. N’écrivez ni mot de passe ni code.",
+      "send": "Envoyer",
+      "sent": "Message reçu.",
+      "close": "Ma demande est réglée",
+      "hidden": "Un administrateur a masqué ce message."
+    },
+    "staff": {
+      "title": "Demandes d’aide",
+      "tile": "Répondre aux questions et aux réclamations des utilisateurs.",
+      "intro": "Les plus anciennes d’abord. Chaque ouverture d’une demande est enregistrée.",
+      "filter": "Afficher les demandes par statut",
+      "empty": "Aucune demande ici",
+      "asOf": "À jour à {time}.",
+      "more": "Seules les 100 premières sont affichées.",
+      "from": "De {name}",
+      "mine": "Vous suivez cette demande",
+      "takenBy": "Suivie par {name}",
+      "take": "Suivre cette demande",
+      "answer": "Réponse",
+      "hint": "Ne demandez jamais d’information de santé, de mot de passe ni de code.",
+      "internal": "Note pour l’équipe seulement : la personne ne la voit pas",
+      "note": "Note de l’équipe",
+      "close": "Clôturer la demande",
+      "waiting": "{count, plural, one {En attente depuis le {time}} other {En attente depuis le {time} · # messages sans réponse}}",
+      "count": "{count, plural, =0 {Aucune demande à traiter} one {# demande à traiter} other {# demandes à traiter}}",
+      "harm": "Ne donnez pas d’avis médical. Si la personne décrit une urgence ou un préjudice, envoyez-lui le texte d’urgence ci-dessous, enregistrez un incident, puis transmettez la demande à un administrateur.",
+      "newer": "Envoyé. La personne a écrit de nouveau pendant votre réponse : la demande reste à traiter. Lisez le nouveau message.",
+      "pass": "Transmettre à un administrateur",
+      "incident": "Enregistrer un incident",
+      "hide": "Masquer ce message",
+      "hideConfirm": "Masquer pour tous",
+      "hideReason": "Motif",
+      "hideText": "Par exemple une information de santé écrite par erreur. L’original est conservé mais n’est plus affiché. Ne la répétez pas ici.",
+      "hideSubject": "Masquer l’objet"
+    },
+    "incident": {
+      "title": "Incidents",
+      "tile": "Enregistrer et suivre les incidents cliniques, de vie privée, de sécurité et de service.",
+      "intro": "Ce qui s’est passé, la gravité et ce qui a été fait. Rien n’est supprimé.",
+      "new": "Enregistrer un incident",
+      "noNames": "Ne nommez aucun patient et n’écrivez aucune information de santé.",
+      "kindLabel": "Type",
+      "severityLabel": "Gravité",
+      "statusLabel": "Statut",
+      "name": "Titre court",
+      "noticedAt": "Constaté le",
+      "localTime": "Heure du Cameroun.",
+      "what": "Ce qui s’est passé",
+      "done": "Ce qui a été constaté ou fait",
+      "save": "Enregistrer",
+      "saved": "Enregistré.",
+      "follow": "Ajouter un suivi",
+      "noticed": "constaté le {time}",
+      "empty": "Aucun incident enregistré",
+      "emptyMine": "Vous n’avez enregistré aucun incident",
+      "kind": {
+        "clinical_safety": "Sécurité clinique",
+        "privacy": "Vie privée",
+        "security": "Sécurité",
+        "outage": "Panne de service",
+        "other": "Autre"
+      },
+      "severity": {
+        "critical": "Critique",
+        "high": "Élevée",
+        "medium": "Moyenne",
+        "low": "Faible"
+      },
+      "status": {
+        "open": "Non commencé",
+        "investigating": "En cours d’examen",
+        "resolved": "Résolu"
+      },
+      "nobodyTold": "Enregistré, mais il n’y a aucun autre administrateur à prévenir. Prévenez directement le responsable.",
+      "fromRequest": "Cet incident sera lié à la demande d’aide.",
+      "request": "Ouvrir la demande d’aide",
+      "more": "Seuls les 200 premiers sont affichés.",
+      "serious": "{count, plural, one {# incident grave n’est pas résolu} other {# incidents graves ne sont pas résolus}}"
+    },
+    "errors": {
+      "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "tooMany": "Vous avez trop de demandes ouvertes, ou vous en avez trop envoyé aujourd’hui. Continuez dans l’une d’elles, ou clôturez celles qui sont réglées.",
+      "answerFirst": "Répondez à la personne avant de clôturer la demande.",
+      "alreadySent": "Une première version a déjà été reçue. Vérifiez-la dans la liste.",
+      "tryAgain": "Une erreur s’est produite. Réessayez.",
+      "noAdmin": "Aucun administrateur ne peut recevoir cette demande. Elle reste chez vous : prévenez directement le responsable."
+    },
+    "notCare": "Cette équipe ne donne pas d’avis médical et ne lit pas les messages jour et nuit. Pour une question de santé, contactez votre soignant ou une structure de santé.",
+    "subjectHidden": "Objet masqué",
+    "overviewFailed": "Le nombre de demandes et d’incidents graves n’a pas pu être chargé. Ouvrez les listes pour vérifier."
   }
 }

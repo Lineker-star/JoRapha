@@ -15,7 +15,7 @@ Read the root `CLAUDE.md` first. These rules add to it for anything under `supab
 ## Schemas and access (default deny)
 
 - One schema per domain: identity, patient, provider, scheduling, clinical, referral, lab, pharmacy, notification,
-  community, billing, content, audit, sync.
+  community, billing, content, audit, sync, support.
 - Every table: `enable row level security` in the same migration that creates it, with policies for
   each role that needs access. No policy = no access.
 - Domain schemas get no default grants (0001, 0002), so every table needs explicit grants:
