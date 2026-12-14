@@ -21,6 +21,8 @@ export async function FollowUpItem({
   const format = await getFormatter();
   const day = (value: string, style: 'full' | 'medium' = 'medium') =>
     format.dateTime(dayDate(value), { dateStyle: style, timeZone: TIME_ZONE });
+  const stamp = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'medium', timeZone: TIME_ZONE });
   return (
     <li className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
       {who ? <p className="mb-1 font-bold text-ink-900">{who}</p> : null}
@@ -29,8 +31,8 @@ export async function FollowUpItem({
           <p className="font-semibold text-ink-900">{item.title}</p>
           <p className="text-sm text-ink-600">{t(`programme.${item.programme}`)}</p>
         </div>
-        <Badge tone={item.overdue ? 'warning' : TONE[item.status]}>
-          {t(`status.${item.overdue ? 'overdue' : item.status}`)}
+        <Badge tone={item.corrected ? 'neutral' : item.overdue ? 'warning' : TONE[item.status]}>
+          {t(`status.${item.corrected ? 'corrected' : item.overdue ? 'overdue' : item.status}`)}
         </Badge>
       </div>
       <p className="mt-2 font-medium text-ink-900">
@@ -45,13 +47,23 @@ export async function FollowUpItem({
       {item.closed_note ? (
         <p className="mt-1 text-sm text-ink-700">{t('note', { note: item.closed_note })}</p>
       ) : null}
+      {item.closed_at ? (
+        <p className="mt-1 text-sm text-ink-700">
+          {t('closedBy', {
+            name: item.closed_by_name ?? t('aClinician'),
+            date: stamp(item.closed_at),
+          })}
+        </p>
+      ) : null}
+      {item.correction_reason ? (
+        <p className="mt-1 text-sm text-ink-700">
+          {t('correction', { reason: item.correction_reason })}
+        </p>
+      ) : null}
       <p className="mt-2 text-xs text-ink-600">
         {t('plannedBy', {
           name: [item.practitioner_name, item.organization_name].filter(Boolean).join(' · '),
-          date: format.dateTime(new Date(item.created_at), {
-            dateStyle: 'medium',
-            timeZone: TIME_ZONE,
-          }),
+          date: stamp(item.created_at),
         })}
       </p>
       {children}

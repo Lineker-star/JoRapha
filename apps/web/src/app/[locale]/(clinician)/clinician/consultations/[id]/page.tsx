@@ -209,6 +209,13 @@ export default async function ConsultationPage({
               <ConsultationFollowUp
                 encounterId={ctx.encounter_id}
                 patientId={ctx.patient_id}
+                patientName={[
+                  chart.patient.given_names,
+                  chart.patient.family_name,
+                  chart.patient.jorapha_id,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 canPlan={canDocument}
               />
               <Card>

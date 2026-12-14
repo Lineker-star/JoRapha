@@ -77,8 +77,10 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
     ),
   );
   const moves = new Map<string, Move>();
+  let movesFailed = false;
   for (const m of moved) {
     const parsed = movesSchema.safeParse(m.data);
+    if (m.error || !parsed.success) movesFailed = true;
     for (const row of parsed.success ? parsed.data : []) moves.set(row.appointment_id, row);
   }
   const now = new Date().getTime();
@@ -117,7 +119,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
 
   const moveLine = (r: Row) => {
     const move = moves.get(r.appointment_id);
-    if (r.status === 'requested' && move)
+    if (r.status === 'requested' && move?.replaced_status === 'confirmed')
       return t('move.replaces', { when: short(move.replaced_starts_at) });
     return asked.has(r.appointment_id) ? t('move.pending') : null;
   };
@@ -166,7 +168,8 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         />
       ) : null}
       {r.can_cancel &&
-      !holdExpired(r.status, r.hold_expires_at) &&
+      r.status === 'confirmed' &&
+      !movesFailed &&
       !asked.has(r.appointment_id) &&
       !['paid', 'partially_refunded'].includes(payments.get(r.appointment_id)?.status ?? '') ? (
         <Link
@@ -194,6 +197,11 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         }
       />
       <div className="mx-auto max-w-4xl space-y-10 px-4 py-8">
+        {movesFailed ? (
+          <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900">
+            {t('move.unknown')}
+          </p>
+        ) : null}
         <section aria-labelledby="upcoming" className="space-y-3">
           <h2 id="upcoming" className="text-lg font-semibold">
             {t('appointments.upcoming')}

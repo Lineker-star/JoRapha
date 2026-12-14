@@ -16,7 +16,13 @@ export default async function FollowUpWorklistPage({ params }: LocaleParams) {
   const groups = [
     { key: 'late', rows: list?.follow_ups.filter((f) => f.overdue) ?? [] },
     { key: 'soon', rows: list?.follow_ups.filter((f) => !f.overdue) ?? [] },
+    { key: 'closed', rows: list?.closed ?? [] },
   ] as const;
+  // Name, number and year of birth: two patients may have the same name.
+  const who = (f: NonNullable<typeof list>['follow_ups'][number]) =>
+    [f.patient_name, f.jorapha_id, f.birth_year && t('born', { year: String(f.birth_year) })]
+      .filter(Boolean)
+      .join(' · ');
   return (
     <>
       <PageHeader title={t('worklist.title')} intro={t('worklist.intro')} icon="clipboard" />
@@ -30,12 +36,23 @@ export default async function FollowUpWorklistPage({ params }: LocaleParams) {
             <p className="text-sm text-ink-600">
               {t('worklist.asOf', {
                 time: format.dateTime(new Date(list.as_of), {
+                  dateStyle: 'medium',
                   timeStyle: 'short',
                   timeZone: TIME_ZONE,
                 }),
               })}
             </p>
-            {list.follow_ups.length === 0 ? (
+            {list.hidden > 0 ? (
+              <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
+                {t('worklist.hidden', { count: list.hidden })}
+              </p>
+            ) : null}
+            {list.more ? (
+              <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
+                {t('worklist.more')}
+              </p>
+            ) : null}
+            {list.follow_ups.length === 0 && list.hidden === 0 ? (
               <EmptyState icon="check" title={t('worklist.empty')} text={t('worklist.emptyText')} />
             ) : null}
             {groups
@@ -47,12 +64,8 @@ export default async function FollowUpWorklistPage({ params }: LocaleParams) {
                   </h2>
                   <ul className="mt-3 space-y-3">
                     {g.rows.map((f) => (
-                      <FollowUpItem
-                        key={f.id}
-                        item={f}
-                        who={[f.patient_name, f.jorapha_id].filter(Boolean).join(' · ')}
-                      >
-                        <CloseFollowUp item={f} />
+                      <FollowUpItem key={f.id} item={f} who={who(f)}>
+                        <CloseFollowUp item={f} who={who(f)} />
                       </FollowUpItem>
                     ))}
                   </ul>

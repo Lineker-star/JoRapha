@@ -21,6 +21,8 @@ describe('notices', () => {
       'caregiver_requested',
       'follow_up_due',
       'follow_up_missed',
+      'appointment_moved',
+      'appointment_move_refused',
     ])
       expect(noticeHref(code, ['patient']), code).toMatch(/^\/patient/);
   });

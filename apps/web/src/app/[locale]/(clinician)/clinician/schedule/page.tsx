@@ -48,9 +48,9 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   if (error) throw new Error('could not read the schedule');
   const rows = data as Row[];
   const pending = rows.filter((r) => r.status === 'requested').length;
-  const moved = movesSchema.safeParse(
-    (await supabase.schema('api').rpc('clinician_reschedules')).data,
-  );
+  const read = await supabase.schema('api').rpc('clinician_reschedules');
+  const moved = movesSchema.safeParse(read.data);
+  const movesFailed = Boolean(read.error) || !moved.success;
   const moves = new Map((moved.success ? moved.data : []).map((m) => [m.appointment_id, m]));
 
   return (
@@ -66,6 +66,11 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
         }
       />
       <div className="mx-auto max-w-4xl space-y-8 px-4 py-8">
+        {movesFailed ? (
+          <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900">
+            {t('move.unknownClinician')}
+          </p>
+        ) : null}
         {pending > 0 ? (
           <p className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900" role="status">
             {t('schedule.pending', { count: pending })}
@@ -112,7 +117,8 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                               }),
                             })
                           : null,
-                        r.status === 'requested' && moves.has(r.appointment_id)
+                        r.status === 'requested' &&
+                        moves.get(r.appointment_id)?.replaced_status === 'confirmed'
                           ? t('move.replacesClinician', {
                               when: format.dateTime(
                                 new Date(moves.get(r.appointment_id)!.replaced_starts_at),

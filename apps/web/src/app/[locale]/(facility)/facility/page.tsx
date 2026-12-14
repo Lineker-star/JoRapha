@@ -13,13 +13,22 @@ import { doualaToday } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 type Tool =
-  'schedule' | 'approvals' | 'staff' | 'referrals' | 'lab' | 'pharmacy' | 'community' | 'payments';
+  | 'schedule'
+  | 'approvals'
+  | 'staff'
+  | 'referrals'
+  | 'lab'
+  | 'pharmacy'
+  | 'community'
+  | 'payments'
+  | 'follow-ups';
 
 const TOOLS: { key: Tool; icon: IconName; roles: readonly Role[] }[] = [
   { key: 'schedule', icon: 'calendar', roles: ['facility_admin'] },
   { key: 'approvals', icon: 'check', roles: ['facility_admin'] },
   { key: 'staff', icon: 'users', roles: ['facility_admin'] },
   { key: 'referrals', icon: 'share', roles: ['facility_admin'] },
+  { key: 'follow-ups', icon: 'clipboard', roles: ['facility_admin'] },
   { key: 'lab', icon: 'flask', roles: ['facility_admin', 'lab_staff'] },
   { key: 'pharmacy', icon: 'pill', roles: ['facility_admin', 'pharmacy_staff'] },
   { key: 'community', icon: 'heart', roles: ['facility_admin', 'chw_supervisor'] },

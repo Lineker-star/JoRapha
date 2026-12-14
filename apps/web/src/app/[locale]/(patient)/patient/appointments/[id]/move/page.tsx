@@ -11,7 +11,12 @@ import { myPatientChoices } from '@/lib/scheduling/load';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const rowsSchema = z.array(
-  z.object({ appointment_id: z.string(), starts_at: z.string(), can_cancel: z.boolean() }),
+  z.object({
+    appointment_id: z.string(),
+    starts_at: z.string(),
+    status: z.string(),
+    can_cancel: z.boolean(),
+  }),
 );
 
 /** Choose another time with the same clinician. The current appointment stays until the new one is confirmed. */
@@ -34,8 +39,10 @@ export default async function MoveAppointmentPage({
       return rowsSchema.parse(data).map((row) => ({ ...row, choice }));
     }),
   );
-  // Only an appointment of mine, or of someone I book for, that has not started.
-  const current = lists.flat().find((r) => r.appointment_id === id && r.can_cancel);
+  // Only an appointment of mine, or of someone I book for, confirmed and not started.
+  const current = lists
+    .flat()
+    .find((r) => r.appointment_id === id && r.status === 'confirmed' && r.can_cancel);
   const slots = current
     ? await supabase.schema('api').rpc('reschedule_slots', { p_appointment_id: id })
     : null;

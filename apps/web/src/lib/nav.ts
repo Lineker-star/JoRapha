@@ -90,6 +90,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       tab: true,
     },
     {
+      href: '/facility/follow-ups',
+      key: 'followUps',
+      icon: 'clipboard',
+      group: 'services',
+      roles: ADMIN,
+    },
+    {
       href: '/facility/referrals',
       key: 'referrals',
       icon: 'share',

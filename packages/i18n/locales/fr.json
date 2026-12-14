@@ -703,7 +703,11 @@
         "other": "Vous avez un avis daté du {date}.",
         "follow_up_due": "Une visite prévue approche, pour vous ou une personne que vous aidez. Avis du {date}.",
         "follow_up_missed": "Une visite prévue n’a pas été enregistrée, pour vous ou une personne que vous aidez. Avis du {date}.",
-        "follow_up_overdue": "Une visite de suivi que vous avez prévue est en retard. Avis du {date}."
+        "follow_up_overdue": "Une visite de suivi que vous avez prévue est en retard. Avis du {date}.",
+        "follow_up_unassigned": "Un clinicien n’exerce plus chez vous et des visites prévues attendent un autre clinicien. Avis du {date}.",
+        "follow_up_assigned": "Votre structure vous a confié une visite de suivi le {date}.",
+        "appointment_moved": "L’heure d’un rendez-vous a changé, pour vous ou une personne que vous aidez : l’ancien est annulé. Vérifiez la nouvelle heure. Avis du {date}.",
+        "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -1551,6 +1555,10 @@
       "payments": {
         "title": "Paiements",
         "text": "Paiements reçus, reçus et remboursements."
+      },
+      "follow-ups": {
+        "title": "Visites à confier",
+        "text": "Confiez à un autre clinicien les visites prévues par un clinicien parti."
       }
     },
     "admin": {
@@ -1606,9 +1614,9 @@
       "priceChanged": "Le prix a changé. Vérifiez le nouveau prix avant de redemander.",
       "invalid": "Vérifiez ce que vous avez saisi.",
       "rateLimited": "Trop de tentatives. Attendez un moment et réessayez.",
-      "tooLateToMove": "Ce rendez-vous ne peut plus être déplacé.",
+      "tooLateToMove": "Ce rendez-vous ne peut pas être déplacé : il doit être confirmé et ne pas avoir commencé.",
       "alreadyAsked": "Vous avez déjà demandé une autre heure. Attendez la réponse du soignant.",
-      "paidAhead": "Ce rendez-vous est déjà payé. Annulez-le pour être remboursé, puis prenez un nouveau rendez-vous."
+      "paidAhead": "Ce rendez-vous est déjà payé, ou un paiement est en cours. Annulez-le pour être remboursé, puis prenez un nouveau rendez-vous."
     },
     "channel": {
       "in_person": "Sur place",
@@ -1789,11 +1797,13 @@
       "sentText": "Le soignant va répondre. D’ici là, votre rendez-vous actuel est gardé.",
       "replaces": "Demande pour remplacer le rendez-vous du {when}",
       "replacesClinician": "Changement d’heure : si vous confirmez, le rendez-vous du {when} sera annulé.",
-      "pending": "Vous avez demandé une autre heure. Ce rendez-vous reste valable en attendant la réponse.",
+      "pending": "Vous avez demandé une autre heure. Ce rendez-vous reste valable en attendant la réponse. Si vous l’annulez, l’autre demande reste active.",
       "notPossible": "Ce rendez-vous ne peut pas être déplacé",
-      "notPossibleText": "Il a commencé, il est terminé, ou vous ne pouvez pas réserver pour cette personne.",
+      "notPossibleText": "Il n’est pas confirmé, il a commencé, ou vous ne pouvez pas réserver pour cette personne.",
       "noTimes": "Aucune autre heure libre",
-      "noTimesText": "Ce soignant n’a pas d’autre heure libre dans les 28 prochains jours. Votre rendez-vous actuel est gardé."
+      "noTimesText": "Ce soignant n’a pas d’autre heure libre dans les 28 prochains jours. Votre rendez-vous actuel est gardé.",
+      "unknown": "Les demandes de changement d’heure n’ont pas pu être lues. Rechargez la page avant d’annuler un rendez-vous.",
+      "unknownClinician": "Les demandes de changement d’heure n’ont pas pu être lues. Confirmer une demande peut annuler un autre rendez-vous : rechargez la page."
     }
   },
   "clinical": {
@@ -3122,7 +3132,8 @@
       "planned": "Prévue",
       "overdue": "En retard",
       "done": "Faite",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "corrected": "Corrigée"
     },
     "dueOn": "Prévue le {date}",
     "doneOn": "Faite le {date}",
@@ -3136,7 +3147,8 @@
       "note": "Note (facultatif)",
       "cancel": "Annuler la visite prévue",
       "reason": "Raison de l’annulation",
-      "patientSees": "Le patient voit la note et la raison. Une visite clôturée ne peut plus changer : en cas d’erreur, prévoyez-en une nouvelle."
+      "patientSees": "Le patient et les personnes autorisées à voir son dossier voient la note et la raison. En cas d’erreur, vous pourrez corriger.",
+      "check": "J’ai vérifié : {who}, « {title} »"
     },
     "consult": {
       "title": "Visites de suivi",
@@ -3147,26 +3159,32 @@
       "dueOn": "Jour prévu",
       "what": "Objet de la visite",
       "instructions": "Consignes pour le patient (facultatif)",
-      "hint": "Le patient voit ces informations et reçoit un rappel 3 jours avant. La date est votre décision : JoRapha n’en propose aucune.",
+      "hint": "Le patient et les personnes autorisées à voir son dossier voient ces informations. Un rappel part 3 jours avant, ou plus tard si la date est plus proche. La date est votre décision : JoRapha n’en propose aucune.",
       "submit": "Enregistrer la visite",
-      "saved": "Visite enregistrée."
+      "saved": "Visite enregistrée.",
+      "nobody": "Personne ne recevra de rappel : ce patient n’a pas de compte, ni d’aidant qui reçoit les notifications."
     },
     "worklist": {
       "title": "Visites de suivi",
       "tile": "Voir les visites prévues qui approchent et celles en retard.",
-      "intro": "Les visites que vous avez prévues, en retard ou dans les 14 prochains jours.",
+      "intro": "Les visites que vous suivez, en retard ou dans les 14 prochains jours.",
       "asOf": "À jour à {time}",
       "late": "{count, plural, one {# visite en retard} other {# visites en retard}}",
       "soon": "{count, plural, one {# visite à venir} other {# visites à venir}}",
       "empty": "Aucune visite à suivre",
-      "emptyText": "Rien n’est en retard ni prévu dans les 14 prochains jours."
+      "emptyText": "Rien n’est en retard ni prévu dans les 14 prochains jours.",
+      "closed": "{count, plural, one {# visite clôturée cette semaine} other {# visites clôturées cette semaine}}",
+      "hidden": "{count, plural, one {# visite prévue n’est pas affichée : le patient ne partage plus son dossier.} other {# visites prévues ne sont pas affichées : les patients ne partagent plus leur dossier.}} Parlez-en au responsable de votre structure.",
+      "more": "La liste est trop longue : seules les 200 premières visites sont affichées."
     },
     "mine": {
       "title": "Mes visites de suivi",
       "intro": "Les visites prévues par votre soignant.",
       "book": "Prendre rendez-vous",
       "none": "Aucune visite prévue.",
-      "late": "Cette date est passée. Prenez rendez-vous ou contactez la formation sanitaire."
+      "late": "Cette date est passée. Prenez rendez-vous ou contactez la formation sanitaire.",
+      "notBooked": "Ce n’est pas encore un rendez-vous : aucune heure n’est réservée.",
+      "notShared": "Vous ne pouvez pas voir les visites de suivi de cette personne. Demandez-lui, ou demandez à la formation sanitaire."
     },
     "errors": {
       "notAllowed": "Vous n’avez pas le droit de faire cela.",
@@ -3175,8 +3193,29 @@
       "invalid": "Vérifiez ce que vous avez saisi.",
       "date": "Vérifiez la date.",
       "reason": "Donnez une raison d’au moins 5 caractères.",
-      "alreadyClosed": "Cette visite est déjà clôturée. Rechargez la page.",
-      "tryAgain": "Un problème est survenu. Réessayez."
+      "alreadyClosed": "Cette visite a déjà été clôturée ou corrigée. Vérifiez la liste.",
+      "tryAgain": "Un problème est survenu. Réessayez.",
+      "alreadySaved": "Une première version a déjà été enregistrée. Vérifiez-la dans la liste avant d’en ajouter une autre.",
+      "alreadyAssigned": "Cette visite a déjà un clinicien. Rechargez la page."
+    },
+    "closedBy": "Clôturée par {name}, le {date}",
+    "aClinician": "un clinicien",
+    "correction": "Correction d’une visite clôturée par erreur : {reason}",
+    "born": "né(e) en {year}",
+    "correct": {
+      "open": "Clôturée par erreur ? Corriger",
+      "text": "La visite clôturée reste dans le dossier. Une nouvelle visite prévue la remplace. Le patient et les personnes autorisées voient la raison.",
+      "reason": "Raison de la correction",
+      "submit": "Remettre la visite en suivi"
+    },
+    "facility": {
+      "title": "Visites à confier",
+      "intro": "Les visites prévues par un clinicien qui n’exerce plus ici. Confiez chacune à un autre clinicien.",
+      "empty": "Aucune visite à confier",
+      "was": "Suivie jusqu’ici par {name}",
+      "to": "Confier à",
+      "assign": "Confier",
+      "nobody": "Aucun clinicien de cette structure ne peut la reprendre pour l’instant."
     }
   }
 }

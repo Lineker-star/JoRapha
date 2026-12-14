@@ -20,15 +20,18 @@ const input =
 export async function ConsultationFollowUp({
   encounterId,
   patientId,
+  patientName,
   canPlan,
 }: {
   encounterId: string;
   patientId: string;
+  patientName: string;
   canPlan: boolean;
 }) {
   const t = await getTranslations('followUp');
   const errors = (await getMessages()).followUp.errors;
-  const items = await loadPatientFollowUps(patientId);
+  const plan = await loadPatientFollowUps(patientId);
+  const items = plan?.follow_ups ?? null;
   const today = dayDate(doualaToday()).getTime();
   const after = (days: number) => doualaDay(new Date(today + days * 86_400_000).toISOString());
   return (
@@ -44,7 +47,7 @@ export async function ConsultationFollowUp({
         <ul className="mt-3 space-y-3">
           {items.map((f) => (
             <FollowUpItem key={f.id} item={f}>
-              <CloseFollowUp item={f} />
+              <CloseFollowUp item={f} who={patientName} />
             </FollowUpItem>
           ))}
         </ul>
@@ -101,6 +104,11 @@ export async function ConsultationFollowUp({
               />
             </label>
             <p className="text-sm text-ink-600 sm:col-span-2">{t('consult.hint')}</p>
+            {plan && !plan.reminders ? (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2">
+                {t('consult.nobody')}
+              </p>
+            ) : null}
           </ActionForm>
         </details>
       ) : null}

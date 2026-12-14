@@ -4,7 +4,7 @@ import type { z } from 'zod';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-import { followUpsSchema, worklistSchema } from './rules';
+import { followUpsSchema, patientPlanSchema, unassignedSchema, worklistSchema } from './rules';
 
 /** null: not allowed or not readable. It must never look like "nothing planned". */
 async function read<T>(
@@ -19,9 +19,10 @@ async function read<T>(
   return parsed.success ? parsed.data : null;
 }
 
-export const loadPatientFollowUps = async (patientId: string) =>
-  (await read('patient_follow_ups', { p_patient_id: patientId }, followUpsSchema))?.follow_ups ??
-  null;
+export const loadPatientFollowUps = (patientId: string) =>
+  read('patient_follow_ups', { p_patient_id: patientId }, patientPlanSchema);
+export const loadUnassigned = (organizationId: string) =>
+  read('facility_unassigned_follow_ups', { p_organization_id: organizationId }, unassignedSchema);
 export const loadMyFollowUps = async (patientId: string) =>
   (await read('my_follow_ups', { p_patient_id: patientId }, followUpsSchema))?.follow_ups ?? null;
 export const loadWorklist = (days = 14) =>

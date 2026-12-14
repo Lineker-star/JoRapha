@@ -14,14 +14,14 @@ export default async function MyFollowUpsPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('followUp');
   const tc = await getTranslations('clinical');
-  const choices = (await myPatientChoices((await getAuthState()).userId ?? '')).filter(
-    (c) => c.canView,
-  );
+  const choices = await myPatientChoices((await getAuthState()).userId ?? '');
   const people = await Promise.all(
     choices.map(async (c) => ({
       id: c.patientId,
       name: c.isSelf ? tc('health.myself') : (c.name ?? tc('health.someone')),
-      items: await loadMyFollowUps(c.patientId),
+      // Never an empty list for a person whose plan I may not see: a notice about them can lead here.
+      canView: c.canView,
+      items: c.canView ? await loadMyFollowUps(c.patientId) : [],
     })),
   );
   return (
@@ -45,7 +45,9 @@ export default async function MyFollowUpsPage({ params }: LocaleParams) {
             <h2 id={`p-${p.id}`} className="text-lg font-bold text-ink-900">
               {p.name}
             </h2>
-            {p.items === null ? (
+            {!p.canView ? (
+              <p className="mt-2 text-ink-700">{t('mine.notShared')}</p>
+            ) : p.items === null ? (
               <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
                 {t('loadFailed')}
               </p>
@@ -55,9 +57,14 @@ export default async function MyFollowUpsPage({ params }: LocaleParams) {
               <ul className="mt-3 space-y-3">
                 {p.items.map((f) => (
                   <FollowUpItem key={f.id} item={f}>
-                    {f.overdue ? (
-                      <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                        {t('mine.late')}
+                    {f.status === 'planned' ? (
+                      <p
+                        className={`mt-2 rounded-xl px-3 py-2 text-sm ${f.overdue ? 'bg-amber-50 text-amber-900' : 'bg-brand-50 text-brand-900'}`}
+                      >
+                        {t(f.overdue ? 'mine.late' : 'mine.notBooked')}{' '}
+                        <Link href="/patient/book" className="font-semibold underline">
+                          {t('mine.book')}
+                        </Link>
                       </p>
                     ) : null}
                   </FollowUpItem>
