@@ -115,7 +115,7 @@ select throws_ok($$select api.reschedule_appointment('00000000-0000-4000-8000-f1
   '00000000-0000-4000-8000-f1f200000002', 5000)$$, '42501', 'NOT_ALLOWED', 'another patient cannot move it');
 select throws_ok($$select * from api.my_reschedules('00000000-0000-4000-8000-f1d000000001')$$, '42501', 'NOT_ALLOWED',
   'nor see its moves');
-select throws_ok($select * from api.reschedule_slots('00000000-0000-4000-8000-f1f000000001')$, '42501', 'NOT_ALLOWED',
+select throws_ok($$select * from api.reschedule_slots('00000000-0000-4000-8000-f1f000000001')$$, '42501', 'NOT_ALLOWED',
   'nor the times it could move to');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000002","role":"authenticated","aal":"aal1"}', true);

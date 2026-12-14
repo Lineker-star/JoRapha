@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
@@ -44,6 +44,12 @@ export function BookingPanel({
   const t = useTranslations('scheduling');
   const format = useFormatter();
   const [chosen, setChosen] = useState<SlotRow | null>(null);
+  const details = useRef<HTMLElement>(null);
+  // On a phone the details are below the list: bring them into view when a time is chosen.
+  useEffect(() => {
+    if (chosen && window.matchMedia('(max-width: 1023px)').matches)
+      details.current?.scrollIntoView({ block: 'start' });
+  }, [chosen]);
   const [sent, setSent] = useState<string | null>(null);
   // With several people, nobody is chosen in advance: the person must pick (wrong-patient risk).
   const [patientId, setPatientId] = useState(bookFor.length === 1 ? bookFor[0]!.patientId : '');
@@ -114,7 +120,7 @@ export function BookingPanel({
         ))}
       </div>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside ref={details} className="scroll-mt-20 lg:sticky lg:top-24 lg:self-start">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
           {chosen ? (
             <div className="space-y-4">
