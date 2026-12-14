@@ -17,6 +17,7 @@ export default async function UnassignedFollowUpsPage({ params }: LocaleParams) 
   const { userId, roles } = await requireArea('facility', locale);
   if (!roles.includes('facility_admin')) redirect({ href: '/no-access', locale });
   const t = await getTranslations('followUp');
+  const ts = await getTranslations('scheduling');
   const errors = (await getMessages()).followUp.errors;
   const format = await getFormatter();
   const facilities = await Promise.all(
@@ -29,6 +30,9 @@ export default async function UnassignedFollowUpsPage({ params }: LocaleParams) 
     <>
       <PageHeader title={t('facility.title')} intro={t('facility.intro')} icon="clipboard" />
       <div className="mx-auto max-w-4xl space-y-7 px-4 py-5 lg:py-8">
+        {facilities.length === 0 ? (
+          <EmptyState icon="building" title={ts('approvals.noFacility')} />
+        ) : null}
         {facilities.map((f) => (
           <section key={f.id} aria-labelledby={`f-${f.id}`}>
             <h2 id={`f-${f.id}`} className="text-lg font-bold text-ink-900">
