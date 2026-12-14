@@ -705,7 +705,7 @@
         "follow_up_missed": "A planned visit was not recorded, for you or a person you help. Notice of {date}.",
         "follow_up_overdue": "A follow-up visit you planned is late. Notice of {date}.",
         "follow_up_unassigned": "A clinician no longer works with you and planned visits are waiting for another clinician. Notice of {date}.",
-        "follow_up_assigned": "Your facility gave you a follow-up visit on {date}.",
+        "follow_up_assigned": "Your facility gave you a follow-up visit to look after. Notice of {date}.",
         "appointment_moved": "The time of an appointment changed, for you or a person you help: the earlier one is cancelled. Check the new time. Notice of {date}.",
         "appointment_move_refused": "The change of time you asked for was not accepted: the original appointment is kept. Notice of {date}."
       },
@@ -3196,7 +3196,10 @@
       "alreadyClosed": "This visit was already closed or corrected. Check the list.",
       "tryAgain": "Something went wrong. Try again.",
       "alreadySaved": "A first version was already saved. Check it in the list before you add another.",
-      "alreadyAssigned": "This visit already has a clinician. Reload the page."
+      "alreadyAssigned": "This visit already has a clinician. Reload the page.",
+      "selfAssignment": "You cannot give a visit to yourself. Another administrator of the facility must do it.",
+      "otherClinician": "This clinician cannot take this visit. Choose another one.",
+      "notShared": "This visit can no longer be handed over: the patient does not share their record with this clinician, or the record is closed."
     },
     "closedBy": "Closed by {name}, on {date}",
     "aClinician": "a clinician",
@@ -3212,6 +3215,7 @@
       "title": "Visits to hand over",
       "intro": "Visits planned by a clinician who no longer works here. Give each one to another clinician.",
       "empty": "No visit to hand over",
+      "hidden": "{count, plural, one {# planned visit has no clinician any more and cannot be shown or handed over: the patient no longer shares their record.} other {# planned visits have no clinician any more and cannot be shown or handed over: the patients no longer share their record.}}",
       "was": "Followed until now by {name}",
       "to": "Give to",
       "assign": "Give",

@@ -1,13 +1,13 @@
 -- pgTAP: 0043_reschedule_follow_ups. Moving an appointment (PRD-ID-003) and planned follow-up (PRD-ID-005, 010).
 --   users  …f1a00000000N  1 patient P · 2 caregiver of P (view only) · 3 other patient O · 4 clinician D ·
 --          5 clinician E (same facility, does not treat P) · 6 caregiver of P (books, may not view) ·
---          7 facility admin · 9 platform admin
+--          7 facility admin · 8 admin of another facility, where E works too · 9 platform admin
 --   appointments …f1f000000N  slots 1–4 with D, slot 5 with E
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(83);
+select plan(101);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_move', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -26,21 +26,28 @@ select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-f1a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', 'tap.move.' || n || '@jorapha.test'
-from unnest(array['1', '2', '3', '4', '5', '6', '7', '9']) as n;
+from generate_series(1, 9) as n;
 insert into identity.person (id, user_account_id, family_name, given_names, sex, birth_date)
 select ('00000000-0000-4000-8000-f1c00000000' || n)::uuid, ('00000000-0000-4000-8000-f1a00000000' || n)::uuid,
   'Move', 'Person ' || n, 'female', '1985-03-02'
-from unnest(array['1', '2', '3', '4', '5', '6', '7']) as n;
+from generate_series(1, 8) as n;
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
   ('00000000-0000-4000-8000-f1b000000001', 'health_centre', 'TAP Move Centre', 'verified',
+   '00000000-0000-4000-8000-f1a000000009', now(), 'active'),
+  ('00000000-0000-4000-8000-f1b000000002', 'health_centre', 'TAP Other Centre', 'verified',
    '00000000-0000-4000-8000-f1a000000009', now(), 'active');
 insert into provider.location (id, organization_id, name) values
-  ('00000000-0000-4000-8000-f1b100000001', '00000000-0000-4000-8000-f1b000000001', 'TAP Move site');
+  ('00000000-0000-4000-8000-f1b100000001', '00000000-0000-4000-8000-f1b000000001', 'TAP Move site'),
+  ('00000000-0000-4000-8000-f1b100000002', '00000000-0000-4000-8000-f1b000000002', 'TAP Other site');
 insert into identity.membership (user_account_id, role, organization_id, granted_by) values
   ('00000000-0000-4000-8000-f1a000000009', 'platform_admin', null, null),
   ('00000000-0000-4000-8000-f1a000000004', 'clinician', '00000000-0000-4000-8000-f1b000000001',
    '00000000-0000-4000-8000-f1a000000009'),
   ('00000000-0000-4000-8000-f1a000000005', 'clinician', '00000000-0000-4000-8000-f1b000000001',
+   '00000000-0000-4000-8000-f1a000000009'),
+  ('00000000-0000-4000-8000-f1a000000005', 'clinician', '00000000-0000-4000-8000-f1b000000002',
+   '00000000-0000-4000-8000-f1a000000009'),
+  ('00000000-0000-4000-8000-f1a000000008', 'facility_admin', '00000000-0000-4000-8000-f1b000000002',
    '00000000-0000-4000-8000-f1a000000009'),
   ('00000000-0000-4000-8000-f1a000000007', 'facility_admin', '00000000-0000-4000-8000-f1b000000001',
    '00000000-0000-4000-8000-f1a000000009');
@@ -65,7 +72,9 @@ insert into provider.practitioner_role (id, practitioner_id, organization_id, lo
   ('00000000-0000-4000-8000-f1e100000004', '00000000-0000-4000-8000-f1e000000004',
    '00000000-0000-4000-8000-f1b000000001', '00000000-0000-4000-8000-f1b100000001', 'doctor'),
   ('00000000-0000-4000-8000-f1e100000005', '00000000-0000-4000-8000-f1e000000005',
-   '00000000-0000-4000-8000-f1b000000001', '00000000-0000-4000-8000-f1b100000001', 'doctor');
+   '00000000-0000-4000-8000-f1b000000001', '00000000-0000-4000-8000-f1b100000001', 'doctor'),
+  ('00000000-0000-4000-8000-f1e100000006', '00000000-0000-4000-8000-f1e000000005',
+   '00000000-0000-4000-8000-f1b000000002', '00000000-0000-4000-8000-f1b100000002', 'doctor');
 insert into scheduling.availability_rule (id, practitioner_role_id, practitioner_id, organization_id, location_id,
   channel, weekday, start_time, end_time, slot_minutes, price_xaf, valid_from, status, decided_at, decided_by)
 select ('00000000-0000-4000-8000-f1f10000000' || n)::uuid, ('00000000-0000-4000-8000-f1e10000000' || n)::uuid,
@@ -189,6 +198,26 @@ select is((select string_agg(distinct template_code, ',') from notification.outb
   where entity_id = '00000000-0000-4000-8000-f1f000000012' and recipient_user_id = '00000000-0000-4000-8000-f1a000000001'),
   'appointment_move_refused', 'and the notice says it is kept');
 
+-- A move nobody answers in time ends like a refusal.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.reschedule_appointment('00000000-0000-4000-8000-f1f000000001',
+  '00000000-0000-4000-8000-f1f000000019', '00000000-0000-4000-8000-f1f900000019',
+  '00000000-0000-4000-8000-f1f200000004', 5000) ->> 'outcome', 'created', 'P asks again');
+reset role;
+alter table scheduling.appointment disable trigger b_guard_immutable;
+update scheduling.appointment set hold_expires_at = now() - interval '1 minute'
+where id = '00000000-0000-4000-8000-f1f000000019';
+alter table scheduling.appointment enable trigger b_guard_immutable;
+select set_config('request.jwt.claims', '', true);
+select private.scheduling_sweep();
+select is((select string_agg(status, ',' order by id) from scheduling.appointment
+  where id in ('00000000-0000-4000-8000-f1f000000001', '00000000-0000-4000-8000-f1f000000019')), 'confirmed,cancelled',
+  'nobody answers: the old visit is kept');
+select is((select string_agg(distinct template_code, ',') from notification.outbox
+  where entity_id = '00000000-0000-4000-8000-f1f000000019' and recipient_user_id = '00000000-0000-4000-8000-f1a000000001'),
+  'appointment_move_refused', 'and the notice says so too');
+
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000006","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is(api.reschedule_appointment('00000000-0000-4000-8000-f1f000000001',
@@ -225,10 +254,33 @@ insert into billing.price_quote (id, appointment_id, patient_id, organization_id
 values ('00000000-0000-4000-8000-f1f800000001', '00000000-0000-4000-8000-f1f000000014',
   '00000000-0000-4000-8000-f1d000000001', '00000000-0000-4000-8000-f1b000000001', 'tap', 5000, 0, 0, 5000, 'tap',
   now(), 'tap', now() + interval '1 hour', '00000000-0000-4000-8000-f1a000000001');
-insert into billing.invoice (number, quote_id, appointment_id, patient_id, organization_id, service_xaf,
-  platform_fee_xaf, provider_fee_xaf, total_xaf, status, paid_at)
-values ('TAP-MOVE-1', '00000000-0000-4000-8000-f1f800000001', '00000000-0000-4000-8000-f1f000000014',
-  '00000000-0000-4000-8000-f1d000000001', '00000000-0000-4000-8000-f1b000000001', 5000, 0, 0, 5000, 'paid', now());
+insert into billing.invoice (id, number, quote_id, appointment_id, patient_id, organization_id, service_xaf,
+  platform_fee_xaf, provider_fee_xaf, total_xaf)
+values ('00000000-0000-4000-8000-f1f800000002', 'TAP-MOVE-1', '00000000-0000-4000-8000-f1f800000001', '00000000-0000-4000-8000-f1f000000014',
+  '00000000-0000-4000-8000-f1d000000001', '00000000-0000-4000-8000-f1b000000001', 5000, 0, 0, 5000);
+insert into billing.payment_intent (id, idempotency_key, invoice_id, provider, amount_xaf, payer_user_id)
+values ('00000000-0000-4000-8000-f1f800000003', '00000000-0000-4000-8000-f1f800000003',
+  '00000000-0000-4000-8000-f1f800000002', 'tap', 5000, '00000000-0000-4000-8000-f1a000000001');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.reschedule_appointment('00000000-0000-4000-8000-f1f000000014',
+  '00000000-0000-4000-8000-f1f000000016', '00000000-0000-4000-8000-f1f900000016',
+  '00000000-0000-4000-8000-f1f200000004', 5000) ->> 'code', 'PAID', 'a visit is not moved while a payment is under way');
+reset role;
+select set_config('request.jwt.claims', '', true);
+update billing.payment_intent set status = 'expired' where id = '00000000-0000-4000-8000-f1f800000003';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is(api.reschedule_appointment('00000000-0000-4000-8000-f1f000000014',
+  '00000000-0000-4000-8000-f1f000000017', '00000000-0000-4000-8000-f1f900000017',
+  '00000000-0000-4000-8000-f1f200000004', 5000) ->> 'outcome', 'created', 'once the payment has expired it can be moved');
+reset role;
+select set_config('request.jwt.claims', '', true);
+select throws_ok($$insert into billing.payment_intent (id, idempotency_key, invoice_id, provider, amount_xaf, payer_user_id)
+values ('00000000-0000-4000-8000-f1f800000004', '00000000-0000-4000-8000-f1f800000004',
+  '00000000-0000-4000-8000-f1f800000002', 'tap', 5000, '00000000-0000-4000-8000-f1a000000001')$$, '22023',
+  'NOT_PAYABLE', 'and nobody pays for a visit that is being moved');
+update billing.invoice set status = 'paid', paid_at = now() where id = '00000000-0000-4000-8000-f1f800000002';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is(api.reschedule_appointment('00000000-0000-4000-8000-f1f000000014',
@@ -400,14 +452,46 @@ select throws_ok($$select api.facility_unassigned_follow_ups('00000000-0000-4000
 select throws_ok($$select api.assign_follow_up('00000000-0000-4000-8000-f1f400000003', '00000000-0000-4000-8000-f1e100000005')$$,
   '42501', null, 'nor take the visit themselves');
 reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000008","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.facility_unassigned_follow_ups('00000000-0000-4000-8000-f1b000000001')$$, '42501', null,
+  'the admin of another facility cannot open the list');
+select throws_ok($$select api.assign_follow_up('00000000-0000-4000-8000-f1f400000003', '00000000-0000-4000-8000-f1e100000006')$$,
+  '42501', null, 'nor hand a visit over');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000007","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.assign_follow_up('00000000-0000-4000-8000-f1f400000003', '00000000-0000-4000-8000-f1e100000005')$$,
+  '42501', null, 'the admin needs two-step sign-in');
+reset role;
+-- E is also an administrator here for a moment.
+select set_config('request.jwt.claims', '', true);
+insert into identity.membership (user_account_id, role, organization_id, granted_by) values
+  ('00000000-0000-4000-8000-f1a000000005', 'facility_admin', '00000000-0000-4000-8000-f1b000000001',
+   '00000000-0000-4000-8000-f1a000000009');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.assign_follow_up('00000000-0000-4000-8000-f1f400000003', '00000000-0000-4000-8000-f1e100000005')$$,
+  '42501', 'SELF_ASSIGNMENT', 'an admin who is a clinician does not give a visit to themselves');
+select is(api.facility_unassigned_follow_ups('00000000-0000-4000-8000-f1b000000001') -> 'clinicians', '[]'::jsonb,
+  'and is not offered');
+reset role;
+select set_config('request.jwt.claims', '', true);
+update identity.membership set status = 'suspended'
+where user_account_id = '00000000-0000-4000-8000-f1a000000005' and role = 'facility_admin';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000007","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select ok((select bool_and(not r ? 'title' and not r ? 'programme') and count(*) = 2 from jsonb_array_elements(
   api.facility_unassigned_follow_ups('00000000-0000-4000-8000-f1b000000001') -> 'follow_ups') as r),
   'the admin sees the two visits, not what they are for');
+select throws_ok($$select api.assign_follow_up('00000000-0000-4000-8000-f1f400000003', '00000000-0000-4000-8000-f1e100000006')$$,
+  '22023', 'INVALID', 'a clinician''s role at another facility is refused');
 select is(api.assign_follow_up('00000000-0000-4000-8000-f1f400000003', '00000000-0000-4000-8000-f1e100000005'),
   'assigned', 'and gives one to E');
 reset role;
+select ok(exists (select 1 from audit.audit_event where entity_id = '00000000-0000-4000-8000-f1f400000003'
+  and reason = 'assigned from role 00000000-0000-4000-8000-f1e100000004 to role 00000000-0000-4000-8000-f1e100000005'),
+  'the audit names both clinicians'' roles');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000005","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is(api.follow_up_worklist() -> 'follow_ups' -> 0 ->> 'id', '00000000-0000-4000-8000-f1f400000003',
@@ -416,6 +500,9 @@ reset role;
 
 -- The patient stops sharing: no name any more, but never "nothing is late".
 select set_config('request.jwt.claims', '', true);
+select set_config('tap.left', (select f.id::text from clinical.follow_up as f where f.status = 'planned'
+  and f.assigned_role_id = '00000000-0000-4000-8000-f1e100000004'
+  and f.patient_id = '00000000-0000-4000-8000-f1d000000001'), true);
 update patient.consent set status = 'superseded'
 where patient_id = '00000000-0000-4000-8000-f1d000000001';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000005","role":"authenticated","aal":"aal2"}', true);
@@ -424,6 +511,35 @@ select is((select row(jsonb_array_length(w -> 'follow_ups'), w ->> 'hidden')::te
   row(0, '1')::text, 'the list counts the hidden visit without a name');
 select throws_ok($$select api.close_follow_up('00000000-0000-4000-8000-f1f400000003', 'cancelled', null, 'Not shared')$$,
   '42501', 'NOT_ALLOWED', 'and E can no longer act on it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000007","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select row(jsonb_array_length(w -> 'follow_ups'), w ->> 'hidden', w ->> 'more')::text
+  from api.facility_unassigned_follow_ups('00000000-0000-4000-8000-f1b000000001') as w), row(0, '1', 'false')::text,
+  'the admin is told that a visit nobody follows is hidden');
+select throws_ok(format('select api.assign_follow_up(%L, %L)', current_setting('tap.left'),
+  '00000000-0000-4000-8000-f1e100000005'), '22023', 'NOT_SHARED', 'and cannot hand it over');
+reset role;
+
+-- The patient shares again, then dies: nobody is told any more and nothing is on a list.
+select set_config('request.jwt.claims', '', true);
+insert into patient.consent (patient_id, purpose, policy_text_version) values
+  ('00000000-0000-4000-8000-f1d000000001', 'platform_care', 'v1');
+update patient.patient set deceased_at = now() where id = '00000000-0000-4000-8000-f1d000000001';
+insert into clinical.follow_up (id, patient_id, encounter_id, practitioner_role_id, assigned_role_id, organization_id,
+  programme, title, due_on)
+values ('00000000-0000-4000-8000-f1f400000020', '00000000-0000-4000-8000-f1d000000001',
+  '00000000-0000-4000-8000-f1f300000001', '00000000-0000-4000-8000-f1e100000004',
+  '00000000-0000-4000-8000-f1e100000005', '00000000-0000-4000-8000-f1b000000001', 'general', 'After', current_setting('tap.today')::date + 1);
+select private.follow_up_reminders();
+select is((select count(*)::int from notification.outbox where entity_id = '00000000-0000-4000-8000-f1f400000020'), 0,
+  'no reminder about a person who died');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-f1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select row(jsonb_array_length(w -> 'follow_ups'), w ->> 'hidden')::text from api.follow_up_worklist() as w),
+  row(0, '0')::text, 'nor a line on the worklist');
+select throws_ok($$select api.close_follow_up('00000000-0000-4000-8000-f1f400000020', 'cancelled', null, 'Deceased')$$,
+  '42501', null, 'and the plan is no longer changed');
 reset role;
 
 select * from finish();

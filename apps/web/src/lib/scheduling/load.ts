@@ -27,8 +27,13 @@ export interface PatientChoice {
 /**
  * The records the signed-in person may book for or follow: their own patient record, then the people they are an
  * effective caregiver of. The database checks every call again; this list only fills the screens.
+ * withNotified: also the people whose notices the caregiver receives without any other right, because a notice can
+ * lead to a page about them.
  */
-export async function myPatientChoices(userId: string): Promise<PatientChoice[]> {
+export async function myPatientChoices(
+  userId: string,
+  { withNotified = false } = {},
+): Promise<PatientChoice[]> {
   const supabase = await createSupabaseServerClient();
   const person = await supabase
     .schema('identity')
@@ -64,7 +69,8 @@ export async function myPatientChoices(userId: string): Promise<PatientChoice[]>
     if (!link.effective || !link.patient_id) continue;
     const canBook = link.scopes.includes('book_appointments');
     const canView = link.scopes.includes('view_record');
-    if (!canBook && !canView) continue;
+    const notified = withNotified && link.scopes.includes('receive_notifications');
+    if (!canBook && !canView && !notified) continue;
     if (choices.some((c) => c.patientId === link.patient_id)) continue;
     choices.push({ patientId: link.patient_id, isSelf: false, name: link.name, canBook, canView });
   }

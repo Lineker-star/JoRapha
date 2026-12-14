@@ -734,6 +734,8 @@ grant execute on function api.follow_up_worklist(integer) to authenticated;
 /*
  * Visits nobody looks after any more, because the clinician left or may no longer practise: a facility admin gives
  * them to a colleague. The admin sees the JoRapha ID and the day, never what the visit is for. Audited.
+ * hidden: the visits left out because the patient no longer shares the record, so that the list never says
+ * "nothing to hand over" when there is something. more: the list is cut at 200.
  */
 create or replace function api.facility_unassigned_follow_ups(p_organization_id uuid)
 returns jsonb
@@ -745,8 +747,16 @@ as $$
 declare
   v_row record;
   v_rows jsonb := '[]'::jsonb;
+  v_shared integer;
+  v_hidden integer;
 begin
   perform private.require_facility_admin(p_organization_id);
+  select count(*) filter (where x.shared), count(*) filter (where not x.shared) into v_shared, v_hidden
+  from (select private.has_active_consent(f.patient_id, 'platform_care', f.organization_id, f.assigned_role_id) as shared
+        from clinical.follow_up as f
+        join patient.patient as pa on pa.id = f.patient_id
+        where f.organization_id = p_organization_id and f.status = 'planned'
+          and pa.status = 'active' and pa.deceased_at is null and not private.role_bookable(f.assigned_role_id)) as x;
   for v_row in
     select f.id, f.patient_id, f.due_on, pa.jorapha_id, pr.display_name
     from clinical.follow_up as f
@@ -765,15 +775,20 @@ begin
       'overdue', v_row.due_on < private.douala_date(now()), 'jorapha_id', v_row.jorapha_id,
       'practitioner_name', v_row.display_name));
   end loop;
-  return jsonb_build_object('follow_ups', v_rows, 'clinicians', coalesce((
+  return jsonb_build_object('follow_ups', v_rows, 'hidden', v_hidden, 'more', v_shared > 200, 'clinicians', coalesce((
     select jsonb_agg(jsonb_build_object('role_id', r.id, 'name', pr.display_name) order by pr.display_name)
     from provider.practitioner_role as r join provider.practitioner as pr on pr.id = r.practitioner_id
-    where r.organization_id = p_organization_id and private.role_bookable(r.id)), '[]'::jsonb));
+    join identity.person as pe on pe.id = pr.person_id
+    where r.organization_id = p_organization_id and private.role_bookable(r.id)
+      and pe.user_account_id is distinct from auth.uid()), '[]'::jsonb));
 end;
 $$;
 revoke execute on function api.facility_unassigned_follow_ups(uuid) from public, anon;
 grant execute on function api.facility_unassigned_follow_ups(uuid) to authenticated;
 
+-- The new clinician gets to see the visit, so: never the admin who assigns (as in decide_availability), never the
+-- patient or someone who helps them (as in confirm_appointment), and only while the patient shares with that clinician.
+-- The audit event names both roles.
 create or replace function api.assign_follow_up(p_id uuid, p_practitioner_role_id uuid)
 returns text
 language plpgsql
@@ -783,6 +798,8 @@ as $$
 declare
   v_f clinical.follow_up;
   v_practitioner uuid;
+  v_person uuid;
+  v_user uuid;
 begin
   select * into v_f from clinical.follow_up as f where f.id = p_id;
   if v_f.id is null then
@@ -797,13 +814,29 @@ begin
   if v_f.status <> 'planned' or private.role_bookable(v_f.assigned_role_id) then
     raise exception 'ALREADY_ASSIGNED' using errcode = '22023';
   end if;
-  select r.practitioner_id into v_practitioner from provider.practitioner_role as r
+  select r.practitioner_id, pe.id, pe.user_account_id into v_practitioner, v_person, v_user
+  from provider.practitioner_role as r
+  join provider.practitioner as pr on pr.id = r.practitioner_id
+  join identity.person as pe on pe.id = pr.person_id
   where r.id = p_practitioner_role_id and r.organization_id = v_f.organization_id and private.role_bookable(r.id);
   if v_practitioner is null then
     raise exception 'INVALID' using errcode = '22023';
   end if;
+  if v_user = auth.uid() then
+    raise exception 'SELF_ASSIGNMENT' using errcode = '42501';
+  end if;
+  if exists (select 1 from patient.patient as pa where pa.id = v_f.patient_id and pa.person_id = v_person)
+     or exists (select 1 from patient.related_person as rp
+                where rp.patient_id = v_f.patient_id and rp.person_id = v_person) then
+    raise exception 'OTHER_CLINICIAN_NEEDED' using errcode = '42501';
+  end if;
+  if not private.patient_followed(v_f.patient_id)
+     or not private.has_active_consent(v_f.patient_id, 'platform_care', v_f.organization_id, p_practitioner_role_id) then
+    raise exception 'NOT_SHARED' using errcode = '22023';
+  end if;
   update clinical.follow_up set assigned_role_id = p_practitioner_role_id, unassigned_at = null where id = v_f.id;
-  perform private.log_event('amend', 'clinical', 'follow_up', v_f.id, v_f.patient_id, p_reason => 'assigned',
+  perform private.log_event('amend', 'clinical', 'follow_up', v_f.id, v_f.patient_id,
+    p_reason => format('assigned from role %s to role %s', v_f.assigned_role_id, p_practitioner_role_id),
     p_actor_role => 'facility_admin');
   perform private.notify_practitioner(v_practitioner, 'follow_up_assigned', 'clinical.follow_up', v_f.id);
   return 'assigned';
@@ -837,6 +870,9 @@ begin
     perform private.notify_patient_side(v_f.patient_id, 'follow_up_due', 'clinical.follow_up', v_f.id);
     update clinical.follow_up set reminded_at = now() where id = v_f.id;
   end loop;
+  -- The clinician came back: a later departure is told again.
+  update clinical.follow_up as f set unassigned_at = null
+  where f.status = 'planned' and f.unassigned_at is not null and private.role_bookable(f.assigned_role_id);
   for v_f in
     select f.id, f.organization_id, f.assigned_role_id from clinical.follow_up as f
     where f.status = 'planned' and f.unassigned_at is null and not private.role_bookable(f.assigned_role_id)

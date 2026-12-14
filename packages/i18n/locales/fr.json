@@ -705,7 +705,7 @@
         "follow_up_missed": "Une visite prévue n’a pas été enregistrée, pour vous ou une personne que vous aidez. Avis du {date}.",
         "follow_up_overdue": "Une visite de suivi que vous avez prévue est en retard. Avis du {date}.",
         "follow_up_unassigned": "Un clinicien n’exerce plus chez vous et des visites prévues attendent un autre clinicien. Avis du {date}.",
-        "follow_up_assigned": "Votre structure vous a confié une visite de suivi le {date}.",
+        "follow_up_assigned": "Votre structure vous a confié une visite de suivi. Avis du {date}.",
         "appointment_moved": "L’heure d’un rendez-vous a changé, pour vous ou une personne que vous aidez : l’ancien est annulé. Vérifiez la nouvelle heure. Avis du {date}.",
         "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}."
       },
@@ -3196,7 +3196,10 @@
       "alreadyClosed": "Cette visite a déjà été clôturée ou corrigée. Vérifiez la liste.",
       "tryAgain": "Un problème est survenu. Réessayez.",
       "alreadySaved": "Une première version a déjà été enregistrée. Vérifiez-la dans la liste avant d’en ajouter une autre.",
-      "alreadyAssigned": "Cette visite a déjà un clinicien. Rechargez la page."
+      "alreadyAssigned": "Cette visite a déjà un clinicien. Rechargez la page.",
+      "selfAssignment": "Vous ne pouvez pas vous confier une visite. Un autre administrateur de la structure doit le faire.",
+      "otherClinician": "Ce clinicien ne peut pas reprendre cette visite. Choisissez-en un autre.",
+      "notShared": "Cette visite ne peut plus être confiée : le patient ne partage pas son dossier avec ce clinicien, ou le dossier est fermé."
     },
     "closedBy": "Clôturée par {name}, le {date}",
     "aClinician": "un clinicien",
@@ -3212,6 +3215,7 @@
       "title": "Visites à confier",
       "intro": "Les visites prévues par un clinicien qui n’exerce plus ici. Confiez chacune à un autre clinicien.",
       "empty": "Aucune visite à confier",
+      "hidden": "{count, plural, one {# visite prévue n’a plus de clinicien et ne peut être ni affichée ni confiée : le patient ne partage plus son dossier.} other {# visites prévues n’ont plus de clinicien et ne peuvent être ni affichées ni confiées : les patients ne partagent plus leur dossier.}}",
       "was": "Suivie jusqu’ici par {name}",
       "to": "Confier à",
       "assign": "Confier",

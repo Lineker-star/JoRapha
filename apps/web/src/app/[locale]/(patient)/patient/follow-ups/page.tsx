@@ -14,7 +14,9 @@ export default async function MyFollowUpsPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations('followUp');
   const tc = await getTranslations('clinical');
-  const choices = await myPatientChoices((await getAuthState()).userId ?? '');
+  const choices = await myPatientChoices((await getAuthState()).userId ?? '', {
+    withNotified: true,
+  });
   const people = await Promise.all(
     choices.map(async (c) => ({
       id: c.patientId,

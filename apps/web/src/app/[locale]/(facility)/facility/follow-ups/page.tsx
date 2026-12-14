@@ -38,14 +38,26 @@ export default async function UnassignedFollowUpsPage({ params }: LocaleParams) 
             <h2 id={`f-${f.id}`} className="text-lg font-bold text-ink-900">
               {f.name}
             </h2>
+            {f.list?.hidden ? (
+              <p role="status" className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
+                {t('facility.hidden', { count: f.list.hidden })}
+              </p>
+            ) : null}
+            {f.list?.more ? (
+              <p role="status" className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
+                {t('worklist.more')}
+              </p>
+            ) : null}
             {f.list === null ? (
               <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
                 {t('loadFailed')}
               </p>
             ) : f.list.follow_ups.length === 0 ? (
-              <div className="mt-3">
-                <EmptyState icon="check" title={t('facility.empty')} />
-              </div>
+              f.list.hidden > 0 ? null : (
+                <div className="mt-3">
+                  <EmptyState icon="check" title={t('facility.empty')} />
+                </div>
+              )
             ) : (
               <ul className="mt-3 space-y-3">
                 {f.list.follow_ups.map((row) => (

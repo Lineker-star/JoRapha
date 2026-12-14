@@ -118,7 +118,9 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                             })
                           : null,
                         r.status === 'requested' &&
-                        moves.get(r.appointment_id)?.replaced_status === 'confirmed'
+                        moves.get(r.appointment_id)?.replaced_status === 'confirmed' &&
+                        // Once it has started, the earlier visit is no longer cancelled by the answer.
+                        new Date(moves.get(r.appointment_id)!.replaced_starts_at) > new Date()
                           ? t('move.replacesClinician', {
                               when: format.dateTime(
                                 new Date(moves.get(r.appointment_id)!.replaced_starts_at),

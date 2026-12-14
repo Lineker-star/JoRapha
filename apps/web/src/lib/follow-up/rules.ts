@@ -59,6 +59,8 @@ export const unassignedSchema = z.object({
       practitioner_name: z.string().nullable(),
     }),
   ),
+  hidden: z.number(),
+  more: z.boolean(),
   clinicians: z.array(z.object({ role_id: z.string(), name: z.string().nullable() })),
 });
 
@@ -76,6 +78,9 @@ const CODES: Readonly<Record<string, FollowUpError>> = {
   NOT_CLOSED: 'alreadyClosed',
   ALREADY_CORRECTED: 'alreadyClosed',
   ALREADY_ASSIGNED: 'alreadyAssigned',
+  SELF_ASSIGNMENT: 'selfAssignment',
+  OTHER_CLINICIAN_NEEDED: 'otherClinician',
+  NOT_SHARED: 'notShared',
   ID_EXISTS: 'alreadySaved',
 };
 
