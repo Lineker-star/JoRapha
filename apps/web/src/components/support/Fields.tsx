@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 const box =
@@ -59,5 +60,15 @@ export function TextArea({
       />
       {hint ? <span className="mt-1 block font-normal text-ink-600">{hint}</span> : null}
     </label>
+  );
+}
+
+/** The emergency text of the app, next to every place where people write. */
+export function Emergency() {
+  const t = useTranslations('app');
+  return (
+    <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950">
+      {t('emergency')}
+    </p>
   );
 }

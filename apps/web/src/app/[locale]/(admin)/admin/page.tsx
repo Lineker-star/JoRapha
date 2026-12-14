@@ -3,7 +3,9 @@ import { getTranslations } from 'next-intl/server';
 import { AreaHome } from '@/components/AreaHome';
 import { DashboardTile } from '@/components/ui/DashboardTile';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { Link } from '@/i18n/navigation';
 import { getAuthState } from '@/lib/auth/session';
+import { loadOverview } from '@/lib/support/load';
 
 export default async function AdminAreaPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
@@ -12,6 +14,7 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
   const platform = roles.includes('platform_admin');
   const records = roles.includes('records_reviewer');
   const team = platform || roles.includes('platform_support');
+  const overview = team ? await loadOverview() : null;
   return (
     <AreaHome
       title={t('areas.admin.title')}
@@ -20,13 +23,25 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
       icon="settings"
       tools={t('staffHome.tools')}
     >
+      {overview && overview.serious_incidents > 0 ? (
+        <Link
+          href="/admin/incidents"
+          className="flex min-h-12 items-center rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-900 sm:col-span-2 lg:col-span-3"
+        >
+          {t('support.incident.serious', { count: overview.serious_incidents })}
+        </Link>
+      ) : null}
       {team ? (
         <>
           <DashboardTile
             href="/admin/support"
             icon="message"
             title={t('support.staff.title')}
-            text={t('support.staff.tile')}
+            text={
+              overview
+                ? t('support.staff.count', { count: overview.to_answer })
+                : t('support.staff.tile')
+            }
           />
           <DashboardTile
             href="/admin/incidents"

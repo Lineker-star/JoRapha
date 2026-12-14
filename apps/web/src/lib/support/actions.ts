@@ -20,9 +20,14 @@ const body = z.string().trim().min(2).max(2000);
 
 async function rpc(fn: string, args: Record<string, unknown>): Promise<ActionState> {
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.schema('api').rpc(fn, args);
+  const { data, error } = await supabase.schema('api').rpc(fn, args);
   if (error) return { error: supportErrorKey(error) };
   revalidatePath('/[locale]', 'layout');
+  // The person wrote again while the team was answering.
+  if (data === 'newer') return { done: true, info: 'newer' };
+  // An incident that other administrators had to hear about, and there is nobody to tell.
+  if (z.object({ told: z.literal(0) }).safeParse(data).success)
+    return { done: true, info: 'nobodyTold' };
   return { done: true };
 }
 
@@ -48,7 +53,13 @@ export async function openRequest(_prev: ActionState, form: FormData): Promise<A
 
 export async function replyToRequest(_prev: ActionState, form: FormData): Promise<ActionState> {
   const p = z
-    .object({ messageId: id, requestId: id, body, internal: z.literal('yes').optional() })
+    .object({
+      messageId: id,
+      requestId: id,
+      body,
+      internal: z.literal('yes').optional(),
+      lastSeenId: id.optional(),
+    })
     .safeParse(Object.fromEntries(form));
   if (!p.success) return { error: 'invalid' };
   return rpc('reply_support_request', {
@@ -56,6 +67,7 @@ export async function replyToRequest(_prev: ActionState, form: FormData): Promis
     p_request_id: p.data.requestId,
     p_body: p.data.body,
     p_internal: p.data.internal === 'yes',
+    p_last_seen_id: p.data.lastSeenId ?? null,
   });
 }
 
@@ -71,10 +83,30 @@ export async function takeRequest(_prev: ActionState, form: FormData): Promise<A
   return rpc('take_support_request', { p_id: p.data.requestId });
 }
 
+/** Support then no longer sees the request: back to the list. */
+export async function passRequest(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const p = z.object({ requestId: id }).safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .schema('api')
+    .rpc('pass_support_request', { p_id: p.data.requestId });
+  return error ? { error: supportErrorKey(error) } : { done: true, goTo: '/admin/support' };
+}
+
+export async function hideMessage(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const p = z
+    .object({ messageId: id, reason: z.string().trim().min(5).max(200) })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return rpc('hide_support_message', { p_message_id: p.data.messageId, p_reason: p.data.reason });
+}
+
 export async function openIncident(_prev: ActionState, form: FormData): Promise<ActionState> {
   const p = z
     .object({
       incidentId: id,
+      requestId: id.optional(),
       kind: z.enum(INCIDENT_KINDS),
       severity: z.enum(SEVERITIES),
       title: z.string().trim().min(3).max(120),
@@ -93,6 +125,7 @@ export async function openIncident(_prev: ActionState, form: FormData): Promise<
     p_title: p.data.title,
     p_body: p.data.body,
     p_noticed_at: noticed.toISOString(),
+    p_request_id: p.data.requestId ?? null,
   });
 }
 
@@ -101,6 +134,7 @@ export async function addIncidentEntry(_prev: ActionState, form: FormData): Prom
     .object({
       entryId: id,
       incidentId: id,
+      kind: z.enum(INCIDENT_KINDS),
       status: z.enum(INCIDENT_STATUSES),
       severity: z.enum(SEVERITIES),
       body: z.string().trim().min(5).max(2000),
@@ -111,6 +145,7 @@ export async function addIncidentEntry(_prev: ActionState, form: FormData): Prom
     p_entry_id: p.data.entryId,
     p_incident_id: p.data.incidentId,
     p_body: p.data.body,
+    p_kind: p.data.kind,
     p_status: p.data.status,
     p_severity: p.data.severity,
   });

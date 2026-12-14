@@ -1,7 +1,7 @@
 import { getMessages, getTranslations } from 'next-intl/server';
 
 import { Field } from '@/components/auth/FormParts';
-import { SelectField, TextArea } from '@/components/support/Fields';
+import { Emergency, SelectField, TextArea } from '@/components/support/Fields';
 import { RequestList } from '@/components/support/RequestList';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { PageHeader } from '@/components/ui/Card';
@@ -20,15 +20,15 @@ export default async function SupportPage({ params }: LocaleParams) {
     redirect({ href: '/sign-in?next=' + encodeURIComponent(`/${locale}/account/support`), locale });
   const t = await getTranslations('support');
   const errors = (await getMessages()).support.errors;
-  const tApp = await getTranslations('app');
   const requests = await loadMyRequests();
   return (
     <>
       <PageHeader title={t('title')} intro={t('intro')} icon="message" />
       <div className="mx-auto max-w-3xl space-y-7 px-4 py-5">
-        <p className="rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-950">
-          {tApp('emergency')}
-        </p>
+        <div className="space-y-2">
+          <Emergency />
+          <p className="text-sm text-ink-700">{t('notCare')}</p>
+        </div>
         <section aria-labelledby="mine">
           <SectionTitle id="mine" title={t('mine')} />
           {requests === null ? (
@@ -67,8 +67,9 @@ export default async function SupportPage({ params }: LocaleParams) {
               maxLength={120}
               autoComplete="off"
             />
+            <p className="text-sm text-ink-700">{t('new.complaint')}</p>
+            <Emergency />
             <TextArea label={t('new.body')} hint={t('noHealth')} />
-            <p className="text-sm text-ink-600">{t('new.complaint')}</p>
           </ActionForm>
         </section>
       </div>

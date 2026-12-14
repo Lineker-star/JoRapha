@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 
 import { Thread } from '@/components/support/Thread';
 import { PageHeader } from '@/components/ui/Card';
@@ -20,8 +21,17 @@ export default async function MyRequestPage({
       href: '/sign-in?next=' + encodeURIComponent(`/${locale}/account/support`),
       locale,
     });
+  const t = await getTranslations('support');
   const thread = await loadThread(id);
-  if (!thread?.mine) notFound();
+  if (thread === null)
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-amber-900">
+          {t('loadFailed')}
+        </p>
+      </div>
+    );
+  if (thread === 'not_allowed' || !thread.mine) notFound();
   return (
     <>
       <PageHeader title={thread.request.subject} icon="message" />

@@ -11,6 +11,7 @@ export const CATEGORIES = [
   'facility',
   'privacy',
   'technical',
+  'care',
   'complaint',
   'other',
 ] as const;
@@ -40,6 +41,9 @@ const request = z.object({
   assigned_name: z.string().nullish(),
   assigned_to_me: z.boolean().nullish(),
   assigned: z.boolean().optional(),
+  admins_only: z.boolean().optional(),
+  waiting_since: z.string().optional(),
+  unanswered: z.number().optional(),
 });
 export type SupportRequest = z.infer<typeof request>;
 export const requestsSchema = z.array(request);
@@ -52,7 +56,8 @@ export const threadSchema = z.object({
       id: z.string(),
       from_staff: z.boolean(),
       internal: z.boolean(),
-      body: z.string(),
+      hidden: z.boolean(),
+      body: z.string().nullable(),
       created_at: z.string(),
       author_name: z.string().nullish(),
     }),
@@ -66,29 +71,32 @@ export const queueSchema = z.object({
   requests: requestsSchema,
 });
 
-export const incidentsSchema = z.array(
-  z.object({
-    id: z.string(),
-    number: z.number(),
-    kind: z.enum(INCIDENT_KINDS),
-    severity: z.enum(SEVERITIES),
-    title: z.string(),
-    status: z.enum(INCIDENT_STATUSES),
-    noticed_at: z.string(),
-    resolved_at: z.string().nullable(),
-    created_at: z.string(),
-    entries: z.array(
-      z.object({
-        id: z.string(),
-        status: z.enum(INCIDENT_STATUSES),
-        severity: z.enum(SEVERITIES),
-        body: z.string(),
-        created_at: z.string(),
-        author_name: z.string().nullable(),
-      }),
-    ),
-  }),
-);
+export const overviewSchema = z.object({ to_answer: z.number(), serious_incidents: z.number() });
+
+const incident = z.object({
+  id: z.string(),
+  number: z.number(),
+  kind: z.enum(INCIDENT_KINDS),
+  severity: z.enum(SEVERITIES),
+  title: z.string(),
+  status: z.enum(INCIDENT_STATUSES),
+  noticed_at: z.string(),
+  resolved_at: z.string().nullable(),
+  created_at: z.string(),
+  request_id: z.string().nullable(),
+  entries: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(INCIDENT_KINDS),
+      status: z.enum(INCIDENT_STATUSES),
+      severity: z.enum(SEVERITIES),
+      body: z.string(),
+      created_at: z.string(),
+      author_name: z.string().nullable(),
+    }),
+  ),
+});
+export const incidentsSchema = z.object({ more: z.boolean(), incidents: z.array(incident) });
 
 /** For the person, an open request waits for the team; for the team, it waits for an answer. */
 export const requestTone = (status: RequestStatus, staff: boolean): BadgeTone =>

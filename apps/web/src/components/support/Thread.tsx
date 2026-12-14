@@ -1,15 +1,33 @@
 import { getFormatter, getMessages, getTranslations } from 'next-intl/server';
 
 import { ActionForm } from '@/components/ui/ActionForm';
+import { buttonClass } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Card';
+import { Link } from '@/i18n/navigation';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
-import { closeRequest, replyToRequest, takeRequest } from '@/lib/support/actions';
+import {
+  closeRequest,
+  hideMessage,
+  passRequest,
+  replyToRequest,
+  takeRequest,
+} from '@/lib/support/actions';
 import { requestTone, type SupportThread } from '@/lib/support/rules';
 
-import { TextArea } from './Fields';
+import { Field } from '@/components/auth/FormParts';
+
+import { Emergency, TextArea } from './Fields';
 
 /** One request: its messages and what the reader may do. `staff` is the team's page, with notes. */
-export async function Thread({ thread, staff }: { thread: SupportThread; staff: boolean }) {
+export async function Thread({
+  thread,
+  staff,
+  admin = false,
+}: {
+  thread: SupportThread;
+  staff: boolean;
+  admin?: boolean;
+}) {
   const t = await getTranslations('support');
   const errors = (await getMessages()).support.errors;
   const format = await getFormatter();
@@ -43,7 +61,9 @@ export async function Thread({ thread, staff }: { thread: SupportThread; staff: 
                   ? (m.author_name ?? t('noName'))
                   : t(m.from_staff ? 'thread.team' : 'thread.me')}
               </p>
-              <p className="mt-1 break-words whitespace-pre-line text-ink-900">{m.body}</p>
+              <p className="mt-1 break-words whitespace-pre-line text-ink-900">
+                {m.hidden ? <em className="text-ink-600">{t('thread.hidden')}</em> : m.body}
+              </p>
               <p className="mt-1 text-xs text-ink-600">
                 <time dateTime={m.created_at}>
                   {format.dateTime(new Date(m.created_at), {
@@ -53,6 +73,30 @@ export async function Thread({ thread, staff }: { thread: SupportThread; staff: 
                   })}
                 </time>
               </p>
+              {admin && !m.hidden ? (
+                <details className="mt-1">
+                  <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-brand-800">
+                    {t('staff.hide')}
+                  </summary>
+                  <ActionForm
+                    action={hideMessage}
+                    errors={errors}
+                    hidden={{ messageId: m.id }}
+                    tone="secondary"
+                    submitLabel={t('staff.hideConfirm')}
+                  >
+                    <Field
+                      name="reason"
+                      label={t('staff.hideReason')}
+                      hint={t('staff.hideText')}
+                      required
+                      minLength={5}
+                      maxLength={200}
+                      autoComplete="off"
+                    />
+                  </ActionForm>
+                </details>
+              ) : null}
             </li>
           );
         })}
@@ -60,12 +104,15 @@ export async function Thread({ thread, staff }: { thread: SupportThread; staff: 
       <ActionForm
         action={replyToRequest}
         errors={errors}
-        hidden={hidden}
+        hidden={staff ? { ...hidden, lastSeenId: messages.at(-1)?.id ?? r.id } : hidden}
+        infos={{ newer: t('staff.newer') }}
         idField="messageId"
         submitLabel={t('thread.send')}
         doneMessage={t('thread.sent')}
         className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card"
       >
+        {staff ? <p className="text-sm text-ink-700">{t('staff.harm')}</p> : null}
+        <Emergency />
         <TextArea
           label={t(staff ? 'staff.answer' : 'thread.write')}
           hint={t(staff ? 'staff.hint' : r.status === 'closed' ? 'thread.reopens' : 'noHealth')}
@@ -95,6 +142,20 @@ export async function Thread({ thread, staff }: { thread: SupportThread; staff: 
             tone="secondary"
             submitLabel={t(staff ? 'staff.close' : 'thread.close')}
           />
+        ) : null}
+        {staff && !r.admins_only ? (
+          <ActionForm
+            action={passRequest}
+            errors={errors}
+            hidden={hidden}
+            tone="secondary"
+            submitLabel={t('staff.pass')}
+          />
+        ) : null}
+        {staff ? (
+          <Link href={`/admin/incidents?request=${r.id}`} className={buttonClass('secondary')}>
+            {t('staff.incident')}
+          </Link>
         ) : null}
       </div>
     </div>

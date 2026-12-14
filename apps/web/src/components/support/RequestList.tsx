@@ -47,6 +47,18 @@ export async function RequestList({
                   .filter(Boolean)
                   .join(' · ')}
               </span>
+              {staff && r.status === 'open' && r.waiting_since ? (
+                <span className="mt-0.5 block text-sm font-medium text-ink-900">
+                  {t('staff.waiting', {
+                    time: format.dateTime(new Date(r.waiting_since), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: TIME_ZONE,
+                    }),
+                    count: Math.max(r.unanswered ?? 1, 1),
+                  })}
+                </span>
+              ) : null}
               {staff && r.assigned ? (
                 <span className="mt-0.5 block text-sm text-ink-600">
                   {r.assigned_to_me

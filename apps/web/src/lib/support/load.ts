@@ -1,11 +1,12 @@
 import 'server-only';
 
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 import {
   incidentsSchema,
+  overviewSchema,
   queueSchema,
   type RequestStatus,
   requestsSchema,
@@ -26,7 +27,15 @@ async function read<T>(
 }
 
 export const loadMyRequests = () => read('my_support_requests', {}, requestsSchema);
-export const loadThread = (id: string) => read('support_thread', { p_id: id }, threadSchema);
+/** 'not_allowed': no such request for this person. null: it could not be read, which the page must say. */
+export const loadThread = async (id: string) => {
+  if (!z.guid().safeParse(id).success) return 'not_allowed' as const;
+  const refused = z
+    .object({ error: z.literal('not_allowed') })
+    .transform(() => 'not_allowed' as const);
+  return read('support_thread', { p_id: id }, z.union([refused, threadSchema]));
+};
+export const loadOverview = () => read('support_overview', {}, overviewSchema);
 export const loadQueue = (status: RequestStatus) =>
   read('support_queue', { p_status: status }, queueSchema);
 export const loadIncidents = () => read('incidents', {}, incidentsSchema);
