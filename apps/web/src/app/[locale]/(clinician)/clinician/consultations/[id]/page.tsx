@@ -10,6 +10,7 @@ import {
   NoteEditor,
 } from '@/components/clinical/DocumentForms';
 import { PatientBanner } from '@/components/clinical/PatientBanner';
+import { ConsultationFollowUp } from '@/components/follow-up/ConsultationFollowUp';
 import { ConsultationLab } from '@/components/lab/ConsultationLab';
 import { PatientReferralList, PrescriptionList } from '@/components/orders/OrderLists';
 import { PrescribeForm, ReferralForm } from '@/components/orders/OrderForms';
@@ -204,6 +205,18 @@ export default async function ConsultationPage({
                 encounterId={ctx.encounter_id}
                 patientId={ctx.patient_id}
                 canOrder={canDocument}
+              />
+              <ConsultationFollowUp
+                encounterId={ctx.encounter_id}
+                patientId={ctx.patient_id}
+                patientName={[
+                  chart.patient.given_names,
+                  chart.patient.family_name,
+                  chart.patient.jorapha_id,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                canPlan={canDocument}
               />
               <Card>
                 <h2 className="text-lg font-bold text-ink-900">

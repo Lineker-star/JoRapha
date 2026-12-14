@@ -26,6 +26,10 @@ test('a signed-out visitor cannot open the booking or approval screens', async (
     'clinician/availability',
     'facility/approvals',
     'facility/schedule',
+    'facility/follow-ups',
+    'clinician/follow-ups',
+    'patient/follow-ups',
+    'patient/appointments/00000000-0000-4000-8000-000000000001/move',
   ]) {
     await page.goto(`/fr/${path}`);
     await expect(page).toHaveURL(/\/fr\/sign-in/);
@@ -59,6 +63,18 @@ test('a signed-in person sees the booking page and their appointments, on a phon
     page.getByRole('heading', { level: 1, name: tx('scheduling.appointments.title') }),
   ).toBeVisible();
   await expect(page.getByText(tx('scheduling.appointments.none'))).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  // An appointment that is not mine cannot be moved, and the page says so.
+  await page.goto('/fr/patient/appointments/00000000-0000-4000-8000-000000000001/move');
+  await expect(page.getByText(tx('scheduling.move.notPossible'))).toBeVisible();
+
+  await page.goto('/fr/patient/follow-ups');
+  await expect(
+    page.getByRole('heading', { level: 1, name: tx('followUp.mine.title') }),
+  ).toBeVisible();
+  // The read worked: an honest empty list, never the "could not be read" message.
+  await expect(page.getByText(tx('followUp.loadFailed'))).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 

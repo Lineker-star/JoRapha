@@ -1,11 +1,11 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
-import { requestAppointment } from '@/lib/scheduling/actions';
+import { requestAppointment, rescheduleAppointment } from '@/lib/scheduling/actions';
 import { type Channel, groupByDay, TIME_ZONE } from '@/lib/scheduling/rules';
 
 import { CHANNEL_ICON } from './channelIcon';
@@ -31,10 +31,25 @@ export interface BookFor {
 }
 
 /** Pick a slot, see its price with its source and date (RULE-08), choose who it is for, then send the request. */
-export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: BookFor[] }) {
+export function BookingPanel({
+  slots,
+  bookFor,
+  moves,
+}: {
+  slots: SlotRow[];
+  bookFor: BookFor[];
+  /** The appointment this request would take the place of, and its start. */
+  moves?: { appointmentId: string; startsAt: string };
+}) {
   const t = useTranslations('scheduling');
   const format = useFormatter();
   const [chosen, setChosen] = useState<SlotRow | null>(null);
+  const details = useRef<HTMLElement>(null);
+  // On a phone the details are below the list: bring them into view when a time is chosen.
+  useEffect(() => {
+    if (chosen && window.matchMedia('(max-width: 1023px)').matches)
+      details.current?.scrollIntoView({ block: 'start' });
+  }, [chosen]);
   const [sent, setSent] = useState<string | null>(null);
   // With several people, nobody is chosen in advance: the person must pick (wrong-patient risk).
   const [patientId, setPatientId] = useState(bookFor.length === 1 ? bookFor[0]!.patientId : '');
@@ -51,7 +66,9 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
           <Icon name="check" />
           {t('book.sentFor', { name: sent })}
         </p>
-        <p className="mt-2 text-sm text-brand-900">{t('book.sentText')}</p>
+        <p className="mt-2 text-sm text-brand-900">
+          {moves ? t('move.sentText') : t('book.sentText')}
+        </p>
         <Link
           href="/patient/appointments"
           className="mt-4 inline-block font-semibold text-brand-700 hover:underline"
@@ -103,10 +120,15 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
         ))}
       </div>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside ref={details} className="scroll-mt-20 lg:sticky lg:top-24 lg:self-start">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
           {chosen ? (
             <div className="space-y-4">
+              {moves ? (
+                <p className="text-sm text-ink-600">
+                  {t('move.instead', { when: `${day(moves.startsAt)}, ${time(moves.startsAt)}` })}
+                </p>
+              ) : null}
               <div>
                 <p className="text-sm text-ink-600">{day(chosen.starts_at)}</p>
                 <p className="text-2xl font-bold">
@@ -168,15 +190,19 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
                   // New ids for every slot and every person: a key is never reused for a different request.
                   key={`${chosen.slot_id}:${patientId}`}
                   action={async (prev, form) => {
-                    const result = await requestAppointment(prev, form);
+                    const result = await (moves ? rescheduleAppointment : requestAppointment)(
+                      prev,
+                      form,
+                    );
                     if (result.done) setSent(chosenFor?.label ?? '');
                     return result;
                   }}
-                  submitLabel={t('book.submit')}
+                  submitLabel={moves ? t('move.submit') : t('book.submit')}
                   ids={['appointmentId', 'idempotencyKey']}
                   tone="accent"
                   hidden={{
                     slotId: chosen.slot_id,
+                    ...(moves ? { replacedId: moves.appointmentId } : {}),
                     price: chosen.price_xaf === null ? '' : String(chosen.price_xaf),
                   }}
                 >
@@ -206,7 +232,9 @@ export function BookingPanel({ slots, bookFor }: { slots: SlotRow[]; bookFor: Bo
                       {t('book.for', { name: chosenFor.label })}
                     </p>
                   ) : null}
-                  <p className="text-xs text-ink-600">{t('book.confirmNote')}</p>
+                  <p className="text-xs text-ink-600">
+                    {moves ? t('move.note') : t('book.confirmNote')}
+                  </p>
                 </SchedForm>
               )}
             </div>

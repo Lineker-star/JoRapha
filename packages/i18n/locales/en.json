@@ -700,7 +700,14 @@
         "payment_received": "A payment was received on {date}.",
         "payment_failed": "A payment did not go through on {date}.",
         "refund_processed": "A refund was processed on {date}.",
-        "other": "You have a notice dated {date}."
+        "other": "You have a notice dated {date}.",
+        "follow_up_due": "A planned visit is coming up, for you or a person you help. Notice of {date}.",
+        "follow_up_missed": "A planned visit was not recorded, for you or a person you help. Notice of {date}.",
+        "follow_up_overdue": "A follow-up visit you planned is late. Notice of {date}.",
+        "follow_up_unassigned": "A clinician no longer works with you and planned visits are waiting for another clinician. Notice of {date}.",
+        "follow_up_assigned": "Your facility gave you a follow-up visit to look after. Notice of {date}.",
+        "appointment_moved": "The time of an appointment changed, for you or a person you help: the earlier one is cancelled. Check the new time. Notice of {date}.",
+        "appointment_move_refused": "The change of time you asked for was not accepted: the original appointment is kept. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -1548,6 +1555,10 @@
       "payments": {
         "title": "Payments",
         "text": "Payments received, receipts and refunds."
+      },
+      "follow-ups": {
+        "title": "Visits to hand over",
+        "text": "Give visits planned by a clinician who left to another clinician."
       }
     },
     "admin": {
@@ -1602,7 +1613,10 @@
       "tooManyRequests": "This person already has 3 requests waiting for an answer.",
       "priceChanged": "The price has changed. Check the new price before asking again.",
       "invalid": "Check what you entered.",
-      "rateLimited": "Too many attempts. Wait a moment and try again."
+      "rateLimited": "Too many attempts. Wait a moment and try again.",
+      "tooLateToMove": "This appointment cannot be moved: it must be confirmed and not have started.",
+      "alreadyAsked": "You have already asked for another time. Wait for the clinician’s answer.",
+      "paidAhead": "This appointment is already paid, or a payment is in progress. Cancel it to be refunded, then book a new one."
     },
     "channel": {
       "in_person": "In person",
@@ -1641,7 +1655,8 @@
       "clinician_cancelled": "Cancelled by the clinician.",
       "clinician_unavailable": "The clinician is no longer available.",
       "place_unavailable": "The place is not available.",
-      "patient_left": "The patient left before the consultation."
+      "patient_left": "The patient left before the consultation.",
+      "rescheduled": "Replaced by an appointment at another time."
     },
     "ruleStatus": {
       "pending": "Waiting for approval",
@@ -1671,7 +1686,7 @@
       "submit": "Ask for this time",
       "forWhom": "For whom",
       "confirmNote": "Booking does not share your record: your sharing choices still apply.",
-      "pick": "Choose a time on the left to see the details.",
+      "pick": "Choose a time to see the details.",
       "emergency": "JoRapha is not an emergency service. In an emergency, go to the nearest health facility.",
       "myself": "Myself",
       "filters": "Filters",
@@ -1771,6 +1786,24 @@
       "cancel": "Cancel",
       "cancelConfirm": "Yes, cancel",
       "cancelQuestion": "Cancel this appointment?"
+    },
+    "move": {
+      "action": "Change the time",
+      "title": "Change the time",
+      "intro": "Choose another time with the same clinician. Your current appointment stays valid until the new time is confirmed.",
+      "instead": "Instead of: {when}",
+      "submit": "Ask for this time",
+      "note": "The clinician must confirm. If they decline or do not answer, your current appointment is kept.",
+      "sentText": "The clinician will answer. Until then, your current appointment is kept.",
+      "replaces": "Request to replace the appointment of {when}",
+      "replacesClinician": "Change of time: if you confirm, the appointment of {when} will be cancelled.",
+      "pending": "You asked for another time. This appointment stays valid until there is an answer. If you cancel it, the other request stays active.",
+      "notPossible": "This appointment cannot be moved",
+      "notPossibleText": "It is not confirmed, it has started, or you cannot book for this person.",
+      "noTimes": "No other free time",
+      "noTimesText": "This clinician has no other free time in the next 28 days. Your current appointment is kept.",
+      "unknown": "Requests to change a time could not be read. Reload the page before you cancel an appointment.",
+      "unknownClinician": "Requests to change a time could not be read. Confirming a request may cancel another appointment: reload the page."
     }
   },
   "clinical": {
@@ -2995,7 +3028,8 @@
       "content": "Content",
       "billing": "Reconciliation",
       "test": "Test environment",
-      "more": "More"
+      "more": "More",
+      "followUps": "Follow-up visits"
     },
     "group": {
       "care": "My care",
@@ -3084,5 +3118,108 @@
     "cancelled": "Cancelled",
     "unavailable": "Not available",
     "toApprove": "Hours to approve"
+  },
+  "followUp": {
+    "programme": {
+      "general": "General follow-up",
+      "antenatal": "Pregnancy care",
+      "postnatal": "Care after birth",
+      "child": "Child care",
+      "vaccination": "Vaccination",
+      "chronic": "Long-term condition"
+    },
+    "status": {
+      "planned": "Planned",
+      "overdue": "Late",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "corrected": "Corrected"
+    },
+    "dueOn": "Planned for {date}",
+    "doneOn": "Done on {date}",
+    "note": "Note: {note}",
+    "plannedBy": "Planned by {name}, on {date}",
+    "loadFailed": "The follow-up visits could not be read. Reload the page.",
+    "close": {
+      "open": "Close this visit",
+      "done": "The visit took place",
+      "doneOn": "Day of the visit",
+      "note": "Note (optional)",
+      "cancel": "Cancel the planned visit",
+      "reason": "Reason for cancelling",
+      "patientSees": "The patient and the people allowed to see their record see the note and the reason. If it is a mistake, you can correct it.",
+      "check": "I checked: {who}, “{title}”"
+    },
+    "consult": {
+      "title": "Follow-up visits",
+      "none": "No visit planned.",
+      "add": "Plan a visit",
+      "programme": "Kind of follow-up",
+      "choose": "Choose",
+      "dueOn": "Planned day",
+      "what": "What the visit is for",
+      "instructions": "Instructions for the patient (optional)",
+      "hint": "The patient and the people allowed to see their record see this. A reminder is sent 3 days before, or later when the day is closer. The date is your decision: JoRapha does not suggest one.",
+      "submit": "Save the visit",
+      "saved": "Visit saved.",
+      "nobody": "Nobody will get a reminder: this patient has no account and no caregiver who receives notifications."
+    },
+    "worklist": {
+      "title": "Follow-up visits",
+      "tile": "See planned visits that are coming up and those that are late.",
+      "intro": "The visits you follow that are late or due in the next 14 days.",
+      "asOf": "Up to date at {time}",
+      "late": "{count, plural, one {# late visit} other {# late visits}}",
+      "soon": "{count, plural, one {# visit coming up} other {# visits coming up}}",
+      "empty": "No visit to follow",
+      "emptyText": "Nothing is late or planned in the next 14 days.",
+      "closed": "{count, plural, one {# visit closed this week} other {# visits closed this week}}",
+      "hidden": "{count, plural, one {# planned visit is not shown: the patient no longer shares their record.} other {# planned visits are not shown: the patients no longer share their record.}} Speak to the person in charge at your facility.",
+      "more": "The list is too long: only the first 200 visits are shown."
+    },
+    "mine": {
+      "title": "My follow-up visits",
+      "intro": "The visits your clinician planned.",
+      "book": "Book a visit",
+      "none": "No visit planned.",
+      "late": "This date has passed. Book a visit or contact the health facility.",
+      "notBooked": "This is not an appointment yet: no time is booked.",
+      "notShared": "You cannot see this person’s follow-up visits. Ask them, or ask the health facility."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "consultationClosed": "This consultation is closed.",
+      "identity": "Confirm the patient’s identity first.",
+      "invalid": "Check what you entered.",
+      "date": "Check the date.",
+      "reason": "Give a reason of at least 5 characters.",
+      "alreadyClosed": "This visit was already closed or corrected. Check the list.",
+      "tryAgain": "Something went wrong. Try again.",
+      "alreadySaved": "A first version was already saved. Check it in the list before you add another.",
+      "alreadyAssigned": "This visit already has a clinician. Reload the page.",
+      "selfAssignment": "You cannot give a visit to yourself. Another administrator of the facility must do it.",
+      "otherClinician": "This clinician cannot take this visit. Choose another one.",
+      "notShared": "This visit can no longer be handed over: the patient does not share their record with this clinician, or the record is closed."
+    },
+    "closedBy": "Closed by {name}, on {date}",
+    "aClinician": "a clinician",
+    "correction": "Correction of a visit closed by mistake: {reason}",
+    "born": "born in {year}",
+    "correct": {
+      "open": "Closed by mistake? Correct it",
+      "text": "The closed visit stays in the record. A new planned visit takes its place. The patient and the people allowed to see their record see the reason.",
+      "reason": "Reason for the correction",
+      "submit": "Put the visit back in follow-up"
+    },
+    "facility": {
+      "title": "Visits to hand over",
+      "intro": "Visits planned by a clinician who no longer works here. Give each one to another clinician.",
+      "empty": "No visit to hand over",
+      "hidden": "{count, plural, one {# planned visit has no clinician any more and cannot be shown or handed over: the patient no longer shares their record.} other {# planned visits have no clinician any more and cannot be shown or handed over: the patients no longer share their record.}}",
+      "was": "Followed until now by {name}",
+      "to": "Give to",
+      "assign": "Give",
+      "nobody": "No clinician of this facility can take it over for now."
+    }
   }
 }
