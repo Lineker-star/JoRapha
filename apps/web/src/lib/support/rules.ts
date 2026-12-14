@@ -33,7 +33,7 @@ const request = z.object({
   id: z.string(),
   number: z.number(),
   category: z.enum(CATEGORIES),
-  subject: z.string(),
+  subject: z.string().nullable(),
   status: z.enum(REQUEST_STATUSES),
   created_at: z.string(),
   last_message_at: z.string(),
@@ -115,6 +115,7 @@ const CODES: Readonly<Record<string, SupportError>> = {
   INVALID: 'invalid',
   TOO_MANY: 'tooMany',
   ANSWER_FIRST: 'answerFirst',
+  NO_ADMIN: 'noAdmin',
   ID_EXISTS: 'alreadySent',
 };
 export function supportErrorKey(error: { code?: string; message?: string }): SupportError {

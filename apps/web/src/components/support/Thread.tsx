@@ -8,6 +8,7 @@ import { TIME_ZONE } from '@/lib/scheduling/rules';
 import {
   closeRequest,
   hideMessage,
+  hideSubject,
   passRequest,
   replyToRequest,
   takeRequest,
@@ -41,6 +42,9 @@ export async function Thread({
         </Badge>
         {[t('number', { number: r.number }), t(`category.${r.category}`)].join(' · ')}
       </p>
+      {admin && r.subject !== null ? (
+        <Hide action={hideSubject} hidden={hidden} label={t('staff.hideSubject')} />
+      ) : null}
       <ol className="space-y-3">
         {messages.map((m) => {
           const own = m.from_staff === staff;
@@ -74,28 +78,7 @@ export async function Thread({
                 </time>
               </p>
               {admin && !m.hidden ? (
-                <details className="mt-1">
-                  <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-brand-800">
-                    {t('staff.hide')}
-                  </summary>
-                  <ActionForm
-                    action={hideMessage}
-                    errors={errors}
-                    hidden={{ messageId: m.id }}
-                    tone="secondary"
-                    submitLabel={t('staff.hideConfirm')}
-                  >
-                    <Field
-                      name="reason"
-                      label={t('staff.hideReason')}
-                      hint={t('staff.hideText')}
-                      required
-                      minLength={5}
-                      maxLength={200}
-                      autoComplete="off"
-                    />
-                  </ActionForm>
-                </details>
+                <Hide action={hideMessage} hidden={{ messageId: m.id }} label={t('staff.hide')} />
               ) : null}
             </li>
           );
@@ -113,6 +96,7 @@ export async function Thread({
       >
         {staff ? <p className="text-sm text-ink-700">{t('staff.harm')}</p> : null}
         <Emergency />
+        {staff ? null : <p className="text-sm text-ink-700">{t('notCare')}</p>}
         <TextArea
           label={t(staff ? 'staff.answer' : 'thread.write')}
           hint={t(staff ? 'staff.hint' : r.status === 'closed' ? 'thread.reopens' : 'noHealth')}
@@ -159,5 +143,43 @@ export async function Thread({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** An administrator hides a text, for example health information typed by mistake, with a reason. */
+async function Hide({
+  action,
+  hidden,
+  label,
+}: {
+  action: typeof hideMessage;
+  hidden: Record<string, string>;
+  label: string;
+}) {
+  const t = await getTranslations('support.staff');
+  const errors = (await getMessages()).support.errors;
+  return (
+    <details className="mt-1">
+      <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-brand-800">
+        {label}
+      </summary>
+      <ActionForm
+        action={action}
+        errors={errors}
+        hidden={hidden}
+        tone="secondary"
+        submitLabel={t('hideConfirm')}
+      >
+        <Field
+          name="reason"
+          label={t('hideReason')}
+          hint={t('hideText')}
+          required
+          minLength={5}
+          maxLength={200}
+          autoComplete="off"
+        />
+      </ActionForm>
+    </details>
   );
 }

@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(96);
+select plan(110);
 
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-f2a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
@@ -47,7 +47,7 @@ select ok((select bool_and(not has_function_privilege('anon', f, 'execute')
   'api.close_support_request(uuid)', 'api.support_queue(text)', 'api.take_support_request(uuid)',
   'api.open_incident(uuid, uuid, text, text, text, text, timestamptz, uuid)',
   'api.add_incident_entry(uuid, uuid, text, text, text, text)', 'api.incidents()', 'api.pass_support_request(uuid)',
-  'api.hide_support_message(uuid, text)', 'api.support_overview()']) as f),
+  'api.hide_support_message(uuid, text)', 'api.hide_support_subject(uuid, text)', 'api.support_overview()']) as f),
   'anonymous visitors can call none of the functions');
 select ok((select bool_and(not has_function_privilege('authenticated', f, 'execute')) from unnest(array[
   'private.support_staff(boolean)', 'private.notify_platform(text, text, uuid, boolean)', 'private.person_name(uuid)',
@@ -143,6 +143,7 @@ set local role authenticated;
 select is(api.reply_support_request('00000000-0000-4000-8000-f2f100000005', '00000000-0000-4000-8000-f2f000000001',
   'We are looking.', false, '00000000-0000-4000-8000-f2f100000001'), 'newer', 'an answer that has not seen it leaves the request open');
 select is(api.support_queue() -> 'requests' -> 0 ->> 'id', '00000000-0000-4000-8000-f2f000000001', 'it is still to be answered');
+select ok((api.support_queue() -> 'requests' -> 0 ->> 'unanswered')::int >= 1, 'and the unseen message is counted');
 select is(api.reply_support_request('00000000-0000-4000-8000-f2f100000010', '00000000-0000-4000-8000-f2f000000001',
   'Please try again now.', false, '00000000-0000-4000-8000-f2f100000005'), 'waiting', 'S answers');
 select is(api.reply_support_request('00000000-0000-4000-8000-f2f100000010', '00000000-0000-4000-8000-f2f000000001',
@@ -185,11 +186,20 @@ select lives_ok($$select api.open_support_request('00000000-0000-4000-8000-f2f20
   '00000000-0000-4000-8000-f2f300000006', 'care', 'During my visit', 'Something went wrong')$$,
   'but never a problem with care');
 select lives_ok($$select api.open_support_request(('00000000-0000-4000-8000-f2f20000001' || n)::uuid,
-  ('00000000-0000-4000-8000-f2f30000001' || n)::uuid, 'complaint', 'Complaint ' || n, 'Text') from generate_series(1, 3) as n$$,
+  ('00000000-0000-4000-8000-f2f30000001' || n)::uuid, 'complaint', 'Complaint ' || n, 'Text') from generate_series(1, 8) as n$$,
   'nor a complaint');
 select throws_ok($$select api.open_support_request('00000000-0000-4000-8000-f2f200000019',
   '00000000-0000-4000-8000-f2f300000019', 'complaint', 'Eleventh', 'Text')$$, '22023', 'TOO_MANY',
-  'ten in a day is the limit for everything');
+  'ten complaints and care problems in a day are the limit');
+reset role;
+select pg_temp.as_user(2, 'aal1');
+set local role authenticated;
+select lives_ok($$select api.open_support_request('00000000-0000-4000-8000-f2f000000005', '00000000-0000-4000-8000-f2f100000051',
+  'other', 'Many messages', 'Text')$$, 'O writes a request');
+select lives_ok($$select api.reply_support_request(('00000000-0000-4000-8000-f2f6000000' || n)::uuid,
+  '00000000-0000-4000-8000-f2f000000005', 'Message ' || n) from generate_series(10, 48) as n$$, 'and 39 more messages');
+select throws_ok($$select api.reply_support_request('00000000-0000-4000-8000-f2f600000099', '00000000-0000-4000-8000-f2f000000005', 'One more')$$,
+  '22023', 'TOO_MANY', 'forty messages in a day are the limit');
 reset role;
 
 -- A staff member is an ordinary person on their own request.
@@ -212,9 +222,24 @@ select is((select row(t ->> 'mine', t::text like '%Secret note%')::text
   from api.support_thread('00000000-0000-4000-8000-f2f000000003') as t), row('true', false)::text, 'that S does not see');
 
 -- Passing to the admins, and hiding a message.
+reset role;
+select pg_temp.as_user(3, 'aal1');
+set local role authenticated;
+select throws_ok($$select api.pass_support_request('00000000-0000-4000-8000-f2f200000001')$$, '42501', 'NOT_ALLOWED',
+  'passing on needs two-step sign-in');
+reset role;
+select pg_temp.as_user(4, 'aal1');
+set local role authenticated;
+select throws_ok($$select api.hide_support_message('00000000-0000-4000-8000-f2f100000001', 'A reason')$$, '42501', 'NOT_ALLOWED',
+  'and so does hiding');
+reset role;
+select pg_temp.as_user(3, 'aal2');
+set local role authenticated;
 select is(api.pass_support_request('00000000-0000-4000-8000-f2f200000001'), 'passed', 'S passes a request to the admins');
 select is(api.support_thread('00000000-0000-4000-8000-f2f200000001') ->> 'error', 'not_allowed', 'and no longer sees it');
 select throws_ok($$select api.hide_support_message('00000000-0000-4000-8000-f2f100000001', 'A reason')$$, '42501', 'NOT_ALLOWED', 'S cannot hide a message');
+select throws_ok($$select api.hide_support_subject('00000000-0000-4000-8000-f2f000000001', 'A reason')$$, '42501',
+  'NOT_ALLOWED', 'nor a subject');
 reset role;
 select pg_temp.as_user(4, 'aal2');
 set local role authenticated;
@@ -222,6 +247,8 @@ select ok((select bool_or(r ->> 'id' = '00000000-0000-4000-8000-f2f000000002')
     and bool_or(r ->> 'id' = '00000000-0000-4000-8000-f2f200000001')
   from jsonb_array_elements(api.support_queue() -> 'requests') as r), 'the admin sees the complaint and what was passed on');
 select is(api.hide_support_message('00000000-0000-4000-8000-f2f100000001', 'Health information'), 'hidden', 'the admin hides a message');
+select is(api.hide_support_subject('00000000-0000-4000-8000-f2f000000001', 'Health information'), 'hidden', 'and a subject');
+select is(api.support_thread('00000000-0000-4000-8000-f2f000000001') -> 'request' ->> 'subject', null, 'which is no longer shown');
 select is((select m ->> 'body' from jsonb_array_elements(
   api.support_thread('00000000-0000-4000-8000-f2f000000001') -> 'messages') as m
   where m ->> 'id' = '00000000-0000-4000-8000-f2f100000001'), null, 'its text is no longer shown');
@@ -233,6 +260,13 @@ select is(api.close_support_request('00000000-0000-4000-8000-f2f000000001'), 'cl
 reset role;
 select is((select body from support.message where id = '00000000-0000-4000-8000-f2f100000001'), 'The code never arrives.',
   'the original is kept');
+select pg_temp.as_user(1, 'aal1');
+set local role authenticated;
+select is((select row(t -> 'request' ->> 'subject', m ->> 'body', m ->> 'hidden')::text
+  from api.support_thread('00000000-0000-4000-8000-f2f000000001') as t, jsonb_array_elements(t -> 'messages') as m
+  where m ->> 'id' = '00000000-0000-4000-8000-f2f100000001'), row(null::text, null::text, 'true')::text,
+  'the person does not see the hidden texts either');
+reset role;
 
 -- ── Incidents ───────────────────────────────────────────────────────────────────────────────────
 select pg_temp.as_user(3, 'aal2');
@@ -281,6 +315,15 @@ select lives_ok($$select api.open_incident('00000000-0000-4000-8000-f2f400000003
   'privacy', 'low', 'Seen by the admin', 'Some text', now())$$, 'the admin records another one');
 select ok(api.support_thread('00000000-0000-4000-8000-f2f000000002') ? 'messages', 'the admin opens the complaint');
 reset role;
+-- Without any admin a request stays with support, and the person learns that nobody can read a complaint.
+select pg_temp.as_user(4, 'aal2');
+set local role authenticated;
+select is(api.open_support_request('00000000-0000-4000-8000-f2f000000004', '00000000-0000-4000-8000-f2f100000041',
+  'complaint', 'From the only admin', 'Text') ->> 'told', '0', 'a complaint that nobody else can read says so');
+select throws_ok($$select api.hide_support_message('00000000-0000-4000-8000-f2f100000041', 'A reason')$$, '42501', 'NOT_ALLOWED',
+  'an admin hides nothing in a request of their own');
+reset role;
+
 -- A second admin: raised or opened again, the others are told.
 insert into identity.membership (user_account_id, role, organization_id, granted_by) values
   ('00000000-0000-4000-8000-f2a000000002', 'platform_admin', null, '00000000-0000-4000-8000-f2a000000004');
@@ -298,6 +341,13 @@ select is((select string_agg(right(i ->> 'id', 1), ',') from jsonb_array_element
 reset role;
 select set_config('request.jwt.claims', '', true);
 update identity.user_account set status = 'suspended' where id = '00000000-0000-4000-8000-f2a000000001';
+update identity.membership set status = 'suspended' where role = 'platform_admin' and status = 'active';
+select pg_temp.as_user(3, 'aal2');
+set local role authenticated;
+select throws_ok($$select api.pass_support_request('00000000-0000-4000-8000-f2f200000002')$$, '22023', 'NO_ADMIN',
+  'a request is not passed on when no admin can receive it');
+select ok(api.support_thread('00000000-0000-4000-8000-f2f200000002') ? 'messages', 'and stays with support');
+reset role;
 select pg_temp.as_user(1, 'aal1');
 set local role authenticated;
 select throws_ok($$select api.my_support_requests()$$, '42501', 'NOT_ALLOWED', 'a suspended account cannot use it');

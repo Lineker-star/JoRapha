@@ -35,7 +35,7 @@ export default async function StaffRequestPage({
   return (
     <>
       <PageHeader
-        title={thread.request.subject}
+        title={thread.request.subject ?? t('subjectHidden')}
         intro={t('staff.from', { name: thread.request.requester_name ?? t('noName') })}
         icon="message"
       />

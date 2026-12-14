@@ -3267,7 +3267,8 @@
       "body": "Votre message",
       "complaint": "Pour une réclamation ou un problème de soins, dites ce qui s’est passé, où et quand, et donnez seulement les détails de santé nécessaires. Seuls les administrateurs de la plateforme la lisent, pas l’équipe d’aide.",
       "send": "Envoyer",
-      "sent": "Votre demande a été reçue. La réponse apparaîtra ici et dans vos notifications."
+      "sent": "Votre demande a été reçue. La réponse apparaîtra ici et dans vos notifications.",
+      "nobody": "Votre demande est enregistrée, mais personne dans l’équipe ne peut la lire pour l’instant. Si elle concerne votre santé, contactez votre soignant ou une structure de santé."
     },
     "thread": {
       "me": "Moi",
@@ -3298,14 +3299,15 @@
       "close": "Clôturer la demande",
       "waiting": "{count, plural, one {En attente depuis le {time}} other {En attente depuis le {time} · # messages sans réponse}}",
       "count": "{count, plural, =0 {Aucune demande à traiter} one {# demande à traiter} other {# demandes à traiter}}",
-      "harm": "Ne donnez pas d’avis médical. Si la personne décrit une urgence ou un préjudice, envoyez-lui le texte d’urgence ci-dessous, transmettez la demande à un administrateur et enregistrez un incident.",
+      "harm": "Ne donnez pas d’avis médical. Si la personne décrit une urgence ou un préjudice, envoyez-lui le texte d’urgence ci-dessous, enregistrez un incident, puis transmettez la demande à un administrateur.",
       "newer": "Envoyé. La personne a écrit de nouveau pendant votre réponse : la demande reste à traiter. Lisez le nouveau message.",
       "pass": "Transmettre à un administrateur",
       "incident": "Enregistrer un incident",
       "hide": "Masquer ce message",
       "hideConfirm": "Masquer pour tous",
       "hideReason": "Motif",
-      "hideText": "Par exemple une information de santé écrite par erreur. L’original est conservé mais n’est plus affiché. Ne la répétez pas ici."
+      "hideText": "Par exemple une information de santé écrite par erreur. L’original est conservé mais n’est plus affiché. Ne la répétez pas ici.",
+      "hideSubject": "Masquer l’objet"
     },
     "incident": {
       "title": "Incidents",
@@ -3354,11 +3356,14 @@
     "errors": {
       "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
       "invalid": "Vérifiez ce que vous avez saisi.",
-      "tooMany": "Vous avez trop de demandes ouvertes. Continuez dans l’une d’elles, ou clôturez celles qui sont réglées. Vous pouvez toujours envoyer une réclamation ou signaler un problème de soins.",
+      "tooMany": "Vous avez trop de demandes ouvertes, ou vous en avez trop envoyé aujourd’hui. Continuez dans l’une d’elles, ou clôturez celles qui sont réglées.",
       "answerFirst": "Répondez à la personne avant de clôturer la demande.",
       "alreadySent": "Une première version a déjà été reçue. Vérifiez-la dans la liste.",
-      "tryAgain": "Une erreur s’est produite. Réessayez."
+      "tryAgain": "Une erreur s’est produite. Réessayez.",
+      "noAdmin": "Aucun administrateur ne peut recevoir cette demande. Elle reste chez vous : prévenez directement le responsable."
     },
-    "notCare": "Cette équipe ne donne pas d’avis médical et ne lit pas les messages jour et nuit. Pour une question de santé, contactez votre clinicien ou une structure de santé."
+    "notCare": "Cette équipe ne donne pas d’avis médical et ne lit pas les messages jour et nuit. Pour une question de santé, contactez votre soignant ou une structure de santé.",
+    "subjectHidden": "Objet masqué",
+    "overviewFailed": "Le nombre de demandes et d’incidents graves n’a pas pu être chargé. Ouvrez les listes pour vérifier."
   }
 }

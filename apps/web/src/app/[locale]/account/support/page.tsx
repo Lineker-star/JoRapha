@@ -51,6 +51,7 @@ export default async function SupportPage({ params }: LocaleParams) {
             idField="requestId"
             submitLabel={t('new.send')}
             doneMessage={t('new.sent')}
+            infos={{ nobodyTold: t('new.nobody') }}
             className="mt-3 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card sm:p-6"
           >
             <SelectField

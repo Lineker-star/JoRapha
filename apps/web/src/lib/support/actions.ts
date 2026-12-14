@@ -25,7 +25,7 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<ActionSta
   revalidatePath('/[locale]', 'layout');
   // The person wrote again while the team was answering.
   if (data === 'newer') return { done: true, info: 'newer' };
-  // An incident that other administrators had to hear about, and there is nobody to tell.
+  // A request or an incident that somebody had to hear about, and there is nobody to tell.
   if (z.object({ told: z.literal(0) }).safeParse(data).success)
     return { done: true, info: 'nobodyTold' };
   return { done: true };
@@ -100,6 +100,14 @@ export async function hideMessage(_prev: ActionState, form: FormData): Promise<A
     .safeParse(Object.fromEntries(form));
   if (!p.success) return { error: 'invalid' };
   return rpc('hide_support_message', { p_message_id: p.data.messageId, p_reason: p.data.reason });
+}
+
+export async function hideSubject(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const p = z
+    .object({ requestId: id, reason: z.string().trim().min(5).max(200) })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return { error: 'invalid' };
+  return rpc('hide_support_subject', { p_id: p.data.requestId, p_reason: p.data.reason });
 }
 
 export async function openIncident(_prev: ActionState, form: FormData): Promise<ActionState> {

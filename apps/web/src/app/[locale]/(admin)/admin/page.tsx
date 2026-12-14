@@ -23,6 +23,14 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
       icon="settings"
       tools={t('staffHome.tools')}
     >
+      {team && overview === null ? (
+        <p
+          role="alert"
+          className="rounded-2xl bg-amber-50 p-4 text-amber-900 sm:col-span-2 lg:col-span-3"
+        >
+          {t('support.overviewFailed')}
+        </p>
+      ) : null}
       {overview && overview.serious_incidents > 0 ? (
         <Link
           href="/admin/incidents"

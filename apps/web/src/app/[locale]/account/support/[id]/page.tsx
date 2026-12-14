@@ -34,7 +34,7 @@ export default async function MyRequestPage({
   if (thread === 'not_allowed' || !thread.mine) notFound();
   return (
     <>
-      <PageHeader title={thread.request.subject} icon="message" />
+      <PageHeader title={thread.request.subject ?? t('subjectHidden')} icon="message" />
       <Thread thread={thread} staff={false} />
     </>
   );

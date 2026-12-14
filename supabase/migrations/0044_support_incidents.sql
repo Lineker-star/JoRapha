@@ -13,7 +13,7 @@
 --   6. Notices carry no content: "you have an answer", never which one. Each is tied to a message or an entry, so that
 --      a second one on the same day is told too.
 --   7. Requests to answer are sorted by how long the person has waited since the first unanswered message.
---   8. An admin can hide a message (for example health information typed by mistake), with a reason. The original stays
+--   8. An admin can hide a message or a subject (for example health information typed by mistake), with a reason. The original stays
 --      in the database and is shown on no screen.
 
 create schema if not exists support;
@@ -44,6 +44,9 @@ alter table notification.outbox add constraint outbox_entity_table_check check (
   'clinical.service_request', 'pharmacy.prescription_routing', 'billing.invoice', 'clinical.follow_up',
   'support.request', 'support.message', 'support.incident_entry'));
 
+-- Whether somebody was told about a given message or entry.
+create index if not exists outbox_entity_idx on notification.outbox (entity_table, entity_id);
+
 -- ── 2. Support requests ────────────────────────────────────────────────────────────────────────
 create table if not exists support.request (
   id uuid primary key, -- client-generated (OFF-004)
@@ -52,6 +55,9 @@ create table if not exists support.request (
   category text not null check (category in (
     'account', 'appointment', 'payment', 'record', 'facility', 'privacy', 'care', 'complaint', 'technical', 'other')),
   subject text not null check (char_length(subject) between 3 and 120),
+  subject_hidden_at timestamptz,
+  subject_hidden_by uuid references identity.user_account (id),
+  subject_hidden_reason text check (char_length(subject_hidden_reason) between 5 and 200),
   -- waiting: the team answered and waits for the person.
   status text not null default 'open' check (status in ('open', 'waiting', 'closed')),
   -- Only platform admins may open it (decision 4).
@@ -66,6 +72,8 @@ create table if not exists support.request (
   created_by uuid references identity.user_account (id),
   client_created_at timestamptz,
   row_version integer not null default 1,
+  constraint request_subject_hidden check ((subject_hidden_at is null) = (subject_hidden_by is null)
+    and (subject_hidden_at is null) = (subject_hidden_reason is null)),
   constraint request_closed check ((status = 'closed') = (closed_at is not null))
 );
 comment on table support.request is 'Questions and complaints to the platform team (BR-009). No health data is asked for.';
@@ -73,6 +81,7 @@ create index if not exists request_requester_idx on support.request (requester_u
 create index if not exists request_queue_idx on support.request (status, waiting_since);
 create index if not exists request_assigned_idx on support.request (assigned_to);
 select private.add_row_triggers('support.request', array['status', 'admins_only', 'assigned_to', 'waiting_since',
+  'subject_hidden_at', 'subject_hidden_by', 'subject_hidden_reason',
   'last_message_at', 'closed_at']);
 
 create table if not exists support.message (
@@ -219,14 +228,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object('id', p_r.id, 'number', p_r.number, 'category', p_r.category, 'subject', p_r.subject,
+  select jsonb_build_object('id', p_r.id, 'number', p_r.number, 'category', p_r.category,
+      'subject', case when p_r.subject_hidden_at is null then p_r.subject end,
       'status', p_r.status, 'created_at', p_r.created_at, 'last_message_at', p_r.last_message_at)
     || case when p_staff then jsonb_build_object('requester_name', private.person_name(p_r.requester_user_id),
          'assigned_name', private.person_name(p_r.assigned_to), 'assigned_to_me', p_r.assigned_to = auth.uid(),
          'assigned', p_r.assigned_to is not null, 'admins_only', p_r.admins_only, 'waiting_since', p_r.waiting_since,
          'unanswered', (select count(*) from support.message as m where m.request_id = p_r.id and not m.from_staff
-           and m.seq > coalesce((select max(a.seq) from support.message as a
-             where a.request_id = p_r.id and a.from_staff and not a.internal), 0))) else '{}'::jsonb end;
+           and p_r.status = 'open' and m.created_at >= p_r.waiting_since)) else '{}'::jsonb end;
 $$;
 revoke execute on function private.support_staff(boolean), private.notify_platform(text, text, uuid, boolean),
   private.person_name(uuid), private.support_request_json(support.request, boolean)
@@ -256,7 +265,9 @@ begin
   if v_r.id is not null then
     if v_r.requester_user_id = auth.uid() and v_r.category = p_category and v_r.subject = v_subject and exists (
       select 1 from support.message as m where m.id = p_message_id and m.request_id = p_id and m.body = v_body) then
-      return jsonb_build_object('id', v_r.id, 'number', v_r.number, 'replayed', true);
+      return jsonb_build_object('id', v_r.id, 'number', v_r.number, 'replayed', true,
+        'told', (select count(*) from notification.outbox as o where o.entity_table = 'support.message'
+          and o.entity_id = p_message_id));
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
   end if;
@@ -272,7 +283,7 @@ begin
   if (not v_admins_only and (select count(*) from support.request as r where r.requester_user_id = auth.uid()
         and r.status <> 'closed' and r.category not in ('complaint', 'care')) >= 5)
      or (select count(*) from support.request as r where r.requester_user_id = auth.uid()
-         and r.created_at > now() - interval '24 hours') >= 10 then
+         and r.admins_only = v_admins_only and r.created_at > now() - interval '24 hours') >= 10 then
     raise exception 'TOO_MANY' using errcode = '22023';
   end if;
   insert into support.request (id, requester_user_id, category, subject, admins_only, client_created_at)
@@ -280,8 +291,9 @@ begin
   insert into support.message (id, request_id, author_user_id, from_staff, body, client_created_at)
   values (p_message_id, p_id, auth.uid(), false, v_body, p_client_created_at);
   perform private.log_event('create', 'support', 'request', p_id);
-  perform private.notify_platform('support_received', 'support.message', p_message_id, v_admins_only);
-  return jsonb_build_object('id', p_id, 'number', v_r.number);
+  -- told 0: nobody can read it for now, and the page says so.
+  return jsonb_build_object('id', p_id, 'number', v_r.number,
+    'told', private.notify_platform('support_received', 'support.message', p_message_id, v_admins_only));
 end;
 $$;
 
@@ -366,7 +378,8 @@ begin
   if v_m.id is not null then
     if v_m.request_id = p_request_id and v_m.author_user_id = auth.uid() and v_m.body = v_body
        and v_m.internal = v_internal then
-      return v_r.status; -- a resend (OFF-004)
+      -- A resend (OFF-004). An open request after an answer: the person wrote something the team has not answered.
+      return case when not v_mine and not v_internal and v_r.status = 'open' then 'newer' else v_r.status end;
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
   end if;
@@ -509,7 +522,10 @@ begin
     update support.request set admins_only = true, assigned_to = null where id = p_id;
     perform private.log_event('amend', 'support', 'request', p_id, p_reason => 'passed to admins',
       p_actor_role => 'platform_staff');
-    perform private.notify_platform('support_received', 'support.request', p_id, true);
+    -- A request never disappears from support when no admin can receive it.
+    if private.notify_platform('support_received', 'support.request', p_id, true) = 0 then
+      raise exception 'NO_ADMIN' using errcode = '22023';
+    end if;
   end if;
   return 'passed';
 end;
@@ -542,6 +558,37 @@ begin
   end if;
   update support.message set hidden_at = now(), hidden_by = auth.uid(), hidden_reason = v_reason where id = v_m.id;
   perform private.log_event('amend', 'support', 'message', v_m.id, p_reason => 'hidden', p_actor_role => 'platform_admin');
+  return 'hidden';
+end;
+$$;
+
+create or replace function api.hide_support_subject(p_id uuid, p_reason text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_r support.request;
+  v_reason text := trim(coalesce(p_reason, ''));
+begin
+  if not private.support_staff(true) then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  select * into v_r from support.request as r where r.id = p_id for update;
+  if v_r.id is null or v_r.requester_user_id = auth.uid() then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  if v_r.subject_hidden_at is not null then
+    return 'hidden';
+  end if;
+  if char_length(v_reason) not between 5 and 200 then
+    raise exception 'INVALID' using errcode = '22023';
+  end if;
+  update support.request set subject_hidden_at = now(), subject_hidden_by = auth.uid(), subject_hidden_reason = v_reason
+  where id = p_id;
+  perform private.log_event('amend', 'support', 'request', p_id, p_reason => 'subject hidden',
+    p_actor_role => 'platform_admin');
   return 'hidden';
 end;
 $$;
@@ -590,7 +637,9 @@ begin
        and v_i.request_id is not distinct from p_request_id and exists (
       select 1 from support.incident_entry as e where e.id = p_entry_id and e.incident_id = p_id and e.body = v_body
         and e.kind = p_kind and e.severity = p_severity) then
-      return jsonb_build_object('id', v_i.id, 'number', v_i.number, 'replayed', true);
+      return jsonb_build_object('id', v_i.id, 'number', v_i.number, 'replayed', true,
+        'told', (select count(*) from notification.outbox as o where o.entity_table = 'support.incident_entry'
+          and o.entity_id = p_entry_id));
     end if;
     raise exception 'ID_EXISTS' using errcode = '23505';
   end if;
@@ -714,7 +763,8 @@ begin
     'api.close_support_request(uuid)', 'api.support_queue(text)', 'api.take_support_request(uuid)',
     'api.open_incident(uuid, uuid, text, text, text, text, timestamptz, uuid)',
     'api.add_incident_entry(uuid, uuid, text, text, text, text)', 'api.incidents()',
-    'api.pass_support_request(uuid)', 'api.hide_support_message(uuid, text)', 'api.support_overview()'
+    'api.pass_support_request(uuid)', 'api.hide_support_message(uuid, text)',
+    'api.hide_support_subject(uuid, text)', 'api.support_overview()'
   ] loop
     execute format('revoke execute on function %s from public, anon', v_f);
     execute format('grant execute on function %s to authenticated', v_f);

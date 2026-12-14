@@ -28,7 +28,9 @@ export async function RequestList({
           >
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold break-words text-ink-900">{r.subject}</span>
+                <span className="font-semibold break-words text-ink-900">
+                  {r.subject ?? t('subjectHidden')}
+                </span>
                 <Badge tone={requestTone(r.status, staff)}>
                   {t(staff ? `staffStatus.${r.status}` : `status.${r.status}`)}
                 </Badge>

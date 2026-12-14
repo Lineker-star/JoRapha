@@ -3267,7 +3267,8 @@
       "body": "Your message",
       "complaint": "For a complaint or a problem with care, say what happened, where and when, and give only the health details that are needed. Only platform administrators read it, not the support team.",
       "send": "Send",
-      "sent": "Your request was received. The answer will appear here and in your notifications."
+      "sent": "Your request was received. The answer will appear here and in your notifications.",
+      "nobody": "Your request was saved, but nobody in the team can read it for now. If it is about your health, contact your clinician or a health facility."
     },
     "thread": {
       "me": "Me",
@@ -3298,14 +3299,15 @@
       "close": "Close the request",
       "waiting": "{count, plural, one {Waiting since {time}} other {Waiting since {time} · # messages without an answer}}",
       "count": "{count, plural, =0 {No request to answer} one {# request to answer} other {# requests to answer}}",
-      "harm": "Do not give medical advice. If the person describes an emergency or harm, send them the emergency text below, pass the request to an administrator and record an incident.",
+      "harm": "Do not give medical advice. If the person describes an emergency or harm, send them the emergency text below, record an incident, then pass the request to an administrator.",
       "newer": "Sent. The person wrote again while you were answering: the request stays to be answered. Read the new message.",
       "pass": "Pass to an administrator",
       "incident": "Record an incident",
       "hide": "Hide this message",
       "hideConfirm": "Hide for everyone",
       "hideReason": "Reason",
-      "hideText": "For example health information typed by mistake. The original is kept but no longer shown. Do not repeat it here."
+      "hideText": "For example health information typed by mistake. The original is kept but no longer shown. Do not repeat it here.",
+      "hideSubject": "Hide the subject"
     },
     "incident": {
       "title": "Incidents",
@@ -3354,11 +3356,14 @@
     "errors": {
       "notAllowed": "You are not allowed to do this.",
       "invalid": "Check what you entered.",
-      "tooMany": "You have too many open requests. Continue in one of them, or close those that are settled. You can still send a complaint or report a problem with care.",
+      "tooMany": "You have too many open requests, or you sent too many today. Continue in one of them, or close those that are settled.",
       "answerFirst": "Answer the person before you close the request.",
       "alreadySent": "A first version was already received. Check it in the list.",
-      "tryAgain": "Something went wrong. Try again."
+      "tryAgain": "Something went wrong. Try again.",
+      "noAdmin": "No administrator can receive this request. It stays with you: tell the person in charge directly."
     },
-    "notCare": "This team does not give medical advice and does not read messages day and night. For a health question, contact your clinician or a health facility."
+    "notCare": "This team does not give medical advice and does not read messages day and night. For a health question, contact your clinician or a health facility.",
+    "subjectHidden": "Subject hidden",
+    "overviewFailed": "The number of requests and serious incidents could not be loaded. Open the lists to check."
   }
 }
