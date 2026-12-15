@@ -205,6 +205,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       tab: true,
     },
     {
+      href: '/admin/audit',
+      key: 'audit',
+      icon: 'history',
+      group: 'reviews',
+      roles: PLATFORM,
+    },
+    {
       href: '/admin/places',
       key: 'places',
       icon: 'building',

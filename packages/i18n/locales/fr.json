@@ -1386,7 +1386,8 @@
       "emergency": "urgence",
       "own_record": "votre propre dossier",
       "caregiver": "aide en tant qu'aidant",
-      "platform_care": "soins"
+      "platform_care": "soins",
+      "audit_review": "contrôle du journal d’audit"
     }
   },
   "breakGlass": {
@@ -1601,6 +1602,10 @@
       "places": {
         "title": "Infos des établissements",
         "text": "Changements proposés par les établissements, à vérifier et approuver."
+      },
+      "audit": {
+        "title": "Journal d’audit",
+        "text": "Qui a fait quoi et quand : refus, accès d’urgence et erreurs."
       }
     }
   },
@@ -3049,7 +3054,8 @@
       "requests": "Demandes d’aide",
       "incidents": "Incidents",
       "facilityProfile": "Profil de l’établissement",
-      "places": "Infos des établissements"
+      "places": "Infos des établissements",
+      "audit": "Journal d’audit"
     },
     "group": {
       "care": "Mes soins",
@@ -3543,6 +3549,64 @@
       "submit": "Indiquer fermé",
       "done": "Le site est indiqué comme fermé.",
       "nobodyTold": "Le site est indiqué comme fermé, mais aucun administrateur n’a pu être prévenu. Écrivez au support."
+    }
+  },
+  "audit": {
+    "title": "Journal d’audit",
+    "intro": "Qui a fait quoi, quand et pourquoi, sur toute la plateforme. Les patients n’apparaissent que par leur identifiant JoRapha. Chacune de vos consultations est aussi enregistrée.",
+    "filters": {
+      "title": "Filtrer",
+      "from": "Du",
+      "to": "Au (inclus)",
+      "action": "Action",
+      "outcome": "Résultat",
+      "role": "Rôle",
+      "patient": "Identifiant JoRapha du patient",
+      "patientHint": "Par exemple JR-ABCD-EFGH-J. Le patient verra que son journal a été consulté.",
+      "all": "Tous",
+      "apply": "Afficher",
+      "clear": "Effacer les filtres"
+    },
+    "period": "Du {from} au {to}. 31 jours au plus à la fois ; sans dates, les 7 derniers jours.",
+    "stats": {
+      "total": "Évènements",
+      "denied": "Refusés",
+      "breakGlass": "Accès d’urgence",
+      "errors": "Erreurs"
+    },
+    "byAction": "{action} : {count}",
+    "none": "Aucun évènement ne correspond à ces filtres.",
+    "line": "{who} ({role}) {action} : {entity}",
+    "nobody": "Le système",
+    "noRole": "sans rôle",
+    "patient": "Patient {id}",
+    "purpose": "Motif : {purpose}",
+    "entityId": "Fiche …{id}",
+    "reason": "Raison : {reason}",
+    "actions": {
+      "create": "a créé",
+      "read": "a consulté",
+      "amend": "a modifié",
+      "end": "a clôturé",
+      "export": "a exporté",
+      "login": "s’est connecté",
+      "grant": "a donné un accès",
+      "revoke": "a retiré un accès",
+      "break_glass": "accès d’urgence",
+      "denied": "a été refusé"
+    },
+    "outcomes": {
+      "success": "Fait",
+      "denied": "Refusé",
+      "error": "Erreur"
+    },
+    "older": "Évènements plus anciens",
+    "newest": "Revenir aux plus récents",
+    "recorded": "Cette consultation a été enregistrée dans le journal d’audit.",
+    "errors": {
+      "invalid": "Vérifiez les dates : la période doit faire 31 jours au plus et finir après son début.",
+      "unknownPatient": "Aucun patient n’a cet identifiant JoRapha.",
+      "unavailable": "Le journal d’audit n’a pas pu être chargé. Actualisez la page."
     }
   }
 }
