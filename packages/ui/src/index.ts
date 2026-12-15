@@ -7,12 +7,17 @@ export const PACKAGE_NAME = '@jorapha/ui' as const;
 
 export const colors = {
   brand: {
-    50: '#f0f9ff',
-    100: '#e0f2fe',
-    500: '#0ea5e9',
-    600: '#0279b8',
-    700: '#0b6c9e',
-    900: '#0e5a82',
+    50: '#ecfdf5',
+    100: '#d1fae5',
+    500: '#10b981',
+    600: '#047857',
+    700: '#065f46',
+    900: '#053b2d',
+  },
+  gold: {
+    500: '#c9a063',
+    600: '#a17533',
+    700: '#8f6527',
   },
   ink: {
     900: '#0f172a',
@@ -21,7 +26,7 @@ export const colors = {
   },
   surface: {
     base: '#ffffff',
-    muted: '#f3f8fc',
+    muted: '#f1f7f4',
   },
   // OFF-006: one colour per sync state, used by every sync badge.
   sync: {

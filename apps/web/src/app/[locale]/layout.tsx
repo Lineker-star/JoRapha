@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
-import { Inter } from 'next/font/google';
+import { Montserrat } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { ServiceWorkerRegistration } from '@/components/pwa/Pwa';
@@ -17,7 +17,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import '../globals.css';
 
 // Self-hosted at build time by next/font: no request to Google from the visitor's browser.
-const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+const montserrat = Montserrat({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-montserrat',
+});
 
 export const dynamicParams = false;
 
@@ -57,7 +61,7 @@ async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread:
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0279b8',
+  themeColor: '#047857',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -70,7 +74,7 @@ export default async function LocaleLayout({
   const locale = await resolveLocaleParam(params);
   const state = await frameState();
   return (
-    <html lang={locale} className={inter.variable}>
+    <html lang={locale} className={montserrat.variable}>
       <body className="font-sans antialiased">
         <NextIntlClientProvider>
           <ServiceWorkerRegistration />

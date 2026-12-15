@@ -8,7 +8,7 @@ const sharp = createRequire(fromWeb.resolve('next/package.json'))('sharp');
 
 const defs = `<defs>
   <linearGradient id="m" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#7dd3fc"/><stop offset="0.45" stop-color="#0ea5e9"/><stop offset="1" stop-color="#0279b8"/>
+    <stop offset="0" stop-color="#6ee7b7"/><stop offset="0.45" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/>
   </linearGradient>
   <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>

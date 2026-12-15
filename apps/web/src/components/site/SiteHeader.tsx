@@ -11,12 +11,15 @@ const NAV = [
   { href: '/apply', key: 'professionals', icon: 'stethoscope' },
 ] as const;
 
-/** Sticky site header. Phones: logo, account, language and a small menu; wider screens show the links inline. */
+/**
+ * Sticky site header, a floating pill over the page. Phones: logo, account, language and a small menu; wider screens
+ * show the links inline.
+ */
 export async function SiteHeader() {
   const t = await getTranslations();
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/90 backdrop-blur print:hidden">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 px-3 sm:px-4">
+    <header className="sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3 print:hidden">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 rounded-full border border-slate-200/70 bg-white/85 pr-2 pl-3 shadow-card backdrop-blur-md sm:pl-4">
         <Link href="/" className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1">
           <LogoMark />
           <span className="sr-only text-lg font-bold tracking-tight text-ink-900 min-[420px]:not-sr-only">
@@ -28,7 +31,7 @@ export async function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-ink-700 hover:bg-brand-50 hover:text-brand-800"
+              className="rounded-full px-4 py-2 text-sm font-medium text-ink-700 hover:bg-brand-50 hover:text-brand-800"
             >
               {t(`site.nav.${item.key}`)}
             </Link>
@@ -39,7 +42,7 @@ export async function SiteHeader() {
           <LocaleSwitcher />
           <details className="group relative md:hidden">
             <summary
-              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-ink-700 hover:bg-surface-muted [&::-webkit-details-marker]:hidden"
+              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-ink-700 hover:bg-surface-muted [&::-webkit-details-marker]:hidden"
               aria-label={t('site.nav.openMenu')}
             >
               <Icon name="menu" className="h-6 w-6 group-open:hidden" />

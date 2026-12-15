@@ -1441,7 +1441,35 @@
       "verified": "Cliniciens vérifiés",
       "offline": "Fonctionne avec un réseau faible",
       "consent": "Vous contrôlez vos données",
-      "bilingual": "Français et anglais"
+      "bilingual": "Français et anglais",
+      "title": "Chaque soignant vérifié.",
+      "titleGreen": "Chaque accès enregistré.",
+      "intro": "JoRapha vérifie les autorisations d’exercer avant toute prise en charge, affiche les prix avec leur source et enregistre chaque personne qui ouvre votre dossier.",
+      "cards": {
+        "licence": {
+          "title": "Autorisations vérifiées",
+          "text": "L’inscription de chaque soignant est vérifiée avant qu’il puisse recevoir des patients."
+        },
+        "access": {
+          "title": "Des accès visibles",
+          "text": "Chaque ouverture de votre dossier est enregistrée et vous est montrée."
+        },
+        "offline": {
+          "title": "Pensé pour les réseaux faibles",
+          "text": "Les applications mobiles fonctionnent hors connexion et montrent ce qui n’est pas encore envoyé."
+        },
+        "prices": {
+          "title": "Des prix clairs",
+          "text": "Prix et disponibilités affichent toujours leur source et leur dernière mise à jour."
+        }
+      },
+      "protectTitle": "Comment vos données sont protégées",
+      "protect": {
+        "team": "Seuls votre équipe soignante et les personnes que vous choisissez voient votre dossier",
+        "log": "Chaque accès est enregistré, avec qui et pourquoi",
+        "mfa": "Le personnel se connecte avec une vérification en deux étapes",
+        "emergency": "Les accès d’urgence sont enregistrés et contrôlés"
+      }
     },
     "features": {
       "title": "Tout ce qu’il faut pour vos soins",
@@ -1497,7 +1525,87 @@
       "text": "Installez l’application web sur votre téléphone ou essayez l’application Android."
     },
     "areas": "Accéder à votre espace",
-    "openApp": "Ouvrir mon espace"
+    "openApp": "Ouvrir mon espace",
+    "hero": {
+      "eyebrow": "Réseau de santé numérique · Projet pilote au Cameroun",
+      "title": "Relier <g>patients</g>, <g>soignants</g> et <g>établissements</g> <u>pour des soins qui atteignent chacun.</u>",
+      "photoAlt": "Une soignante en blouse blanche avec un stéthoscope parle avec une patiente à son bureau",
+      "verifiedTitle": "Soignant vérifié",
+      "verifiedText": "Diplôme et inscription vérifiés avant de soigner",
+      "confirmTitle": "Demande envoyée",
+      "confirmText": "Le soignant confirme votre horaire"
+    },
+    "tabs": {
+      "label": "De quoi avez-vous besoin ?",
+      "consult": {
+        "tab": "Consulter",
+        "title": "Voir un soignant vérifié",
+        "badge": "Sur place ou à distance",
+        "text": "Réservez une visite dans un établissement, ou une consultation en vidéo, par téléphone ou par messages, avec le prix et sa source affichés d’abord.",
+        "cta": "Réserver une consultation"
+      },
+      "facilities": {
+        "tab": "Établissements",
+        "title": "Trouver des soins près de chez vous",
+        "badge": "Hôpitaux, labos, pharmacies",
+        "text": "Centres de santé, hôpitaux, laboratoires et pharmacies, avec la date de la dernière vérification.",
+        "cta": "Trouver un établissement"
+      },
+      "results": {
+        "tab": "Résultats",
+        "title": "Résultats et ordonnances",
+        "badge": "Dans votre dossier",
+        "text": "Les résultats publiés par le laboratoire et les ordonnances de votre soignant, dans un dossier que vous contrôlez.",
+        "cta": "Ouvrir mon dossier de santé"
+      },
+      "learn": {
+        "tab": "Conseils santé",
+        "title": "Des informations de santé fiables",
+        "badge": "Relues par des soignants",
+        "text": "Des articles courts approuvés par des relecteurs cliniques, en français et en anglais.",
+        "cta": "Lire les conseils santé"
+      }
+    },
+    "journey": {
+      "eyebrow": "Tout dans une seule application",
+      "title": "Quatre étapes. Un seul parcours de soins.",
+      "intro": "De la recherche d’un établissement au suivi après votre visite, vos rendez-vous, résultats et ordonnances restent ensemble.",
+      "steps": {
+        "find": {
+          "title": "Trouver",
+          "text": "Cherchez des établissements et des soignants près de chez vous, avec horaires et services.",
+          "cta": "Trouver un établissement",
+          "point1": "Hôpitaux, centres de santé, labos, pharmacies",
+          "point2": "Date de la dernière vérification affichée"
+        },
+        "book": {
+          "title": "Réserver",
+          "text": "Choisissez un créneau libre, voyez le prix et envoyez votre demande. Le soignant la confirme.",
+          "cta": "Réserver",
+          "point1": "Sur place, en vidéo, par téléphone ou messages",
+          "point2": "Réservez aussi pour votre famille"
+        },
+        "consult": {
+          "title": "Consulter",
+          "text": "Rencontrez votre soignant à l’établissement ou à distance, à l’heure réservée.",
+          "cta": "Mes rendez-vous",
+          "point1": "Vidéo et messages sécurisés",
+          "point2": "Notes conservées dans votre dossier"
+        },
+        "follow": {
+          "title": "Suivre",
+          "text": "Résultats, ordonnances et suivis prévus restent dans votre dossier.",
+          "cta": "Mon dossier de santé",
+          "point1": "Résultats dès leur publication",
+          "point2": "Rappels dans l’application"
+        }
+      }
+    },
+    "why": {
+      "title": "Pourquoi choisir JoRapha",
+      "intro": "Conçu avec des soignants et des agents de santé communautaires pour l’Est, l’Adamaoua et le Nord."
+    },
+    "help": "Besoin d’aide ?"
   },
   "dashboard": {
     "soon": "Bientôt",
