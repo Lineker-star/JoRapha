@@ -93,8 +93,9 @@ begin
       and (v_patient is null or e.patient_id = v_patient or e.on_behalf_of_patient_id = v_patient)
   ), found as (
     select m.*, row_number() over (order by m.occurred_at desc, m.id desc) as rn from matching as m
-    -- The next page starts after the last event shown, also among events of the same instant.
-    where p_before is null or (m.occurred_at, m.id) < (p_before,
+    -- The next page starts after the last event shown, also among events of the same instant. Times are sent to the
+    -- page in milliseconds (private.iso_time), so they are compared at that precision.
+    where p_before is null or (date_trunc('milliseconds', m.occurred_at), m.id) < (p_before,
       coalesce(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
     order by m.occurred_at desc, m.id desc
     limit 51
