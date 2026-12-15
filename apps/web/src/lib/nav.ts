@@ -137,6 +137,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       roles: ['chw_supervisor'],
       tab: true,
     },
+    {
+      href: '/facility/profile',
+      key: 'facilityProfile',
+      icon: 'building',
+      group: 'team',
+      roles: ADMIN,
+    },
     { href: '/facility/staff', key: 'staff', icon: 'users', group: 'team', roles: ADMIN },
     { href: '/facility/payments', key: 'payments', icon: 'wallet', group: 'team', roles: ADMIN },
     {
@@ -196,6 +203,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       group: 'reviews',
       roles: TEAM,
       tab: true,
+    },
+    {
+      href: '/admin/places',
+      key: 'places',
+      icon: 'building',
+      group: 'platform',
+      roles: PLATFORM,
     },
     { href: '/admin/content', key: 'content', icon: 'book', group: 'platform', roles: PLATFORM },
     {

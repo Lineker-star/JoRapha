@@ -710,7 +710,11 @@
         "appointment_move_refused": "Le changement d’heure demandé n’a pas été accepté : le rendez-vous d’origine est gardé. Avis du {date}.",
         "support_received": "Une demande au support attend une réponse. Avis du {date}.",
         "support_answered": "L’équipe JoRapha a répondu à votre demande. Avis du {date}.",
-        "incident_opened": "Un incident a été enregistré et doit être suivi. Avis du {date}."
+        "incident_opened": "Un incident a été enregistré et doit être suivi. Avis du {date}.",
+        "place_change_submitted": "Un établissement a proposé de nouvelles informations pour l’un de ses sites. Avis du {date}.",
+        "place_change_decided": "Une proposition sur les informations de votre établissement a été traitée. Avis du {date}.",
+        "place_check_due": "Les informations de l’un de vos sites doivent être confirmées avant le {date}, sinon il quittera l’annuaire.",
+        "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -1562,6 +1566,10 @@
       "follow-ups": {
         "title": "Visites à confier",
         "text": "Confiez à un autre clinicien les visites prévues par un clinicien parti."
+      },
+      "profile": {
+        "title": "Profil de l’établissement",
+        "text": "Vos sites, téléphone et horaires tels que les patients les voient."
       }
     },
     "admin": {
@@ -1589,6 +1597,10 @@
       "billing": {
         "title": "Rapprochement des paiements",
         "text": "Écarts de paiement et remboursements à traiter."
+      },
+      "places": {
+        "title": "Infos des établissements",
+        "text": "Changements proposés par les établissements, à vérifier et approuver."
       }
     }
   },
@@ -3035,7 +3047,9 @@
       "followUps": "Visites de suivi",
       "support": "Aide et réclamations",
       "requests": "Demandes d’aide",
-      "incidents": "Incidents"
+      "incidents": "Incidents",
+      "facilityProfile": "Profil de l’établissement",
+      "places": "Infos des établissements"
     },
     "group": {
       "care": "Mes soins",
@@ -3365,5 +3379,170 @@
     "notCare": "Cette équipe ne donne pas d’avis médical et ne lit pas les messages jour et nuit. Pour une question de santé, contactez votre soignant ou une structure de santé.",
     "subjectHidden": "Objet masqué",
     "overviewFailed": "Le nombre de demandes et d’incidents graves n’a pas pu être chargé. Ouvrez les listes pour vérifier."
+  },
+  "places": {
+    "title": "Profil de l’établissement",
+    "intro": "Vos sites tels que les patients les voient dans l’annuaire. Proposez des changements, ou confirmez que tout est toujours juste : un administrateur JoRapha les vérifie avant qu’ils n’apparaissent.",
+    "noFacility": "Vous ne gérez aucun établissement.",
+    "noPlaces": "Cet établissement n’a encore aucun site. Écrivez au support pour en ajouter un.",
+    "unavailable": "Les informations n’ont pas pu être chargées. Actualisez la page.",
+    "mainPhone": "Téléphone principal : {phone}",
+    "verification": {
+      "verified": "Établissement vérifié",
+      "other": "Établissement pas encore vérifié"
+    },
+    "state": {
+      "listed": "Dans l’annuaire",
+      "notListed": "Pas dans l’annuaire",
+      "removed": "Retiré par sécurité",
+      "closed": "Fermé"
+    },
+    "checked": "Informations vérifiées le {date} ({source}). Affiché dans l’annuaire jusqu’au {until}.",
+    "neverChecked": "Ces informations n’ont pas encore été vérifiées.",
+    "checkSoon": "La vérification prend fin le {date}. Confirmez les informations avant cette date, sinon le site quittera l’annuaire.",
+    "checkEnded": "La vérification a pris fin : le site n’est plus dans l’annuaire. Confirmez ses informations pour qu’il y revienne.",
+    "removedText": "Un administrateur JoRapha a retiré ce site de l’annuaire par sécurité. Écrivez au support pour en savoir plus.",
+    "noPosition": "Ce site n’a pas de position sur la carte : les patients ne peuvent pas le trouver. Ajoutez-la ci-dessous.",
+    "fields": {
+      "phone": "Téléphone",
+      "address": "Adresse",
+      "town": "Ville",
+      "position": "Position sur la carte",
+      "hours": "Horaires",
+      "services": "Services"
+    },
+    "servicesHint": "Les services et les prix sont modifiés par l’équipe JoRapha : <link>écrivez au support</link>.",
+    "allDay": "Ouvert 24 h sur 24",
+    "you": "vous",
+    "someone": "quelqu’un",
+    "dayLine": "{day} : {hours}",
+    "changes": {
+      "phone": "téléphone",
+      "address": "adresse",
+      "town": "ville",
+      "position": "position sur la carte",
+      "hours": "horaires"
+    },
+    "pending": {
+      "title": "En attente de vérification",
+      "text": "Envoyé le {date} par {who}. Tant qu’il n’est pas approuvé, les patients voient les informations ci-dessus.",
+      "changes": "Changements : {list}.",
+      "confirmation": "Vous avez confirmé que rien n’a changé.",
+      "withdraw": "Retirer cette proposition"
+    },
+    "last": {
+      "approved": "Votre dernière proposition a été approuvée le {date}.",
+      "refused": "Votre dernière proposition a été refusée le {date} : {reason}",
+      "withdrawn": "Votre dernière proposition a été retirée le {date}."
+    },
+    "refusals": {
+      "not_reached": "nous n’avons pas pu joindre l’établissement pour la confirmer.",
+      "not_confirmed": "les informations n’ont pas pu être confirmées.",
+      "incomplete": "des informations manquent ou ne sont pas claires.",
+      "outdated": "le site a changé entre-temps. Envoyez-la à nouveau."
+    },
+    "form": {
+      "open": "Proposer des changements ou confirmer les informations",
+      "intro": "Envoyez tout tel que c’est aujourd’hui, même ce qui n’a pas changé. Si rien n’a changé, envoyez tel quel : cela confirme les informations pour 180 jours de plus.",
+      "phone": "Numéro que les patients peuvent appeler",
+      "phoneHint": "Avec l’indicatif du pays, par exemple +237 6 50 00 00 00. Gardez l’ancien numéro joignable jusqu’à l’approbation.",
+      "address": "Adresse",
+      "addressHint": "Rue, quartier et un repère, pour que les patients trouvent l’entrée.",
+      "town": "Ville",
+      "position": "Position sur la carte",
+      "positionHint": "Laissez vide pour garder la position actuelle. Utilisez votre téléphone seulement lorsque vous êtes à l’entrée du site.",
+      "lat": "Latitude",
+      "lng": "Longitude",
+      "locate": "Utiliser la position de cet appareil",
+      "locating": "Recherche de la position…",
+      "located": {
+        "done": "Position remplie. Vérifiez-la avant d’envoyer.",
+        "vague": "La position n’est pas assez précise. Sortez, attendez un instant et réessayez.",
+        "failed": "La position n’est pas disponible sur cet appareil."
+      },
+      "hours": "Horaires",
+      "hoursHint": "Pour chaque jour, indiquez si le site est ouvert. « Non indiqué » laisse le jour inconnu des patients.",
+      "dayMode": "Ouverture le {day}",
+      "choose": "Choisir…",
+      "modes": {
+        "open": "Ouvert à des heures fixes",
+        "allday": "Ouvert 24 h sur 24",
+        "closed": "Fermé",
+        "unknown": "Non indiqué"
+      },
+      "opens": "Ouvre",
+      "closes": "Ferme",
+      "opensAgain": "Rouvre (facultatif)",
+      "closesAgain": "Ferme à nouveau (facultatif)",
+      "submit": "Envoyer pour vérification",
+      "sent": "Envoyé. Un administrateur JoRapha va le vérifier.",
+      "nobodyTold": "Enregistré, mais aucun administrateur n’a pu être prévenu pour l’instant. Écrivez au support si rien ne se passe dans la semaine."
+    },
+    "review": {
+      "title": "Informations d’établissements à vérifier",
+      "intro": "Les établissements proposent de nouvelles informations pour leurs sites. Vérifiez-les avec l’établissement avant d’approuver : l’approbation est la vérification de l’annuaire à laquelle les patients se fient.",
+      "none": "Aucune proposition à vérifier.",
+      "count": "{count, plural, one {# proposition} other {# propositions}} à vérifier, la plus ancienne en premier.",
+      "confirmation": "Confirmation",
+      "changes": "{count, plural, one {# changement} other {# changements}}",
+      "sent": "Envoyé le {date} par {who}.",
+      "lastCheck": "dernière vérification le {date} ({source})",
+      "detail": "Information",
+      "before": "Actuellement",
+      "after": "Proposé",
+      "changed": "Changé",
+      "samePosition": "Inchangée",
+      "services": "Services, qui ne sont pas modifiés ici : {list}.",
+      "moved": "Déplacement d’environ {km} km.",
+      "map": "Voir la nouvelle position sur OpenStreetMap",
+      "ownFacility": "Vous avez fait cette proposition ou vous travaillez dans cet établissement : un autre administrateur doit décider.",
+      "stale": "Le site a changé depuis cette proposition. Elle ne peut pas être approuvée : refusez-la comme dépassée, et l’établissement l’enverra à nouveau.",
+      "approve": "Approuver",
+      "source": "Comment avez-vous vérifié les informations ?",
+      "hoursOnly": "Seulement les horaires : pas de nouvelle vérification",
+      "positionOk": "L’adresse change mais pas la position sur la carte. J’ai vérifié que la position est toujours juste.",
+      "confirmAll": "J’ai vérifié toutes les informations ci-dessus, telles que les patients les verront.",
+      "confirmHours": "J’ai vérifié les nouveaux horaires, ou je les approuve tels que déclarés par l’établissement.",
+      "approveSubmit": "Approuver et publier",
+      "approved": "Approuvé. L’annuaire affiche les nouvelles informations dans les 5 minutes.",
+      "refuse": "Refuser",
+      "reason": "Raison donnée à l’établissement",
+      "refuseSubmit": "Refuser la proposition",
+      "refused": "Refusé. L’établissement est prévenu.",
+      "recent": "Décidé ces 30 derniers jours",
+      "recentApproved": "Approuvé le {date} par {who}",
+      "recentRefused": "Refusé le {date} par {who} : {reason}",
+      "reopen": "Demande de réouverture",
+      "ending": "Vérification jusqu’au {date}",
+      "removed": "Ce site est retiré par sécurité. Utilisez la page de l’annuaire pour le vérifier et le rétablir.",
+      "removedNoApprove": "Ce site est retiré par sécurité : la proposition ne peut pas être approuvée ici. Refusez-la, ou rétablissez d’abord le site depuis la page de l’annuaire.",
+      "callNeeded": "Un appel ou une visite est nécessaire : la parole de l’établissement ne suffit pas ici."
+    },
+    "errors": {
+      "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
+      "ownFacility": "Vous avez fait cette proposition ou vous travaillez dans cet établissement : un autre administrateur doit décider.",
+      "invalid": "Vérifiez ce que vous avez saisi.",
+      "hoursIncomplete": "Choisissez une option pour chaque jour, et donnez les deux heures de chaque période d’ouverture.",
+      "hoursRequired": "Indiquez les horaires : ils sont déjà connus et ne peuvent pas être retirés.",
+      "placeChanged": "Le site a changé entre-temps. Actualisez la page et réessayez.",
+      "alreadyPending": "Une proposition attend déjà pour ce site. Retirez-la d’abord.",
+      "tooMany": "Trop de propositions pour ce site aujourd’hui. Réessayez demain.",
+      "alreadySent": "Cette proposition a déjà été reçue.",
+      "notPending": "Cette proposition a déjà été traitée ou retirée.",
+      "sourceRequired": "Indiquez comment vous avez vérifié les informations.",
+      "positionCheck": "Confirmez que la position sur la carte est toujours juste.",
+      "tryAgain": "Un problème est survenu. Réessayez.",
+      "sourceNotEnough": "La parole de l’établissement ne suffit pas ici : vérifiez par téléphone ou sur place.",
+      "placeRemoved": "Ce site est retiré par sécurité : utilisez la page de l’annuaire."
+    },
+    "closedText": "Ce site est indiqué comme fermé : il n’est pas dans l’annuaire et ne prend pas de nouveaux rendez-vous. Pour le rouvrir, envoyez ses informations ci-dessous ; JoRapha vous appellera avant qu’il ne réapparaisse.",
+    "close": {
+      "open": "Indiquer que ce site est fermé",
+      "text": "À utiliser quand le site est fermé, même pour un temps. Il quitte l’annuaire et les nouveaux rendez-vous aussitôt. Les visites déjà réservées ne sont pas annulées : prévenez vous-même ces patients. Une proposition en attente pour ce site est retirée.",
+      "confirm": "Ce site est fermé maintenant.",
+      "submit": "Indiquer fermé",
+      "done": "Le site est indiqué comme fermé.",
+      "nobodyTold": "Le site est indiqué comme fermé, mais aucun administrateur n’a pu être prévenu. Écrivez au support."
+    }
   }
 }

@@ -710,7 +710,11 @@
         "appointment_move_refused": "The change of time you asked for was not accepted: the original appointment is kept. Notice of {date}.",
         "support_received": "A support request is waiting for the team. Notice of {date}.",
         "support_answered": "The JoRapha team answered your request. Notice of {date}.",
-        "incident_opened": "An incident was recorded and must be followed up. Notice of {date}."
+        "incident_opened": "An incident was recorded and must be followed up. Notice of {date}.",
+        "place_change_submitted": "A facility proposed new details for one of its places. Notice of {date}.",
+        "place_change_decided": "A proposal about the details of your facility was decided. Notice of {date}.",
+        "place_check_due": "The details of one of your places must be confirmed before {date}, or it leaves the directory.",
+        "place_closed": "A facility marked one of its places as closed. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -1562,6 +1566,10 @@
       "follow-ups": {
         "title": "Visits to hand over",
         "text": "Give visits planned by a clinician who left to another clinician."
+      },
+      "profile": {
+        "title": "Facility profile",
+        "text": "Your places, phone and opening hours as patients see them."
       }
     },
     "admin": {
@@ -1589,6 +1597,10 @@
       "billing": {
         "title": "Payment reconciliation",
         "text": "Payment mismatches and refunds to handle."
+      },
+      "places": {
+        "title": "Facility details",
+        "text": "Changes proposed by facilities, to check and approve."
       }
     }
   },
@@ -3035,7 +3047,9 @@
       "followUps": "Follow-up visits",
       "support": "Help and complaints",
       "requests": "Support requests",
-      "incidents": "Incidents"
+      "incidents": "Incidents",
+      "facilityProfile": "Facility profile",
+      "places": "Facility details"
     },
     "group": {
       "care": "My care",
@@ -3365,5 +3379,170 @@
     "notCare": "This team does not give medical advice and does not read messages day and night. For a health question, contact your clinician or a health facility.",
     "subjectHidden": "Subject hidden",
     "overviewFailed": "The number of requests and serious incidents could not be loaded. Open the lists to check."
+  },
+  "places": {
+    "title": "Facility profile",
+    "intro": "Your places as patients see them in the directory. Propose changes, or confirm that everything is still right: a JoRapha administrator checks them before they appear.",
+    "noFacility": "You do not manage any facility.",
+    "noPlaces": "This facility has no place yet. Write to support to add one.",
+    "unavailable": "The details could not be loaded. Refresh the page.",
+    "mainPhone": "Main phone: {phone}",
+    "verification": {
+      "verified": "Verified facility",
+      "other": "Facility not verified yet"
+    },
+    "state": {
+      "listed": "In the directory",
+      "notListed": "Not in the directory",
+      "removed": "Removed for safety",
+      "closed": "Closed"
+    },
+    "checked": "Details last checked on {date} ({source}). Shown in the directory until {until}.",
+    "neverChecked": "These details have not been checked yet.",
+    "checkSoon": "The check ends on {date}. Confirm the details before then, or the place leaves the directory.",
+    "checkEnded": "The check has ended: the place is no longer in the directory. Confirm its details to bring it back.",
+    "removedText": "A JoRapha administrator removed this place from the directory for safety. Write to support to find out why.",
+    "noPosition": "This place has no map position, so patients cannot find it. Add one below.",
+    "fields": {
+      "phone": "Phone",
+      "address": "Address",
+      "town": "Town",
+      "position": "Map position",
+      "hours": "Opening hours",
+      "services": "Services"
+    },
+    "servicesHint": "Services and prices are changed by the JoRapha team: <link>write to support</link>.",
+    "allDay": "Open 24 hours",
+    "you": "you",
+    "someone": "someone",
+    "dayLine": "{day}: {hours}",
+    "changes": {
+      "phone": "phone",
+      "address": "address",
+      "town": "town",
+      "position": "map position",
+      "hours": "opening hours"
+    },
+    "pending": {
+      "title": "Waiting for a check",
+      "text": "Sent on {date} by {who}. Until it is approved, patients see the details above.",
+      "changes": "Changes: {list}.",
+      "confirmation": "You confirmed that nothing has changed.",
+      "withdraw": "Withdraw this proposal"
+    },
+    "last": {
+      "approved": "Your last proposal was approved on {date}.",
+      "refused": "Your last proposal was refused on {date}: {reason}",
+      "withdrawn": "Your last proposal was withdrawn on {date}."
+    },
+    "refusals": {
+      "not_reached": "we could not reach the facility to confirm it.",
+      "not_confirmed": "the details could not be confirmed.",
+      "incomplete": "some details are missing or unclear.",
+      "outdated": "the place changed in the meantime. Send it again."
+    },
+    "form": {
+      "open": "Propose changes or confirm the details",
+      "intro": "Send everything as it is today, even what has not changed. If nothing has changed, send it as it is: that confirms the details for 180 more days.",
+      "phone": "Phone number patients can call",
+      "phoneHint": "With the country code, for example +237 6 50 00 00 00. Keep the old number answered until the change is approved.",
+      "address": "Address",
+      "addressHint": "Street, quarter and a landmark, so that patients can find the entrance.",
+      "town": "Town",
+      "position": "Map position",
+      "positionHint": "Leave empty to keep the current position. Use your phone only while you are at the entrance of the place.",
+      "lat": "Latitude",
+      "lng": "Longitude",
+      "locate": "Use this device’s position",
+      "locating": "Finding the position…",
+      "located": {
+        "done": "Position filled in. Check it before you send.",
+        "vague": "The position is not precise enough. Go outside, wait a moment and try again.",
+        "failed": "The position is not available on this device."
+      },
+      "hours": "Opening hours",
+      "hoursHint": "For each day, say whether the place is open. “Not given” leaves the day unknown to patients.",
+      "dayMode": "Opening on {day}",
+      "choose": "Choose…",
+      "modes": {
+        "open": "Open at set times",
+        "allday": "Open 24 hours",
+        "closed": "Closed",
+        "unknown": "Not given"
+      },
+      "opens": "Opens",
+      "closes": "Closes",
+      "opensAgain": "Opens again (optional)",
+      "closesAgain": "Closes again (optional)",
+      "submit": "Send for checking",
+      "sent": "Sent. A JoRapha administrator will check it.",
+      "nobodyTold": "Saved, but no administrator could be told for now. Write to support if nothing happens within a week."
+    },
+    "review": {
+      "title": "Facility details to check",
+      "intro": "Facilities propose new details for their places. Check them with the facility before you approve: the approval is the directory check patients rely on.",
+      "none": "No proposal to check.",
+      "count": "{count, plural, one {# proposal} other {# proposals}} to check, oldest first.",
+      "confirmation": "Confirmation",
+      "changes": "{count, plural, one {# change} other {# changes}}",
+      "sent": "Sent on {date} by {who}.",
+      "lastCheck": "last checked on {date} ({source})",
+      "detail": "Detail",
+      "before": "Now",
+      "after": "Proposed",
+      "changed": "Changed",
+      "samePosition": "Not changed",
+      "services": "Services, which are not changed here: {list}.",
+      "moved": "Moves about {km} km.",
+      "map": "See the new position on OpenStreetMap",
+      "ownFacility": "You made this proposal or you work at this facility: another administrator must decide.",
+      "stale": "The place changed since this proposal was made. It cannot be approved: refuse it as out of date, and the facility will send it again.",
+      "approve": "Approve",
+      "source": "How did you check the details?",
+      "hoursOnly": "Only the hours: no new check",
+      "positionOk": "The address changes but not the map position. I checked that the position is still right.",
+      "confirmAll": "I checked all the details above, as patients will see them.",
+      "confirmHours": "I checked the new hours, or I approve them as declared by the facility.",
+      "approveSubmit": "Approve and publish",
+      "approved": "Approved. The directory shows the new details within 5 minutes.",
+      "refuse": "Refuse",
+      "reason": "Reason given to the facility",
+      "refuseSubmit": "Refuse the proposal",
+      "refused": "Refused. The facility is told.",
+      "recent": "Decided in the last 30 days",
+      "recentApproved": "Approved on {date} by {who}",
+      "recentRefused": "Refused on {date} by {who}: {reason}",
+      "reopen": "Reopening request",
+      "ending": "Check ends {date}",
+      "removed": "This place is removed for safety. Use the directory page to check and restore it.",
+      "removedNoApprove": "This place is removed for safety: it cannot be approved here. Refuse it, or restore the place from the directory page first.",
+      "callNeeded": "This needs a phone call or a site visit: the facility’s word alone is not enough here."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "ownFacility": "You made this proposal or you work at this facility: another administrator must decide.",
+      "invalid": "Check what you entered.",
+      "hoursIncomplete": "Choose an option for every day, and give both times for each open period.",
+      "hoursRequired": "Give the opening hours: they are already known and cannot be removed.",
+      "placeChanged": "The place changed in the meantime. Refresh the page and try again.",
+      "alreadyPending": "A proposal is already waiting for this place. Withdraw it first.",
+      "tooMany": "Too many proposals for this place today. Try again tomorrow.",
+      "alreadySent": "This proposal was already received.",
+      "notPending": "This proposal has already been decided or withdrawn.",
+      "sourceRequired": "Say how you checked the details.",
+      "positionCheck": "Confirm that the map position is still right.",
+      "tryAgain": "Something went wrong. Try again.",
+      "sourceNotEnough": "The facility’s word is not enough here: check by phone or visit.",
+      "placeRemoved": "This place is removed for safety: use the directory page."
+    },
+    "closedText": "This place is marked as closed: it is not in the directory and takes no new bookings. To reopen it, send its details below; JoRapha will call you before it appears again.",
+    "close": {
+      "open": "Mark this place as closed",
+      "text": "Use this when the place is closed, even for a while. It leaves the directory and new bookings at once. Visits already booked are not cancelled: contact those patients yourself. A proposal waiting for this place is withdrawn.",
+      "confirm": "This place is closed now.",
+      "submit": "Mark as closed",
+      "done": "The place is marked as closed.",
+      "nobodyTold": "The place is marked as closed, but no administrator could be told. Write to support."
+    }
   }
 }

@@ -21,11 +21,13 @@ type Tool =
   | 'pharmacy'
   | 'community'
   | 'payments'
-  | 'follow-ups';
+  | 'follow-ups'
+  | 'profile';
 
 const TOOLS: { key: Tool; icon: IconName; roles: readonly Role[] }[] = [
   { key: 'schedule', icon: 'calendar', roles: ['facility_admin'] },
   { key: 'approvals', icon: 'check', roles: ['facility_admin'] },
+  { key: 'profile', icon: 'building', roles: ['facility_admin'] },
   { key: 'staff', icon: 'users', roles: ['facility_admin'] },
   { key: 'referrals', icon: 'share', roles: ['facility_admin'] },
   { key: 'follow-ups', icon: 'clipboard', roles: ['facility_admin'] },

@@ -198,6 +198,21 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
   reply for emergencies would help.
 - **Another way to reach you** for people who cannot sign in or whose account is suspended.
 
+## 12. Facility details (facility profile)
+
+- **What counts as a check.** Today an administrator approves new details after a phone call, a site visit, or on the
+  facility's word alone ("declared by the facility"); patients see the source. Decide whether a new address or phone may
+  ever be published on the facility's word alone.
+- **New hours without a new check.** An administrator may approve opening hours alone, as declared by the facility, without
+  checking the other details again. Decide whether that is enough.
+- **Services and prices** are still changed by the JoRapha team only, through support. Decide whether facilities may
+  propose them too.
+- **Repeated confirmations.** A facility's confirmation of unchanged details, accepted on its word, renews the check for
+  180 days, so a place can stay listed for years after one real call. Decide whether a call or a visit is needed at
+  least every 360 days.
+- **The 180-day check** (owner decision, 2026-12-01): facility admins are now told 30 days before it ends. Decide whether
+  someone at JoRapha must also call facilities that do not answer.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.
