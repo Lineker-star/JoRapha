@@ -22,7 +22,8 @@ type Tool =
   | 'community'
   | 'payments'
   | 'follow-ups'
-  | 'profile';
+  | 'profile'
+  | 'reports';
 
 const TOOLS: { key: Tool; icon: IconName; roles: readonly Role[] }[] = [
   { key: 'schedule', icon: 'calendar', roles: ['facility_admin'] },
@@ -35,6 +36,7 @@ const TOOLS: { key: Tool; icon: IconName; roles: readonly Role[] }[] = [
   { key: 'pharmacy', icon: 'pill', roles: ['facility_admin', 'pharmacy_staff'] },
   { key: 'community', icon: 'heart', roles: ['facility_admin', 'chw_supervisor'] },
   { key: 'payments', icon: 'wallet', roles: ['facility_admin'] },
+  { key: 'reports', icon: 'chart', roles: ['facility_admin'] },
 ];
 
 /** The next 28 days of every facility I administer, or null when one of them could not be read. No patient names. */

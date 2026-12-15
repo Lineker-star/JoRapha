@@ -1572,6 +1572,10 @@
       "profile": {
         "title": "Facility profile",
         "text": "Your places, phone and opening hours as patients see them."
+      },
+      "reports": {
+        "title": "Activity report",
+        "text": "Visits, referrals, results, dispenses and community visits by month."
       }
     },
     "admin": {
@@ -1607,6 +1611,10 @@
       "audit": {
         "title": "Audit trail",
         "text": "Who did what and when: refusals, emergency accesses and errors."
+      },
+      "reports": {
+        "title": "Activity report",
+        "text": "Visits, referrals, results, dispenses and community visits by month."
       }
     }
   },
@@ -3056,7 +3064,8 @@
       "incidents": "Incidents",
       "facilityProfile": "Facility profile",
       "places": "Facility details",
-      "audit": "Audit trail"
+      "audit": "Audit trail",
+      "reports": "Activity report"
     },
     "group": {
       "care": "My care",
@@ -3622,5 +3631,78 @@
     "noneForPatient": "No event linked to this patient matches these filters. Some events are recorded without a patient, so this does not show that nobody used the record.",
     "noName": "A person (name not shown)",
     "reasonTyped": "A reason was typed. It is not shown here because it may hold health details."
+  },
+  "reports": {
+    "title": "Activity report",
+    "introFacility": "What your facility did, month by month. Counts only: no patient appears in this report.",
+    "introPlatform": "Activity across the platform or in one facility, month by month. Counts only: no patient appears in this report.",
+    "wholePlatform": "Whole platform",
+    "noFacility": "You are not the administrator of a facility.",
+    "period": "From {from} to {to}, by month in Cameroon time.",
+    "source": "Only what was recorded in JoRapha, counted on {date}. A zero can mean the activity was not recorded in JoRapha.",
+    "suppression": "To protect patients, counts from 1 to 4 are shown as “fewer than {n}” (striped bars). When a month is hidden, the total shows only “at least” the other months, so the hidden month cannot be worked out.",
+    "hidden": "< {n}",
+    "total": "Total",
+    "line": "Activity",
+    "caption": "Activity by month",
+    "recorded": "Opening this report is recorded in the audit trail.",
+    "filters": {
+      "facility": "Facility",
+      "all": "Whole platform",
+      "from": "From (month)",
+      "to": "To (month, included)",
+      "apply": "Show",
+      "hint": "At most 12 months; without dates, the last 6 months."
+    },
+    "lines": {
+      "appointments_completed": {
+        "title": "Visits completed",
+        "hint": "Appointments marked completed, by appointment date"
+      },
+      "appointments_remote": {
+        "title": "Remote visits completed",
+        "hint": "Video, audio or chat, included in visits completed"
+      },
+      "appointments_no_show": {
+        "title": "Visits marked as not attended",
+        "hint": "Marked by the clinician; visits left unmarked are not counted"
+      },
+      "appointments_cancelled": {
+        "title": "Visits cancelled or declined",
+        "hint": "By the patient, the clinician or the facility, and requests not answered in time; moved visits are not counted"
+      },
+      "referrals_sent": {
+        "title": "Referrals sent",
+        "hint": "Sent to another facility"
+      },
+      "referrals_received": {
+        "title": "Referrals addressed to this facility",
+        "hint": "By the date they were sent, whatever happened next"
+      },
+      "lab_results_released": {
+        "title": "Lab results released",
+        "hint": "Released by the laboratory"
+      },
+      "dispenses": {
+        "title": "Medicines dispensed",
+        "hint": "One per medicine dispensed (not per patient or prescription); corrected dispenses are not counted"
+      },
+      "chw_visits": {
+        "title": "Community visits",
+        "hint": "By the date the visit was received; visits not yet sent from phones are not counted"
+      },
+      "chw_visits_danger": {
+        "title": "Community visits with a danger sign",
+        "hint": "Danger signs found by the visit form, by the date received; not whether the person was seen"
+      }
+    },
+    "errors": {
+      "invalid": "Check the months: at most 12, in order, and not after this month.",
+      "unknownFacility": "This facility does not exist.",
+      "unavailable": "The report could not be loaded. Refresh the page."
+    },
+    "atLeast": "at least {n}",
+    "toDate": "{month} (to date)",
+    "partial": "The current month is counted up to now."
   }
 }

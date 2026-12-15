@@ -80,6 +80,12 @@ export default async function AdminAreaPage({ params }: LocaleParams) {
             text={t('dashboard.admin.audit.text')}
           />
           <DashboardTile
+            href="/admin/reports"
+            icon="chart"
+            title={t('dashboard.admin.reports.title')}
+            text={t('dashboard.admin.reports.text')}
+          />
+          <DashboardTile
             href="/admin/places"
             icon="building"
             title={t('dashboard.admin.places.title')}

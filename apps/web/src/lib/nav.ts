@@ -146,6 +146,7 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
     },
     { href: '/facility/staff', key: 'staff', icon: 'users', group: 'team', roles: ADMIN },
     { href: '/facility/payments', key: 'payments', icon: 'wallet', group: 'team', roles: ADMIN },
+    { href: '/facility/reports', key: 'reports', icon: 'chart', group: 'team', roles: ADMIN },
     {
       href: '/facility/lab/settings',
       key: 'labSettings',
@@ -209,6 +210,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       key: 'audit',
       icon: 'history',
       group: 'reviews',
+      roles: PLATFORM,
+    },
+    {
+      href: '/admin/reports',
+      key: 'reports',
+      icon: 'chart',
+      group: 'platform',
       roles: PLATFORM,
     },
     {
