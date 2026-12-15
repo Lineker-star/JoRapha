@@ -3,11 +3,19 @@
 -- Decisions (recommended options; the owner asked on 2026-12-12 to build the remaining PRD features):
 --   1. Platform admins with two-step sign-in read the audit trail through one function. The table stays append-only and
 --      its read policy (0011) does not change.
---   2. A review covers at most 31 days and returns 50 events at a time, newest first, with a summary of the period
---      (refusals, emergency accesses, errors, counts by action).
---   3. Patients are shown by JoRapha ID only, never by name. People who acted are shown by the name of their profile.
---   4. Every review is itself audited. A review filtered on one patient is logged against that patient, so the patient
---      sees in their access history that a platform administrator looked at the trail about them.
+--   2. A review covers at most 31 days and returns 50 events at a time, newest first, with a summary of the events that
+--      match the same filters (refusals, emergency accesses, errors, counts by action). Without an end date the period
+--      ends now, this instant included.
+--   3. Patients are shown by JoRapha ID only, never by name. Staff who acted are shown by the name of their profile;
+--      patients, caregivers and anyone else who acted are shown by role only.
+--   4. Reasons typed by people (emergency access, consent withdrawal, admin changes) may hold health details: they are
+--      not returned here, only the fact that one was typed. Reasons that are codes (lower-case words) are returned.
+--      Emergency-access reasons stay in the emergency-access review (0026).
+--   5. Every review is itself audited. A review filtered on one patient is logged against that patient, so the patient
+--      sees in their access history that a platform administrator looked at the list of who used their record. A
+--      review without a patient filter is not logged against the patients it lists (decisions-needed §13).
+--   6. Filtering on a JoRapha ID finds the events linked to that record only. The record's status is returned so a
+--      reviewer sees when it was merged into another record or entered in error.
 
 create index if not exists audit_event_time_idx on audit.audit_event (occurred_at desc);
 
@@ -21,16 +29,19 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_to timestamptz := coalesce(p_to, now());
+  -- The end is excluded; without an end date the period includes this instant.
+  v_to timestamptz := coalesce(p_to, now() + interval '1 millisecond');
   v_from timestamptz := coalesce(p_from, coalesce(p_to, now()) - interval '7 days');
   v_patient uuid;
+  v_patient_status text;
   v_page jsonb;
   v_more boolean;
+  v_summary jsonb;
 begin
   if not private.is_credential_reviewer() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
-  if v_from >= v_to or v_to - v_from > interval '31 days'
+  if v_from >= v_to or v_to - v_from > interval '31 days 1 millisecond'
      or (p_action is not null and p_action not in ('create', 'read', 'amend', 'end', 'export', 'login', 'grant',
        'revoke', 'break_glass', 'denied'))
      or (p_outcome is not null and p_outcome not in ('success', 'denied', 'error'))
@@ -38,52 +49,62 @@ begin
     raise exception 'INVALID' using errcode = '22023';
   end if;
   if p_patient_jorapha_id is not null then
-    select p.id into v_patient from patient.patient as p where p.jorapha_id = upper(trim(p_patient_jorapha_id));
+    select p.id, p.status into v_patient, v_patient_status
+    from patient.patient as p where p.jorapha_id = upper(trim(p_patient_jorapha_id));
     if v_patient is null then
       raise exception 'UNKNOWN_PATIENT' using errcode = '22023';
     end if;
   end if;
 
-  with found as (
+  with matching as (
     select e.* from audit.audit_event as e
     where e.occurred_at >= v_from and e.occurred_at < v_to
-      -- The next page starts after the last event shown, also among events of the same instant.
-      and (p_before is null or (e.occurred_at, e.id) < (p_before,
-        coalesce(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
       and (p_action is null or e.action = p_action)
       and (p_outcome is null or e.outcome = p_outcome)
       and (p_actor_role is null or e.actor_role = p_actor_role)
       and (v_patient is null or e.patient_id = v_patient or e.on_behalf_of_patient_id = v_patient)
-    order by e.occurred_at desc, e.id desc
+  ), found as (
+    select m.*, row_number() over (order by m.occurred_at desc, m.id desc) as rn from matching as m
+    -- The next page starts after the last event shown, also among events of the same instant.
+    where p_before is null or (m.occurred_at, m.id) < (p_before,
+      coalesce(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
+    order by m.occurred_at desc, m.id desc
     limit 51
   )
-  select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'occurred_at', private.iso_time(f.occurred_at),
-      'actor_name', private.person_name(f.actor_user_id), 'actor_role', f.actor_role, 'action', f.action,
-      'entity', f.entity_schema || '.' || f.entity_table, 'entity_id', f.entity_id,
-      'patient', (select p.jorapha_id from patient.patient as p where p.id = coalesce(f.patient_id, f.on_behalf_of_patient_id)),
-      'purpose', f.purpose_of_use, 'outcome', f.outcome, 'reason', f.reason)
-      order by f.occurred_at desc, f.id desc) filter (where f.rn <= 50), '[]'::jsonb),
-    count(*) > 50
-  into v_page, v_more
-  from (select found.*, row_number() over (order by found.occurred_at desc, found.id desc) as rn from found) as f;
+  select
+    (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'occurred_at', private.iso_time(f.occurred_at),
+        'has_actor', f.actor_user_id is not null,
+        'actor_name', case when f.actor_role in ('clinician', 'chw', 'chw_supervisor', 'facility_admin', 'lab_staff',
+            'pharmacy_staff', 'records_reviewer', 'platform_support', 'platform_admin')
+          then private.person_name(f.actor_user_id) end,
+        'actor_role', f.actor_role, 'action', f.action,
+        'entity', f.entity_schema || '.' || f.entity_table, 'entity_id', f.entity_id,
+        'patient', (select p.jorapha_id from patient.patient as p
+          where p.id = coalesce(f.patient_id, f.on_behalf_of_patient_id)),
+        'purpose', f.purpose_of_use, 'outcome', f.outcome,
+        'reason', case when f.reason ~ '^[a-z_]{1,60}$' then f.reason end,
+        'reason_typed', f.reason is not null and f.reason !~ '^[a-z_]{1,60}$')
+        order by f.occurred_at desc, f.id desc) filter (where f.rn <= 50), '[]'::jsonb) from found as f),
+    (select count(*) > 50 from found),
+    (select jsonb_build_object('total', count(*),
+        'denied', count(*) filter (where m.outcome = 'denied' or m.action = 'denied'),
+        'errors', count(*) filter (where m.outcome = 'error'),
+        'break_glass', count(*) filter (where m.action = 'break_glass'),
+        'by_action', coalesce((select jsonb_object_agg(a.action, a.n) from (
+          select x.action, count(*) as n from matching as x group by x.action) as a), '{}'::jsonb))
+      from matching as m)
+  into v_page, v_more, v_summary;
 
   perform private.log_event('read', 'audit', 'audit_event', null, p_patient_id => v_patient,
     p_reason => 'audit_review', p_actor_role => 'platform_admin', p_purpose_of_use => 'audit_review');
 
   return jsonb_build_object('from', private.iso_time(v_from), 'to', private.iso_time(v_to), 'events', v_page,
-    'more', v_more,
-    'summary', (
-      select jsonb_build_object('total', count(*),
-        'denied', count(*) filter (where e.outcome = 'denied' or e.action = 'denied'),
-        'errors', count(*) filter (where e.outcome = 'error'),
-        'break_glass', count(*) filter (where e.action = 'break_glass'),
-        'by_action', coalesce((select jsonb_object_agg(a.action, a.n) from (
-          select x.action, count(*) as n from audit.audit_event as x
-          where x.occurred_at >= v_from and x.occurred_at < v_to group by x.action) as a), '{}'::jsonb),
-        'roles', coalesce((select jsonb_agg(r.actor_role order by r.actor_role) from (
-          select distinct x.actor_role from audit.audit_event as x
-          where x.occurred_at >= v_from and x.occurred_at < v_to and x.actor_role is not null) as r), '[]'::jsonb))
-      from audit.audit_event as e where e.occurred_at >= v_from and e.occurred_at < v_to));
+    'more', v_more, 'patient_status', v_patient_status,
+    'summary', v_summary || jsonb_build_object(
+      -- Roles seen in the period, whatever the filters, to choose from.
+      'roles', coalesce((select jsonb_agg(r.actor_role order by r.actor_role) from (
+        select distinct x.actor_role from audit.audit_event as x
+        where x.occurred_at >= v_from and x.occurred_at < v_to and x.actor_role is not null) as r), '[]'::jsonb)));
 end;
 $$;
 revoke execute on function api.audit_review(timestamptz, timestamptz, text, text, text, text, timestamptz, uuid)

@@ -1,13 +1,16 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { Field } from '@/components/auth/FormParts';
-import { buttonClass } from '@/components/ui/Button';
+import { ActionForm } from '@/components/ui/ActionForm';
 import { Badge, type BadgeTone, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Stat } from '@/components/ui/Stat';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { applyAuditFilters, clearAuditFilters } from '@/lib/audit/actions';
+import { readFilterCookie } from '@/lib/audit/filters';
 import { loadAuditReview } from '@/lib/audit/load';
-import { AUDIT_ACTIONS, OUTCOMES, readFilters, reviewHref } from '@/lib/audit/review';
+import { AUDIT_ACTIONS, OUTCOMES, readCursor, reviewHref } from '@/lib/audit/review';
+import { buttonClass } from '@/components/ui/Button';
 import { requireArea } from '@/lib/auth/session';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
@@ -35,8 +38,14 @@ export default async function AuditReviewPage({
     });
   const day = (at: string) =>
     format.dateTime(new Date(at), { dateStyle: 'medium', timeZone: TIME_ZONE });
-  const filters = readFilters(await searchParams);
-  const result = await loadAuditReview(filters);
+  // Filters come from a short-lived cookie, never from the address (a JoRapha ID must not reach request logs).
+  const filters = await readFilterCookie();
+  const cursor = readCursor(await searchParams);
+  const result = await loadAuditReview(filters, cursor);
+  const formErrors = {
+    patientFormat: t('errors.patientFormat'),
+    tryAgain: t('errors.tryAgain'),
+  };
   const review = 'data' in result ? result.data : null;
   const last = review?.events.at(-1);
   const actionLabel = (a: string) =>
@@ -55,8 +64,10 @@ export default async function AuditReviewPage({
           <summary className="flex min-h-14 cursor-pointer items-center px-4 font-semibold text-brand-800">
             {t('filters.title')}
           </summary>
-          <form
-            method="get"
+          <ActionForm
+            action={applyAuditFilters}
+            errors={formErrors}
+            submitLabel={t('filters.apply')}
             className="grid gap-4 border-t border-slate-200/70 p-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             <Field
@@ -111,15 +122,17 @@ export default async function AuditReviewPage({
               defaultValue={filters.patient ?? ''}
               autoComplete="off"
             />
-            <div className="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-3">
-              <button type="submit" className={buttonClass('primary')}>
-                {t('filters.apply')}
-              </button>
-              <Link href="/admin/audit" className={buttonClass('secondary')}>
-                {t('filters.clear')}
-              </Link>
-            </div>
-          </form>
+            <p className="text-xs text-ink-600 sm:col-span-2 lg:col-span-3">{t('filters.note')}</p>
+          </ActionForm>
+          {Object.values(filters).some(Boolean) ? (
+            <ActionForm
+              action={clearAuditFilters}
+              errors={formErrors}
+              submitLabel={t('filters.clear')}
+              tone="secondary"
+              className="px-4 pb-4"
+            />
+          ) : null}
         </details>
 
         {'error' in result ? (
@@ -131,9 +144,23 @@ export default async function AuditReviewPage({
 
         {review ? (
           <>
+            {filters.patient ? (
+              <p className="text-base font-semibold text-ink-900">
+                {t('forPatient', { id: filters.patient })}
+              </p>
+            ) : null}
+            {review.patient_status &&
+            ['merged', 'entered_in_error', 'inactive'].includes(review.patient_status) ? (
+              <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                {t(
+                  `patientStatus.${review.patient_status as 'merged' | 'entered_in_error' | 'inactive'}`,
+                )}
+              </p>
+            ) : null}
             <p className="text-sm text-ink-700">
               {t('period', { from: day(review.from), to: day(review.to) })}
             </p>
+            <p className="text-xs text-ink-600">{t('statsScope')}</p>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat
                 label={t('stats.total')}
@@ -175,7 +202,10 @@ export default async function AuditReviewPage({
             </p>
 
             {review.events.length === 0 ? (
-              <EmptyState icon="history" title={t('none')} />
+              <EmptyState
+                icon="history"
+                title={filters.patient ? t('noneForPatient') : t('none')}
+              />
             ) : (
               <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
                 {review.events.map((e) => (
@@ -187,7 +217,7 @@ export default async function AuditReviewPage({
                     <div className="space-y-1">
                       <p className="font-medium text-ink-900">
                         {t('line', {
-                          who: e.actor_name ?? t('nobody'),
+                          who: e.actor_name ?? (e.has_actor ? t('noName') : t('nobody')),
                           role: e.actor_role ?? t('noRole'),
                           action: actionLabel(e.action),
                           entity: e.entity,
@@ -204,6 +234,8 @@ export default async function AuditReviewPage({
                       </p>
                       {e.reason ? (
                         <p className="text-ink-700">{t('reason', { reason: e.reason })}</p>
+                      ) : e.reason_typed ? (
+                        <p className="text-ink-600 italic">{t('reasonTyped')}</p>
                       ) : null}
                     </div>
                     <div className="flex flex-wrap gap-2 lg:justify-end">
@@ -217,13 +249,13 @@ export default async function AuditReviewPage({
               </ul>
             )}
             <div className="flex flex-wrap gap-3">
-              {filters.before ? (
-                <Link href={reviewHref(filters)} className={buttonClass('secondary')}>
+              {cursor.before ? (
+                <Link href={reviewHref()} prefetch={false} className={buttonClass('secondary')}>
                   {t('newest')}
                 </Link>
               ) : null}
               {review.more && last ? (
-                <Link href={reviewHref(filters, last)} className={buttonClass('secondary')}>
+                <Link href={reviewHref(last)} prefetch={false} className={buttonClass('secondary')}>
                   {t('older')}
                 </Link>
               ) : null}

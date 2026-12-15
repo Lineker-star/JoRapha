@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { periodOf, readFilters, reviewErrorKey, reviewHref } from './review';
+import {
+  periodOf,
+  readCursor,
+  readFilters,
+  readPatient,
+  reviewErrorKey,
+  reviewHref,
+} from './review';
 
 describe('audit review filters', () => {
   it('keeps only what it can read', () => {
@@ -12,7 +19,6 @@ describe('audit review filters', () => {
         outcome: 'maybe',
         role: 'clinician',
         patient: 'jr-2345-6789-a',
-        before: '2026-12-10T10:00:00.000Z',
       }),
     ).toEqual({
       from: '2026-12-01',
@@ -21,13 +27,34 @@ describe('audit review filters', () => {
       outcome: null,
       role: 'clinician',
       patient: 'JR-2345-6789-A',
-      before: '2026-12-10T10:00:00.000Z',
-      beforeId: null,
     });
     expect(readFilters({ role: "x' or 1=1", patient: ['a', 'b'] })).toMatchObject({
       role: null,
       patient: null,
     });
+  });
+
+  it('tells a mistyped JoRapha ID from none', () => {
+    expect(readPatient('  jr-2345-6789-a ')).toBe('JR-2345-6789-A');
+    expect(readPatient('')).toBeNull();
+    expect(readPatient(undefined)).toBeNull();
+    expect(readPatient('JR-2345-6789')).toBe(false);
+    expect(readPatient('JR-2345-6789-1')).toBe(false);
+  });
+
+  it('reads where a page starts', () => {
+    expect(
+      readCursor({
+        before: '2026-12-10T10:00:00.000Z',
+        beforeId: '00000000-0000-4000-8000-000000000001',
+      }),
+    ).toEqual({
+      before: '2026-12-10T10:00:00.000Z',
+      beforeId: '00000000-0000-4000-8000-000000000001',
+    });
+    expect(
+      readCursor({ before: 'soon', beforeId: '00000000-0000-4000-8000-000000000001' }),
+    ).toEqual({ before: null, beforeId: null });
   });
 
   it('reads days in Cameroon time, the last one included', () => {
@@ -39,17 +66,16 @@ describe('audit review filters', () => {
     expect(periodOf(readFilters({}))).toEqual({ from: null, to: null });
   });
 
-  it('builds the address of the next page with the same filters', () => {
-    const f = readFilters({ action: 'denied' });
+  it('never puts a filter in the address of the next page', () => {
     expect(
-      reviewHref(f, {
+      reviewHref({
         occurred_at: '2026-12-10T10:00:00.000Z',
         id: '00000000-0000-4000-8000-000000000001',
       }),
     ).toBe(
-      '/admin/audit?action=denied&before=2026-12-10T10%3A00%3A00.000Z&beforeId=00000000-0000-4000-8000-000000000001',
+      '/admin/audit?before=2026-12-10T10%3A00%3A00.000Z&beforeId=00000000-0000-4000-8000-000000000001',
     );
-    expect(reviewHref(readFilters({}))).toBe('/admin/audit');
+    expect(reviewHref()).toBe('/admin/audit');
   });
 
   it('names the errors', () => {

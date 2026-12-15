@@ -18,7 +18,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ROLE = /^[a-z_]{2,50}$/;
 const JORAPHA = /^JR-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]$/;
 
-/** The filters of the page, from its address. Anything unreadable is left out rather than guessed. */
+/**
+ * The filters of a review. They are kept in a short-lived cookie, never in the page address: a JoRapha ID in an
+ * address would reach request logs and browser history. Anything unreadable is left out rather than guessed.
+ */
 export interface AuditFilters {
   from: string | null;
   to: string | null;
@@ -26,24 +29,39 @@ export interface AuditFilters {
   outcome: (typeof OUTCOMES)[number] | null;
   role: string | null;
   patient: string | null;
+}
+
+/** Where a page of the review starts: after the last event of the previous page. */
+export interface AuditCursor {
   before: string | null;
   beforeId: string | null;
 }
 
-const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v.trim() : '');
+const one = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-export function readFilters(params: Record<string, string | string[] | undefined>): AuditFilters {
+/** A typed JoRapha ID, upper-cased, or null when none was typed. `false` when what was typed is not one. */
+export function readPatient(value: unknown): string | null | false {
+  const typed = one(value).toUpperCase();
+  if (!typed) return null;
+  return JORAPHA.test(typed) ? typed : false;
+}
+
+export function readFilters(params: Record<string, unknown>): AuditFilters {
   const action = z.enum(AUDIT_ACTIONS).safeParse(one(params.action));
   const outcome = z.enum(OUTCOMES).safeParse(one(params.outcome));
-  const patient = one(params.patient).toUpperCase();
-  const before = z.iso.datetime({ offset: true }).safeParse(one(params.before));
   return {
     from: DAY.test(one(params.from)) ? one(params.from) : null,
     to: DAY.test(one(params.to)) ? one(params.to) : null,
     action: action.success ? action.data : null,
     outcome: outcome.success ? outcome.data : null,
     role: ROLE.test(one(params.role)) ? one(params.role) : null,
-    patient: JORAPHA.test(patient) ? patient : null,
+    patient: readPatient(params.patient) || null,
+  };
+}
+
+export function readCursor(params: Record<string, string | string[] | undefined>): AuditCursor {
+  const before = z.iso.datetime({ offset: true }).safeParse(one(params.before));
+  return {
     before: before.success ? before.data : null,
     beforeId:
       before.success && z.guid().safeParse(one(params.beforeId)).success
@@ -59,25 +77,16 @@ export function periodOf(filters: AuditFilters): { from: string | null; to: stri
   return { from: from?.toISOString() ?? null, to: to?.toISOString() ?? null };
 }
 
-/** The address of a page of the review with these filters. */
-export function reviewHref(
-  filters: AuditFilters,
-  after?: { occurred_at: string; id: string },
-): string {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries({
-    ...filters,
-    before: after?.occurred_at ?? null,
-    beforeId: after?.id ?? null,
-  }))
-    if (v) q.set(k, v);
-  const s = q.toString();
-  return s ? `/admin/audit?${s}` : '/admin/audit';
+/** The address of a page of the review: the newest events, or those after the last one shown. */
+export function reviewHref(after?: { occurred_at: string; id: string }): string {
+  if (!after) return '/admin/audit';
+  return `/admin/audit?${new URLSearchParams({ before: after.occurred_at, beforeId: after.id }).toString()}`;
 }
 
 const event = z.object({
   id: z.guid(),
   occurred_at: z.string(),
+  has_actor: z.boolean(),
   actor_name: z.string().nullable(),
   actor_role: z.string().nullable(),
   action: z.enum(AUDIT_ACTIONS),
@@ -87,6 +96,7 @@ const event = z.object({
   purpose: z.string().nullable(),
   outcome: z.enum(OUTCOMES),
   reason: z.string().nullable(),
+  reason_typed: z.boolean(),
 });
 export type AuditEvent = z.infer<typeof event>;
 
@@ -95,6 +105,7 @@ export const reviewSchema = z.object({
   to: z.string(),
   events: z.array(event),
   more: z.boolean(),
+  patient_status: z.string().nullable(),
   summary: z.object({
     total: z.number(),
     denied: z.number(),
