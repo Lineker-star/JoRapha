@@ -1572,6 +1572,10 @@
       "profile": {
         "title": "Profil de l’établissement",
         "text": "Vos sites, téléphone et horaires tels que les patients les voient."
+      },
+      "reports": {
+        "title": "Rapport d’activité",
+        "text": "Consultations, références, résultats, dispensations et visites communautaires par mois."
       }
     },
     "admin": {
@@ -1607,6 +1611,10 @@
       "audit": {
         "title": "Journal d’audit",
         "text": "Qui a fait quoi et quand : refus, accès d’urgence et erreurs."
+      },
+      "reports": {
+        "title": "Rapport d’activité",
+        "text": "Consultations, références, résultats, dispensations et visites communautaires par mois."
       }
     }
   },
@@ -3056,7 +3064,8 @@
       "incidents": "Incidents",
       "facilityProfile": "Profil de l’établissement",
       "places": "Infos des établissements",
-      "audit": "Journal d’audit"
+      "audit": "Journal d’audit",
+      "reports": "Rapport d’activité"
     },
     "group": {
       "care": "Mes soins",
@@ -3622,5 +3631,76 @@
     "noneForPatient": "Aucun évènement lié à ce patient ne correspond à ces filtres. Certains évènements sont enregistrés sans patient : cela ne montre pas que personne n’a utilisé le dossier.",
     "noName": "Une personne (nom non affiché)",
     "reasonTyped": "Un motif a été saisi. Il n’est pas affiché ici car il peut contenir des informations de santé."
+  },
+  "reports": {
+    "title": "Rapport d’activité",
+    "introFacility": "Ce que votre formation sanitaire a fait, mois par mois. Des chiffres seulement : aucun patient n’apparaît dans ce rapport.",
+    "introPlatform": "L’activité de toute la plateforme ou d’une formation sanitaire, mois par mois. Des chiffres seulement : aucun patient n’apparaît dans ce rapport.",
+    "wholePlatform": "Toute la plateforme",
+    "noFacility": "Vous n’êtes administrateur d’aucune formation sanitaire.",
+    "period": "De {from} à {to}, par mois, heure du Cameroun.",
+    "source": "Compté à partir des dossiers JoRapha le {date}.",
+    "suppression": "Pour protéger les patients, les nombres de 1 à 4 sont affichés « moins de {n} ». Quand un mois est masqué, le total est arrondi à la dizaine et marqué « environ ».",
+    "hidden": "< {n}",
+    "about": "environ {n}",
+    "total": "Total",
+    "line": "Activité",
+    "caption": "Activité par mois",
+    "recorded": "L’ouverture de ce rapport est enregistrée dans le journal d’audit.",
+    "filters": {
+      "facility": "Formation sanitaire",
+      "all": "Toute la plateforme",
+      "from": "Du mois",
+      "to": "Au mois (inclus)",
+      "apply": "Afficher",
+      "hint": "12 mois au plus ; sans dates, les 6 derniers mois."
+    },
+    "lines": {
+      "appointments_completed": {
+        "title": "Consultations effectuées",
+        "hint": "Rendez-vous marqués effectués, par date du rendez-vous"
+      },
+      "appointments_remote": {
+        "title": "Consultations à distance effectuées",
+        "hint": "Vidéo, audio ou messagerie, comprises dans les consultations effectuées"
+      },
+      "appointments_no_show": {
+        "title": "Patients absents",
+        "hint": "Rendez-vous marqués comme non honorés"
+      },
+      "appointments_cancelled": {
+        "title": "Consultations annulées ou refusées",
+        "hint": "Par le patient, le soignant ou la formation sanitaire"
+      },
+      "referrals_sent": {
+        "title": "Références envoyées",
+        "hint": "Envoyées à une autre formation sanitaire"
+      },
+      "referrals_received": {
+        "title": "Références reçues",
+        "hint": "Envoyées à cette formation sanitaire par une autre"
+      },
+      "lab_results_released": {
+        "title": "Résultats de laboratoire publiés",
+        "hint": "Publiés par le laboratoire"
+      },
+      "dispenses": {
+        "title": "Médicaments dispensés",
+        "hint": "Dispensations enregistrées par la pharmacie"
+      },
+      "chw_visits": {
+        "title": "Visites communautaires",
+        "hint": "Visites à domicile enregistrées par les agents de santé communautaire"
+      },
+      "chw_visits_danger": {
+        "title": "Visites communautaires avec un signe de danger",
+        "hint": "Comprises dans les visites communautaires"
+      }
+    },
+    "errors": {
+      "invalid": "Vérifiez les mois : 12 au plus, dans l’ordre, et pas après ce mois-ci.",
+      "unknownFacility": "Cette formation sanitaire n’existe pas.",
+      "unavailable": "Le rapport n’a pas pu être chargé. Actualisez la page."
+    }
   }
 }
