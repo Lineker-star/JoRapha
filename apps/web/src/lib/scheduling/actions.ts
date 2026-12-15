@@ -199,14 +199,27 @@ export async function requestAppointment(
     });
   if (!parsed.success) return { error: 'invalid' };
   const v = parsed.data;
+  return book(
+    'request_appointment',
+    {
+      p_appointment_id: v.appointmentId,
+      p_idempotency_key: v.idempotencyKey,
+      p_slot_id: v.slotId,
+      p_patient_id: v.patientId,
+      p_accepted_price_xaf: v.price ?? null,
+    },
+    form,
+  );
+}
+
+/** Both kinds of request answer the same way: created, or refused with a code. */
+async function book(
+  fn: 'request_appointment' | 'reschedule_appointment',
+  args: Record<string, unknown>,
+  form: FormData,
+): Promise<SchedActionState> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.schema('api').rpc('request_appointment', {
-    p_appointment_id: v.appointmentId,
-    p_idempotency_key: v.idempotencyKey,
-    p_slot_id: v.slotId,
-    p_patient_id: v.patientId,
-    p_accepted_price_xaf: v.price ?? null,
-  });
+  const { data, error } = await supabase.schema('api').rpc(fn, args);
   if (error) return { error: schedulingErrorKey(error) };
   const result = bookingResult.safeParse(data);
   if (!result.success) return { error: 'tryAgain' };
@@ -216,4 +229,39 @@ export async function requestAppointment(
   }
   refresh(localeOf(form), '/patient/appointments', '/patient/book');
   return { done: true };
+}
+
+/** Asks for another time with the same clinician. The old appointment stays until the new one is confirmed. */
+export async function rescheduleAppointment(
+  _prev: SchedActionState,
+  form: FormData,
+): Promise<SchedActionState> {
+  const parsed = z
+    .object({
+      replacedId: uuid,
+      appointmentId: uuid,
+      idempotencyKey: uuid,
+      slotId: uuid,
+      price: z.coerce.number().int().min(0).optional(),
+    })
+    .safeParse({
+      replacedId: field(form, 'replacedId'),
+      appointmentId: field(form, 'appointmentId'),
+      idempotencyKey: field(form, 'idempotencyKey'),
+      slotId: field(form, 'slotId'),
+      price: field(form, 'price') || undefined,
+    });
+  if (!parsed.success) return { error: 'invalid' };
+  const v = parsed.data;
+  return book(
+    'reschedule_appointment',
+    {
+      p_replaced_appointment_id: v.replacedId,
+      p_appointment_id: v.appointmentId,
+      p_idempotency_key: v.idempotencyKey,
+      p_slot_id: v.slotId,
+      p_accepted_price_xaf: v.price ?? null,
+    },
+    form,
+  );
 }

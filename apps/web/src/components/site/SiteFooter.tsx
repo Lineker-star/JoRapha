@@ -22,6 +22,14 @@ export async function SiteFooter() {
         { href: '/sign-in', label: t('site.footer.staffSignIn') },
       ],
     },
+    {
+      title: t('site.footer.platform'),
+      links: [
+        { href: '/about', label: t('site.footer.about') },
+        { href: '/help', label: t('site.footer.help') },
+        { href: '/terms', label: t('site.footer.terms') },
+      ],
+    },
   ];
   return (
     <footer className="border-t border-slate-200 bg-white print:hidden">
@@ -31,7 +39,7 @@ export async function SiteFooter() {
           {t('pwa.offline.emergency')}
         </p>
       </div>
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-5">
         <div className="lg:col-span-2">
           <div className="flex items-center gap-2">
             <LogoMark className="h-8 w-8" />

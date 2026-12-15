@@ -25,10 +25,13 @@ const COMMON: NavItem[] = [
   { href: '/directory', key: 'findCare', icon: 'mapPin', group: 'account' },
   { href: '/account/inbox', key: 'notifications', icon: 'bell', group: 'account' },
   { href: '/account', key: 'account', icon: 'lock', group: 'account' },
+  { href: '/account/support', key: 'support', icon: 'message', group: 'account' },
+  { href: '/help', key: 'help', icon: 'book', group: 'account' },
 ];
 
 const ADMIN: readonly Role[] = ['facility_admin'];
 const PLATFORM: readonly Role[] = ['platform_admin'];
+const TEAM: readonly Role[] = ['platform_admin', 'platform_support'];
 
 const AREA_NAV: Record<AreaId, NavItem[]> = {
   patient: [
@@ -42,6 +45,7 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
     },
     { href: '/patient/book', key: 'book', icon: 'plus', group: 'care', tab: true, main: true },
     { href: '/patient/health', key: 'health', icon: 'heart', group: 'care', tab: true },
+    { href: '/patient/follow-ups', key: 'followUps', icon: 'clipboard', group: 'care' },
     { href: '/patient/content', key: 'learn', icon: 'book', group: 'care' },
     { href: '/patient/profile', key: 'profile', icon: 'user', group: 'me' },
     { href: '/patient/family', key: 'family', icon: 'users', group: 'me' },
@@ -63,6 +67,7 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       group: 'practice',
       tab: true,
     },
+    { href: '/clinician/follow-ups', key: 'followUps', icon: 'clipboard', group: 'practice' },
     { href: '/clinician/referrals', key: 'referrals', icon: 'share', group: 'practice' },
     { href: '/clinician/availability', key: 'availability', icon: 'clock', group: 'practice' },
     { href: '/apply', key: 'application', icon: 'badgeCheck', group: 'professional' },
@@ -86,6 +91,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       group: 'services',
       roles: ADMIN,
       tab: true,
+    },
+    {
+      href: '/facility/follow-ups',
+      key: 'followUps',
+      icon: 'clipboard',
+      group: 'services',
+      roles: ADMIN,
     },
     {
       href: '/facility/referrals',
@@ -126,8 +138,16 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       roles: ['chw_supervisor'],
       tab: true,
     },
+    {
+      href: '/facility/profile',
+      key: 'facilityProfile',
+      icon: 'building',
+      group: 'team',
+      roles: ADMIN,
+    },
     { href: '/facility/staff', key: 'staff', icon: 'users', group: 'team', roles: ADMIN },
     { href: '/facility/payments', key: 'payments', icon: 'wallet', group: 'team', roles: ADMIN },
+    { href: '/facility/reports', key: 'reports', icon: 'chart', group: 'team', roles: ADMIN },
     {
       href: '/facility/lab/settings',
       key: 'labSettings',
@@ -169,6 +189,43 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       group: 'platform',
       roles: PLATFORM,
       tab: true,
+    },
+    {
+      href: '/admin/support',
+      key: 'requests',
+      icon: 'message',
+      group: 'reviews',
+      roles: TEAM,
+      tab: true,
+    },
+    {
+      href: '/admin/incidents',
+      key: 'incidents',
+      icon: 'alert',
+      group: 'reviews',
+      roles: TEAM,
+      tab: true,
+    },
+    {
+      href: '/admin/audit',
+      key: 'audit',
+      icon: 'history',
+      group: 'reviews',
+      roles: PLATFORM,
+    },
+    {
+      href: '/admin/reports',
+      key: 'reports',
+      icon: 'chart',
+      group: 'platform',
+      roles: PLATFORM,
+    },
+    {
+      href: '/admin/places',
+      key: 'places',
+      icon: 'building',
+      group: 'platform',
+      roles: PLATFORM,
     },
     { href: '/admin/content', key: 'content', icon: 'book', group: 'platform', roles: PLATFORM },
     {

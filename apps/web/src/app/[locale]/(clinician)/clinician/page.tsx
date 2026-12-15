@@ -60,6 +60,12 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
         text={t('dashboard.clinician.consult.text')}
       />
       <DashboardTile
+        href="/clinician/follow-ups"
+        icon="clipboard"
+        title={t('followUp.worklist.title')}
+        text={t('followUp.worklist.tile')}
+      />
+      <DashboardTile
         href="/clinician/referrals"
         icon="arrowRight"
         title={t('dashboard.clinician.referrals.title')}

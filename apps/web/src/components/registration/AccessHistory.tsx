@@ -46,7 +46,11 @@ export async function AccessHistory({ patientId }: { patientId?: string }) {
           const who = r.by_me
             ? t('you')
             : (r.actor_name ?? label('roles', r.actor_role) ?? t('someone'));
-          const what = label('actions', r.action) ?? t('actions.other');
+          // An audit review reads the list of who used the record, not the health record itself.
+          const what =
+            r.purpose === 'audit_review'
+              ? t('actions.audit_review')
+              : (label('actions', r.action) ?? t('actions.other'));
           const why = label('purposes', r.purpose);
           return (
             <li key={`${r.occurred_at}-${i}`} className="py-3">

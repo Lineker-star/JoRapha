@@ -10,6 +10,8 @@ export type NoticeCode = keyof Messages['credentialing']['notices']['templates']
  * Notices that ask the reader to do something. They are shown first, and "mark all as read" leaves them unread.
  */
 const ACTION: readonly string[] = [
+  'appointment_move_refused',
+  'appointment_moved',
   'appointment_requested',
   'appointment_cancelled',
   'appointment_declined',
@@ -21,6 +23,11 @@ const ACTION: readonly string[] = [
   'directory_held',
   'directory_removal',
   'document_quarantined',
+  'follow_up_assigned',
+  'follow_up_due',
+  'follow_up_missed',
+  'follow_up_overdue',
+  'follow_up_unassigned',
   'lab_request_received',
   'lab_result_available',
   'lab_result_released',
@@ -29,6 +36,12 @@ const ACTION: readonly string[] = [
   'prescription_received',
   'referral_received',
   'referral_unanswered',
+  'incident_opened',
+  'place_change_submitted',
+  'place_check_due',
+  'place_closed',
+  'support_answered',
+  'support_received',
 ];
 export const needsAction = (code: string) => ACTION.includes(code);
 
@@ -42,6 +55,8 @@ export const byNeed = <T extends { code: string }>(list: readonly T[]): T[] => [
 const PATIENT_ONLY: readonly string[] = [
   'appointment_confirmed',
   'appointment_declined',
+  'appointment_moved',
+  'appointment_move_refused',
   'appointment_reminder_24h',
   'appointment_reminder_1h',
 ];
@@ -74,6 +89,9 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
   if (code === 'availability_decided') return '/clinician/availability';
   if (code === 'appointment_requested') return '/clinician/schedule';
   if (PATIENT_ONLY.includes(code)) return '/patient/appointments';
+  if (code === 'follow_up_unassigned') return '/facility/follow-ups';
+  if (code === 'follow_up_overdue' || code === 'follow_up_assigned') return '/clinician/follow-ups';
+  if (code.startsWith('follow_up_')) return '/patient/follow-ups';
   if (code.startsWith('appointment_') || code === 'consultation_message')
     return clinician
       ? '/clinician/schedule'
@@ -111,6 +129,12 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
     code === 'verification_decision'
   )
     return roles.includes('platform_admin') ? '/admin/verification' : '/apply';
+  if (code === 'support_answered') return '/account/support';
+  if (code === 'support_received') return '/admin/support';
+  if (code === 'incident_opened') return '/admin/incidents';
+  if (code === 'place_change_submitted') return '/admin/places';
+  if (code === 'place_closed') return '/admin/directory';
+  if (code === 'place_change_decided' || code === 'place_check_due') return '/facility/profile';
   if (code === 'practitioner_activated') return '/clinician';
   if (code === 'staff_activated') return '/facility/staff';
   return null;
@@ -120,6 +144,9 @@ const ICONS: [prefix: string, icon: IconName][] = [
   ['appointment_', 'calendar'],
   ['availability_', 'clock'],
   ['consultation_', 'message'],
+  ['support_', 'message'],
+  ['incident_', 'alert'],
+  ['follow_up_', 'clipboard'],
   ['referral_', 'share'],
   ['lab_', 'flask'],
   ['prescription_', 'pill'],
@@ -128,6 +155,7 @@ const ICONS: [prefix: string, icon: IconName][] = [
   ['refund_', 'wallet'],
   ['caregiver_', 'users'],
   ['directory_', 'mapPin'],
+  ['place_', 'building'],
 ];
 export const noticeIcon = (code: string): IconName =>
   ICONS.find(([prefix]) => code.startsWith(prefix))?.[1] ?? 'bell';
