@@ -26,6 +26,8 @@ export interface DayRow {
   hold_expires_at?: string;
   /** Patient for a clinician, clinician for a facility. */
   who: string | null;
+  /** For a clinician: birth date and JoRapha ID, to tell apart patients with the same name. */
+  identity?: string | null;
 }
 
 /** The day at a glance: four numbers and the next appointments. `rows` null: the schedule could not be read. */
@@ -123,6 +125,9 @@ export async function DayOverview({ rows, href }: { rows: DayRow[] | null; href:
                     <span className="block truncate font-medium">
                       {r.who ?? ts('schedule.patient')}
                     </span>
+                    {r.identity ? (
+                      <span className="block truncate text-xs text-ink-600">{r.identity}</span>
+                    ) : null}
                     <span className="flex items-center gap-1.5 text-sm text-ink-600">
                       <Icon name={CHANNEL_ICON[r.channel]} className="h-4 w-4" />
                       {ts(`channel.${r.channel}`)}
