@@ -233,6 +233,10 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
 - **Combining reports.** Suppression works within one report. A platform admin can compare a facility's report with
   the platform's and sometimes work out a hidden number. Decide whether that is acceptable for platform admins, and
   what must change before any report is shared outside JoRapha (ministry, partners, research).
+- **Lines inside other lines.** Remote visits are part of visits completed, and danger-sign visits part of community
+  visits. A month of the part is hidden when the difference with the whole is from 1 to 4. Decide whether the
+  danger-sign line should have a higher threshold, and how clinical leads use it (it does not say whether the person
+  was seen).
 - **Who sees what.** Facility admins see their own facility; platform admins see all facilities. Decide whether
   district or regional health teams should get a report, and on what agreement.
 

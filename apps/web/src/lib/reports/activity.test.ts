@@ -25,7 +25,7 @@ describe('activity report', () => {
   it('never shows a hidden count as zero', () => {
     expect(cellOf(null)).toEqual({ kind: 'hidden' });
     expect(cellOf(0)).toEqual({ kind: 'count', value: 0 });
-    expect(cellOf(10, true)).toEqual({ kind: 'about', value: 10 });
+    expect(cellOf(8, true)).toEqual({ kind: 'atLeast', value: 8 });
   });
 
   it('draws bars against the largest shown month', () => {
@@ -41,6 +41,7 @@ describe('activity report', () => {
       from: '2026-07',
       to: '2026-07',
       months: ['2026-07'],
+      partial_month: null,
       threshold: 5,
       generated_at: '2026-12-15T08:00:00.000Z',
       facilities: [],
@@ -48,19 +49,19 @@ describe('activity report', () => {
     expect(
       reportSchema.safeParse({
         ...base,
-        lines: [{ key: 'dispenses', counts: [null], total: null, about: false }],
+        lines: [{ key: 'dispenses', counts: [null], total: 1, at_least: true }],
       }).success,
     ).toBe(true);
     expect(
       reportSchema.safeParse({
         ...base,
-        lines: [{ key: 'patients', counts: [3], total: 3, about: false }],
+        lines: [{ key: 'patients', counts: [5], total: 5, at_least: false }],
       }).success,
     ).toBe(false);
     expect(
       reportSchema.safeParse({
         ...base,
-        lines: [{ key: 'dispenses', counts: [-1], total: 0, about: false }],
+        lines: [{ key: 'dispenses', counts: [-1], total: 0, at_least: false }],
       }).success,
     ).toBe(false);
   });

@@ -3639,10 +3639,9 @@
     "wholePlatform": "Whole platform",
     "noFacility": "You are not the administrator of a facility.",
     "period": "From {from} to {to}, by month in Cameroon time.",
-    "source": "Counted from JoRapha records on {date}.",
-    "suppression": "To protect patients, counts from 1 to 4 are shown as “fewer than {n}”. When a month is hidden, the total is rounded to the nearest 10 and marked “about”.",
+    "source": "Only what was recorded in JoRapha, counted on {date}. A zero can mean the activity was not recorded in JoRapha.",
+    "suppression": "To protect patients, counts from 1 to 4 are shown as “fewer than {n}” (striped bars). When a month is hidden, the total shows only “at least” the other months, so the hidden month cannot be worked out.",
     "hidden": "< {n}",
-    "about": "about {n}",
     "total": "Total",
     "line": "Activity",
     "caption": "Activity by month",
@@ -3665,20 +3664,20 @@
         "hint": "Video, audio or chat, included in visits completed"
       },
       "appointments_no_show": {
-        "title": "Patients who did not come",
-        "hint": "Appointments marked as not attended"
+        "title": "Visits marked as not attended",
+        "hint": "Marked by the clinician; visits left unmarked are not counted"
       },
       "appointments_cancelled": {
         "title": "Visits cancelled or declined",
-        "hint": "By the patient, the clinician or the facility"
+        "hint": "By the patient, the clinician or the facility, and requests not answered in time; moved visits are not counted"
       },
       "referrals_sent": {
         "title": "Referrals sent",
         "hint": "Sent to another facility"
       },
       "referrals_received": {
-        "title": "Referrals received",
-        "hint": "Sent to this facility by another"
+        "title": "Referrals addressed to this facility",
+        "hint": "By the date they were sent, whatever happened next"
       },
       "lab_results_released": {
         "title": "Lab results released",
@@ -3686,21 +3685,24 @@
       },
       "dispenses": {
         "title": "Medicines dispensed",
-        "hint": "Dispenses recorded by the pharmacy"
+        "hint": "One per medicine dispensed (not per patient or prescription); corrected dispenses are not counted"
       },
       "chw_visits": {
         "title": "Community visits",
-        "hint": "Home visits recorded by community health workers"
+        "hint": "By the date the visit was received; visits not yet sent from phones are not counted"
       },
       "chw_visits_danger": {
         "title": "Community visits with a danger sign",
-        "hint": "Included in community visits"
+        "hint": "Danger signs found by the visit form, by the date received; not whether the person was seen"
       }
     },
     "errors": {
       "invalid": "Check the months: at most 12, in order, and not after this month.",
       "unknownFacility": "This facility does not exist.",
       "unavailable": "The report could not be loaded. Refresh the page."
-    }
+    },
+    "atLeast": "at least {n}",
+    "toDate": "{month} (to date)",
+    "partial": "The current month is counted up to now."
   }
 }

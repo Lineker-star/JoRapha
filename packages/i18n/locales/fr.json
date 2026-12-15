@@ -3639,10 +3639,9 @@
     "wholePlatform": "Toute la plateforme",
     "noFacility": "Vous n’êtes administrateur d’aucune formation sanitaire.",
     "period": "De {from} à {to}, par mois, heure du Cameroun.",
-    "source": "Compté à partir des dossiers JoRapha le {date}.",
-    "suppression": "Pour protéger les patients, les nombres de 1 à 4 sont affichés « moins de {n} ». Quand un mois est masqué, le total est arrondi à la dizaine et marqué « environ ».",
+    "source": "Seulement ce qui a été enregistré dans JoRapha, compté le {date}. Un zéro peut vouloir dire que l’activité n’a pas été enregistrée dans JoRapha.",
+    "suppression": "Pour protéger les patients, les nombres de 1 à 4 sont affichés « moins de {n} » (barres hachurées). Quand un mois est masqué, le total indique seulement « au moins » les autres mois, pour que le mois masqué ne puisse pas être retrouvé.",
     "hidden": "< {n}",
-    "about": "environ {n}",
     "total": "Total",
     "line": "Activité",
     "caption": "Activité par mois",
@@ -3665,20 +3664,20 @@
         "hint": "Vidéo, audio ou messagerie, comprises dans les consultations effectuées"
       },
       "appointments_no_show": {
-        "title": "Patients absents",
-        "hint": "Rendez-vous marqués comme non honorés"
+        "title": "Consultations marquées non honorées",
+        "hint": "Marquées par le soignant ; celles laissées sans mention ne sont pas comptées"
       },
       "appointments_cancelled": {
         "title": "Consultations annulées ou refusées",
-        "hint": "Par le patient, le soignant ou la formation sanitaire"
+        "hint": "Par le patient, le soignant ou la formation sanitaire, et demandes sans réponse à temps ; les consultations déplacées ne sont pas comptées"
       },
       "referrals_sent": {
         "title": "Références envoyées",
         "hint": "Envoyées à une autre formation sanitaire"
       },
       "referrals_received": {
-        "title": "Références reçues",
-        "hint": "Envoyées à cette formation sanitaire par une autre"
+        "title": "Références adressées à cette formation sanitaire",
+        "hint": "Par date d’envoi, quelle que soit la suite"
       },
       "lab_results_released": {
         "title": "Résultats de laboratoire publiés",
@@ -3686,21 +3685,24 @@
       },
       "dispenses": {
         "title": "Médicaments dispensés",
-        "hint": "Dispensations enregistrées par la pharmacie"
+        "hint": "Un par médicament dispensé (pas par patient ni par ordonnance) ; les dispensations corrigées ne sont pas comptées"
       },
       "chw_visits": {
         "title": "Visites communautaires",
-        "hint": "Visites à domicile enregistrées par les agents de santé communautaire"
+        "hint": "Par date de réception de la visite ; celles pas encore envoyées depuis les téléphones ne sont pas comptées"
       },
       "chw_visits_danger": {
         "title": "Visites communautaires avec un signe de danger",
-        "hint": "Comprises dans les visites communautaires"
+        "hint": "Signes de danger trouvés par le formulaire de visite, par date de réception ; n’indique pas si la personne a été vue"
       }
     },
     "errors": {
       "invalid": "Vérifiez les mois : 12 au plus, dans l’ordre, et pas après ce mois-ci.",
       "unknownFacility": "Cette formation sanitaire n’existe pas.",
       "unavailable": "Le rapport n’a pas pu être chargé. Actualisez la page."
-    }
+    },
+    "atLeast": "au moins {n}",
+    "toDate": "{month} (en cours)",
+    "partial": "Le mois en cours est compté jusqu’à maintenant."
   }
 }

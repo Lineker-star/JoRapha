@@ -43,8 +43,8 @@ export function readFacility(params: Record<string, string | string[] | undefine
 const line = z.object({
   key: z.enum(LINE_KEYS),
   counts: z.array(z.number().int().nonnegative().nullable()),
-  total: z.number().int().nonnegative().nullable(),
-  about: z.boolean(),
+  total: z.number().int().nonnegative(),
+  at_least: z.boolean(),
 });
 export type ReportLine = z.infer<typeof line>;
 
@@ -53,6 +53,7 @@ export const reportSchema = z.object({
   from: z.string().regex(MONTH),
   to: z.string().regex(MONTH),
   months: z.array(z.string().regex(MONTH)),
+  partial_month: z.string().regex(MONTH).nullable(),
   threshold: z.number(),
   generated_at: z.string(),
   lines: z.array(line),
@@ -60,12 +61,12 @@ export const reportSchema = z.object({
 });
 export type ActivityReport = z.infer<typeof reportSchema>;
 
-/** How a count is shown: a number, "fewer than 5", or "about" a rounded total. */
+/** How a count is shown: a number, "fewer than 5", or "at least" (a total with a hidden month). */
 export type Cell =
-  { kind: 'count'; value: number } | { kind: 'hidden' } | { kind: 'about'; value: number };
-export function cellOf(value: number | null, about = false): Cell {
+  { kind: 'count'; value: number } | { kind: 'hidden' } | { kind: 'atLeast'; value: number };
+export function cellOf(value: number | null, atLeast = false): Cell {
   if (value === null) return { kind: 'hidden' };
-  return about ? { kind: 'about', value } : { kind: 'count', value };
+  return atLeast ? { kind: 'atLeast', value } : { kind: 'count', value };
 }
 
 /** Width of a month's bar, 0–100, against the largest shown month of the line. Hidden months get no bar. */

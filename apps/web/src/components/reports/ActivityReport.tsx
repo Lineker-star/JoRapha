@@ -6,29 +6,36 @@ import { TIME_ZONE } from '@/lib/scheduling/rules';
 
 /**
  * Counts by month (PRD-ID-014, BO-07). Counts from 1 to 4 arrive as null and are shown as "fewer than 5", never as
- * zero; a total rounded because a month is hidden is shown as "about". The source and the time of counting are always
- * shown (RULE-08).
+ * zero, also in the bars; a total with a hidden month is only "at least". The month counted so far is marked, and the
+ * source and the time of counting are always shown (RULE-08).
  */
 export async function ActivityReport({ report }: { report: Report }) {
   const t = await getTranslations('reports');
   const format = await getFormatter();
-  const month = (m: string) =>
+  const monthName = (m: string) =>
     format.dateTime(new Date(`${m}-15T12:00:00Z`), {
       month: 'short',
       year: 'numeric',
       timeZone: TIME_ZONE,
     });
+  const month = (m: string) =>
+    m === report.partial_month ? t('toDate', { month: monthName(m) }) : monthName(m);
   const show = (c: Cell) =>
     c.kind === 'hidden'
       ? t('hidden', { n: report.threshold })
-      : c.kind === 'about'
-        ? t('about', { n: format.number(c.value) })
+      : c.kind === 'atLeast'
+        ? t('atLeast', { n: format.number(c.value) })
         : format.number(c.value);
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-700">
-        {t('period', { from: month(report.from), to: month(report.to) })}
+        {[
+          t('period', { from: monthName(report.from), to: monthName(report.to) }),
+          report.partial_month ? t('partial') : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       </p>
       <p className="text-xs text-ink-600">
         {t('source', {
@@ -58,26 +65,28 @@ export async function ActivityReport({ report }: { report: Report }) {
               </div>
               <p className="shrink-0 text-right whitespace-nowrap">
                 <span className="block text-2xl leading-none font-bold text-ink-900 tabular-nums">
-                  {show(cellOf(l.total, l.about))}
+                  {show(cellOf(l.total, l.at_least))}
                 </span>
                 <span className="text-xs text-ink-600">{t('total')}</span>
               </p>
             </div>
             <ul className="mt-3 space-y-1.5">
               {report.months.map((m, i) => (
-                <li
-                  key={m}
-                  className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center gap-2 text-sm"
-                >
+                <li key={m} className="grid grid-cols-[6.5rem_1fr_4rem] items-center gap-2 text-sm">
                   <span className="text-ink-600">{month(m)}</span>
                   <span
                     className="h-2 overflow-hidden rounded-full bg-slate-100"
                     aria-hidden="true"
                   >
-                    <span
-                      className="block h-full rounded-full bg-brand-500"
-                      style={{ width: `${barWidth(l.counts, i)}%` }}
-                    />
+                    {l.counts[i] === null ? (
+                      // Hidden: striped, never the empty bar of a real zero.
+                      <span className="block h-full w-full bg-[repeating-linear-gradient(135deg,var(--color-slate-400)_0_3px,transparent_3px_6px)]" />
+                    ) : (
+                      <span
+                        className="block h-full rounded-full bg-brand-500"
+                        style={{ width: `${barWidth(l.counts, i)}%` }}
+                      />
+                    )}
                   </span>
                   <span className="text-right text-ink-900 tabular-nums">
                     {show(cellOf(l.counts[i] ?? null))}
@@ -127,7 +136,7 @@ export async function ActivityReport({ report }: { report: Report }) {
                   </td>
                 ))}
                 <td className="px-4 py-3 text-right font-semibold text-ink-900 tabular-nums">
-                  {show(cellOf(l.total, l.about))}
+                  {show(cellOf(l.total, l.at_least))}
                 </td>
               </tr>
             ))}

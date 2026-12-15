@@ -1,11 +1,11 @@
 -- pgTAP: 0047_activity_report. Counts by month for facility and platform admins, small numbers hidden.
 --   users …f5a00000000N  1 platform admin · 2 facility admin of A · 3 facility admin of B · 4 clinician D · 5 patient P
---   two months ago: 3 completed visits at A (hidden); last month: 7 completed at A, 2 of them by video
+--   two months ago: 3 completed visits at A (hidden); last month: 7 completed at A, 5 of them by video
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(34);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_report', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -73,8 +73,7 @@ insert into scheduling.appointment (id, idempotency_key, slot_id, rule_id, patie
   practitioner_role_id, organization_id, location_id, channel, starts_at, ends_at, status, hold_expires_at, requested_by)
 select gen_random_uuid(), gen_random_uuid(), s.id, s.rule_id, '00000000-0000-4000-8000-f5d000000005',
   s.practitioner_id, '00000000-0000-4000-8000-f5e100000004', '00000000-0000-4000-8000-f5b000000001',
-  '00000000-0000-4000-8000-f5b100000001', case when s.id::text like '%09' or s.id::text like '%10' then 'video'
-    else 'in_person' end,
+  '00000000-0000-4000-8000-f5b100000001', case when right(s.id::text, 2)::int >= 6 then 'video' else 'in_person' end,
   s.starts_at, s.ends_at, 'completed', s.starts_at - interval '1 hour', '00000000-0000-4000-8000-f5a000000005'
 from scheduling.slot as s where s.rule_id = '00000000-0000-4000-8000-f5f100000004';
 
@@ -87,24 +86,30 @@ select set_config('tap.to', to_char(pg_temp.month_start(1) at time zone 'Africa/
 create function pg_temp.line(p_report jsonb, p_key text) returns jsonb language sql as $f$
   select l from jsonb_array_elements(p_report -> 'lines') as l where l ->> 'key' = p_key;
 $f$;
+grant execute on function pg_temp.line(jsonb, text) to authenticated;
 
 select ok(not has_function_privilege('anon', 'api.activity_report(uuid, date, date)', 'execute')
   and has_function_privilege('authenticated', 'api.activity_report(uuid, date, date)', 'execute'),
   'anonymous visitors cannot call it');
-select ok(not has_function_privilege('authenticated', 'private.suppressed_line(bigint[])', 'execute'),
+select ok(not has_function_privilege('authenticated', 'private.suppressed_line(bigint[], boolean[])', 'execute'),
   'nor the suppression rule directly');
 
 -- ── The suppression rule ────────────────────────────────────────────────────────────────────────
 select is(private.suppressed_line(array[3, 7]::bigint[]),
-  '{"counts": [null, 7], "total": 10, "about": true}'::jsonb, 'a month from 1 to 4 is hidden, the total rounded');
-select is(private.suppressed_line(array[3, 9]::bigint[]) ->> 'total', '10',
-  'so the hidden month cannot be found by subtraction');
+  '{"counts": [null, 7], "total": 8, "at_least": true}'::jsonb,
+  'a month from 1 to 4 is hidden; the total says only "at least" the shown months plus one');
+select ok(private.suppressed_line(array[4, 11]::bigint[]) = private.suppressed_line(array[1, 11]::bigint[])
+  and private.suppressed_line(array[1, 13]::bigint[]) = private.suppressed_line(array[3, 13]::bigint[]),
+  'so the hidden month cannot be found from the total');
 select is(private.suppressed_line(array[5, 12]::bigint[]),
-  '{"counts": [5, 12], "total": 17, "about": false}'::jsonb, 'nothing hidden: exact counts and total');
+  '{"counts": [5, 12], "total": 17, "at_least": false}'::jsonb, 'nothing hidden: exact counts and total');
 select is(private.suppressed_line(array[0, 0]::bigint[]),
-  '{"counts": [0, 0], "total": 0, "about": false}'::jsonb, 'zero is shown');
-select is(private.suppressed_line(array[2, 0]::bigint[]) -> 'total', 'null'::jsonb,
-  'a total from 1 to 4 is hidden too');
+  '{"counts": [0, 0], "total": 0, "at_least": false}'::jsonb, 'zero is shown');
+select is(private.suppressed_line(array[2, 0]::bigint[]),
+  '{"counts": [null, 0], "total": 1, "at_least": true}'::jsonb, 'a total from 1 to 4 is never shown');
+select is(private.suppressed_line(array[8, 0]::bigint[], array[true, true]),
+  '{"counts": [null, 0], "total": 1, "at_least": true}'::jsonb,
+  'a month can be hidden for another line''s sake, but a zero stays a zero');
 
 -- ── Who may read it ─────────────────────────────────────────────────────────────────────────────
 select pg_temp.as_user(5, 'aal1');
@@ -134,20 +139,24 @@ select pg_temp.as_user(2);
 set local role authenticated;
 select is(jsonb_array_length(api.activity_report('00000000-0000-4000-8000-f5b000000001') -> 'months'), 6,
   'by default the last 6 months');
+select is(api.activity_report('00000000-0000-4000-8000-f5b000000001') ->> 'partial_month',
+  to_char(now() at time zone 'Africa/Douala', 'YYYY-MM'), 'and this month is marked as counted so far');
 select set_config('tap.report', api.activity_report('00000000-0000-4000-8000-f5b000000001',
   current_setting('tap.from')::date, current_setting('tap.to')::date)::text, true);
 select is(current_setting('tap.report')::jsonb -> 'months', jsonb_build_array(
   left(current_setting('tap.from'), 7), left(current_setting('tap.to'), 7)), 'the months asked for');
 select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_completed') -> 'counts',
   '[null, 7]'::jsonb, '3 visits are hidden, 7 are shown');
-select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_completed') -> 'total', '10'::jsonb,
-  'the total is rounded');
-select ok((pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_completed') ->> 'about')::boolean,
-  'and marked as about');
+select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_completed') -> 'total', '8'::jsonb,
+  'the total is at least the shown months plus one');
+select ok((pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_completed') ->> 'at_least')::boolean,
+  'and marked as such');
 select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_remote') -> 'counts', '[0, null]'::jsonb,
-  '2 video visits are hidden');
-select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_remote') -> 'total', 'null'::jsonb,
-  'and so is their total');
+  '5 video visits of 7 are hidden: they would show the 2 in person');
+select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_remote') -> 'total', '1'::jsonb,
+  'and their total says only at least 1');
+select is(current_setting('tap.report')::jsonb -> 'partial_month', 'null'::jsonb,
+  'a report of past months has no month counted so far');
 select is(pg_temp.line(current_setting('tap.report')::jsonb, 'appointments_no_show') -> 'counts', '[0, 0]'::jsonb,
   'no missed visit: zero');
 select is(jsonb_array_length(current_setting('tap.report')::jsonb -> 'lines'), 10, 'ten lines');
