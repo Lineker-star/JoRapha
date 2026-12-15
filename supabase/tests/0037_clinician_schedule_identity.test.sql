@@ -50,6 +50,10 @@ insert into patient.patient (id, person_id, jorapha_id) values
 insert into provider.practitioner (id, person_id, display_name, status) values
   ('00000000-0000-4000-8000-f6e000000002', '00000000-0000-4000-8000-f6c000000002', 'Dr Ident', 'active'),
   ('00000000-0000-4000-8000-f6e000000003', '00000000-0000-4000-8000-f6c000000003', 'Dr Other', 'active');
+-- Both can practise: a verified, unexpired registration (RULE-01).
+insert into provider.credential (practitioner_id, kind, issuer, number, verification_status, expires_on) values
+  ('00000000-0000-4000-8000-f6e000000002', 'registration', 'TAP council', 'TAP-IDENT-2', 'verified', current_date + 365),
+  ('00000000-0000-4000-8000-f6e000000003', 'registration', 'TAP council', 'TAP-IDENT-3', 'verified', current_date + 365);
 insert into provider.practitioner_role (id, practitioner_id, organization_id, location_id, role_code) values
   ('00000000-0000-4000-8000-f6e100000002', '00000000-0000-4000-8000-f6e000000002',
    '00000000-0000-4000-8000-f6b000000001', '00000000-0000-4000-8000-f6b100000001', 'doctor'),
@@ -91,8 +95,8 @@ select ok(not has_function_privilege('anon', 'api.clinician_appointments(date, i
 -- ── Denied ──────────────────────────────────────────────────────────────────────────────────────
 select pg_temp.as_user(4);
 set local role authenticated;
-select throws_ok($$select * from api.clinician_appointments()$$, '42501', 'NOT_ALLOWED',
-  'a patient has no clinician view, so cannot read anyone''s birth date');
+select is((select count(*)::int from api.clinician_appointments(current_setting('tap.day')::date, 1)), 0,
+  'a patient, even with two-step sign-in, sees no clinician visits and so no one''s identifiers');
 reset role;
 select pg_temp.as_user(2, 'aal1');
 set local role authenticated;
