@@ -45,7 +45,9 @@ export default async function BookPage({ params, searchParams }: Props) {
 
   const supabase = await createSupabaseServerClient();
   const [slots, choices] = await Promise.all([
+    // The facility is filtered on the server, so a facility search is complete even past the row limit.
     supabase.schema('api').rpc('find_slots', {
+      p_organization_id: search.org ?? undefined,
       p_channel: search.channel,
       p_from: search.from ?? today,
       p_days: search.days,
@@ -63,7 +65,12 @@ export default async function BookPage({ params, searchParams }: Props) {
     .filter((c) => c.canBook)
     .map((c) => ({ patientId: c.patientId, label: c.isSelf ? t('book.myself') : (c.name ?? '') }));
   const format = await getFormatter();
-  const asOf = format.dateTime(new Date(), { timeStyle: 'short', timeZone: TIME_ZONE });
+  const asOf = format.dateTime(new Date(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: TIME_ZONE,
+  });
+  const limited = all.length >= SLOT_LIMIT;
   const filters = activeFilters(search);
   const searching = filters > 0 || search.q !== null;
 
@@ -247,9 +254,10 @@ export default async function BookPage({ params, searchParams }: Props) {
               {t('book.refresh')}
             </Link>
           </p>
-          {all.length >= SLOT_LIMIT ? (
+          {limited ? (
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-amber-950">
               {t('book.search.limited', { n: SLOT_LIMIT })}
+              {search.sort === 'price' ? ` ${t('book.search.limitedPrice')}` : null}
             </p>
           ) : null}
         </div>
@@ -258,8 +266,12 @@ export default async function BookPage({ params, searchParams }: Props) {
           searching ? (
             <EmptyState
               icon="search"
-              title={t('book.search.noMatch')}
-              text={t('book.search.noMatchText')}
+              title={
+                limited
+                  ? t('book.search.noMatchLimited', { n: SLOT_LIMIT })
+                  : t('book.search.noMatch')
+              }
+              text={limited ? t('book.search.noMatchLimitedText') : t('book.search.noMatchText')}
               action={
                 <Link href="/patient/book" className={buttonClass('secondary')}>
                   {t('book.search.clear')}

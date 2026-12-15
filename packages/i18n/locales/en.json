@@ -1742,8 +1742,8 @@
         "anyTime": "Any time",
         "parts": {
           "morning": "Morning (before 12:00)",
-          "afternoon": "Afternoon (12:00–17:00)",
-          "evening": "Evening (after 17:00)"
+          "afternoon": "Afternoon (12:00 to 16:59)",
+          "evening": "Evening (from 17:00)"
         },
         "maxPrice": "Highest price (FCFA)",
         "maxPriceHint": "Remote consultations are free. Times without an approved price are left out.",
@@ -1755,7 +1755,10 @@
         "apply": "Show",
         "clear": "Clear the search",
         "results": "{n, plural, =0 {No free time} one {# free time} other {# free times}}",
-        "limited": "Only the first {n} free times are searched. Choose a type of consultation or fewer days to see more.",
+        "limited": "Only the first {n} free times are searched. Choose a facility or a type of consultation to search all of its times.",
+        "limitedPrice": "\"Lowest price first\" orders only these times.",
+        "noMatchLimited": "No match among the first {n} free times",
+        "noMatchLimitedText": "There may be other free times. Choose a facility or a type of consultation, then search again.",
         "noMatch": "No free time matches your search",
         "noMatchText": "Change the search or the filters, or clear them.",
         "emptyDays": "No free time in the next {n} days"

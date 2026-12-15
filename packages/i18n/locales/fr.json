@@ -1742,8 +1742,8 @@
         "anyTime": "N’importe quand",
         "parts": {
           "morning": "Matin (avant 12 h)",
-          "afternoon": "Après-midi (12 h – 17 h)",
-          "evening": "Soir (après 17 h)"
+          "afternoon": "Après-midi (de 12 h à 16 h 59)",
+          "evening": "Soir (à partir de 17 h)"
         },
         "maxPrice": "Prix maximum (FCFA)",
         "maxPriceHint": "Les consultations à distance sont gratuites. Les créneaux sans prix approuvé sont exclus.",
@@ -1755,7 +1755,10 @@
         "apply": "Afficher",
         "clear": "Effacer la recherche",
         "results": "{n, plural, =0 {Aucun créneau libre} one {# créneau libre} other {# créneaux libres}}",
-        "limited": "Seuls les {n} premiers créneaux libres sont recherchés. Choisissez un type de consultation ou moins de jours pour en voir plus.",
+        "limited": "Seuls les {n} premiers créneaux libres sont recherchés. Choisissez un établissement ou un type de consultation pour chercher dans tous ses créneaux.",
+        "limitedPrice": "« Les moins chers d’abord » ne classe que ces créneaux.",
+        "noMatchLimited": "Aucun résultat parmi les {n} premiers créneaux libres",
+        "noMatchLimitedText": "Il peut y avoir d'autres créneaux libres. Choisissez un établissement ou un type de consultation, puis cherchez à nouveau.",
         "noMatch": "Aucun créneau libre ne correspond à votre recherche",
         "noMatchText": "Modifiez la recherche ou les filtres, ou effacez-les.",
         "emptyDays": "Aucun créneau libre dans les {n} prochains jours"
