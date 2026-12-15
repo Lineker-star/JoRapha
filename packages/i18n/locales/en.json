@@ -1728,7 +1728,43 @@
       "for": "For: {name}",
       "choosePerson": "Choose a person",
       "asOf": "Free times as of {time} (Cameroon time), from hours approved by each facility.",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "search": {
+        "label": "Search by clinician, facility or place",
+        "placeholder": "Clinician, facility or place",
+        "submit": "Search",
+        "hint": "Names of clinicians, facilities or places only. What you type stays on this device.",
+        "filtersCount": "Filters ({n})",
+        "facility": "Facility",
+        "from": "From",
+        "days": "Over",
+        "daysOption": "{n} days",
+        "part": "Time of day",
+        "anyTime": "Any time",
+        "parts": {
+          "morning": "Morning (before 12:00)",
+          "afternoon": "Afternoon (12:00 to 16:59)",
+          "evening": "Evening (from 17:00)"
+        },
+        "maxPrice": "Highest price (FCFA)",
+        "maxPriceHint": "Remote consultations are free. Times without an approved price are left out.",
+        "sort": "Order",
+        "sorts": {
+          "soonest": "Soonest first",
+          "price": "Lowest price first"
+        },
+        "apply": "Show",
+        "clear": "Clear the search",
+        "results": "{n, plural, =0 {No free time} one {# free time} other {# free times}}",
+        "limited": "Only the first {n} free times are searched. Choose a facility or a type of consultation to search all of its times.",
+        "limitedFacilities": "The facility list shows only the facilities found among these times.",
+        "limitedPrice": "\"Lowest price first\" orders only these times.",
+        "noMatchLimited": "No match among the first {n} free times",
+        "noMatchLimitedText": "There may be other free times. Choose a facility or a type of consultation, then search again.",
+        "noMatch": "No free time matches your search",
+        "noMatchText": "Change the search or the filters, or clear them.",
+        "emptyDays": "No free time in the next {n} days"
+      }
     },
     "schedule": {
       "title": "My appointments",

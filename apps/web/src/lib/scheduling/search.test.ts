@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  activeFilters,
+  addDays,
+  dayPartOf,
+  filterSlots,
+  fold,
+  matchesName,
+  readSearch,
+  searchHref,
+} from './search';
+
+const today = '2026-12-15';
+const A = '00000000-0000-4000-8000-000000000001';
+const B = '00000000-0000-4000-8000-000000000002';
+const slot = (over: Partial<Parameters<typeof filterSlots>[0][number]>) => ({
+  starts_at: '2026-12-16T08:00:00.000Z', // 09:00 in Cameroon
+  channel: 'in_person' as const,
+  practitioner_name: 'Dr Test Mballa',
+  organization_id: A,
+  organization_name: 'CSI Test Bétaré-Oya',
+  location_name: 'Consultation',
+  price_xaf: 3000,
+  ...over,
+});
+
+describe('booking search', () => {
+  it('keeps only what it can read', () => {
+    expect(
+      readSearch(
+        {
+          q: ' mballa ',
+          org: A,
+          channel: 'video',
+          from: '2026-12-20',
+          days: '28',
+          part: 'evening',
+          max: '5000',
+          sort: 'price',
+        },
+        today,
+      ),
+    ).toEqual({
+      org: A,
+      channel: 'video',
+      from: '2026-12-20',
+      days: 28,
+      part: 'evening',
+      maxPrice: 5000,
+      sort: 'price',
+    });
+    expect(
+      readSearch(
+        {
+          q: 'a',
+          org: 'x',
+          channel: 'fax',
+          from: '2027-02-01',
+          days: '9',
+          max: '-1',
+          sort: 'name',
+        },
+        today,
+      ),
+    ).toEqual({
+      org: null,
+      channel: null,
+      from: null,
+      days: 14,
+      part: null,
+      maxPrice: null,
+      sort: 'soonest',
+    });
+    expect(readSearch({ from: '2026-12-14' }, today).from).toBeNull();
+  });
+
+  it('counts days and folds accents', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(fold('Bétaré-Oya')).toBe('betare-oya');
+  });
+
+  it('reads the part of the day in Cameroon time', () => {
+    expect(dayPartOf('2026-12-16T08:00:00.000Z')).toBe('morning');
+    expect(dayPartOf('2026-12-16T11:00:00.000Z')).toBe('afternoon');
+    expect(dayPartOf('2026-12-16T16:00:00.000Z')).toBe('evening');
+  });
+
+  it('finds slots by name, place, facility, channel, time and price', () => {
+    const slots = [
+      slot({}),
+      slot({
+        organization_id: B,
+        organization_name: 'Hôpital Test Garoua',
+        practitioner_name: 'Dr Ngo',
+      }),
+      slot({ channel: 'video', price_xaf: 0, starts_at: '2026-12-16T17:00:00.000Z' }),
+      slot({ price_xaf: null }),
+    ];
+    const base = readSearch({}, today);
+    expect(slots.filter((s) => matchesName(s, 'betare mballa'))).toHaveLength(3);
+    expect(slots.filter((s) => matchesName(s, 'GAROUA'))).toHaveLength(1);
+    expect(slots.filter((s) => matchesName(s, ' a '))).toHaveLength(4);
+    expect(filterSlots(slots, { ...base, org: B })).toHaveLength(1);
+    expect(filterSlots(slots, { ...base, channel: 'video' })).toHaveLength(1);
+    expect(filterSlots(slots, { ...base, part: 'evening' })).toHaveLength(1);
+    // An unknown price never counts as a low one.
+    expect(filterSlots(slots, { ...base, maxPrice: 3000 })).toHaveLength(3);
+    expect(filterSlots(slots, { ...base, maxPrice: 0 })).toHaveLength(1);
+  });
+
+  it('sorts by price, unknown prices last', () => {
+    const slots = [slot({ price_xaf: null }), slot({ price_xaf: 5000 }), slot({ price_xaf: 0 })];
+    expect(
+      filterSlots(slots, { ...readSearch({}, today), sort: 'price' }).map((s) => s.price_xaf),
+    ).toEqual([0, 5000, null]);
+  });
+
+  it('builds the address of a search and counts its filters', () => {
+    // The typed search never goes into the address.
+    const s = readSearch({ q: 'ngo', channel: 'audio', days: '7' }, today);
+    expect(searchHref(s)).toBe('/patient/book?channel=audio&days=7');
+    expect(searchHref(readSearch({}, today))).toBe('/patient/book');
+    expect(activeFilters(s)).toBe(2);
+  });
+});

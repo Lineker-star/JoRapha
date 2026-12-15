@@ -1728,7 +1728,43 @@
       "for": "Pour : {name}",
       "choosePerson": "Choisissez une personne",
       "asOf": "Créneaux libres à {time} (heure du Cameroun), selon les heures approuvées par chaque établissement.",
-      "refresh": "Actualiser"
+      "refresh": "Actualiser",
+      "search": {
+        "label": "Rechercher un soignant, une formation sanitaire ou un lieu",
+        "placeholder": "Soignant, formation sanitaire ou lieu",
+        "submit": "Rechercher",
+        "hint": "Noms de soignants, d’établissements ou de lieux uniquement. Ce que vous tapez reste sur cet appareil.",
+        "filtersCount": "Filtres ({n})",
+        "facility": "Formation sanitaire",
+        "from": "À partir du",
+        "days": "Sur",
+        "daysOption": "{n} jours",
+        "part": "Moment de la journée",
+        "anyTime": "N’importe quand",
+        "parts": {
+          "morning": "Matin (avant 12 h)",
+          "afternoon": "Après-midi (de 12 h à 16 h 59)",
+          "evening": "Soir (à partir de 17 h)"
+        },
+        "maxPrice": "Prix maximum (FCFA)",
+        "maxPriceHint": "Les consultations à distance sont gratuites. Les créneaux sans prix approuvé sont exclus.",
+        "sort": "Ordre",
+        "sorts": {
+          "soonest": "Les plus proches d’abord",
+          "price": "Les moins chers d’abord"
+        },
+        "apply": "Afficher",
+        "clear": "Effacer la recherche",
+        "results": "{n, plural, =0 {Aucun créneau libre} one {# créneau libre} other {# créneaux libres}}",
+        "limited": "Seuls les {n} premiers créneaux libres sont recherchés. Choisissez un établissement ou un type de consultation pour chercher dans tous ses créneaux.",
+        "limitedFacilities": "La liste des établissements ne montre que ceux trouvés parmi ces créneaux.",
+        "limitedPrice": "« Les moins chers d’abord » ne classe que ces créneaux.",
+        "noMatchLimited": "Aucun résultat parmi les {n} premiers créneaux libres",
+        "noMatchLimitedText": "Il peut y avoir d'autres créneaux libres. Choisissez un établissement ou un type de consultation, puis cherchez à nouveau.",
+        "noMatch": "Aucun créneau libre ne correspond à votre recherche",
+        "noMatchText": "Modifiez la recherche ou les filtres, ou effacez-les.",
+        "emptyDays": "Aucun créneau libre dans les {n} prochains jours"
+      }
     },
     "schedule": {
       "title": "Mes rendez-vous",
