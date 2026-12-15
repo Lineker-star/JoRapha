@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(10);
+select plan(12);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_spec', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -81,6 +81,8 @@ create function pg_temp.mine(p_specialty text) returns setof text language sql a
   where s.organization_id in ('00000000-0000-4000-8000-f7b000000002', '00000000-0000-4000-8000-f7b000000003')
   order by 1;
 $f$;
+-- New functions get no execute grant by default in this project (0003).
+grant execute on function pg_temp.mine(text) to authenticated;
 
 -- ── Grants ──────────────────────────────────────────────────────────────────────────────────────
 select ok(has_function_privilege('authenticated', 'api.find_slots(uuid, uuid, text, date, integer, text)', 'execute'),
@@ -89,6 +91,11 @@ select ok(not has_function_privilege('anon', 'api.find_slots(uuid, uuid, text, d
   'anonymous visitors cannot search');
 select ok(to_regprocedure('api.find_slots(uuid, uuid, text, date, integer)') is null,
   'the old five-argument function is gone');
+select ok(pg_get_function_result('api.reschedule_slots(uuid)'::regprocedure) ~ 'specialty_code text',
+  'the times to move a visit to carry the specialty too');
+select ok(has_function_privilege('authenticated', 'api.reschedule_slots(uuid)', 'execute')
+  and not has_function_privilege('anon', 'api.reschedule_slots(uuid)', 'execute'),
+  'moving keeps its grants after the function is created again');
 
 -- ── Denied ──────────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);

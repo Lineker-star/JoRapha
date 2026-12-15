@@ -80,3 +80,38 @@ comment on function api.find_slots(uuid, uuid, text, date, integer, text) is
   'Open times of bookable clinicians for an active signed-in user, at most 200, optionally filtered by facility, '
   'clinician, channel and specialty. The specialty is the one recorded on the practitioner role at activation '
   '(declared, not verified against a specialist credential).';
+
+-- api.reschedule_slots (0043) returned `f.*` from the five-argument find_slots; it now names its columns, including
+-- the specialty, so the move page shows the same details as booking and a later change to find_slots cannot break
+-- it silently. Same checks as 0043; the return type changes, so it is dropped and created again.
+
+drop function if exists api.reschedule_slots(uuid);
+
+create function api.reschedule_slots(p_appointment_id uuid)
+returns table (slot_id uuid, starts_at timestamptz, ends_at timestamptz, channel text, connectivity text,
+  practitioner_id uuid, practitioner_name text, organization_id uuid, organization_name text, location_id uuid,
+  location_name text, price_xaf integer, price_source text, price_updated_at timestamptz, specialty_code text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_a scheduling.appointment%rowtype;
+begin
+  select a.* into v_a from scheduling.appointment as a where a.id = p_appointment_id;
+  if auth.uid() is null or not private.caller_active() or v_a.id is null
+     or not private.acts_for_patient(v_a.patient_id, 'book_appointments') then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  return query
+  select f.slot_id, f.starts_at, f.ends_at, f.channel, f.connectivity, f.practitioner_id, f.practitioner_name,
+         f.organization_id, f.organization_name, f.location_id, f.location_name, f.price_xaf, f.price_source,
+         f.price_updated_at, f.specialty_code
+  from api.find_slots(p_organization_id => v_a.organization_id, p_practitioner_id => v_a.practitioner_id,
+    p_from => private.douala_date(now()), p_days => 28) as f;
+end;
+$$;
+
+revoke execute on function api.reschedule_slots(uuid) from public, anon;
+grant execute on function api.reschedule_slots(uuid) to authenticated;
