@@ -123,3 +123,6 @@ export function reviewErrorKey(error: { message?: string }): ReviewError {
   if (error.message === 'UNKNOWN_PATIENT') return 'unknownPatient';
   return 'unavailable';
 }
+
+/** The cookie that keeps the filters of a review (lib/audit/filters.ts); cleared on sign-out. */
+export const FILTER_COOKIE = 'jr_audit_filters';

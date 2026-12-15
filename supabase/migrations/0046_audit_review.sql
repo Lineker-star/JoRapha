@@ -45,7 +45,7 @@ as $$
       'teleconsultation_join', 'test environment: first platform administrator', 'test registration closed',
       'test registration opened', 'upload_limit_reset', 'withdraw', 'withdrawn'];
 $$;
-revoke execute on function private.audit_reason_codes() from public, anon;
+revoke execute on function private.audit_reason_codes() from public, anon, authenticated;
 
 create or replace function api.audit_review(p_from timestamptz default null, p_to timestamptz default null,
   p_action text default null, p_outcome text default null, p_actor_role text default null,
@@ -92,19 +92,21 @@ begin
       and (p_actor_role is null or e.actor_role = p_actor_role)
       and (v_patient is null or e.patient_id = v_patient or e.on_behalf_of_patient_id = v_patient)
   ), found as (
-    select m.*, row_number() over (order by m.occurred_at desc, m.id desc) as rn from matching as m
+    select m.*, row_number() over (order by date_trunc('milliseconds', m.occurred_at) desc, m.id desc) as rn
+    from matching as m
     -- The next page starts after the last event shown, also among events of the same instant. Times are sent to the
     -- page in milliseconds (private.iso_time), so they are compared at that precision.
     where p_before is null or (date_trunc('milliseconds', m.occurred_at), m.id) < (p_before,
       coalesce(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
-    order by m.occurred_at desc, m.id desc
+    order by date_trunc('milliseconds', m.occurred_at) desc, m.id desc
     limit 51
   )
   select
     (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'occurred_at', private.iso_time(f.occurred_at),
         'has_actor', f.actor_user_id is not null,
         'actor_name', case when f.actor_role in ('clinician', 'chw', 'chw_supervisor', 'facility_admin', 'lab_staff',
-            'pharmacy_staff', 'records_reviewer', 'platform_support', 'platform_admin')
+            'pharmacy_staff', 'records_reviewer', 'platform_support', 'platform_staff',
+            'platform_admin')
           then private.person_name(f.actor_user_id) end,
         'actor_role', f.actor_role, 'action', f.action,
         'entity', f.entity_schema || '.' || f.entity_table, 'entity_id', f.entity_id,
@@ -115,7 +117,7 @@ begin
           then f.reason end,
         'reason_typed', f.reason is not null
           and (f.action = 'break_glass' or f.reason <> all (private.audit_reason_codes())))
-        order by f.occurred_at desc, f.id desc) filter (where f.rn <= 50), '[]'::jsonb) from found as f),
+        order by f.rn) filter (where f.rn <= 50), '[]'::jsonb) from found as f),
     (select count(*) > 50 from found),
     (select jsonb_build_object('total', count(*),
         'denied', count(*) filter (where m.outcome = 'denied' or m.action = 'denied'),
