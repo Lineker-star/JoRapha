@@ -43,9 +43,7 @@ export async function AssistantControl() {
           <Card key={f.key}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t(`flag.${f.key}`)}</h2>
-              <Badge tone={f.enabled ? 'accent' : 'neutral'}>
-                {f.enabled ? t('on') : t('off')}
-              </Badge>
+              <Badge tone={f.enabled ? 'brand' : 'neutral'}>{f.enabled ? t('on') : t('off')}</Badge>
             </div>
             <p className="mt-1 mb-4 text-sm text-ink-600">
               {t('changed', { date: day(f.changed_at), reason: f.reason })}
@@ -117,7 +115,7 @@ export async function AssistantControl() {
           <Card key={p.version}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t('policy', { version: p.version })}</h2>
-              <Badge tone={p.status === 'approved' ? 'accent' : 'neutral'}>
+              <Badge tone={p.status === 'approved' ? 'brand' : 'neutral'}>
                 {t(`status.${p.status}`)}
               </Badge>
             </div>

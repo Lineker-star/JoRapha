@@ -199,7 +199,7 @@ export function BookingPanel({
                   }}
                   submitLabel={moves ? t('move.submit') : t('book.submit')}
                   ids={['appointmentId', 'idempotencyKey']}
-                  tone="accent"
+                  tone="primary"
                   hidden={{
                     slotId: chosen.slot_id,
                     ...(moves ? { replacedId: moves.appointmentId } : {}),
