@@ -243,7 +243,7 @@ export function referralTone(
     case 'attended':
       return 'brand';
     case 'outcome_recorded':
-      return 'accent';
+      return 'brand';
     default:
       return 'neutral';
   }

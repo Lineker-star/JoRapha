@@ -105,7 +105,7 @@ export default async function IncidentsPage({
                 <Badge tone={severityTone(i.severity)}>
                   {t(`incident.severity.${i.severity}`)}
                 </Badge>
-                <Badge tone={i.status === 'resolved' ? 'accent' : 'brand'}>
+                <Badge tone={i.status === 'resolved' ? 'neutral' : 'brand'}>
                   {t(`incident.status.${i.status}`)}
                 </Badge>
               </div>

@@ -181,7 +181,7 @@ export function statusTone(
     case 'checked_in':
       return 'brand';
     case 'in_progress':
-      return 'accent';
+      return 'brand';
     case 'completed':
       return 'neutral';
     default:

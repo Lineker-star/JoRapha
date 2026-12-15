@@ -190,7 +190,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         intro={t('appointments.intro')}
         icon="calendar"
         actions={
-          <Link href="/patient/book" className={buttonClass('accent')}>
+          <Link href="/patient/book" className={buttonClass('primary')}>
             <Icon name="calendar" />
             {t('book.title')}
           </Link>
