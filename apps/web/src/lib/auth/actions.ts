@@ -2,11 +2,12 @@
 
 import { defaultLocale, isLocale, type Locale, type Messages } from '@jorapha/i18n';
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
 import { safeNextPath } from '@/lib/access';
+import { FILTER_COOKIE } from '@/lib/audit/review';
 import { normalizeCameroonPhone } from '@/lib/phone';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -179,6 +180,8 @@ export async function signOut(form: FormData): Promise<void> {
   const locale = localeOf(form);
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut({ scope: 'local' });
+  // Audit review filters (a JoRapha ID) must not outlive the session on a shared computer.
+  (await cookies()).delete(FILTER_COOKIE);
   redirect(`/${locale}`);
 }
 
@@ -187,6 +190,8 @@ export async function signOutEverywhere(form: FormData): Promise<void> {
   const locale = localeOf(form);
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut({ scope: 'global' });
+  // Audit review filters (a JoRapha ID) must not outlive the session on a shared computer.
+  (await cookies()).delete(FILTER_COOKIE);
   redirect(`/${locale}`);
 }
 

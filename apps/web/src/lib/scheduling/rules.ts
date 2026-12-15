@@ -26,7 +26,8 @@ export type ReasonCode =
   | 'clinician_cancelled'
   | 'clinician_unavailable'
   | 'place_unavailable'
-  | 'patient_left';
+  | 'patient_left'
+  | 'rescheduled';
 
 const CODES = {
   NOT_ALLOWED: 'notAllowed',
@@ -51,6 +52,10 @@ const CODES = {
   TOO_LATE: 'tooLate',
   TOO_MANY_REQUESTS: 'tooManyRequests',
   PRICE_CHANGED: 'priceChanged',
+  TOO_LATE_TO_MOVE: 'tooLateToMove',
+  OTHER_CLINICIAN: 'slotUnavailable',
+  ALREADY_ASKED: 'alreadyAsked',
+  PAID: 'paidAhead',
 } as const;
 
 export type SchedulingError = (typeof CODES)[keyof typeof CODES] | 'invalid' | 'rateLimited';
@@ -183,3 +188,14 @@ export function statusTone(
       return 'danger';
   }
 }
+
+/** One row of my_reschedules / clinician_reschedules: which appointment a request takes the place of. */
+export const movesSchema = z.array(
+  z.object({
+    appointment_id: z.string(),
+    replaced_appointment_id: z.string(),
+    replaced_starts_at: z.string(),
+    replaced_status: z.string(),
+  }),
+);
+export type Move = z.infer<typeof movesSchema>[number];

@@ -16,6 +16,8 @@ import {
   type AppointmentStatus,
   type Channel,
   holdExpired,
+  type Move,
+  movesSchema,
   type ReasonCode,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
@@ -68,7 +70,31 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
   for (const p of paid)
     for (const row of p.error ? [] : (p.data as PaymentRow[]))
       if (!payments.has(row.appointment_id)) payments.set(row.appointment_id, row);
+  // Requests for another time: shown on both the request and the appointment it would replace.
+  const moved = await Promise.all(
+    choices.map((c) =>
+      supabase.schema('api').rpc('my_reschedules', c.isSelf ? {} : { p_patient_id: c.patientId }),
+    ),
+  );
+  const moves = new Map<string, Move>();
+  let movesFailed = false;
+  for (const m of moved) {
+    const parsed = movesSchema.safeParse(m.data);
+    if (m.error || !parsed.success) movesFailed = true;
+    for (const row of parsed.success ? parsed.data : []) moves.set(row.appointment_id, row);
+  }
   const now = new Date().getTime();
+  const asked = new Set(
+    rows
+      .filter((r) => r.status === 'requested' && !holdExpired(r.status, r.hold_expires_at))
+      .map((r) => moves.get(r.appointment_id)?.replaced_appointment_id),
+  );
+  const short = (iso: string) =>
+    format.dateTime(new Date(iso), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: TIME_ZONE,
+    });
   const upcoming = rows
     .filter((r) => ACTIVE.includes(r.status) && new Date(r.ends_at).getTime() > now)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
@@ -90,6 +116,13 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
               timeZone: TIME_ZONE,
             }),
           });
+
+  const moveLine = (r: Row) => {
+    const move = moves.get(r.appointment_id);
+    if (r.status === 'requested' && move?.replaced_status === 'confirmed')
+      return t('move.replaces', { when: short(move.replaced_starts_at) });
+    return asked.has(r.appointment_id) ? t('move.pending') : null;
+  };
 
   const card = (r: Row) => (
     <AppointmentCard
@@ -115,6 +148,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
               }),
             })
           : null,
+        moveLine(r),
       ]}
     >
       <RemoteLinks
@@ -132,6 +166,18 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
           canPay={enabled.data === true && payable(r, now) && r.can_cancel}
           awaitingClinician={r.status === 'requested'}
         />
+      ) : null}
+      {r.can_cancel &&
+      r.status === 'confirmed' &&
+      !movesFailed &&
+      !asked.has(r.appointment_id) &&
+      !['paid', 'partially_refunded'].includes(payments.get(r.appointment_id)?.status ?? '') ? (
+        <Link
+          href={`/patient/appointments/${r.appointment_id}/move`}
+          className={buttonClass('secondary')}
+        >
+          {t('move.action')}
+        </Link>
       ) : null}
       {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}
     </AppointmentCard>
@@ -151,6 +197,11 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         }
       />
       <div className="mx-auto max-w-4xl space-y-10 px-4 py-8">
+        {movesFailed ? (
+          <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900">
+            {t('move.unknown')}
+          </p>
+        ) : null}
         <section aria-labelledby="upcoming" className="space-y-3">
           <h2 id="upcoming" className="text-lg font-semibold">
             {t('appointments.upcoming')}

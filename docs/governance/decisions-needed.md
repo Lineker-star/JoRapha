@@ -181,6 +181,65 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
 - **Evaluation:** results of Step 6.2 to sign before use.
 - **Counsel:** provider terms and the transfer to the United States (ADR-010), and the wording shown to patients.
 
+## 11. Support requests and incidents
+
+- **Who looks into a complaint about care, a facility or a clinician.** Today platform administrators read them; they may
+  have no clinical role. A complaint about an administrator can be read by that same administrator,
+  who can also hide a message in it (this is audited).
+- **Incidents:** response times by severity, who is on call, when a notice is repeated, and the person to call when there
+  is no other administrator. Notices are only inside the app for now.
+- **Who may report an incident.** Today only the platform team. Clinicians, community health workers, laboratories and
+  pharmacies have no direct way.
+- **Health information typed by mistake.** An administrator can hide a message or a subject, with a reason; the original
+  stays in the database. The title and entries of an incident cannot be hidden yet. Decide who may see originals, how long requests and incidents are
+  kept, and when text must be erased.
+- **Wording to approve** (written by the software team): the sentence saying that the team gives no medical advice, the
+  instruction to staff when a person describes an emergency or harm, and the hint for complaints about care. A ready-made
+  reply for emergencies would help.
+- **Another way to reach you** for people who cannot sign in or whose account is suspended.
+
+## 12. Facility details (facility profile)
+
+- **What counts as a check.** Today an administrator approves new details after a phone call, a site visit, or on the
+  facility's word alone ("declared by the facility"); patients see the source. Decide whether a new address or phone may
+  ever be published on the facility's word alone.
+- **New hours without a new check.** An administrator may approve opening hours alone, as declared by the facility, without
+  checking the other details again. Decide whether that is enough.
+- **Services and prices** are still changed by the JoRapha team only, through support. Decide whether facilities may
+  propose them too.
+- **Repeated confirmations.** A facility's confirmation of unchanged details, accepted on its word, renews the check for
+  180 days, so a place can stay listed for years after one real call. Decide whether a call or a visit is needed at
+  least every 360 days.
+- **The 180-day check** (owner decision, 2026-12-01): facility admins are now told 30 days before it ends. Decide whether
+  someone at JoRapha must also call facilities that do not answer.
+
+## 13. Audit review
+
+- **Typed reasons.** Reasons people type (emergency access, consent withdrawal, admin changes) can hold health details.
+  The audit review shows only that a reason was typed; emergency-access reasons stay in the emergency-access review.
+  Decide who may read typed reasons, and whether reading one must itself be recorded.
+- **What the patient sees.** A review filtered on one patient shows in that patient's access history as "looked at the
+  list of who used your record"; every page and filter change adds a line. A review without a patient filter is not
+  shown to the patients it lists. Decide both, and approve the patient-facing wording.
+- **Events without a patient.** Some events (refused reads, list views, some support reads) are recorded without a
+  patient, so a patient filter does not find them. Decide whether those events must carry the patient.
+- **Direct reading of the trail.** Platform admins with two-step sign-in can also read the audit table directly (0011);
+  that rule does not check that the account is still active. A later change should align it with the audit review.
+
+## 14. Activity reports
+
+- **The threshold.** Counts from 1 to 4 are hidden, and a total is rounded to 10 when a month is hidden. Decide whether
+  5 is the right threshold for the pilot, and whether some lines (danger signs) need a higher one.
+- **Combining reports.** Suppression works within one report. A platform admin can compare a facility's report with
+  the platform's and sometimes work out a hidden number. Decide whether that is acceptable for platform admins, and
+  what must change before any report is shared outside JoRapha (ministry, partners, research).
+- **Lines inside other lines.** Remote visits are part of visits completed, and danger-sign visits part of community
+  visits. A month of the part is hidden when the difference with the whole is from 1 to 4. Decide whether the
+  danger-sign line should have a higher threshold, and how clinical leads use it (it does not say whether the person
+  was seen).
+- **Who sees what.** Facility admins see their own facility; platform admins see all facilities. Decide whether
+  district or regional health teams should get a report, and on what agreement.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.

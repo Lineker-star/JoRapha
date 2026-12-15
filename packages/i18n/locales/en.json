@@ -700,7 +700,21 @@
         "payment_received": "A payment was received on {date}.",
         "payment_failed": "A payment did not go through on {date}.",
         "refund_processed": "A refund was processed on {date}.",
-        "other": "You have a notice dated {date}."
+        "other": "You have a notice dated {date}.",
+        "follow_up_due": "A planned visit is coming up, for you or a person you help. Notice of {date}.",
+        "follow_up_missed": "A planned visit was not recorded, for you or a person you help. Notice of {date}.",
+        "follow_up_overdue": "A follow-up visit you planned is late. Notice of {date}.",
+        "follow_up_unassigned": "A clinician no longer works with you and planned visits are waiting for another clinician. Notice of {date}.",
+        "follow_up_assigned": "Your facility gave you a follow-up visit to look after. Notice of {date}.",
+        "appointment_moved": "The time of an appointment changed, for you or a person you help: the earlier one is cancelled. Check the new time. Notice of {date}.",
+        "appointment_move_refused": "The change of time you asked for was not accepted: the original appointment is kept. Notice of {date}.",
+        "support_received": "A support request is waiting for the team. Notice of {date}.",
+        "support_answered": "The JoRapha team answered your request. Notice of {date}.",
+        "incident_opened": "An incident was recorded and must be followed up. Notice of {date}.",
+        "place_change_submitted": "A facility proposed new details for one of its places. Notice of {date}.",
+        "place_change_decided": "A proposal about the details of your facility was decided. Notice of {date}.",
+        "place_check_due": "The details of one of your places must be confirmed before {date}, or it leaves the directory.",
+        "place_closed": "A facility marked one of its places as closed. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -1357,7 +1371,8 @@
       "revoke": "withdrew an access",
       "break_glass": "used emergency access",
       "denied": "was refused access",
-      "other": "did something"
+      "other": "did something",
+      "audit_review": "looked at the list of who used your record"
     },
     "roles": {
       "patient": "The patient",
@@ -1372,7 +1387,8 @@
       "emergency": "emergency",
       "own_record": "your own record",
       "caregiver": "help as a caregiver",
-      "platform_care": "care"
+      "platform_care": "care",
+      "audit_review": "audit review"
     }
   },
   "breakGlass": {
@@ -1410,7 +1426,10 @@
       "apply": "Apply to join",
       "staffSignIn": "Staff sign-in",
       "pilot": "Pilot in Bertoua, East region of Cameroon. Test data only.",
-      "rights": "© {year} JoRapha. All rights reserved."
+      "rights": "© {year} JoRapha. All rights reserved.",
+      "help": "Help",
+      "terms": "Terms of use",
+      "platform": "JoRapha"
     }
   },
   "landing": {
@@ -1548,6 +1567,18 @@
       "payments": {
         "title": "Payments",
         "text": "Payments received, receipts and refunds."
+      },
+      "follow-ups": {
+        "title": "Visits to hand over",
+        "text": "Give visits planned by a clinician who left to another clinician."
+      },
+      "profile": {
+        "title": "Facility profile",
+        "text": "Your places, phone and opening hours as patients see them."
+      },
+      "reports": {
+        "title": "Activity report",
+        "text": "Visits, referrals, results, dispenses and community visits by month."
       }
     },
     "admin": {
@@ -1575,6 +1606,18 @@
       "billing": {
         "title": "Payment reconciliation",
         "text": "Payment mismatches and refunds to handle."
+      },
+      "places": {
+        "title": "Facility details",
+        "text": "Changes proposed by facilities, to check and approve."
+      },
+      "audit": {
+        "title": "Audit trail",
+        "text": "Who did what and when: refusals, emergency accesses and errors."
+      },
+      "reports": {
+        "title": "Activity report",
+        "text": "Visits, referrals, results, dispenses and community visits by month."
       }
     }
   },
@@ -1602,7 +1645,10 @@
       "tooManyRequests": "This person already has 3 requests waiting for an answer.",
       "priceChanged": "The price has changed. Check the new price before asking again.",
       "invalid": "Check what you entered.",
-      "rateLimited": "Too many attempts. Wait a moment and try again."
+      "rateLimited": "Too many attempts. Wait a moment and try again.",
+      "tooLateToMove": "This appointment cannot be moved: it must be confirmed and not have started.",
+      "alreadyAsked": "You have already asked for another time. Wait for the clinician’s answer.",
+      "paidAhead": "This appointment is already paid, or a payment is in progress. Cancel it to be refunded, then book a new one."
     },
     "channel": {
       "in_person": "In person",
@@ -1641,7 +1687,8 @@
       "clinician_cancelled": "Cancelled by the clinician.",
       "clinician_unavailable": "The clinician is no longer available.",
       "place_unavailable": "The place is not available.",
-      "patient_left": "The patient left before the consultation."
+      "patient_left": "The patient left before the consultation.",
+      "rescheduled": "Replaced by an appointment at another time."
     },
     "ruleStatus": {
       "pending": "Waiting for approval",
@@ -1671,7 +1718,7 @@
       "submit": "Ask for this time",
       "forWhom": "For whom",
       "confirmNote": "Booking does not share your record: your sharing choices still apply.",
-      "pick": "Choose a time on the left to see the details.",
+      "pick": "Choose a time to see the details.",
       "emergency": "JoRapha is not an emergency service. In an emergency, go to the nearest health facility.",
       "myself": "Myself",
       "filters": "Filters",
@@ -1684,7 +1731,43 @@
       "for": "For: {name}",
       "choosePerson": "Choose a person",
       "asOf": "Free times as of {time} (Cameroon time), from hours approved by each facility.",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "search": {
+        "label": "Search by clinician, facility or place",
+        "placeholder": "Clinician, facility or place",
+        "submit": "Search",
+        "hint": "Names of clinicians, facilities or places only. What you type stays on this device.",
+        "filtersCount": "Filters ({n})",
+        "facility": "Facility",
+        "from": "From",
+        "days": "Over",
+        "daysOption": "{n} days",
+        "part": "Time of day",
+        "anyTime": "Any time",
+        "parts": {
+          "morning": "Morning (before 12:00)",
+          "afternoon": "Afternoon (12:00 to 16:59)",
+          "evening": "Evening (from 17:00)"
+        },
+        "maxPrice": "Highest price (FCFA)",
+        "maxPriceHint": "Remote consultations are free. Times without an approved price are left out.",
+        "sort": "Order",
+        "sorts": {
+          "soonest": "Soonest first",
+          "price": "Lowest price first"
+        },
+        "apply": "Show",
+        "clear": "Clear the search",
+        "results": "{n, plural, =0 {No free time} one {# free time} other {# free times}}",
+        "limited": "Only the first {n} free times are searched. Choose a facility or a type of consultation to search all of its times.",
+        "limitedFacilities": "The facility list shows only the facilities found among these times.",
+        "limitedPrice": "\"Lowest price first\" orders only these times.",
+        "noMatchLimited": "No match among the first {n} free times",
+        "noMatchLimitedText": "There may be other free times. Choose a facility or a type of consultation, then search again.",
+        "noMatch": "No free time matches your search",
+        "noMatchText": "Change the search or the filters, or clear them.",
+        "emptyDays": "No free time in the next {n} days"
+      }
     },
     "schedule": {
       "title": "My appointments",
@@ -1771,6 +1854,24 @@
       "cancel": "Cancel",
       "cancelConfirm": "Yes, cancel",
       "cancelQuestion": "Cancel this appointment?"
+    },
+    "move": {
+      "action": "Change the time",
+      "title": "Change the time",
+      "intro": "Choose another time with the same clinician. Your current appointment stays valid until the new time is confirmed.",
+      "instead": "Instead of: {when}",
+      "submit": "Ask for this time",
+      "note": "The clinician must confirm. If they decline or do not answer, your current appointment is kept.",
+      "sentText": "The clinician will answer. Until then, your current appointment is kept.",
+      "replaces": "Request to replace the appointment of {when}",
+      "replacesClinician": "Change of time: if you confirm, the appointment of {when} will be cancelled.",
+      "pending": "You asked for another time. This appointment stays valid until there is an answer. If you cancel it, the other request stays active.",
+      "notPossible": "This appointment cannot be moved",
+      "notPossibleText": "It is not confirmed, it has started, or you cannot book for this person.",
+      "noTimes": "No other free time",
+      "noTimesText": "This clinician has no other free time in the next 28 days. Your current appointment is kept.",
+      "unknown": "Requests to change a time could not be read. Reload the page before you cancel an appointment.",
+      "unknownClinician": "Requests to change a time could not be read. Confirming a request may cancel another appointment: reload the page."
     }
   },
   "clinical": {
@@ -2995,7 +3096,16 @@
       "content": "Content",
       "billing": "Reconciliation",
       "test": "Test environment",
-      "more": "More"
+      "more": "More",
+      "followUps": "Follow-up visits",
+      "support": "Help and complaints",
+      "requests": "Support requests",
+      "incidents": "Incidents",
+      "facilityProfile": "Facility profile",
+      "places": "Facility details",
+      "audit": "Audit trail",
+      "reports": "Activity report",
+      "help": "Help"
     },
     "group": {
       "care": "My care",
@@ -3084,5 +3194,660 @@
     "cancelled": "Cancelled",
     "unavailable": "Not available",
     "toApprove": "Hours to approve"
+  },
+  "followUp": {
+    "programme": {
+      "general": "General follow-up",
+      "antenatal": "Pregnancy care",
+      "postnatal": "Care after birth",
+      "child": "Child care",
+      "vaccination": "Vaccination",
+      "chronic": "Long-term condition"
+    },
+    "status": {
+      "planned": "Planned",
+      "overdue": "Late",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "corrected": "Corrected"
+    },
+    "dueOn": "Planned for {date}",
+    "doneOn": "Done on {date}",
+    "note": "Note: {note}",
+    "plannedBy": "Planned by {name}, on {date}",
+    "loadFailed": "The follow-up visits could not be read. Reload the page.",
+    "close": {
+      "open": "Close this visit",
+      "done": "The visit took place",
+      "doneOn": "Day of the visit",
+      "note": "Note (optional)",
+      "cancel": "Cancel the planned visit",
+      "reason": "Reason for cancelling",
+      "patientSees": "The patient and the people allowed to see their record see the note and the reason. If it is a mistake, you can correct it.",
+      "check": "I checked: {who}, “{title}”"
+    },
+    "consult": {
+      "title": "Follow-up visits",
+      "none": "No visit planned.",
+      "add": "Plan a visit",
+      "programme": "Kind of follow-up",
+      "choose": "Choose",
+      "dueOn": "Planned day",
+      "what": "What the visit is for",
+      "instructions": "Instructions for the patient (optional)",
+      "hint": "The patient and the people allowed to see their record see this. A reminder is sent 3 days before, or later when the day is closer. The date is your decision: JoRapha does not suggest one.",
+      "submit": "Save the visit",
+      "saved": "Visit saved.",
+      "nobody": "Nobody will get a reminder: this patient has no account and no caregiver who receives notifications."
+    },
+    "worklist": {
+      "title": "Follow-up visits",
+      "tile": "See planned visits that are coming up and those that are late.",
+      "intro": "The visits you follow that are late or due in the next 14 days.",
+      "asOf": "Up to date at {time}",
+      "late": "{count, plural, one {# late visit} other {# late visits}}",
+      "soon": "{count, plural, one {# visit coming up} other {# visits coming up}}",
+      "empty": "No visit to follow",
+      "emptyText": "Nothing is late or planned in the next 14 days.",
+      "closed": "{count, plural, one {# visit closed this week} other {# visits closed this week}}",
+      "hidden": "{count, plural, one {# planned visit is not shown: the patient no longer shares their record.} other {# planned visits are not shown: the patients no longer share their record.}} Speak to the person in charge at your facility.",
+      "more": "The list is too long: only the first 200 visits are shown."
+    },
+    "mine": {
+      "title": "My follow-up visits",
+      "intro": "The visits your clinician planned.",
+      "book": "Book a visit",
+      "none": "No visit planned.",
+      "late": "This date has passed. Book a visit or contact the health facility.",
+      "notBooked": "This is not an appointment yet: no time is booked.",
+      "notShared": "You cannot see this person’s follow-up visits. Ask them, or ask the health facility."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "consultationClosed": "This consultation is closed.",
+      "identity": "Confirm the patient’s identity first.",
+      "invalid": "Check what you entered.",
+      "date": "Check the date.",
+      "reason": "Give a reason of at least 5 characters.",
+      "alreadyClosed": "This visit was already closed or corrected. Check the list.",
+      "tryAgain": "Something went wrong. Try again.",
+      "alreadySaved": "A first version was already saved. Check it in the list before you add another.",
+      "alreadyAssigned": "This visit already has a clinician. Reload the page.",
+      "selfAssignment": "You cannot give a visit to yourself. Another administrator of the facility must do it.",
+      "otherClinician": "This clinician cannot take this visit. Choose another one.",
+      "notShared": "This visit can no longer be handed over: the patient does not share their record with this clinician, or the record is closed."
+    },
+    "closedBy": "Closed by {name}, on {date}",
+    "aClinician": "a clinician",
+    "correction": "Correction of a visit closed by mistake: {reason}",
+    "born": "born in {year}",
+    "correct": {
+      "open": "Closed by mistake? Correct it",
+      "text": "The closed visit stays in the record. A new planned visit takes its place. The patient and the people allowed to see their record see the reason.",
+      "reason": "Reason for the correction",
+      "submit": "Put the visit back in follow-up"
+    },
+    "facility": {
+      "title": "Visits to hand over",
+      "intro": "Visits planned by a clinician who no longer works here. Give each one to another clinician.",
+      "empty": "No visit to hand over",
+      "hidden": "{count, plural, one {# planned visit has no clinician any more and cannot be shown or handed over: the patient no longer shares their record.} other {# planned visits have no clinician any more and cannot be shown or handed over: the patients no longer share their record.}}",
+      "was": "Followed until now by {name}",
+      "to": "Give to",
+      "assign": "Give",
+      "nobody": "No clinician of this facility can take it over for now."
+    }
+  },
+  "support": {
+    "title": "Help and complaints",
+    "intro": "Write to the JoRapha team and follow the answers.",
+    "mine": "My requests",
+    "none": "You have not written to us yet.",
+    "loadFailed": "This could not be loaded. This does not mean that there is nothing. Try again.",
+    "noHealth": "Do not write passwords or codes, and no health information unless it is about a problem with care. The team cannot see your record.",
+    "noName": "Name not given",
+    "number": "No. {number}",
+    "category": {
+      "account": "Account and sign-in",
+      "appointment": "Appointment",
+      "payment": "Payment or refund",
+      "record": "My record or sharing",
+      "facility": "A health facility",
+      "privacy": "Privacy",
+      "technical": "Technical problem",
+      "complaint": "Complaint",
+      "other": "Something else",
+      "care": "A problem with care or safety"
+    },
+    "status": {
+      "open": "Sent to the team",
+      "waiting": "Answered",
+      "closed": "Closed"
+    },
+    "staffStatus": {
+      "open": "To answer",
+      "waiting": "Waiting for the person",
+      "closed": "Closed"
+    },
+    "new": {
+      "title": "New request",
+      "category": "What is it about?",
+      "choose": "Choose…",
+      "subject": "Subject",
+      "body": "Your message",
+      "complaint": "For a complaint or a problem with care, say what happened, where and when, and give only the health details that are needed. Only platform administrators read it, not the support team.",
+      "send": "Send",
+      "sent": "Your request was received. The answer will appear here and in your notifications.",
+      "nobody": "Your request was saved, but nobody in the team can read it for now. If it is about your health, contact your clinician or a health facility."
+    },
+    "thread": {
+      "me": "Me",
+      "team": "JoRapha team",
+      "write": "Your message",
+      "reopens": "A new message opens this request again. Do not write passwords or codes.",
+      "send": "Send",
+      "sent": "Message received.",
+      "close": "My request is settled",
+      "hidden": "An administrator hid this message."
+    },
+    "staff": {
+      "title": "Support requests",
+      "tile": "Answer the questions and complaints of users.",
+      "intro": "The longest waiting first. Each time you open a request, it is recorded.",
+      "filter": "Show requests by status",
+      "empty": "No request here",
+      "asOf": "Up to date at {time}.",
+      "more": "Only the first 100 are shown.",
+      "from": "From {name}",
+      "mine": "You look after this request",
+      "takenBy": "Looked after by {name}",
+      "take": "Look after this request",
+      "answer": "Answer",
+      "hint": "Never ask for health information, passwords or codes.",
+      "internal": "Note for the team only: the person does not see it",
+      "note": "Team note",
+      "close": "Close the request",
+      "waiting": "{count, plural, one {Waiting since {time}} other {Waiting since {time} · # messages without an answer}}",
+      "count": "{count, plural, =0 {No request to answer} one {# request to answer} other {# requests to answer}}",
+      "harm": "Do not give medical advice. If the person describes an emergency or harm, send them the emergency text below, record an incident, then pass the request to an administrator.",
+      "newer": "Sent. The person wrote again while you were answering: the request stays to be answered. Read the new message.",
+      "pass": "Pass to an administrator",
+      "incident": "Record an incident",
+      "hide": "Hide this message",
+      "hideConfirm": "Hide for everyone",
+      "hideReason": "Reason",
+      "hideText": "For example health information typed by mistake. The original is kept but no longer shown. Do not repeat it here.",
+      "hideSubject": "Hide the subject"
+    },
+    "incident": {
+      "title": "Incidents",
+      "tile": "Record and follow clinical, privacy, security and service incidents.",
+      "intro": "What went wrong, how serious it is and what was done. Nothing is deleted.",
+      "new": "Record an incident",
+      "noNames": "Do not name a patient and do not write health information.",
+      "kindLabel": "Kind",
+      "severityLabel": "Severity",
+      "statusLabel": "Status",
+      "name": "Short title",
+      "noticedAt": "Noticed on",
+      "localTime": "Cameroon time.",
+      "what": "What happened",
+      "done": "What was found or done",
+      "save": "Save",
+      "saved": "Saved.",
+      "follow": "Add a follow-up",
+      "noticed": "noticed {time}",
+      "empty": "No incident recorded",
+      "emptyMine": "You have not recorded any incident",
+      "kind": {
+        "clinical_safety": "Clinical safety",
+        "privacy": "Privacy",
+        "security": "Security",
+        "outage": "Service outage",
+        "other": "Other"
+      },
+      "severity": {
+        "critical": "Critical",
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "status": {
+        "open": "Not started",
+        "investigating": "Being investigated",
+        "resolved": "Resolved"
+      },
+      "nobodyTold": "Saved, but there is no other administrator to notify. Tell the person in charge directly.",
+      "fromRequest": "This incident will be linked to the support request.",
+      "request": "Open the support request",
+      "more": "Only the first 200 are shown.",
+      "serious": "{count, plural, one {# serious incident is not resolved} other {# serious incidents are not resolved}}"
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "invalid": "Check what you entered.",
+      "tooMany": "You have too many open requests, or you sent too many today. Continue in one of them, or close those that are settled.",
+      "answerFirst": "Answer the person before you close the request.",
+      "alreadySent": "A first version was already received. Check it in the list.",
+      "tryAgain": "Something went wrong. Try again.",
+      "noAdmin": "No administrator can receive this request. It stays with you: tell the person in charge directly."
+    },
+    "notCare": "This team does not give medical advice and does not read messages day and night. For a health question, contact your clinician or a health facility.",
+    "subjectHidden": "Subject hidden",
+    "overviewFailed": "The number of requests and serious incidents could not be loaded. Open the lists to check."
+  },
+  "places": {
+    "title": "Facility profile",
+    "intro": "Your places as patients see them in the directory. Propose changes, or confirm that everything is still right: a JoRapha administrator checks them before they appear.",
+    "noFacility": "You do not manage any facility.",
+    "noPlaces": "This facility has no place yet. Write to support to add one.",
+    "unavailable": "The details could not be loaded. Refresh the page.",
+    "mainPhone": "Main phone: {phone}",
+    "verification": {
+      "verified": "Verified facility",
+      "other": "Facility not verified yet"
+    },
+    "state": {
+      "listed": "In the directory",
+      "notListed": "Not in the directory",
+      "removed": "Removed for safety",
+      "closed": "Closed"
+    },
+    "checked": "Details last checked on {date} ({source}). Shown in the directory until {until}.",
+    "neverChecked": "These details have not been checked yet.",
+    "checkSoon": "The check ends on {date}. Confirm the details before then, or the place leaves the directory.",
+    "checkEnded": "The check has ended: the place is no longer in the directory. Confirm its details to bring it back.",
+    "removedText": "A JoRapha administrator removed this place from the directory for safety. Write to support to find out why.",
+    "noPosition": "This place has no map position, so patients cannot find it. Add one below.",
+    "fields": {
+      "phone": "Phone",
+      "address": "Address",
+      "town": "Town",
+      "position": "Map position",
+      "hours": "Opening hours",
+      "services": "Services"
+    },
+    "servicesHint": "Services and prices are changed by the JoRapha team: <link>write to support</link>.",
+    "allDay": "Open 24 hours",
+    "you": "you",
+    "someone": "someone",
+    "dayLine": "{day}: {hours}",
+    "changes": {
+      "phone": "phone",
+      "address": "address",
+      "town": "town",
+      "position": "map position",
+      "hours": "opening hours"
+    },
+    "pending": {
+      "title": "Waiting for a check",
+      "text": "Sent on {date} by {who}. Until it is approved, patients see the details above.",
+      "changes": "Changes: {list}.",
+      "confirmation": "You confirmed that nothing has changed.",
+      "withdraw": "Withdraw this proposal"
+    },
+    "last": {
+      "approved": "Your last proposal was approved on {date}.",
+      "refused": "Your last proposal was refused on {date}: {reason}",
+      "withdrawn": "Your last proposal was withdrawn on {date}."
+    },
+    "refusals": {
+      "not_reached": "we could not reach the facility to confirm it.",
+      "not_confirmed": "the details could not be confirmed.",
+      "incomplete": "some details are missing or unclear.",
+      "outdated": "the place changed in the meantime. Send it again."
+    },
+    "form": {
+      "open": "Propose changes or confirm the details",
+      "intro": "Send everything as it is today, even what has not changed. If nothing has changed, send it as it is: that confirms the details for 180 more days.",
+      "phone": "Phone number patients can call",
+      "phoneHint": "With the country code, for example +237 6 50 00 00 00. Keep the old number answered until the change is approved.",
+      "address": "Address",
+      "addressHint": "Street, quarter and a landmark, so that patients can find the entrance.",
+      "town": "Town",
+      "position": "Map position",
+      "positionHint": "Leave empty to keep the current position. Use your phone only while you are at the entrance of the place.",
+      "lat": "Latitude",
+      "lng": "Longitude",
+      "locate": "Use this device’s position",
+      "locating": "Finding the position…",
+      "located": {
+        "done": "Position filled in. Check it before you send.",
+        "vague": "The position is not precise enough. Go outside, wait a moment and try again.",
+        "failed": "The position is not available on this device."
+      },
+      "hours": "Opening hours",
+      "hoursHint": "For each day, say whether the place is open. “Not given” leaves the day unknown to patients.",
+      "dayMode": "Opening on {day}",
+      "choose": "Choose…",
+      "modes": {
+        "open": "Open at set times",
+        "allday": "Open 24 hours",
+        "closed": "Closed",
+        "unknown": "Not given"
+      },
+      "opens": "Opens",
+      "closes": "Closes",
+      "opensAgain": "Opens again (optional)",
+      "closesAgain": "Closes again (optional)",
+      "submit": "Send for checking",
+      "sent": "Sent. A JoRapha administrator will check it.",
+      "nobodyTold": "Saved, but no administrator could be told for now. Write to support if nothing happens within a week."
+    },
+    "review": {
+      "title": "Facility details to check",
+      "intro": "Facilities propose new details for their places. Check them with the facility before you approve: the approval is the directory check patients rely on.",
+      "none": "No proposal to check.",
+      "count": "{count, plural, one {# proposal} other {# proposals}} to check, oldest first.",
+      "confirmation": "Confirmation",
+      "changes": "{count, plural, one {# change} other {# changes}}",
+      "sent": "Sent on {date} by {who}.",
+      "lastCheck": "last checked on {date} ({source})",
+      "detail": "Detail",
+      "before": "Now",
+      "after": "Proposed",
+      "changed": "Changed",
+      "samePosition": "Not changed",
+      "services": "Services, which are not changed here: {list}.",
+      "moved": "Moves about {km} km.",
+      "map": "See the new position on OpenStreetMap",
+      "ownFacility": "You made this proposal or you work at this facility: another administrator must decide.",
+      "stale": "The place changed since this proposal was made. It cannot be approved: refuse it as out of date, and the facility will send it again.",
+      "approve": "Approve",
+      "source": "How did you check the details?",
+      "hoursOnly": "Only the hours: no new check",
+      "positionOk": "The address changes but not the map position. I checked that the position is still right.",
+      "confirmAll": "I checked all the details above, as patients will see them.",
+      "confirmHours": "I checked the new hours, or I approve them as declared by the facility.",
+      "approveSubmit": "Approve and publish",
+      "approved": "Approved. The directory shows the new details within 5 minutes.",
+      "refuse": "Refuse",
+      "reason": "Reason given to the facility",
+      "refuseSubmit": "Refuse the proposal",
+      "refused": "Refused. The facility is told.",
+      "recent": "Decided in the last 30 days",
+      "recentApproved": "Approved on {date} by {who}",
+      "recentRefused": "Refused on {date} by {who}: {reason}",
+      "reopen": "Reopening request",
+      "ending": "Check ends {date}",
+      "removed": "This place is removed for safety. Use the directory page to check and restore it.",
+      "removedNoApprove": "This place is removed for safety: it cannot be approved here. Refuse it, or restore the place from the directory page first.",
+      "callNeeded": "This needs a phone call or a site visit: the facility’s word alone is not enough here."
+    },
+    "errors": {
+      "notAllowed": "You are not allowed to do this.",
+      "ownFacility": "You made this proposal or you work at this facility: another administrator must decide.",
+      "invalid": "Check what you entered.",
+      "hoursIncomplete": "Choose an option for every day, and give both times for each open period.",
+      "hoursRequired": "Give the opening hours: they are already known and cannot be removed.",
+      "placeChanged": "The place changed in the meantime. Refresh the page and try again.",
+      "alreadyPending": "A proposal is already waiting for this place. Withdraw it first.",
+      "tooMany": "Too many proposals for this place today. Try again tomorrow.",
+      "alreadySent": "This proposal was already received.",
+      "notPending": "This proposal has already been decided or withdrawn.",
+      "sourceRequired": "Say how you checked the details.",
+      "positionCheck": "Confirm that the map position is still right.",
+      "tryAgain": "Something went wrong. Try again.",
+      "sourceNotEnough": "The facility’s word is not enough here: check by phone or visit.",
+      "placeRemoved": "This place is removed for safety: use the directory page."
+    },
+    "closedText": "This place is marked as closed: it is not in the directory and takes no new bookings. To reopen it, send its details below; JoRapha will call you before it appears again.",
+    "close": {
+      "open": "Mark this place as closed",
+      "text": "Use this when the place is closed, even for a while. It leaves the directory and new bookings at once. Visits already booked are not cancelled: contact those patients yourself. A proposal waiting for this place is withdrawn.",
+      "confirm": "This place is closed now.",
+      "submit": "Mark as closed",
+      "done": "The place is marked as closed.",
+      "nobodyTold": "The place is marked as closed, but no administrator could be told. Write to support."
+    }
+  },
+  "audit": {
+    "title": "Audit trail",
+    "intro": "Who did what, when and why, across the platform. Patients appear by JoRapha ID only; staff by name; patients and caregivers who acted, by role only. Each review you make is recorded too.",
+    "filters": {
+      "title": "Filter",
+      "from": "From",
+      "to": "To (included)",
+      "action": "Action",
+      "outcome": "Outcome",
+      "role": "Role",
+      "patient": "Patient JoRapha ID",
+      "patientHint": "For example JR-ABCD-EFGH-J. Only events linked to this record are shown: some events are recorded without a patient. The patient will see that the list of who used their record was reviewed.",
+      "all": "All",
+      "apply": "Show",
+      "clear": "Clear filters",
+      "note": "Your filters are kept for 30 minutes on this device, never in the page address."
+    },
+    "period": "From {from} to {to}. At most 31 days at a time; without dates, the last 7 days.",
+    "stats": {
+      "total": "Events",
+      "denied": "Refused",
+      "breakGlass": "Emergency access",
+      "errors": "Errors"
+    },
+    "byAction": "{action}: {count}",
+    "none": "No event matches these filters.",
+    "line": "{who} ({role}) {action}: {entity}",
+    "nobody": "The system",
+    "noRole": "no role",
+    "patient": "Patient {id}",
+    "purpose": "Purpose: {purpose}",
+    "entityId": "Record …{id}",
+    "reason": "Reason: {reason}",
+    "actions": {
+      "create": "created",
+      "read": "viewed",
+      "amend": "changed",
+      "end": "ended",
+      "export": "exported",
+      "login": "signed in",
+      "grant": "gave access",
+      "revoke": "withdrew access",
+      "break_glass": "emergency access",
+      "denied": "was refused"
+    },
+    "outcomes": {
+      "success": "Done",
+      "denied": "Refused",
+      "error": "Error"
+    },
+    "older": "Older events",
+    "newest": "Back to the newest",
+    "recorded": "This review was recorded in the audit trail.",
+    "errors": {
+      "invalid": "Check the dates: the period must be 31 days or less, and end after it starts.",
+      "unknownPatient": "No patient has this JoRapha ID.",
+      "unavailable": "The audit trail could not be loaded. Refresh the page.",
+      "patientFormat": "This is not a valid JoRapha ID. Check each character (JR-XXXX-XXXX-X).",
+      "tryAgain": "The filters could not be applied. Try again."
+    },
+    "statsScope": "Counts of the events that match these filters over the period.",
+    "forPatient": "Events linked to patient {id}",
+    "patientStatus": {
+      "merged": "This record was merged into another record. Events recorded after the merge are on that record.",
+      "entered_in_error": "This record was entered in error.",
+      "inactive": "This record is inactive."
+    },
+    "noneForPatient": "No event linked to this patient matches these filters. Some events are recorded without a patient, so this does not show that nobody used the record.",
+    "noName": "A person (name not shown)",
+    "reasonTyped": "A reason was typed. It is not shown here because it may hold health details."
+  },
+  "reports": {
+    "title": "Activity report",
+    "introFacility": "What your facility did, month by month. Counts only: no patient appears in this report.",
+    "introPlatform": "Activity across the platform or in one facility, month by month. Counts only: no patient appears in this report.",
+    "wholePlatform": "Whole platform",
+    "noFacility": "You are not the administrator of a facility.",
+    "period": "From {from} to {to}, by month in Cameroon time.",
+    "source": "Only what was recorded in JoRapha, counted on {date}. A zero can mean the activity was not recorded in JoRapha.",
+    "suppression": "To protect patients, counts from 1 to 4 are shown as “fewer than {n}” (striped bars). When a month is hidden, the total shows only “at least” the other months, so the hidden month cannot be worked out.",
+    "hidden": "< {n}",
+    "total": "Total",
+    "line": "Activity",
+    "caption": "Activity by month",
+    "recorded": "Opening this report is recorded in the audit trail.",
+    "filters": {
+      "facility": "Facility",
+      "all": "Whole platform",
+      "from": "From (month)",
+      "to": "To (month, included)",
+      "apply": "Show",
+      "hint": "At most 12 months; without dates, the last 6 months."
+    },
+    "lines": {
+      "appointments_completed": {
+        "title": "Visits completed",
+        "hint": "Appointments marked completed, by appointment date"
+      },
+      "appointments_remote": {
+        "title": "Remote visits completed",
+        "hint": "Video, audio or chat, included in visits completed"
+      },
+      "appointments_no_show": {
+        "title": "Visits marked as not attended",
+        "hint": "Marked by the clinician; visits left unmarked are not counted"
+      },
+      "appointments_cancelled": {
+        "title": "Visits cancelled or declined",
+        "hint": "By the patient, the clinician or the facility, and requests not answered in time; moved visits are not counted"
+      },
+      "referrals_sent": {
+        "title": "Referrals sent",
+        "hint": "Sent to another facility"
+      },
+      "referrals_received": {
+        "title": "Referrals addressed to this facility",
+        "hint": "By the date they were sent, whatever happened next"
+      },
+      "lab_results_released": {
+        "title": "Lab results released",
+        "hint": "Released by the laboratory"
+      },
+      "dispenses": {
+        "title": "Medicines dispensed",
+        "hint": "One per medicine dispensed (not per patient or prescription); corrected dispenses are not counted"
+      },
+      "chw_visits": {
+        "title": "Community visits",
+        "hint": "By the date the visit was received; visits not yet sent from phones are not counted"
+      },
+      "chw_visits_danger": {
+        "title": "Community visits with a danger sign",
+        "hint": "Danger signs found by the visit form, by the date received; not whether the person was seen"
+      }
+    },
+    "errors": {
+      "invalid": "Check the months: at most 12, in order, and not after this month.",
+      "unknownFacility": "This facility does not exist.",
+      "unavailable": "The report could not be loaded. Refresh the page."
+    },
+    "atLeast": "at least {n}",
+    "toDate": "{month} (to date)",
+    "partial": "The current month is counted up to now."
+  },
+  "info": {
+    "onThisPage": "On this page",
+    "help": {
+      "title": "Help",
+      "intro": "How to use JoRapha. If your question is not here, write to support.",
+      "contact": "Write to support",
+      "contactText": "Signed in? Send a request from \"Help and complaints\" in your menu. We answer in the app.",
+      "signInToContact": "Sign in to write to support",
+      "topics": {
+        "account": {
+          "title": "Creating an account",
+          "text": "Choose \"Create an account\" and sign in with a code sent to your phone or a link sent to your e-mail. Then complete your profile. Registering does not prove your identity: a facility may ask for a document later."
+        },
+        "booking": {
+          "title": "Booking a consultation",
+          "text": "Open \"Book\", choose a free time, then send your request. The clinician confirms it; until then the time is held for you. You can filter by type of consultation, facility, day, time of day and price."
+        },
+        "appointments": {
+          "title": "Changing or cancelling an appointment",
+          "text": "Open \"Appointments\" to see your appointments, ask for another time or cancel. If you ask for another time, your appointment stays valid until there is an answer."
+        },
+        "family": {
+          "title": "Booking for someone else",
+          "text": "In \"Family and sharing\" you can manage the people you care for and choose who you book for. There you can also see who has opened a record."
+        },
+        "prices": {
+          "title": "Prices",
+          "text": "A free time shows the price approved by the facility, with its source and when it was last updated, or says that no approved price is known. Remote consultations are free. You can pay at the facility or, where offered, in advance by Mobile Money; the price and any fees are shown before you pay."
+        },
+        "offline": {
+          "title": "Weak or no connection",
+          "text": "On this website, nothing is sent without a connection: if you lose it, try again once you are connected. In the JoRapha phone apps, what you save without a connection shows its state: pending (not yet sent), syncing, synced (received), rejected or conflict (needs review). It is only received once it shows synced."
+        },
+        "privacy": {
+          "title": "Your data",
+          "text": "Only the people caring for you, and the people you choose, can see your record. In an emergency, a clinician may open it; this is recorded and shown to you. Each access is recorded. Read the privacy notice for details."
+        },
+        "professionals": {
+          "title": "For health professionals",
+          "text": "Clinicians and staff apply to join from \"Apply to join\". Your credentials are checked by the platform before you can give care through JoRapha."
+        }
+      }
+    },
+    "about": {
+      "title": "About JoRapha",
+      "intro": "JoRapha is a digital health platform that connects patients and caregivers with verified clinicians, facilities, laboratories and pharmacies.",
+      "pilot": "JoRapha is a pilot in the East, Adamawa and North regions of Cameroon, starting in Bertoua. This version holds test data only.",
+      "sections": {
+        "who": {
+          "title": "Who it is for",
+          "text": "Patients and caregivers, clinicians, facility teams, community health workers, laboratory and pharmacy staff."
+        },
+        "what": {
+          "title": "What it does",
+          "text": "Find a health facility, book consultations in person or remotely, receive results and prescriptions, follow up after a visit, and support community health workers in the field."
+        },
+        "how": {
+          "title": "How it works",
+          "text": "It works on low-cost phones and with weak connections. Professionals are verified before they can give care. Prices and availability always show their source and when they were last updated."
+        },
+        "privacy": {
+          "title": "Privacy first",
+          "text": "Health data is only shown to the people who need it. Emergency access is possible and is always recorded. JoRapha never puts health details in text messages or notifications."
+        },
+        "limits": {
+          "title": "What JoRapha is not",
+          "text": "JoRapha does not give care itself and does not replace a consultation."
+        }
+      }
+    },
+    "terms": {
+      "title": "Terms of use",
+      "draft": "DRAFT FOR LEGAL REVIEW. This text is a placeholder and is not approved. Do not rely on it.",
+      "sections": {
+        "service": {
+          "title": "The service",
+          "text": "[FOR LEGAL REVIEW] What JoRapha provides, who operates it and in which regions."
+        },
+        "accounts": {
+          "title": "Accounts",
+          "text": "[FOR LEGAL REVIEW] Who can create an account, how identity is checked, and how to keep an account safe."
+        },
+        "care": {
+          "title": "Care and responsibility",
+          "text": "[FOR LEGAL REVIEW] JoRapha connects you with professionals; care is given by those professionals and facilities. JoRapha is not an emergency service."
+        },
+        "fees": {
+          "title": "Prices and payment",
+          "text": "[FOR LEGAL REVIEW] How prices are set and shown, how payment works and what happens if an appointment is cancelled."
+        },
+        "conduct": {
+          "title": "Acceptable use",
+          "text": "[FOR LEGAL REVIEW] What users may and may not do on the platform."
+        },
+        "data": {
+          "title": "Personal data",
+          "text": "[FOR LEGAL REVIEW] How personal data is handled. See the privacy notice."
+        },
+        "changes": {
+          "title": "Changes and contact",
+          "text": "[FOR LEGAL REVIEW] How these terms change, the applicable law and how to contact JoRapha."
+        }
+      }
+    }
   }
 }
