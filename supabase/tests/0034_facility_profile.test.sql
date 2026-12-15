@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(107);
+select plan(108);
 
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-f3a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
@@ -343,8 +343,18 @@ select is(api.propose_place_change('00000000-0000-4000-8000-f3c000000009', '0000
 reset role;
 select pg_temp.as_user(3);
 set local role authenticated;
+select throws_ok($$select api.decide_place_change('00000000-0000-4000-8000-f3c000000009', current_setting('tap.v1'),
+  true, 'facility_declaration')$$, '22023', 'SOURCE_NOT_ENOUGH',
+  'place 1 lost its check when it was renamed: the facility''s word is not enough');
+reset role;
+-- A current check by phone, two days ago (the check date is not part of the version).
+update provider.location set last_verified_at = now() - interval '2 days',
+  last_verified_by = '00000000-0000-4000-8000-f3a000000003', last_verified_source = 'phone_call'
+where id = '00000000-0000-4000-8000-f3e000000001';
+select pg_temp.as_user(3);
+set local role authenticated;
 select lives_ok($$select api.decide_place_change('00000000-0000-4000-8000-f3c000000009', current_setting('tap.v1'),
-  true, 'facility_declaration')$$, 'A accepts the facility''s word for a confirmation');
+  true, 'facility_declaration')$$, 'with a current check, A accepts the facility''s word for a confirmation');
 reset role;
 select ok((select last_verified_source = 'facility_declaration' and last_verified_at = (select created_at
     from provider.place_change where id = '00000000-0000-4000-8000-f3c000000009')

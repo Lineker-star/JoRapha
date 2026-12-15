@@ -218,7 +218,7 @@ begin
           'pending', (select private.place_change_json(c, false) from provider.place_change as c
             where c.location_id = l.id and c.status = 'pending'),
           'last_decision', (select private.place_change_json(c, false) from provider.place_change as c
-            where c.location_id = l.id and c.status <> 'pending' order by c.decided_at desc limit 1))
+            where c.location_id = l.id and c.status <> 'pending' order by c.decided_at desc, c.id desc limit 1))
         order by l.name, l.id)
       from provider.location as l where l.organization_id = o.id and l.status <> 'inactive'), '[]'::jsonb))
     from provider.organization as o where o.id = p_organization_id);
@@ -460,8 +460,8 @@ begin
   end if;
   v_hours_only := v_c.changes = array['hours']::text[];
   -- Decision 3: the facility's word alone is enough only for a confirmation or hours of an open, currently checked place.
-  v_declared_ok := v_c.changes <@ array['hours']::text[] and v_l.status = 'active'
-    and v_l.last_verified_at > now() - interval '180 days';
+  v_declared_ok := coalesce(v_c.changes <@ array['hours']::text[] and v_l.status = 'active'
+    and v_l.last_verified_at > now() - interval '180 days', false);
   if (p_source = 'facility_declaration' and not v_declared_ok)
      or (v_l.status <> 'active' and not v_visited) then
     raise exception 'SOURCE_NOT_ENOUGH' using errcode = '22023';
