@@ -3756,7 +3756,7 @@
       "topics": {
         "account": {
           "title": "Creating an account",
-          "text": "Choose \"Create an account\" and sign in with a code sent to your phone or a link sent to your e-mail. Then complete your profile. Your details are checked before you can use every service."
+          "text": "Choose \"Create an account\" and sign in with a code sent to your phone or a link sent to your e-mail. Then complete your profile. Registering does not prove your identity: a facility may ask for a document later."
         },
         "booking": {
           "title": "Booking a consultation",
@@ -3772,15 +3772,15 @@
         },
         "prices": {
           "title": "Prices",
-          "text": "Each free time shows its price with where it comes from and when it was last updated. Prices are set by the facility and paid there. Remote consultations are free."
+          "text": "A free time shows the price approved by the facility, with its source and when it was last updated, or says that no approved price is known. Remote consultations are free. You can pay at the facility or, where offered, in advance by Mobile Money; the price and any fees are shown before you pay."
         },
         "offline": {
           "title": "Weak or no connection",
-          "text": "Some screens keep working without a connection. Anything you save then shows its state: pending (not yet sent), syncing, synced (received), rejected or conflict (needs review). An item is only received once it shows synced."
+          "text": "On this website, nothing is sent without a connection: if you lose it, try again once you are connected. In the JoRapha phone apps, what you save without a connection shows its state: pending (not yet sent), syncing, synced (received), rejected or conflict (needs review). It is only received once it shows synced."
         },
         "privacy": {
           "title": "Your data",
-          "text": "Only the people caring for you, and the people you choose, can see your record. Each access is recorded. Read the privacy notice for details."
+          "text": "Only the people caring for you, and the people you choose, can see your record. In an emergency, a clinician may open it; this is recorded and shown to you. Each access is recorded. Read the privacy notice for details."
         },
         "professionals": {
           "title": "For health professionals",
@@ -3807,7 +3807,7 @@
         },
         "privacy": {
           "title": "Privacy first",
-          "text": "Health data is only shown to the people who need it, and each access is recorded. JoRapha never puts health details in text messages or notifications."
+          "text": "Health data is only shown to the people who need it. Emergency access is possible and is always recorded. JoRapha never puts health details in text messages or notifications."
         },
         "limits": {
           "title": "What JoRapha is not",

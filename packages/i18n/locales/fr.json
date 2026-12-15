@@ -3756,7 +3756,7 @@
       "topics": {
         "account": {
           "title": "Créer un compte",
-          "text": "Choisissez « Créer un compte » et connectez-vous avec un code envoyé sur votre téléphone ou un lien envoyé par e-mail. Complétez ensuite votre profil. Vos informations sont vérifiées avant que vous puissiez utiliser tous les services."
+          "text": "Choisissez « Créer un compte » et connectez-vous avec un code envoyé sur votre téléphone ou un lien envoyé par e-mail. Complétez ensuite votre profil. L’inscription ne prouve pas votre identité : un établissement pourra vous demander un document plus tard."
         },
         "booking": {
           "title": "Réserver une consultation",
@@ -3772,15 +3772,15 @@
         },
         "prices": {
           "title": "Prix",
-          "text": "Chaque créneau affiche son prix, sa source et sa date de mise à jour. Les prix sont fixés par l’établissement et payés sur place. Les consultations à distance sont gratuites."
+          "text": "Un créneau libre affiche le prix approuvé par l’établissement, avec sa source et sa date de mise à jour, ou indique qu’aucun prix approuvé n’est connu. Les consultations à distance sont gratuites. Vous pouvez payer sur place ou, lorsque c’est proposé, à l’avance par Mobile Money ; le prix et les frais éventuels sont affichés avant tout paiement."
         },
         "offline": {
           "title": "Connexion faible ou absente",
-          "text": "Certains écrans fonctionnent sans connexion. Ce que vous enregistrez affiche alors son état : en attente (pas encore envoyé), synchronisation, synchronisé (reçu), rejeté ou conflit (à vérifier). Un élément n’est reçu que lorsqu’il affiche synchronisé."
+          "text": "Sur ce site, rien n’est envoyé sans connexion : si vous la perdez, réessayez une fois connecté. Dans les applications mobiles JoRapha, ce que vous enregistrez sans connexion affiche son état : en attente (pas encore envoyé), synchronisation, synchronisé (reçu), rejeté ou conflit (à vérifier). Il n’est reçu que lorsqu’il affiche synchronisé."
         },
         "privacy": {
           "title": "Vos données",
-          "text": "Seules les personnes qui vous soignent, et celles que vous choisissez, peuvent voir votre dossier. Chaque accès est enregistré. Lisez l’avis de confidentialité pour en savoir plus."
+          "text": "Seules les personnes qui vous soignent, et celles que vous choisissez, peuvent voir votre dossier. En cas d’urgence, un clinicien peut l’ouvrir ; c’est enregistré et vous est montré. Chaque accès est enregistré. Lisez l’avis de confidentialité pour en savoir plus."
         },
         "professionals": {
           "title": "Pour les professionnels de santé",
@@ -3807,7 +3807,7 @@
         },
         "privacy": {
           "title": "La confidentialité d’abord",
-          "text": "Les données de santé ne sont montrées qu’aux personnes qui en ont besoin, et chaque accès est enregistré. JoRapha ne met jamais de détails de santé dans les SMS ou les notifications."
+          "text": "Les données de santé ne sont montrées qu’aux personnes qui en ont besoin. Un accès d’urgence est possible et toujours enregistré. JoRapha ne met jamais de détails de santé dans les SMS ou les notifications."
         },
         "limits": {
           "title": "Ce que JoRapha n’est pas",
