@@ -26,6 +26,7 @@ const COMMON: NavItem[] = [
   { href: '/account/inbox', key: 'notifications', icon: 'bell', group: 'account' },
   { href: '/account', key: 'account', icon: 'lock', group: 'account' },
   { href: '/account/support', key: 'support', icon: 'message', group: 'account' },
+  { href: '/help', key: 'help', icon: 'book', group: 'account' },
 ];
 
 const ADMIN: readonly Role[] = ['facility_admin'];

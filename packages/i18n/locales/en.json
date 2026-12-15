@@ -1426,7 +1426,10 @@
       "apply": "Apply to join",
       "staffSignIn": "Staff sign-in",
       "pilot": "Pilot in Bertoua, East region of Cameroon. Test data only.",
-      "rights": "© {year} JoRapha. All rights reserved."
+      "rights": "© {year} JoRapha. All rights reserved.",
+      "help": "Help",
+      "terms": "Terms of use",
+      "platform": "JoRapha"
     }
   },
   "landing": {
@@ -3101,7 +3104,8 @@
       "facilityProfile": "Facility profile",
       "places": "Facility details",
       "audit": "Audit trail",
-      "reports": "Activity report"
+      "reports": "Activity report",
+      "help": "Help"
     },
     "group": {
       "care": "My care",
@@ -3740,5 +3744,110 @@
     "atLeast": "at least {n}",
     "toDate": "{month} (to date)",
     "partial": "The current month is counted up to now."
+  },
+  "info": {
+    "onThisPage": "On this page",
+    "help": {
+      "title": "Help",
+      "intro": "How to use JoRapha. If your question is not here, write to support.",
+      "contact": "Write to support",
+      "contactText": "Signed in? Send a request from \"Help and complaints\" in your menu. We answer in the app.",
+      "signInToContact": "Sign in to write to support",
+      "topics": {
+        "account": {
+          "title": "Creating an account",
+          "text": "Choose \"Create an account\" and sign in with a code sent to your phone or a link sent to your e-mail. Then complete your profile. Your details are checked before you can use every service."
+        },
+        "booking": {
+          "title": "Booking a consultation",
+          "text": "Open \"Book\", choose a free time, then send your request. The clinician confirms it; until then the time is held for you. You can filter by type of consultation, facility, day, time of day and price."
+        },
+        "appointments": {
+          "title": "Changing or cancelling an appointment",
+          "text": "Open \"Appointments\" to see your appointments, ask for another time or cancel. If you ask for another time, your appointment stays valid until there is an answer."
+        },
+        "family": {
+          "title": "Booking for someone else",
+          "text": "In \"Family and sharing\" you can manage the people you care for and choose who you book for. There you can also see who has opened a record."
+        },
+        "prices": {
+          "title": "Prices",
+          "text": "Each free time shows its price with where it comes from and when it was last updated. Prices are set by the facility and paid there. Remote consultations are free."
+        },
+        "offline": {
+          "title": "Weak or no connection",
+          "text": "Some screens keep working without a connection. Anything you save then shows its state: pending (not yet sent), syncing, synced (received), rejected or conflict (needs review). An item is only received once it shows synced."
+        },
+        "privacy": {
+          "title": "Your data",
+          "text": "Only the people caring for you, and the people you choose, can see your record. Each access is recorded. Read the privacy notice for details."
+        },
+        "professionals": {
+          "title": "For health professionals",
+          "text": "Clinicians and staff apply to join from \"Apply to join\". Your credentials are checked by the platform before you can give care through JoRapha."
+        }
+      }
+    },
+    "about": {
+      "title": "About JoRapha",
+      "intro": "JoRapha is a digital health platform that connects patients and caregivers with verified clinicians, facilities, laboratories and pharmacies.",
+      "pilot": "JoRapha is a pilot in the East, Adamawa and North regions of Cameroon, starting in Bertoua. This version holds test data only.",
+      "sections": {
+        "who": {
+          "title": "Who it is for",
+          "text": "Patients and caregivers, clinicians, facility teams, community health workers, laboratory and pharmacy staff."
+        },
+        "what": {
+          "title": "What it does",
+          "text": "Find a health facility, book consultations in person or remotely, receive results and prescriptions, follow up after a visit, and support community health workers in the field."
+        },
+        "how": {
+          "title": "How it works",
+          "text": "It works on low-cost phones and with weak connections. Professionals are verified before they can give care. Prices and availability always show their source and when they were last updated."
+        },
+        "privacy": {
+          "title": "Privacy first",
+          "text": "Health data is only shown to the people who need it, and each access is recorded. JoRapha never puts health details in text messages or notifications."
+        },
+        "limits": {
+          "title": "What JoRapha is not",
+          "text": "JoRapha does not give care itself and does not replace a consultation."
+        }
+      }
+    },
+    "terms": {
+      "title": "Terms of use",
+      "draft": "DRAFT FOR LEGAL REVIEW. This text is a placeholder and is not approved. Do not rely on it.",
+      "sections": {
+        "service": {
+          "title": "The service",
+          "text": "[FOR LEGAL REVIEW] What JoRapha provides, who operates it and in which regions."
+        },
+        "accounts": {
+          "title": "Accounts",
+          "text": "[FOR LEGAL REVIEW] Who can create an account, how identity is checked, and how to keep an account safe."
+        },
+        "care": {
+          "title": "Care and responsibility",
+          "text": "[FOR LEGAL REVIEW] JoRapha connects you with professionals; care is given by those professionals and facilities. JoRapha is not an emergency service."
+        },
+        "fees": {
+          "title": "Prices and payment",
+          "text": "[FOR LEGAL REVIEW] How prices are set and shown, how payment works and what happens if an appointment is cancelled."
+        },
+        "conduct": {
+          "title": "Acceptable use",
+          "text": "[FOR LEGAL REVIEW] What users may and may not do on the platform."
+        },
+        "data": {
+          "title": "Personal data",
+          "text": "[FOR LEGAL REVIEW] How personal data is handled. See the privacy notice."
+        },
+        "changes": {
+          "title": "Changes and contact",
+          "text": "[FOR LEGAL REVIEW] How these terms change, the applicable law and how to contact JoRapha."
+        }
+      }
+    }
   }
 }
