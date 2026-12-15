@@ -713,7 +713,8 @@
         "incident_opened": "An incident was recorded and must be followed up. Notice of {date}.",
         "place_change_submitted": "A facility proposed new details for one of its places. Notice of {date}.",
         "place_change_decided": "A proposal about the details of your facility was decided. Notice of {date}.",
-        "place_check_due": "The details of one of your places must be confirmed before {date}, or it leaves the directory."
+        "place_check_due": "The details of one of your places must be confirmed before {date}, or it leaves the directory.",
+        "place_closed": "A facility marked one of its places as closed. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -3393,7 +3394,8 @@
     "state": {
       "listed": "In the directory",
       "notListed": "Not in the directory",
-      "removed": "Removed for safety"
+      "removed": "Removed for safety",
+      "closed": "Closed"
     },
     "checked": "Details last checked on {date} ({source}). Shown in the directory until {until}.",
     "neverChecked": "These details have not been checked yet.",
@@ -3443,7 +3445,7 @@
       "open": "Propose changes or confirm the details",
       "intro": "Send everything as it is today, even what has not changed. If nothing has changed, send it as it is: that confirms the details for 180 more days.",
       "phone": "Phone number patients can call",
-      "phoneHint": "With the country code, for example +237 6 50 00 00 00.",
+      "phoneHint": "With the country code, for example +237 6 50 00 00 00. Keep the old number answered until the change is approved.",
       "address": "Address",
       "addressHint": "Street, quarter and a landmark, so that patients can find the entrance.",
       "town": "Town",
@@ -3509,7 +3511,12 @@
       "refused": "Refused. The facility is told.",
       "recent": "Decided in the last 30 days",
       "recentApproved": "Approved on {date} by {who}",
-      "recentRefused": "Refused on {date} by {who}: {reason}"
+      "recentRefused": "Refused on {date} by {who}: {reason}",
+      "reopen": "Reopening request",
+      "ending": "Check ends {date}",
+      "removed": "This place is removed for safety. Use the directory page to check and restore it.",
+      "removedNoApprove": "This place is removed for safety: it cannot be approved here. Refuse it, or restore the place from the directory page first.",
+      "callNeeded": "This needs a phone call or a site visit: the facility’s word alone is not enough here."
     },
     "errors": {
       "notAllowed": "You are not allowed to do this.",
@@ -3524,7 +3531,18 @@
       "notPending": "This proposal has already been decided or withdrawn.",
       "sourceRequired": "Say how you checked the details.",
       "positionCheck": "Confirm that the map position is still right.",
-      "tryAgain": "Something went wrong. Try again."
+      "tryAgain": "Something went wrong. Try again.",
+      "sourceNotEnough": "The facility’s word is not enough here: check by phone or visit.",
+      "placeRemoved": "This place is removed for safety: use the directory page."
+    },
+    "closedText": "This place is marked as closed: it is not in the directory and takes no new bookings. To reopen it, send its details below; JoRapha will call you before it appears again.",
+    "close": {
+      "open": "Mark this place as closed",
+      "text": "Use this when the place is closed, even for a while. It leaves the directory and new bookings at once. Visits already booked are not cancelled: contact those patients yourself.",
+      "confirm": "This place is closed now.",
+      "submit": "Mark as closed",
+      "done": "The place is marked as closed.",
+      "nobodyTold": "The place is marked as closed, but no administrator could be told. Write to support."
     }
   }
 }

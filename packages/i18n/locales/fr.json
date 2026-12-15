@@ -713,7 +713,8 @@
         "incident_opened": "Un incident a été enregistré et doit être suivi. Avis du {date}.",
         "place_change_submitted": "Un établissement a proposé de nouvelles informations pour l’un de ses sites. Avis du {date}.",
         "place_change_decided": "Une proposition sur les informations de votre établissement a été traitée. Avis du {date}.",
-        "place_check_due": "Les informations de l’un de vos sites doivent être confirmées avant le {date}, sinon il quittera l’annuaire."
+        "place_check_due": "Les informations de l’un de vos sites doivent être confirmées avant le {date}, sinon il quittera l’annuaire.",
+        "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -3393,7 +3394,8 @@
     "state": {
       "listed": "Dans l’annuaire",
       "notListed": "Pas dans l’annuaire",
-      "removed": "Retiré par sécurité"
+      "removed": "Retiré par sécurité",
+      "closed": "Fermé"
     },
     "checked": "Informations vérifiées le {date} ({source}). Affiché dans l’annuaire jusqu’au {until}.",
     "neverChecked": "Ces informations n’ont pas encore été vérifiées.",
@@ -3443,7 +3445,7 @@
       "open": "Proposer des changements ou confirmer les informations",
       "intro": "Envoyez tout tel que c’est aujourd’hui, même ce qui n’a pas changé. Si rien n’a changé, envoyez tel quel : cela confirme les informations pour 180 jours de plus.",
       "phone": "Numéro que les patients peuvent appeler",
-      "phoneHint": "Avec l’indicatif du pays, par exemple +237 6 50 00 00 00.",
+      "phoneHint": "Avec l’indicatif du pays, par exemple +237 6 50 00 00 00. Gardez l’ancien numéro joignable jusqu’à l’approbation.",
       "address": "Adresse",
       "addressHint": "Rue, quartier et un repère, pour que les patients trouvent l’entrée.",
       "town": "Ville",
@@ -3509,7 +3511,12 @@
       "refused": "Refusé. L’établissement est prévenu.",
       "recent": "Décidé ces 30 derniers jours",
       "recentApproved": "Approuvé le {date} par {who}",
-      "recentRefused": "Refusé le {date} par {who} : {reason}"
+      "recentRefused": "Refusé le {date} par {who} : {reason}",
+      "reopen": "Demande de réouverture",
+      "ending": "Vérification jusqu’au {date}",
+      "removed": "Ce site est retiré par sécurité. Utilisez la page de l’annuaire pour le vérifier et le rétablir.",
+      "removedNoApprove": "Ce site est retiré par sécurité : la proposition ne peut pas être approuvée ici. Refusez-la, ou rétablissez d’abord le site depuis la page de l’annuaire.",
+      "callNeeded": "Un appel ou une visite est nécessaire : la parole de l’établissement ne suffit pas ici."
     },
     "errors": {
       "notAllowed": "Vous n’êtes pas autorisé à faire cela.",
@@ -3524,7 +3531,18 @@
       "notPending": "Cette proposition a déjà été traitée ou retirée.",
       "sourceRequired": "Indiquez comment vous avez vérifié les informations.",
       "positionCheck": "Confirmez que la position sur la carte est toujours juste.",
-      "tryAgain": "Un problème est survenu. Réessayez."
+      "tryAgain": "Un problème est survenu. Réessayez.",
+      "sourceNotEnough": "La parole de l’établissement ne suffit pas ici : vérifiez par téléphone ou sur place.",
+      "placeRemoved": "Ce site est retiré par sécurité : utilisez la page de l’annuaire."
+    },
+    "closedText": "Ce site est indiqué comme fermé : il n’est pas dans l’annuaire et ne prend pas de nouveaux rendez-vous. Pour le rouvrir, envoyez ses informations ci-dessous ; JoRapha vous appellera avant qu’il ne réapparaisse.",
+    "close": {
+      "open": "Indiquer que ce site est fermé",
+      "text": "À utiliser quand le site est fermé, même pour un temps. Il quitte l’annuaire et les nouveaux rendez-vous aussitôt. Les visites déjà réservées ne sont pas annulées : prévenez vous-même ces patients.",
+      "confirm": "Ce site est fermé maintenant.",
+      "submit": "Indiquer fermé",
+      "done": "Le site est indiqué comme fermé.",
+      "nobodyTold": "Le site est indiqué comme fermé, mais aucun administrateur n’a pu être prévenu. Écrivez au support."
     }
   }
 }

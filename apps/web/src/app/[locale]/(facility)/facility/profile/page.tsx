@@ -7,7 +7,7 @@ import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { requireArea } from '@/lib/auth/session';
-import { withdrawPlaceChange } from '@/lib/facility/actions';
+import { closePlace, withdrawPlaceChange } from '@/lib/facility/actions';
 import { loadFacilityPlaces } from '@/lib/facility/load';
 import { checkState, dayText, type FacilityPlace } from '@/lib/facility/profile';
 import { myAdminFacilities } from '@/lib/scheduling/facilities';
@@ -36,6 +36,8 @@ async function Place({ place, errors }: { place: FacilityPlace; errors: Record<s
         </div>
         {place.removed ? (
           <Badge tone="danger">{t('state.removed')}</Badge>
+        ) : place.status === 'suspended' ? (
+          <Badge tone="danger">{t('state.closed')}</Badge>
         ) : place.listed ? (
           <Badge tone="brand">{t('state.listed')}</Badge>
         ) : (
@@ -71,6 +73,9 @@ async function Place({ place, errors }: { place: FacilityPlace; errors: Record<s
         </p>
       ) : null}
       {place.removed ? <p className="text-sm text-red-900">{t('removedText')}</p> : null}
+      {place.status === 'suspended' ? (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">{t('closedText')}</p>
+      ) : null}
       {!place.listed && !place.removed && place.lat === null ? (
         <p className="text-sm text-amber-900">{t('noPosition')}</p>
       ) : null}
@@ -163,6 +168,29 @@ async function Place({ place, errors }: { place: FacilityPlace; errors: Record<s
                 date: day(last.decided_at ?? last.submitted_at),
               })}
         </p>
+      ) : null}
+      {place.status === 'active' ? (
+        <details className="rounded-2xl border border-red-200 bg-white">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-red-800">
+            {t('close.open')}
+          </summary>
+          <ActionForm
+            action={closePlace}
+            errors={errors}
+            hidden={{ placeId: place.id }}
+            tone="danger"
+            submitLabel={t('close.submit')}
+            doneMessage={t('close.done')}
+            infos={{ nobodyTold: t('close.nobodyTold') }}
+            className="space-y-3 border-t border-red-100 p-4"
+          >
+            <p className="text-sm text-ink-700">{t('close.text')}</p>
+            <label className="flex min-h-12 items-start gap-3 text-sm">
+              <input type="checkbox" name="confirm" value="yes" required className="mt-1 h-5 w-5" />
+              {t('close.confirm')}
+            </label>
+          </ActionForm>
+        </details>
       ) : null}
       {!pending && place.status !== 'inactive' ? (
         <details className="rounded-2xl border border-slate-200/80 bg-white">

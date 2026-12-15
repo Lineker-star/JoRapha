@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   checkState,
+  declarationEnough,
   dayFromHours,
   dayText,
   hoursFromForm,
@@ -120,5 +121,24 @@ describe('details', () => {
     expect(placeErrorKey({ message: 'OWN_FACILITY', code: '42501' })).toBe('ownFacility');
     expect(placeErrorKey({ message: 'permission denied', code: '42501' })).toBe('notAllowed');
     expect(placeErrorKey({ message: 'toString' })).toBe('tryAgain');
+  });
+});
+
+describe("the facility's word", () => {
+  const now = Date.parse('2026-12-15T10:00:00Z');
+  const open = { status: 'active' };
+  it('is enough to confirm, or for hours, of an open place with a current check', () => {
+    expect(declarationEnough({ changes: [] }, open, '2026-10-01T10:00:00Z', now)).toBe(true);
+    expect(declarationEnough({ changes: ['hours'] }, open, '2026-10-01T10:00:00Z', now)).toBe(true);
+  });
+  it('is not enough for anything else', () => {
+    expect(declarationEnough({ changes: ['phone'] }, open, '2026-10-01T10:00:00Z', now)).toBe(
+      false,
+    );
+    expect(
+      declarationEnough({ changes: [] }, { status: 'suspended' }, '2026-10-01T10:00:00Z', now),
+    ).toBe(false);
+    expect(declarationEnough({ changes: [] }, open, null, now)).toBe(false);
+    expect(declarationEnough({ changes: [] }, open, '2026-05-01T10:00:00Z', now)).toBe(false);
   });
 });

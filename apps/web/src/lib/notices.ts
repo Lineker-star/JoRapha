@@ -39,6 +39,7 @@ const ACTION: readonly string[] = [
   'incident_opened',
   'place_change_submitted',
   'place_check_due',
+  'place_closed',
   'support_answered',
   'support_received',
 ];
@@ -132,6 +133,7 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
   if (code === 'support_received') return '/admin/support';
   if (code === 'incident_opened') return '/admin/incidents';
   if (code === 'place_change_submitted') return '/admin/places';
+  if (code === 'place_closed') return '/admin/directory';
   if (code === 'place_change_decided' || code === 'place_check_due') return '/facility/profile';
   if (code === 'practitioner_activated') return '/clinician';
   if (code === 'staff_activated') return '/facility/staff';

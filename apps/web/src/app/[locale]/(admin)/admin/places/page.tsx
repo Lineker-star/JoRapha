@@ -11,7 +11,9 @@ import { approvePlaceChange, refusePlaceChange } from '@/lib/facility/actions';
 import { loadPlaceQueue } from '@/lib/facility/load';
 import {
   CHECK_SOURCES,
+  checkState,
   dayText,
+  declarationEnough,
   type PlaceProfile,
   REFUSALS,
   type StaffChange,
@@ -62,10 +64,17 @@ async function Proposal({ c, errors }: { c: StaffChange; errors: Record<string, 
   const askPosition =
     (c.changes.includes('address') || c.changes.includes('town')) &&
     !c.changes.includes('position');
+  const closed = b.status === 'suspended';
+  // The database refuses the facility's word for anything else (clinical review): the list says so first.
+  const declared = declarationEnough(c, b, c.state.checked_at);
   const sources = [
-    ...(hoursOnly ? [{ value: 'hours', label: t('review.hoursOnly') }] : []),
-    ...CHECK_SOURCES.map((s) => ({ value: s, label: td(`sources.${s}`) })),
+    ...(hoursOnly && !closed ? [{ value: 'hours', label: t('review.hoursOnly') }] : []),
+    ...CHECK_SOURCES.filter((s) => s !== 'facility_declaration' || declared).map((s) => ({
+      value: s,
+      label: td(`sources.${s}`),
+    })),
   ];
+  const ending = checkState(c.state.check_expires_at);
   return (
     <Card as="li" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -77,11 +86,24 @@ async function Proposal({ c, errors }: { c: StaffChange; errors: Record<string, 
               .join(' · ')}
           </p>
         </div>
-        <Badge tone={c.changes.length === 0 ? 'neutral' : 'warning'}>
-          {c.changes.length === 0
-            ? t('review.confirmation')
-            : t('review.changes', { count: c.changes.length })}
-        </Badge>
+        <div className="flex flex-wrap gap-2">
+          {closed ? <Badge tone="danger">{t('review.reopen')}</Badge> : null}
+          {ending === 'soon' && c.state.check_expires_at ? (
+            <Badge tone="danger">
+              {t('review.ending', {
+                date: format.dateTime(new Date(c.state.check_expires_at), {
+                  dateStyle: 'medium',
+                  timeZone: TIME_ZONE,
+                }),
+              })}
+            </Badge>
+          ) : null}
+          <Badge tone={c.changes.length === 0 ? 'neutral' : 'warning'}>
+            {c.changes.length === 0
+              ? t('review.confirmation')
+              : t('review.changes', { count: c.changes.length })}
+          </Badge>
+        </div>
       </div>
       <p className="text-sm text-ink-700">
         {t('review.sent', { date: when(c.submitted_at), who: c.submitted_by_name ?? t('someone') })}
@@ -175,18 +197,22 @@ async function Proposal({ c, errors }: { c: StaffChange; errors: Record<string, 
         </p>
       ) : null}
 
+      {c.state.removed ? (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">{t('review.removed')}</p>
+      ) : null}
+      {!declared ? <p className="text-sm text-ink-700">{t('review.callNeeded')}</p> : null}
       {c.own_facility ? (
         <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-ink-800">
           {t('review.ownFacility')}
         </p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {c.stale ? (
+          {c.stale || c.state.removed ? (
             <p
               role="alert"
               className="self-start rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950"
             >
-              {t('review.stale')}
+              {t(c.state.removed ? 'review.removedNoApprove' : 'review.stale')}
             </p>
           ) : (
             <details className="rounded-2xl border border-slate-200/80 bg-white">

@@ -94,6 +94,18 @@ export function checkState(
   return left <= 0 ? 'ended' : left < 30 * 86_400_000 ? 'soon' : 'ok';
 }
 
+/** The facility's word alone is enough only to confirm, or for new hours, of an open place with a current check. */
+export const declarationEnough = (
+  c: { changes: readonly string[] },
+  place: { status: string },
+  checkedAt: string | null,
+  nowMs = Date.now(),
+) =>
+  c.changes.every((x) => x === 'hours') &&
+  place.status === 'active' &&
+  checkedAt !== null &&
+  nowMs - Date.parse(checkedAt) < 180 * 86_400_000;
+
 /** The text of one day for reading. */
 export function dayText(
   hours: Record<string, string | null> | null,
@@ -218,6 +230,8 @@ const CODES: Readonly<Record<string, PlaceError>> = {
   ID_EXISTS: 'alreadySent',
   NOT_PENDING: 'notPending',
   SOURCE_REQUIRED: 'sourceRequired',
+  SOURCE_NOT_ENOUGH: 'sourceNotEnough',
+  PLACE_REMOVED: 'placeRemoved',
   POSITION_CHECK_REQUIRED: 'positionCheck',
 };
 export function placeErrorKey(error: { code?: string; message?: string }): PlaceError {

@@ -69,6 +69,13 @@ export async function proposePlaceChange(_prev: ActionState, form: FormData): Pr
   });
 }
 
+/** Takes the place out of search and new bookings at once. A resend changes nothing. */
+export async function closePlace(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const p = id.safeParse(form.get('placeId'));
+  if (!p.success || form.get('confirm') !== 'yes') return { error: 'invalid' };
+  return rpc('close_place', { p_location_id: p.data });
+}
+
 export async function withdrawPlaceChange(
   _prev: ActionState,
   form: FormData,

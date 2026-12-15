@@ -6,9 +6,12 @@
 --      proposal that changes nothing confirms that everything is still right.
 --   2. Nothing changes on the public directory until a platform admin (two-step sign-in) checks and approves it. The
 --      person who decides may not be the person who proposed nor a member of that facility (four eyes).
---   3. An approval records a new directory check of the place (date, admin, source), as 0022 requires, except when
---      only the opening hours change: then the admin may approve the hours alone and the check stays as it was.
---      Hours always carry the date of the proposal and the source "declared by the facility".
+--   3. An approval records a new directory check of the place (admin, source), as 0022 requires, except when only the
+--      opening hours change: then the admin may approve the hours alone and the check stays as it was. "Declared by the
+--      facility" is enough only for a confirmation or new hours of a place that is open and has a current check, and it
+--      is dated when the facility made the declaration. A new phone, address, town or position, an unchecked place, an
+--      expired check or a closed place needs a phone call or a site visit (clinical review, 2026-12-15). Hours checked by
+--      a call or a visit carry that source and date; otherwise the facility's declaration and its date.
 --   4. A proposal is tied to the details it was made from. If the place changed in between, it cannot be approved:
 --      the admin refuses it as out of date and the facility proposes again.
 --   5. When the address or the town changes without a new map position, the admin must confirm that the position is
@@ -16,7 +19,11 @@
 --   6. One open proposal per place. The facility can withdraw it. At most 10 proposals per place in 24 hours.
 --   7. A place's check lasts 180 days (0022). 30 days before it ends, the facility admins are told once, so that
 --      they can confirm the details and the place does not silently leave the directory.
---   8. Notices carry no content. Proposals hold no personal or health data, only details of a public place.
+--   8. A facility admin can mark a place as closed: it leaves search and new bookings at once (removing is the safe
+--      direction, so it needs no second person) and platform admins are told. Booked visits stay: the page says to tell
+--      the patients. It reopens only with an approved proposal checked by a call or a visit.
+--   9. A place removed for safety (0022) is never changed here: its own restore flow applies.
+--  10. Notices carry no content. Proposals hold no personal or health data, only details of a public place.
 
 -- ── 1. Notices: the full list of 0044, plus three codes and two tables ─────────────────────────
 alter table notification.outbox drop constraint if exists outbox_template_code_check;
@@ -34,7 +41,7 @@ alter table notification.outbox add constraint outbox_template_code_check check 
   'follow_up_due', 'follow_up_missed', 'follow_up_overdue', 'follow_up_unassigned', 'follow_up_assigned',
   'appointment_moved', 'appointment_move_refused',
   'support_received', 'support_answered', 'incident_opened',
-  'place_change_submitted', 'place_change_decided', 'place_check_due'));
+  'place_change_submitted', 'place_change_decided', 'place_check_due', 'place_closed'));
 alter table notification.outbox drop constraint if exists outbox_entity_table_check;
 alter table notification.outbox add constraint outbox_entity_table_check check (entity_table in (
   'provider.credential', 'provider.practitioner', 'provider.verification_review', 'provider.affiliation',
@@ -169,8 +176,27 @@ as $$
        else '{}'::jsonb end;
 $$;
 
+-- Is there a platform admin, other than the caller, who does not work at this facility (four eyes)?
+create or replace function private.someone_can_decide(p_organization_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from identity.membership as m
+    join identity.user_account as u on u.id = m.user_account_id and u.status = 'active'
+    where m.role = 'platform_admin' and m.status = 'active' and m.valid_from <= now()
+      and (m.valid_to is null or m.valid_to > now()) and m.user_account_id is distinct from auth.uid()
+      and not exists (select 1 from identity.membership as o where o.user_account_id = m.user_account_id
+        and o.organization_id = p_organization_id and o.status = 'active'
+        and (o.valid_to is null or o.valid_to > now())));
+$$;
+
 revoke execute on function private.place_profile(uuid), private.place_version(uuid), private.place_state(uuid),
-  private.place_change_json(provider.place_change, boolean) from public, anon, authenticated;
+  private.place_change_json(provider.place_change, boolean), private.someone_can_decide(uuid)
+  from public, anon, authenticated;
 
 -- ── 4. The facility's side ─────────────────────────────────────────────────────────────────────
 -- The places of one facility, with their check, the open proposal and the last decision.
@@ -217,6 +243,7 @@ declare
   v_lat numeric := round(p_lat, 5);
   v_lng numeric := round(p_lng, 5);
   v_changes text[] := '{}';
+  v_told integer;
 begin
   if p_id is null or p_location_id is null then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
@@ -227,6 +254,8 @@ begin
   end if;
   perform private.require_facility_admin(v_l.organization_id);
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('place_change:' || p_location_id::text, 0));
+  -- The place cannot change while its version is compared and the proposal is built from it.
+  select * into v_l from provider.location as l where l.id = p_location_id for share;
   select * into v_c from provider.place_change as c where c.id = p_id;
   if v_c.id is not null then
     if v_c.submitted_by = auth.uid() and v_c.location_id = p_location_id and v_c.phone = v_phone
@@ -248,6 +277,7 @@ begin
     raise exception 'INVALID' using errcode = '22023';
   end if;
   -- Hours: a day is closed (null) or one or two periods "07:30-12:00, 14:00-17:00". A day left out is not given.
+  -- A period may end before it starts: it runs past midnight (night pharmacies, night duty).
   if p_hours is not null and (not private.valid_opening_hours(p_hours) or p_hours = '{}'::jsonb or exists (
       select 1 from jsonb_each(p_hours) as d where jsonb_typeof(d.value) = 'string'
         and (d.value #>> '{}') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-4]):[0-5][0-9](, ([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-4]):[0-5][0-9])?$')) then
@@ -268,23 +298,24 @@ begin
     raise exception 'TOO_MANY' using errcode = '22023';
   end if;
   v_old := private.place_profile(p_location_id);
-  if v_phone is distinct from v_old ->> 'phone' then v_changes := v_changes || 'phone'; end if;
-  if v_address is distinct from v_old ->> 'address' then v_changes := v_changes || 'address'; end if;
-  if v_town is distinct from v_old ->> 'town' then v_changes := v_changes || 'town'; end if;
+  if v_phone is distinct from v_old ->> 'phone' then v_changes := array_append(v_changes, 'phone'); end if;
+  if v_address is distinct from v_old ->> 'address' then v_changes := array_append(v_changes, 'address'); end if;
+  if v_town is distinct from v_old ->> 'town' then v_changes := array_append(v_changes, 'town'); end if;
   if v_lat is not null and (v_lat is distinct from (v_old ->> 'lat')::numeric
       or v_lng is distinct from (v_old ->> 'lng')::numeric) then
-    v_changes := v_changes || 'position';
+    v_changes := array_append(v_changes, 'position');
   end if;
-  if p_hours is distinct from v_l.opening_hours then v_changes := v_changes || 'hours'; end if;
+  if p_hours is distinct from v_l.opening_hours then v_changes := array_append(v_changes, 'hours'); end if;
   insert into provider.place_change (id, location_id, organization_id, submitted_by, base_version, phone,
     address_text, district, opening_hours, lat, lng, changes, client_created_at)
-  values (p_id, p_location_id, v_l.organization_id, auth.uid(), private.place_version(p_location_id), v_phone,
+  values (p_id, p_location_id, v_l.organization_id, auth.uid(), p_version, v_phone,
     v_address, v_town, p_hours, case when 'position' = any (v_changes) then v_lat end,
     case when 'position' = any (v_changes) then v_lng end, v_changes, p_client_created_at);
   perform private.log_event('create', 'provider', 'place_change', p_id, p_actor_role => 'facility_admin');
   -- told 0: no platform admin can check it for now, and the page says so.
+  v_told := private.notify_platform('place_change_submitted', 'provider.place_change', p_id, true);
   return jsonb_build_object('id', p_id, 'changes', to_jsonb(v_changes),
-    'told', private.notify_platform('place_change_submitted', 'provider.place_change', p_id, true));
+    'told', case when private.someone_can_decide(v_l.organization_id) then v_told else 0 end);
 end;
 $$;
 
@@ -311,6 +342,35 @@ begin
 end;
 $$;
 
+-- A place closed now (decision 8). A resend of the same request changes nothing.
+create or replace function api.close_place(p_location_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_l provider.location;
+begin
+  select * into v_l from provider.location as l where l.id = p_location_id for update;
+  if v_l.id is null then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  perform private.require_facility_admin(v_l.organization_id);
+  if v_l.status = 'suspended' then
+    return jsonb_build_object('replayed', true);
+  end if;
+  if v_l.status <> 'active' then
+    raise exception 'NOT_ALLOWED' using errcode = '42501';
+  end if;
+  update provider.location set status = 'suspended' where id = p_location_id;
+  perform private.log_event('end', 'provider', 'location', p_location_id, p_reason => 'closed_by_facility',
+    p_actor_role => 'facility_admin');
+  return jsonb_build_object('told',
+    private.notify_platform('place_closed', 'provider.location', p_location_id, true));
+end;
+$$;
+
 -- ── 5. The platform's side ─────────────────────────────────────────────────────────────────────
 -- Open proposals, oldest first, and the decisions of the last 30 days.
 create or replace function api.place_change_queue()
@@ -326,9 +386,12 @@ begin
   end if;
   return jsonb_build_object(
     'total', (select count(*) from provider.place_change as c where c.status = 'pending'),
-    'pending', coalesce((select jsonb_agg(private.place_change_json(c, true) order by c.created_at, c.id)
-      from (select * from provider.place_change as q where q.status = 'pending'
-            order by q.created_at, q.id limit 100) as c), '[]'::jsonb),
+    -- A place whose check ends within 30 days first: otherwise it may leave the directory while it waits.
+    'pending', coalesce((select jsonb_agg(private.place_change_json(s.c, true) order by s.urgent, (s.c).created_at)
+      from (select q as c, case when l.last_verified_at > now() - interval '180 days'
+              and l.last_verified_at <= now() - interval '150 days' then 0 else 1 end as urgent
+            from provider.place_change as q join provider.location as l on l.id = q.location_id
+            where q.status = 'pending' order by urgent, q.created_at, q.id limit 100) as s), '[]'::jsonb),
     'recent', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'status', c.status,
         'place', l.name, 'organization', o.name, 'decided_at', private.iso_time(c.decided_at),
         'refusal', c.refusal, 'check_source', c.check_source, 'changes', to_jsonb(c.changes),
@@ -349,7 +412,11 @@ set search_path = ''
 as $$
 declare
   v_c provider.place_change;
+  v_l provider.location;
   v_hours_only boolean;
+  v_declared_ok boolean;
+  v_visited boolean := coalesce(p_source in ('phone_call', 'site_visit'), false);
+  v_set_check boolean;
   v_renew_hours boolean;
 begin
   if not private.is_credential_reviewer() then
@@ -366,7 +433,7 @@ begin
   if v_c.submitted_by = auth.uid() or identity.in_org(v_c.organization_id) then
     raise exception 'OWN_FACILITY' using errcode = '42501';
   end if;
-  perform 1 from provider.location as l where l.id = v_c.location_id for update;
+  select * into v_l from provider.location as l where l.id = v_c.location_id for update;
 
   if not coalesce(p_approve, false) then
     if p_refusal is null or p_refusal not in ('not_reached', 'not_confirmed', 'incomplete', 'outdated') then
@@ -387,7 +454,18 @@ begin
   if p_source is not null and p_source not in ('facility_declaration', 'phone_call', 'site_visit') then
     raise exception 'INVALID' using errcode = '22023';
   end if;
+  -- Decision 9: a removed place goes through its own restore flow.
+  if (private.place_state(v_c.location_id) ->> 'removed')::boolean then
+    raise exception 'PLACE_REMOVED' using errcode = '22023';
+  end if;
   v_hours_only := v_c.changes = array['hours']::text[];
+  -- Decision 3: the facility's word alone is enough only for a confirmation or hours of an open, currently checked place.
+  v_declared_ok := v_c.changes <@ array['hours']::text[] and v_l.status = 'active'
+    and v_l.last_verified_at > now() - interval '180 days';
+  if (p_source = 'facility_declaration' and not v_declared_ok)
+     or (v_l.status <> 'active' and not v_visited) then
+    raise exception 'SOURCE_NOT_ENOUGH' using errcode = '22023';
+  end if;
   -- Every other approval is a new check of all the details of the place (decision 3).
   if p_source is null and not v_hours_only then
     raise exception 'SOURCE_REQUIRED' using errcode = '22023';
@@ -396,8 +474,10 @@ begin
      and not coalesce(p_position_ok, false) then
     raise exception 'POSITION_CHECK_REQUIRED' using errcode = '22023';
   end if;
+  -- A declaration is dated when the facility made it, and never makes a newer check older.
+  v_set_check := p_source is not null and (v_visited or coalesce(v_c.created_at > v_l.last_verified_at, false));
   -- New hours, or the same hours declared again with this proposal.
-  v_renew_hours := v_c.opening_hours is not null and ('hours' = any (v_c.changes) or p_source is not null);
+  v_renew_hours := v_c.opening_hours is not null and ('hours' = any (v_c.changes) or v_set_check);
 
   update provider.location as l set
     phone = case when 'phone' = any (v_c.changes) then v_c.phone else l.phone end,
@@ -408,11 +488,16 @@ begin
       else l.position end,
     position_source = case when 'position' = any (v_c.changes) then 'facility_declaration' else l.position_source end,
     opening_hours = case when v_renew_hours then v_c.opening_hours else l.opening_hours end,
-    opening_hours_source = case when v_renew_hours then 'facility_declaration' else l.opening_hours_source end,
-    opening_hours_updated_at = case when v_renew_hours then v_c.created_at else l.opening_hours_updated_at end,
-    last_verified_at = case when p_source is not null then now() else l.last_verified_at end,
-    last_verified_by = case when p_source is not null then auth.uid() else l.last_verified_by end,
-    last_verified_source = case when p_source is not null then p_source else l.last_verified_source end
+    opening_hours_source = case when not v_renew_hours then l.opening_hours_source
+      when v_visited then p_source else 'facility_declaration' end,
+    opening_hours_updated_at = case when not v_renew_hours then l.opening_hours_updated_at
+      when v_visited then now() else v_c.created_at end,
+    last_verified_at = case when not v_set_check then l.last_verified_at
+      when v_visited then now() else v_c.created_at end,
+    last_verified_by = case when v_set_check then auth.uid() else l.last_verified_by end,
+    last_verified_source = case when v_set_check then p_source else l.last_verified_source end,
+    -- A closed place reopens only after a call or a visit (decision 8).
+    status = 'active'
   where l.id = v_c.location_id;
 
   update provider.place_change set status = 'approved', check_source = p_source, decided_by = auth.uid(),
@@ -431,7 +516,7 @@ begin
   foreach v_f in array array[
     'api.my_facility_places(uuid)',
     'api.propose_place_change(uuid, uuid, text, text, text, text, jsonb, numeric, numeric, timestamptz)',
-    'api.withdraw_place_change(uuid)', 'api.place_change_queue()',
+    'api.withdraw_place_change(uuid)', 'api.place_change_queue()', 'api.close_place(uuid)',
     'api.decide_place_change(uuid, text, boolean, text, boolean, text)'
   ] loop
     execute format('revoke execute on function %s from public, anon', v_f);
@@ -462,6 +547,7 @@ begin
     select m.user_account_id, 'place_check_due', 'provider.location', v_l.id,
       private.douala_date(v_l.last_verified_at + interval '180 days')
     from identity.membership as m
+    join identity.user_account as u on u.id = m.user_account_id and u.status = 'active'
     where m.organization_id = v_l.organization_id and m.role = 'facility_admin' and m.status = 'active'
       and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())
     on conflict on constraint outbox_once do nothing;
