@@ -1441,7 +1441,35 @@
       "verified": "Verified clinicians",
       "offline": "Works with weak networks",
       "consent": "You control your data",
-      "bilingual": "French and English"
+      "bilingual": "French and English",
+      "title": "Every clinician checked.",
+      "titleGreen": "Every access recorded.",
+      "intro": "JoRapha checks professional licences before anyone gives care, shows prices with their source, and keeps a record of every person who opens your file.",
+      "cards": {
+        "licence": {
+          "title": "Licences checked",
+          "text": "Each clinician’s registration is verified before they can see patients."
+        },
+        "access": {
+          "title": "Access you can see",
+          "text": "Openings of your record are logged and shown to you."
+        },
+        "offline": {
+          "title": "Built for weak networks",
+          "text": "The phone apps keep working offline and show what is not yet sent."
+        },
+        "prices": {
+          "title": "Clear prices",
+          "text": "Prices and availability always show their source and last update."
+        }
+      },
+      "protectTitle": "How your data is protected",
+      "protect": {
+        "team": "Only your care team, and people you choose, see your record",
+        "log": "Each access is recorded with who and why",
+        "mfa": "Staff sign in with two-step verification",
+        "emergency": "Emergency access is recorded and reviewed"
+      }
     },
     "features": {
       "title": "Everything you need for your care",
@@ -1497,7 +1525,87 @@
       "text": "Install the web app on your phone, or try the Android app."
     },
     "areas": "Go to your area",
-    "openApp": "Open my space"
+    "openApp": "Open my space",
+    "hero": {
+      "eyebrow": "Digital health network · Cameroon pilot",
+      "title": "Connecting <g>patients</g>, <g>clinicians</g> and <g>facilities</g> <u>for care that reaches everyone.</u>",
+      "photoAlt": "A clinician in a white coat with a stethoscope talks with a patient at her desk",
+      "verifiedTitle": "Verified clinician",
+      "verifiedText": "Licence checked before giving care",
+      "confirmTitle": "Request sent",
+      "confirmText": "The clinician confirms your time"
+    },
+    "tabs": {
+      "label": "What do you need?",
+      "consult": {
+        "tab": "Consult",
+        "title": "See a verified clinician",
+        "badge": "In person or remote",
+        "text": "Book a visit at a facility, or a video, phone or chat consultation, with the price and its source shown first.",
+        "cta": "Book a consultation"
+      },
+      "facilities": {
+        "tab": "Facilities",
+        "title": "Find care near you",
+        "badge": "Hospitals, labs, pharmacies",
+        "text": "Health centres, hospitals, laboratories and pharmacies, with when each one was last checked.",
+        "cta": "Find a health facility"
+      },
+      "results": {
+        "tab": "Results",
+        "title": "Results and prescriptions",
+        "badge": "In your record",
+        "text": "Lab results, once your clinician has reviewed them with you, and prescriptions from your clinician, in one record you control.",
+        "cta": "Open my health record"
+      },
+      "learn": {
+        "tab": "Health information",
+        "title": "Reliable health information",
+        "badge": "Reviewed by clinicians",
+        "text": "Short articles approved by clinical reviewers, in French and English.",
+        "cta": "Read health information"
+      }
+    },
+    "journey": {
+      "eyebrow": "Everything in one app",
+      "title": "Four steps. One care journey.",
+      "intro": "From finding a facility to following up after your visit, your appointments, results and prescriptions stay together.",
+      "steps": {
+        "find": {
+          "title": "Find",
+          "text": "Search facilities and clinicians near you, with opening hours and services.",
+          "cta": "Find a facility",
+          "point1": "Hospitals, health centres, labs, pharmacies",
+          "point2": "Last check date shown"
+        },
+        "book": {
+          "title": "Book",
+          "text": "Choose a free time, see the price, and send your request. The clinician confirms it.",
+          "cta": "Book now",
+          "point1": "In person, video, phone or chat",
+          "point2": "Book for your family too"
+        },
+        "consult": {
+          "title": "Consult",
+          "text": "Meet your clinician at the facility or remotely, at the time you booked.",
+          "cta": "My appointments",
+          "point1": "Secure video and messages",
+          "point2": "Notes kept in your record"
+        },
+        "follow": {
+          "title": "Follow up",
+          "text": "Results, prescriptions and planned follow-ups stay in your record.",
+          "cta": "My health record",
+          "point1": "Lab results after your clinician reviews them",
+          "point2": "Reminders in the app"
+        }
+      }
+    },
+    "why": {
+      "title": "Why choose JoRapha",
+      "intro": "Designed for clinicians, community health workers and patients in the East, Adamawa and North regions."
+    },
+    "help": "Need help?"
   },
   "dashboard": {
     "soon": "Coming soon",

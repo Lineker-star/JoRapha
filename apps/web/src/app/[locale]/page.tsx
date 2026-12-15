@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 
 import { InstallButton } from '@/components/pwa/Pwa';
+import { ServiceTabs } from '@/components/site/ServiceTabs';
 import { buttonClass } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
@@ -15,6 +16,27 @@ const TRUST: { key: 'verified' | 'offline' | 'consent' | 'bilingual'; icon: Icon
   { key: 'offline', icon: 'offline' },
   { key: 'consent', icon: 'shield' },
   { key: 'bilingual', icon: 'globe' },
+];
+
+const TRUST_CARDS: { key: 'licence' | 'access' | 'offline' | 'prices'; icon: IconName }[] = [
+  { key: 'licence', icon: 'badgeCheck' },
+  { key: 'access', icon: 'history' },
+  { key: 'offline', icon: 'offline' },
+  { key: 'prices', icon: 'wallet' },
+];
+
+const PROTECT: { key: 'team' | 'log' | 'mfa' | 'emergency'; icon: IconName }[] = [
+  { key: 'team', icon: 'users' },
+  { key: 'log', icon: 'clipboard' },
+  { key: 'mfa', icon: 'lock' },
+  { key: 'emergency', icon: 'shield' },
+];
+
+const JOURNEY: { key: 'find' | 'book' | 'consult' | 'follow'; icon: IconName; href: string }[] = [
+  { key: 'find', icon: 'mapPin', href: '/directory' },
+  { key: 'book', icon: 'calendar', href: '/patient/book' },
+  { key: 'consult', icon: 'video', href: '/patient/appointments' },
+  { key: 'follow', icon: 'file', href: '/patient/health' },
 ];
 
 const FEATURES: {
@@ -42,115 +64,240 @@ export default async function HomePage({ params }: LocaleParams) {
 
   return (
     <>
-      {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-brand-700">
-        <Image
-          src="/images/hero-corridor.webp"
-          alt={t('home.heroAlt')}
-          fill
-          priority
-          sizes="100vw"
-          className="-z-10 object-cover object-right opacity-60"
+      {/* Hero: soft green light, the headline, the service switcher and a photo with two facts. */}
+      <section className="relative isolate overflow-hidden bg-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(40rem_28rem_at_10%_10%,var(--color-brand-100),transparent_70%),radial-gradient(36rem_30rem_at_85%_70%,var(--color-gold-50),transparent_70%)]"
         />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-700 via-brand-600/90 to-brand-400/30" />
-        <div className="mx-auto flex min-h-[min(34rem,78svh)] max-w-6xl flex-col justify-end px-4 py-10 sm:min-h-0 sm:block sm:py-24 lg:py-28">
-          <p className="inline-flex items-center gap-2 self-start rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20 sm:text-sm">
-            <span className="h-2 w-2 rounded-full bg-accent-500" aria-hidden="true" />
-            {t('landing.badge')}
-          </p>
-          <h1 className="mt-5 max-w-2xl text-[2rem] leading-tight font-bold tracking-tight text-white sm:text-5xl">
-            {t('landing.title')}
-          </h1>
-          <p className="mt-5 max-w-xl text-base text-brand-100 sm:text-lg">{t('landing.lead')}</p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {signedIn ? (
-              <Link href="/start" className={buttonClass('accent')}>
-                {t('landing.openApp')}
-                <Icon name="arrowRight" />
-              </Link>
-            ) : (
-              <>
-                <Link href="/sign-up" className={buttonClass('accent')}>
-                  {t('auth.signUp.title')}
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-12 sm:pt-14 lg:grid-cols-[1.15fr_1fr] lg:gap-12 lg:pt-20 lg:pb-20">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 sm:text-sm">
+              <span className="h-2 w-2 rounded-full bg-brand-500" aria-hidden="true" />
+              {t('landing.hero.eyebrow')}
+            </p>
+            <h1 className="mt-5 text-[2rem] leading-[1.15] font-bold tracking-tight text-ink-900 sm:text-5xl">
+              {t.rich('landing.hero.title', {
+                g: (chunks) => <span className="text-brand-600">{chunks}</span>,
+                u: (chunks) => (
+                  <span className="mt-1 block text-gold-600 underline decoration-brand-500 decoration-[3px] underline-offset-[10px]">
+                    {chunks}
+                  </span>
+                ),
+              })}
+            </h1>
+            <p className="mt-6 max-w-xl text-base text-ink-600 sm:text-lg">{t('landing.lead')}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              {signedIn ? (
+                <Link href="/start" className={buttonClass('dark')}>
+                  {t('landing.openApp')}
                   <Icon name="arrowRight" />
                 </Link>
-                <Link href="/sign-in" className={buttonClass('light')}>
-                  {t('auth.header.signIn')}
-                </Link>
-              </>
-            )}
-            <Link
-              href="/directory"
-              className={buttonClass('ghost', 'text-white hover:bg-white/10 hover:text-white')}
-            >
-              <Icon name="search" />
-              {t('landing.findCare')}
-            </Link>
+              ) : (
+                <>
+                  <Link href="/sign-up" className={buttonClass('dark')}>
+                    {t('auth.signUp.title')}
+                    <Icon name="arrowRight" />
+                  </Link>
+                  <Link href="/sign-in" className={buttonClass('secondary')}>
+                    {t('auth.header.signIn')}
+                  </Link>
+                </>
+              )}
+            </div>
+            <div className="mt-8">
+              <ServiceTabs />
+            </div>
+          </div>
+          <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+            <div
+              className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-gradient-to-br from-brand-100 via-white to-gold-50"
+              aria-hidden="true"
+            />
+            <Image
+              src="/images/consultation.webp"
+              alt={t('landing.hero.photoAlt')}
+              width={1600}
+              height={1000}
+              priority
+              sizes="(min-width: 1024px) 40vw, 90vw"
+              className="aspect-[4/5] w-full rounded-[2rem] object-cover object-[38%_center] shadow-lift sm:aspect-[5/4] lg:aspect-[4/5]"
+            />
+            <div className="absolute top-5 -left-2 flex max-w-[15rem] items-start gap-3 rounded-2xl bg-white/95 p-3 shadow-lift ring-1 ring-slate-100 sm:-left-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+                <Icon name="badgeCheck" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-ink-900">
+                  {t('landing.hero.verifiedTitle')}
+                </span>
+                <span className="block text-xs text-ink-600">{t('landing.hero.verifiedText')}</span>
+              </span>
+            </div>
+            <div className="absolute -right-2 bottom-6 flex max-w-[15rem] items-start gap-3 rounded-2xl bg-white/95 p-3 shadow-lift ring-1 ring-slate-100 sm:-right-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-50 text-gold-700">
+                <Icon name="calendar" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-ink-900">
+                  {t('landing.hero.confirmTitle')}
+                </span>
+                <span className="block text-xs text-ink-600">{t('landing.hero.confirmText')}</span>
+              </span>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Trust strip */}
-      <section className="border-b border-slate-200 bg-white">
-        <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-4 px-4 py-6 md:grid-cols-4">
-          {TRUST.map(({ key, icon }) => (
-            <li key={key} className="flex items-center gap-3 text-sm font-semibold text-ink-700">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-                <Icon name={icon} />
-              </span>
-              {t(`landing.trust.${key}`)}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Features */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:py-20" aria-labelledby="features">
-        <div className="max-w-2xl">
-          <h2 id="features" className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {t('landing.features.title')}
-          </h2>
-          <p className="mt-3 text-ink-600">{t('landing.features.intro')}</p>
-        </div>
-        <ul className="mt-6 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-          {FEATURES.map(({ key, icon }) => (
-            <li
-              key={key}
-              className="flex gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition sm:block sm:p-6 sm:hover:-translate-y-0.5 sm:hover:shadow-lift"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
-                <Icon name={icon} className="h-6 w-6" />
-              </span>
-              <div>
-                <h3 className="font-semibold sm:mt-5 sm:text-lg">
-                  {t(`landing.features.${key}.title`)}
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-600 sm:mt-2">
-                  {t(`landing.features.${key}.text`)}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* How it works */}
-      <section className="bg-white py-12 sm:py-20" aria-labelledby="how">
+      {/* Trust: facts about how the platform works, never invented numbers. */}
+      <section className="bg-surface-muted py-14 sm:py-20" aria-labelledby="trust">
         <div className="mx-auto max-w-6xl px-4">
-          <h2 id="how" className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {t('landing.how.title')}
-          </h2>
-          <ol className="mt-10 grid gap-6 md:grid-cols-3">
-            {(['step1', 'step2', 'step3'] as const).map((step, i) => (
-              <li key={step} className="relative rounded-2xl bg-surface-muted p-6">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-lg font-bold text-white">
-                  {i + 1}
-                </span>
-                <h3 className="mt-4 text-lg font-semibold">{t(`landing.how.${step}.title`)}</h3>
-                <p className="mt-2 text-sm text-ink-600">{t(`landing.how.${step}.text`)}</p>
+          <div className="mx-auto max-w-3xl text-center">
+            <h2 id="trust" className="text-3xl font-bold tracking-tight text-ink-900 sm:text-5xl">
+              {t('landing.trust.title')}
+              <span className="block text-brand-600">{t('landing.trust.titleGreen')}</span>
+            </h2>
+            <p className="mt-4 text-ink-600 sm:text-lg">{t('landing.trust.intro')}</p>
+          </div>
+          <div className="mt-10 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {TRUST_CARDS.map(({ key, icon }) => (
+                <li
+                  key={key}
+                  className="rounded-3xl border border-slate-200/70 bg-white p-6 shadow-card"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                    <Icon name={icon} className="h-6 w-6" />
+                  </span>
+                  <h3 className="mt-4 text-lg font-bold text-ink-900">
+                    {t(`landing.trust.cards.${key}.title`)}
+                  </h3>
+                  <p className="mt-1 text-sm text-ink-600">
+                    {t(`landing.trust.cards.${key}.text`)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="rounded-3xl border border-slate-200/70 bg-white p-6 shadow-card">
+              <p className="flex items-center gap-2 text-sm font-bold text-ink-900">
+                <span className="h-2.5 w-2.5 rounded-full bg-brand-500" aria-hidden="true" />
+                {t('landing.trust.protectTitle')}
+              </p>
+              <ul className="mt-4 divide-y divide-slate-100">
+                {PROTECT.map(({ key, icon }) => (
+                  <li key={key} className="flex items-start gap-3 py-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+                      <Icon name={icon} className="h-4 w-4" />
+                    </span>
+                    <span className="text-sm text-ink-700">
+                      {t(`landing.trust.protect.${key}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <ul className="mt-6 flex flex-wrap justify-center gap-2">
+            {TRUST.map(({ key, icon }) => (
+              <li
+                key={key}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-ink-700"
+              >
+                <Icon name={icon} className="h-4 w-4 text-brand-600" />
+                {t(`landing.trust.${key}`)}
               </li>
             ))}
-          </ol>
+          </ul>
+        </div>
+      </section>
+
+      {/* The care journey in four numbered steps. */}
+      <section className="mx-auto max-w-6xl px-4 py-14 sm:py-20" aria-labelledby="journey">
+        <div className="max-w-2xl">
+          <p className="text-xs font-bold tracking-[0.2em] text-brand-700 uppercase">
+            {t('landing.journey.eyebrow')}
+          </p>
+          <h2
+            id="journey"
+            className="mt-3 text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl"
+          >
+            {t('landing.journey.title')}
+          </h2>
+          <p className="mt-3 text-ink-600 sm:text-lg">{t('landing.journey.intro')}</p>
+        </div>
+        <ol className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+          {JOURNEY.map(({ key, icon, href }, i) => (
+            <li
+              key={key}
+              className="group flex flex-col rounded-3xl border border-slate-200/70 bg-white p-6 shadow-card transition hover:-translate-y-1 hover:shadow-lift"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-3xl font-bold text-brand-300 transition group-hover:text-brand-500">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b from-brand-500 to-brand-700 text-white shadow-glow">
+                  <Icon name={icon} className="h-5 w-5" />
+                </span>
+              </div>
+              <h3 className="mt-5 text-xl font-bold text-ink-900">
+                {t(`landing.journey.steps.${key}.title`)}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-600">
+                {t(`landing.journey.steps.${key}.text`)}
+              </p>
+              <ul className="mt-4 space-y-2">
+                {(['point1', 'point2'] as const).map((point) => (
+                  <li key={point} className="flex items-start gap-2 text-sm text-ink-700">
+                    <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                    {t(`landing.journey.steps.${key}.${point}`)}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href={href}
+                className="mt-auto inline-flex min-h-11 items-center gap-1 pt-5 text-sm font-semibold text-brand-700 hover:text-brand-800"
+              >
+                {t(`landing.journey.steps.${key}.cta`)}
+                <Icon name="arrowRight" className="h-4 w-4" />
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Why choose: the features, numbered. */}
+      <section className="bg-surface-muted py-14 sm:py-20" aria-labelledby="features">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2
+              id="features"
+              className="text-3xl font-bold tracking-tight text-ink-900 sm:text-4xl"
+            >
+              {t('landing.why.title')}
+            </h2>
+            <p className="mt-3 text-ink-600">{t('landing.why.intro')}</p>
+          </div>
+          <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ key, icon }, i) => (
+              <li
+                key={key}
+                className="rounded-3xl border border-slate-200/70 bg-white p-6 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink-900 text-sm font-bold text-white">
+                    {i + 1}
+                  </span>
+                  <Icon name={icon} className="h-5 w-5 text-brand-600" />
+                </div>
+                <h3 className="mt-5 text-lg font-bold text-ink-900">
+                  {t(`landing.features.${key}.title`)}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-600">
+                  {t(`landing.features.${key}.text`)}
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -187,7 +334,7 @@ export default async function HomePage({ params }: LocaleParams) {
                 <div className="mt-3 h-14 rounded-xl bg-brand-100" />
                 <div className="mt-2 h-8 rounded-lg bg-slate-100" />
                 <div className="mt-2 h-8 rounded-lg bg-slate-100" />
-                <div className="mt-2 h-8 rounded-lg bg-accent-100" />
+                <div className="mt-2 h-8 rounded-lg bg-brand-100" />
               </div>
             </div>
           </div>
@@ -253,6 +400,14 @@ export default async function HomePage({ params }: LocaleParams) {
           ))}
         </ul>
       </section>
+      {/* Floating help, like a chat button: opens the help page. */}
+      <Link
+        href="/help"
+        className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-brand-600 to-brand-700 px-3 font-semibold sm:px-5 text-white shadow-glow transition hover:-translate-y-0.5 print:hidden"
+      >
+        <Icon name="message" className="h-5 w-5" />
+        <span className="sr-only sm:not-sr-only">{t('landing.help')}</span>
+      </Link>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 /**
- * JoRapha mark: a care cross in a rounded square, deep sky blue to light sky blue, with a soft light arc and the
+ * JoRapha mark: a care cross in a rounded square, deep emerald to light emerald, with a soft light arc and the
  * orange "care point". Decorative; the link around it carries the name. Keep in sync with scripts/brand-icons.mjs.
  */
 export function LogoMark({ className = 'h-9 w-9' }: { className?: string }) {
@@ -11,9 +11,9 @@ export function LogoMark({ className = 'h-9 w-9' }: { className?: string }) {
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
       <defs>
         <linearGradient id={`${id}m`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7dd3fc" />
-          <stop offset="0.45" stopColor="#0ea5e9" />
-          <stop offset="1" stopColor="#0279b8" />
+          <stop offset="0" stopColor="#6ee7b7" />
+          <stop offset="0.45" stopColor="#10b981" />
+          <stop offset="1" stopColor="#047857" />
         </linearGradient>
         <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ffffff" stopOpacity="0.45" />
