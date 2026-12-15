@@ -13,7 +13,7 @@ export default function LocaleError({ reset }: { error: Error; reset: () => void
   const t = useTranslations('common.error');
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 py-20 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-ink-700">
         <Icon name="alert" className="h-7 w-7" />
       </span>
       <h1 className="mt-5 text-2xl font-bold tracking-tight">{t('title')}</h1>
