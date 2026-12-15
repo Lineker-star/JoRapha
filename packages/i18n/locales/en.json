@@ -1757,6 +1757,7 @@
         "clear": "Clear the search",
         "results": "{n, plural, =0 {No free time} one {# free time} other {# free times}}",
         "limited": "Only the first {n} free times are searched. Choose a facility or a type of consultation to search all of its times.",
+        "limitedFacilities": "The facility list shows only the facilities found among these times.",
         "limitedPrice": "\"Lowest price first\" orders only these times.",
         "noMatchLimited": "No match among the first {n} free times",
         "noMatchLimitedText": "There may be other free times. Choose a facility or a type of consultation, then search again.",

@@ -1757,6 +1757,7 @@
         "clear": "Effacer la recherche",
         "results": "{n, plural, =0 {Aucun créneau libre} one {# créneau libre} other {# créneaux libres}}",
         "limited": "Seuls les {n} premiers créneaux libres sont recherchés. Choisissez un établissement ou un type de consultation pour chercher dans tous ses créneaux.",
+        "limitedFacilities": "La liste des établissements ne montre que ceux trouvés parmi ces créneaux.",
         "limitedPrice": "« Les moins chers d’abord » ne classe que ces créneaux.",
         "noMatchLimited": "Aucun résultat parmi les {n} premiers créneaux libres",
         "noMatchLimitedText": "Il peut y avoir d'autres créneaux libres. Choisissez un établissement ou un type de consultation, puis cherchez à nouveau.",
