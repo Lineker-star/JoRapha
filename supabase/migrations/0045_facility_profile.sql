@@ -364,6 +364,9 @@ begin
     raise exception 'NOT_ALLOWED' using errcode = '42501';
   end if;
   update provider.location set status = 'suspended' where id = p_location_id;
+  -- A proposal made for the open place is out of date now: the facility sends a new one to reopen it.
+  update provider.place_change set status = 'withdrawn', decided_by = auth.uid(), decided_at = now()
+  where location_id = p_location_id and status = 'pending';
   perform private.log_event('end', 'provider', 'location', p_location_id, p_reason => 'closed_by_facility',
     p_actor_role => 'facility_admin');
   return jsonb_build_object('told',
@@ -496,7 +499,9 @@ begin
       when v_visited then now() else v_c.created_at end,
     last_verified_by = case when v_set_check then auth.uid() else l.last_verified_by end,
     last_verified_source = case when v_set_check then p_source else l.last_verified_source end,
-    -- A closed place reopens only after a call or a visit (decision 8).
+    -- A closed place reopens only after a call or a visit (decision 8). Only close_place sets 'suspended', inactive
+    -- places are refused, and any change of status makes the proposal out of date. If a platform-side suspension is
+    -- ever added, it must not be undone here.
     status = 'active'
   where l.id = v_c.location_id;
 

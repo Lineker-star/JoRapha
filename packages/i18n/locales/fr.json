@@ -3538,7 +3538,7 @@
     "closedText": "Ce site est indiqué comme fermé : il n’est pas dans l’annuaire et ne prend pas de nouveaux rendez-vous. Pour le rouvrir, envoyez ses informations ci-dessous ; JoRapha vous appellera avant qu’il ne réapparaisse.",
     "close": {
       "open": "Indiquer que ce site est fermé",
-      "text": "À utiliser quand le site est fermé, même pour un temps. Il quitte l’annuaire et les nouveaux rendez-vous aussitôt. Les visites déjà réservées ne sont pas annulées : prévenez vous-même ces patients.",
+      "text": "À utiliser quand le site est fermé, même pour un temps. Il quitte l’annuaire et les nouveaux rendez-vous aussitôt. Les visites déjà réservées ne sont pas annulées : prévenez vous-même ces patients. Une proposition en attente pour ce site est retirée.",
       "confirm": "Ce site est fermé maintenant.",
       "submit": "Indiquer fermé",
       "done": "Le site est indiqué comme fermé.",

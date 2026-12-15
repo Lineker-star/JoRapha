@@ -207,6 +207,9 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
   checking the other details again. Decide whether that is enough.
 - **Services and prices** are still changed by the JoRapha team only, through support. Decide whether facilities may
   propose them too.
+- **Repeated confirmations.** A facility's confirmation of unchanged details, accepted on its word, renews the check for
+  180 days, so a place can stay listed for years after one real call. Decide whether a call or a visit is needed at
+  least every 360 days.
 - **The 180-day check** (owner decision, 2026-12-01): facility admins are now told 30 days before it ends. Decide whether
   someone at JoRapha must also call facilities that do not answer.
 

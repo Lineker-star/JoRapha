@@ -3538,7 +3538,7 @@
     "closedText": "This place is marked as closed: it is not in the directory and takes no new bookings. To reopen it, send its details below; JoRapha will call you before it appears again.",
     "close": {
       "open": "Mark this place as closed",
-      "text": "Use this when the place is closed, even for a while. It leaves the directory and new bookings at once. Visits already booked are not cancelled: contact those patients yourself.",
+      "text": "Use this when the place is closed, even for a while. It leaves the directory and new bookings at once. Visits already booked are not cancelled: contact those patients yourself. A proposal waiting for this place is withdrawn.",
       "confirm": "This place is closed now.",
       "submit": "Mark as closed",
       "done": "The place is marked as closed.",
