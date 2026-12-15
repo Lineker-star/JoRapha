@@ -18,9 +18,10 @@ import {
   type ReasonCode,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
+import { patientIdentityLine, type PatientIdentityRow } from '@/lib/scheduling/identity';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-interface Row {
+interface Row extends PatientIdentityRow {
   appointment_id: string;
   starts_at: string;
   ends_at: string;
@@ -47,6 +48,12 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   // A failed read must never look like an empty schedule.
   if (error) throw new Error('could not read the schedule');
   const rows = data as Row[];
+  // Two identifiers besides the name, to confirm the right patient (0048).
+  const identities = new Map(
+    await Promise.all(
+      rows.map(async (r) => [r.appointment_id, await patientIdentityLine(r)] as const),
+    ),
+  );
   const pending = rows.filter((r) => r.status === 'requested').length;
   const read = await supabase.schema('api').rpc('clinician_reschedules');
   const moved = movesSchema.safeParse(read.data);
@@ -107,6 +114,7 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                       channel={r.channel}
                       title={r.patient_name ?? t('schedule.patient')}
                       lines={[
+                        identities.get(r.appointment_id) ?? null,
                         [r.organization_name, r.location_name].filter(Boolean).join(' · '),
                         r.status === 'requested' && !expired
                           ? t('schedule.answerBy', {

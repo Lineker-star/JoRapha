@@ -4,6 +4,7 @@ import { AreaHome } from '@/components/AreaHome';
 import { type DayRow, DayOverview } from '@/components/scheduling/DayOverview';
 import { DashboardTile } from '@/components/ui/DashboardTile';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
+import { patientIdentityLine, type PatientIdentityRow } from '@/lib/scheduling/identity';
 import { doualaToday } from '@/lib/scheduling/rules';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -16,10 +17,11 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
     .rpc('clinician_appointments', { p_from: doualaToday(), p_days: 28 });
   const rows = schedule.error
     ? null
-    : (schedule.data as (DayRow & { patient_name: string | null })[]).map((r) => ({
-        ...r,
-        who: r.patient_name,
-      }));
+    : await Promise.all(
+        (schedule.data as (DayRow & PatientIdentityRow & { patient_name: string | null })[]).map(
+          async (r) => ({ ...r, who: r.patient_name, identity: await patientIdentityLine(r) }),
+        ),
+      );
   return (
     <AreaHome
       title={t('areas.clinician.title')}
