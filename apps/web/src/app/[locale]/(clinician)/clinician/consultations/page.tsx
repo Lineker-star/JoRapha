@@ -68,7 +68,9 @@ export default async function ConsultationsPage({ params }: LocaleParams) {
                     <p className="font-semibold text-ink-900">
                       {r.patient_name ?? ts('schedule.patient')}
                     </p>
-                    <p className="text-sm text-ink-700">{identities.get(r.appointment_id)}</p>
+                    {identities.get(r.appointment_id) ? (
+                      <p className="text-sm text-ink-700">{identities.get(r.appointment_id)}</p>
+                    ) : null}
                     <p className="text-sm text-ink-600">
                       {format.dateTime(new Date(r.starts_at), {
                         dateStyle: 'medium',

@@ -26,7 +26,7 @@ export interface DayRow {
   hold_expires_at?: string;
   /** Patient for a clinician, clinician for a facility. */
   who: string | null;
-  /** For a clinician: birth date, sex and JoRapha ID, to tell apart patients with the same name. */
+  /** For a clinician: birth date and JoRapha ID, to tell apart patients with the same name. */
   identity?: string | null;
 }
 
