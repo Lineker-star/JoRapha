@@ -33,6 +33,8 @@ interface Row extends PatientIdentityRow {
   organization_name: string;
   location_name: string | null;
   encounter_id: string | null;
+  /** Only for confirmed and later visits (0049); null for a request. */
+  booked_by_caregiver?: boolean | null;
 }
 
 /** The clinician's appointments for the next 28 days (Cameroon time), with the next step for each one. */
@@ -115,6 +117,7 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
                       title={r.patient_name ?? t('schedule.patient')}
                       lines={[
                         identities.get(r.appointment_id) ?? null,
+                        r.booked_by_caregiver ? t('schedule.bookedByCaregiver') : null,
                         [r.organization_name, r.location_name].filter(Boolean).join(' · '),
                         r.status === 'requested' && !expired
                           ? t('schedule.answerBy', {

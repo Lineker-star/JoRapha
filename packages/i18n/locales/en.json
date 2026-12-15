@@ -1776,7 +1776,8 @@
       "empty": "No appointments in the next 28 days",
       "emptyText": "Publish your availability so patients can book.",
       "patient": "Patient",
-      "answerBy": "Answer before {time}"
+      "answerBy": "Answer before {time}",
+      "bookedByCaregiver": "Booked by a caregiver: the patient may come with them."
     },
     "steps": {
       "confirm": "Confirm",

@@ -1776,7 +1776,8 @@
       "empty": "Aucun rendez-vous dans les 28 prochains jours",
       "emptyText": "Publiez vos disponibilités pour que les patients puissent réserver.",
       "patient": "Patient",
-      "answerBy": "Répondre avant {time}"
+      "answerBy": "Répondre avant {time}",
+      "bookedByCaregiver": "Réservé par un aidant : le patient peut venir accompagné."
     },
     "steps": {
       "confirm": "Confirmer",
