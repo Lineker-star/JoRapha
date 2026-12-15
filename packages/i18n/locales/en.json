@@ -1371,7 +1371,8 @@
       "revoke": "withdrew an access",
       "break_glass": "used emergency access",
       "denied": "was refused access",
-      "other": "did something"
+      "other": "did something",
+      "audit_review": "looked at the list of who used your record"
     },
     "roles": {
       "patient": "The patient",
@@ -1386,7 +1387,8 @@
       "emergency": "emergency",
       "own_record": "your own record",
       "caregiver": "help as a caregiver",
-      "platform_care": "care"
+      "platform_care": "care",
+      "audit_review": "audit review"
     }
   },
   "breakGlass": {
@@ -1601,6 +1603,10 @@
       "places": {
         "title": "Facility details",
         "text": "Changes proposed by facilities, to check and approve."
+      },
+      "audit": {
+        "title": "Audit trail",
+        "text": "Who did what and when: refusals, emergency accesses and errors."
       }
     }
   },
@@ -3049,7 +3055,8 @@
       "requests": "Support requests",
       "incidents": "Incidents",
       "facilityProfile": "Facility profile",
-      "places": "Facility details"
+      "places": "Facility details",
+      "audit": "Audit trail"
     },
     "group": {
       "care": "My care",
@@ -3544,5 +3551,76 @@
       "done": "The place is marked as closed.",
       "nobodyTold": "The place is marked as closed, but no administrator could be told. Write to support."
     }
+  },
+  "audit": {
+    "title": "Audit trail",
+    "intro": "Who did what, when and why, across the platform. Patients appear by JoRapha ID only; staff by name; patients and caregivers who acted, by role only. Each review you make is recorded too.",
+    "filters": {
+      "title": "Filter",
+      "from": "From",
+      "to": "To (included)",
+      "action": "Action",
+      "outcome": "Outcome",
+      "role": "Role",
+      "patient": "Patient JoRapha ID",
+      "patientHint": "For example JR-ABCD-EFGH-J. Only events linked to this record are shown: some events are recorded without a patient. The patient will see that the list of who used their record was reviewed.",
+      "all": "All",
+      "apply": "Show",
+      "clear": "Clear filters",
+      "note": "Your filters are kept for 30 minutes on this device, never in the page address."
+    },
+    "period": "From {from} to {to}. At most 31 days at a time; without dates, the last 7 days.",
+    "stats": {
+      "total": "Events",
+      "denied": "Refused",
+      "breakGlass": "Emergency access",
+      "errors": "Errors"
+    },
+    "byAction": "{action}: {count}",
+    "none": "No event matches these filters.",
+    "line": "{who} ({role}) {action}: {entity}",
+    "nobody": "The system",
+    "noRole": "no role",
+    "patient": "Patient {id}",
+    "purpose": "Purpose: {purpose}",
+    "entityId": "Record …{id}",
+    "reason": "Reason: {reason}",
+    "actions": {
+      "create": "created",
+      "read": "viewed",
+      "amend": "changed",
+      "end": "ended",
+      "export": "exported",
+      "login": "signed in",
+      "grant": "gave access",
+      "revoke": "withdrew access",
+      "break_glass": "emergency access",
+      "denied": "was refused"
+    },
+    "outcomes": {
+      "success": "Done",
+      "denied": "Refused",
+      "error": "Error"
+    },
+    "older": "Older events",
+    "newest": "Back to the newest",
+    "recorded": "This review was recorded in the audit trail.",
+    "errors": {
+      "invalid": "Check the dates: the period must be 31 days or less, and end after it starts.",
+      "unknownPatient": "No patient has this JoRapha ID.",
+      "unavailable": "The audit trail could not be loaded. Refresh the page.",
+      "patientFormat": "This is not a valid JoRapha ID. Check each character (JR-XXXX-XXXX-X).",
+      "tryAgain": "The filters could not be applied. Try again."
+    },
+    "statsScope": "Counts of the events that match these filters over the period.",
+    "forPatient": "Events linked to patient {id}",
+    "patientStatus": {
+      "merged": "This record was merged into another record. Events recorded after the merge are on that record.",
+      "entered_in_error": "This record was entered in error.",
+      "inactive": "This record is inactive."
+    },
+    "noneForPatient": "No event linked to this patient matches these filters. Some events are recorded without a patient, so this does not show that nobody used the record.",
+    "noName": "A person (name not shown)",
+    "reasonTyped": "A reason was typed. It is not shown here because it may hold health details."
   }
 }

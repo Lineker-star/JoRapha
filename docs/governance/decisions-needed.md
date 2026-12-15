@@ -213,6 +213,19 @@ prepare a consultation, and (separate switch) what a prescription says. Please d
 - **The 180-day check** (owner decision, 2026-12-01): facility admins are now told 30 days before it ends. Decide whether
   someone at JoRapha must also call facilities that do not answer.
 
+## 13. Audit review
+
+- **Typed reasons.** Reasons people type (emergency access, consent withdrawal, admin changes) can hold health details.
+  The audit review shows only that a reason was typed; emergency-access reasons stay in the emergency-access review.
+  Decide who may read typed reasons, and whether reading one must itself be recorded.
+- **What the patient sees.** A review filtered on one patient shows in that patient's access history as "looked at the
+  list of who used your record"; every page and filter change adds a line. A review without a patient filter is not
+  shown to the patients it lists. Decide both, and approve the patient-facing wording.
+- **Events without a patient.** Some events (refused reads, list views, some support reads) are recorded without a
+  patient, so a patient filter does not find them. Decide whether those events must carry the patient.
+- **Direct reading of the trail.** Platform admins with two-step sign-in can also read the audit table directly (0011);
+  that rule does not check that the account is still active. A later change should align it with the audit review.
+
 ## How to send your decisions
 
 Send the signed decision to the product owner. Each one becomes a reviewed software change that names the approval.

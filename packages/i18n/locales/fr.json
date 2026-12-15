@@ -1371,7 +1371,8 @@
       "revoke": "a retiré un accès",
       "break_glass": "a utilisé l'accès d'urgence",
       "denied": "s'est vu refuser l'accès",
-      "other": "a fait une action"
+      "other": "a fait une action",
+      "audit_review": "a consulté la liste des personnes ayant utilisé votre dossier"
     },
     "roles": {
       "patient": "Le patient",
@@ -1386,7 +1387,8 @@
       "emergency": "urgence",
       "own_record": "votre propre dossier",
       "caregiver": "aide en tant qu'aidant",
-      "platform_care": "soins"
+      "platform_care": "soins",
+      "audit_review": "contrôle du journal d’audit"
     }
   },
   "breakGlass": {
@@ -1601,6 +1603,10 @@
       "places": {
         "title": "Infos des établissements",
         "text": "Changements proposés par les établissements, à vérifier et approuver."
+      },
+      "audit": {
+        "title": "Journal d’audit",
+        "text": "Qui a fait quoi et quand : refus, accès d’urgence et erreurs."
       }
     }
   },
@@ -3049,7 +3055,8 @@
       "requests": "Demandes d’aide",
       "incidents": "Incidents",
       "facilityProfile": "Profil de l’établissement",
-      "places": "Infos des établissements"
+      "places": "Infos des établissements",
+      "audit": "Journal d’audit"
     },
     "group": {
       "care": "Mes soins",
@@ -3544,5 +3551,76 @@
       "done": "Le site est indiqué comme fermé.",
       "nobodyTold": "Le site est indiqué comme fermé, mais aucun administrateur n’a pu être prévenu. Écrivez au support."
     }
+  },
+  "audit": {
+    "title": "Journal d’audit",
+    "intro": "Qui a fait quoi, quand et pourquoi, sur toute la plateforme. Les patients n’apparaissent que par leur identifiant JoRapha ; le personnel par son nom ; les patients et aidants qui ont agi, par leur rôle seulement. Chacune de vos consultations est aussi enregistrée.",
+    "filters": {
+      "title": "Filtrer",
+      "from": "Du",
+      "to": "Au (inclus)",
+      "action": "Action",
+      "outcome": "Résultat",
+      "role": "Rôle",
+      "patient": "Identifiant JoRapha du patient",
+      "patientHint": "Par exemple JR-ABCD-EFGH-J. Seuls les évènements liés à ce dossier sont affichés : certains évènements sont enregistrés sans patient. Le patient verra que la liste des personnes ayant utilisé son dossier a été consultée.",
+      "all": "Tous",
+      "apply": "Afficher",
+      "clear": "Effacer les filtres",
+      "note": "Vos filtres sont gardés 30 minutes sur cet appareil, jamais dans l’adresse de la page."
+    },
+    "period": "Du {from} au {to}. 31 jours au plus à la fois ; sans dates, les 7 derniers jours.",
+    "stats": {
+      "total": "Évènements",
+      "denied": "Refusés",
+      "breakGlass": "Accès d’urgence",
+      "errors": "Erreurs"
+    },
+    "byAction": "{action} : {count}",
+    "none": "Aucun évènement ne correspond à ces filtres.",
+    "line": "{who} ({role}) {action} : {entity}",
+    "nobody": "Le système",
+    "noRole": "sans rôle",
+    "patient": "Patient {id}",
+    "purpose": "Motif : {purpose}",
+    "entityId": "Fiche …{id}",
+    "reason": "Raison : {reason}",
+    "actions": {
+      "create": "a créé",
+      "read": "a consulté",
+      "amend": "a modifié",
+      "end": "a clôturé",
+      "export": "a exporté",
+      "login": "s’est connecté",
+      "grant": "a donné un accès",
+      "revoke": "a retiré un accès",
+      "break_glass": "accès d’urgence",
+      "denied": "a été refusé"
+    },
+    "outcomes": {
+      "success": "Fait",
+      "denied": "Refusé",
+      "error": "Erreur"
+    },
+    "older": "Évènements plus anciens",
+    "newest": "Revenir aux plus récents",
+    "recorded": "Cette consultation a été enregistrée dans le journal d’audit.",
+    "errors": {
+      "invalid": "Vérifiez les dates : la période doit faire 31 jours au plus et finir après son début.",
+      "unknownPatient": "Aucun patient n’a cet identifiant JoRapha.",
+      "unavailable": "Le journal d’audit n’a pas pu être chargé. Actualisez la page.",
+      "patientFormat": "Ce n’est pas un identifiant JoRapha valide. Vérifiez chaque caractère (JR-XXXX-XXXX-X).",
+      "tryAgain": "Les filtres n’ont pas pu être appliqués. Réessayez."
+    },
+    "statsScope": "Nombre d’évènements correspondant à ces filtres sur la période.",
+    "forPatient": "Évènements liés au patient {id}",
+    "patientStatus": {
+      "merged": "Ce dossier a été fusionné avec un autre dossier. Les évènements enregistrés après la fusion sont sur cet autre dossier.",
+      "entered_in_error": "Ce dossier a été créé par erreur.",
+      "inactive": "Ce dossier est inactif."
+    },
+    "noneForPatient": "Aucun évènement lié à ce patient ne correspond à ces filtres. Certains évènements sont enregistrés sans patient : cela ne montre pas que personne n’a utilisé le dossier.",
+    "noName": "Une personne (nom non affiché)",
+    "reasonTyped": "Un motif a été saisi. Il n’est pas affiché ici car il peut contenir des informations de santé."
   }
 }
