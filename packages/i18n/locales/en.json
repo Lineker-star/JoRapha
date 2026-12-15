@@ -1733,6 +1733,7 @@
         "label": "Search by clinician, facility or place",
         "placeholder": "Clinician, facility or place",
         "submit": "Search",
+        "hint": "Names of clinicians, facilities or places only. What you type stays on this device.",
         "filtersCount": "Filters ({n})",
         "facility": "Facility",
         "from": "From",

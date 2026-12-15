@@ -8,9 +8,12 @@ export type Span = (typeof SPANS)[number];
 export const SORTS = ['soonest', 'price'] as const;
 export type Sort = (typeof SORTS)[number];
 
-/** What a patient asks for on the booking page. Anything unreadable is left out rather than guessed. */
+/**
+ * The filters a patient sets on the booking page, kept in the page address. Anything unreadable is left out rather
+ * than guessed. The typed name search is not here: patients may type health words into it, so it stays in the
+ * browser and never reaches the address, the server or request logs (see matchesName).
+ */
 export interface BookingSearch {
-  q: string | null;
   org: string | null;
   channel: Channel | null;
   from: string | null;
@@ -31,7 +34,6 @@ export function readSearch(
   params: Record<string, string | string[] | undefined>,
   today: string,
 ): BookingSearch {
-  const q = one(params.q).slice(0, 80);
   const channel = one(params.channel);
   const from = one(params.from);
   const days = Number(one(params.days));
@@ -40,7 +42,6 @@ export function readSearch(
   const sort = one(params.sort);
   const latest = addDays(today, 27);
   return {
-    q: q.length >= 2 ? q : null,
     org: UUID.test(one(params.org)) ? one(params.org) : null,
     channel: has(CHANNELS, channel) ? channel : null,
     from: DAY.test(from) && from > today && from <= latest ? from : null,
@@ -89,21 +90,12 @@ interface Searchable {
  * an unknown price is not a low one (RULE-08). Remote consultations are free.
  */
 export function filterSlots<T extends Searchable>(slots: T[], s: BookingSearch): T[] {
-  const words = s.q ? fold(s.q).split(/\s+/).filter(Boolean) : [];
   const found = slots.filter((slot) => {
     if (s.org && slot.organization_id !== s.org) return false;
     if (s.channel && slot.channel !== s.channel) return false;
     if (s.part && dayPartOf(slot.starts_at) !== s.part) return false;
     if (s.maxPrice !== null && (slot.price_xaf === null || slot.price_xaf > s.maxPrice))
       return false;
-    if (words.length) {
-      const text = fold(
-        [slot.practitioner_name, slot.organization_name, slot.location_name]
-          .filter(Boolean)
-          .join(' '),
-      );
-      if (!words.every((w) => text.includes(w))) return false;
-    }
     return true;
   });
   if (s.sort === 'price')
@@ -113,6 +105,21 @@ export function filterSlots<T extends Searchable>(slots: T[], s: BookingSearch):
         a.starts_at.localeCompare(b.starts_at),
     );
   return found;
+}
+
+type Named = Pick<Searchable, 'practitioner_name' | 'organization_name' | 'location_name'>;
+
+/**
+ * Whether a slot's clinician, facility or place matches every word typed, ignoring case and accents. Runs in the
+ * browser only. Fewer than 2 characters match everything.
+ */
+export function matchesName(slot: Named, query: string): boolean {
+  const words = fold(query.trim().slice(0, 80)).split(/\s+/).filter(Boolean);
+  if (words.join('').length < 2) return true;
+  const text = fold(
+    [slot.practitioner_name, slot.organization_name, slot.location_name].filter(Boolean).join(' '),
+  );
+  return words.every((w) => text.includes(w));
 }
 
 /** How many filters are set, for the "Filters (n)" button. */
@@ -131,7 +138,6 @@ export function activeFilters(s: BookingSearch): number {
 /** The address of the booking page for a search. */
 export function searchHref(s: BookingSearch): string {
   const q = new URLSearchParams();
-  if (s.q) q.set('q', s.q);
   if (s.org) q.set('org', s.org);
   if (s.channel) q.set('channel', s.channel);
   if (s.from) q.set('from', s.from);

@@ -1,8 +1,9 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
-import { BookingPanel, type SlotRow } from '@/components/scheduling/BookingPanel';
+import { type SlotRow } from '@/components/scheduling/BookingPanel';
+import { SlotSearch } from '@/components/scheduling/SlotSearch';
 import { buttonClass } from '@/components/ui/Button';
-import { EmptyState, PageHeader } from '@/components/ui/Card';
+import { PageHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -72,7 +73,6 @@ export default async function BookPage({ params, searchParams }: Props) {
   });
   const limited = all.length >= SLOT_LIMIT;
   const filters = activeFilters(search);
-  const searching = filters > 0 || search.q !== null;
 
   const chip = (active: boolean) =>
     `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ring-1 ring-inset ${
@@ -94,29 +94,7 @@ export default async function BookPage({ params, searchParams }: Props) {
         }
       />
       <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 lg:py-8">
-        <form method="get" role="search" className="space-y-3">
-          <div className="flex gap-2">
-            <label className="relative block flex-1">
-              <span className="sr-only">{t('book.search.label')}</span>
-              <Icon
-                name="search"
-                className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-ink-600"
-              />
-              <input
-                type="search"
-                name="q"
-                defaultValue={search.q ?? ''}
-                placeholder={t('book.search.placeholder')}
-                maxLength={80}
-                autoComplete="off"
-                className={`${control} mt-0 pl-10`}
-              />
-            </label>
-            <button type="submit" className={buttonClass('primary')}>
-              {t('book.search.submit')}
-            </button>
-          </div>
-
+        <form method="get" className="space-y-3">
           <details
             open={filters > 0}
             className="rounded-2xl border border-slate-200/80 bg-white shadow-card"
@@ -213,7 +191,7 @@ export default async function BookPage({ params, searchParams }: Props) {
                 <button type="submit" className={buttonClass('primary')}>
                   {t('book.search.apply')}
                 </button>
-                {searching ? (
+                {filters > 0 ? (
                   <Link href="/patient/book" className={buttonClass('secondary')}>
                     {t('book.search.clear')}
                   </Link>
@@ -241,10 +219,7 @@ export default async function BookPage({ params, searchParams }: Props) {
           </div>
         </nav>
 
-        <div className="space-y-1 text-sm text-ink-600" role="status">
-          <p className="font-semibold text-ink-900">
-            {t('book.search.results', { n: shown.length })}
-          </p>
+        <div className="space-y-1 text-sm text-ink-600">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {t('book.asOf', { time: asOf })}
             <Link
@@ -262,41 +237,14 @@ export default async function BookPage({ params, searchParams }: Props) {
           ) : null}
         </div>
 
-        {shown.length === 0 ? (
-          searching ? (
-            <EmptyState
-              icon="search"
-              title={
-                limited
-                  ? t('book.search.noMatchLimited', { n: SLOT_LIMIT })
-                  : t('book.search.noMatch')
-              }
-              text={limited ? t('book.search.noMatchLimitedText') : t('book.search.noMatchText')}
-              action={
-                <Link href="/patient/book" className={buttonClass('secondary')}>
-                  {t('book.search.clear')}
-                </Link>
-              }
-            />
-          ) : (
-            <EmptyState
-              icon="calendar"
-              title={
-                search.days === 14
-                  ? t('book.empty')
-                  : t('book.search.emptyDays', { n: search.days })
-              }
-              text={t('book.emptyText')}
-              action={
-                <Link href="/directory" className={buttonClass('secondary')}>
-                  {t('book.directory')}
-                </Link>
-              }
-            />
-          )
-        ) : (
-          <BookingPanel slots={shown} bookFor={bookFor} />
-        )}
+        <SlotSearch
+          slots={shown}
+          bookFor={bookFor}
+          filtering={filters > 0}
+          limited={limited}
+          limit={SLOT_LIMIT}
+          days={search.days}
+        />
       </div>
     </>
   );

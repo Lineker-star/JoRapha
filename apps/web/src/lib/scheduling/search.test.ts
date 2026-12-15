@@ -6,6 +6,7 @@ import {
   dayPartOf,
   filterSlots,
   fold,
+  matchesName,
   readSearch,
   searchHref,
 } from './search';
@@ -41,7 +42,6 @@ describe('booking search', () => {
         today,
       ),
     ).toEqual({
-      q: 'mballa',
       org: A,
       channel: 'video',
       from: '2026-12-20',
@@ -64,7 +64,6 @@ describe('booking search', () => {
         today,
       ),
     ).toEqual({
-      q: null,
       org: null,
       channel: null,
       from: null,
@@ -99,8 +98,9 @@ describe('booking search', () => {
       slot({ price_xaf: null }),
     ];
     const base = readSearch({}, today);
-    expect(filterSlots(slots, { ...base, q: 'betare mballa' })).toHaveLength(3);
-    expect(filterSlots(slots, { ...base, q: 'garoua' })).toHaveLength(1);
+    expect(slots.filter((s) => matchesName(s, 'betare mballa'))).toHaveLength(3);
+    expect(slots.filter((s) => matchesName(s, 'GAROUA'))).toHaveLength(1);
+    expect(slots.filter((s) => matchesName(s, ' a '))).toHaveLength(4);
     expect(filterSlots(slots, { ...base, org: B })).toHaveLength(1);
     expect(filterSlots(slots, { ...base, channel: 'video' })).toHaveLength(1);
     expect(filterSlots(slots, { ...base, part: 'evening' })).toHaveLength(1);
@@ -117,8 +117,9 @@ describe('booking search', () => {
   });
 
   it('builds the address of a search and counts its filters', () => {
+    // The typed search never goes into the address.
     const s = readSearch({ q: 'ngo', channel: 'audio', days: '7' }, today);
-    expect(searchHref(s)).toBe('/patient/book?q=ngo&channel=audio&days=7');
+    expect(searchHref(s)).toBe('/patient/book?channel=audio&days=7');
     expect(searchHref(readSearch({}, today))).toBe('/patient/book');
     expect(activeFilters(s)).toBe(2);
   });

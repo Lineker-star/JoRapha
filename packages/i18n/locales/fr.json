@@ -1733,6 +1733,7 @@
         "label": "Rechercher un soignant, une formation sanitaire ou un lieu",
         "placeholder": "Soignant, formation sanitaire ou lieu",
         "submit": "Rechercher",
+        "hint": "Noms de soignants, d’établissements ou de lieux uniquement. Ce que vous tapez reste sur cet appareil.",
         "filtersCount": "Filtres ({n})",
         "facility": "Formation sanitaire",
         "from": "À partir du",
