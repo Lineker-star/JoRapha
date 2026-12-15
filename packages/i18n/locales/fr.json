@@ -1426,7 +1426,10 @@
       "apply": "Demander à rejoindre",
       "staffSignIn": "Connexion du personnel",
       "pilot": "Projet pilote à Bertoua, région de l’Est du Cameroun. Données de test uniquement.",
-      "rights": "© {year} JoRapha. Tous droits réservés."
+      "rights": "© {year} JoRapha. Tous droits réservés.",
+      "help": "Aide",
+      "terms": "Conditions d’utilisation",
+      "platform": "JoRapha"
     }
   },
   "landing": {
@@ -3101,7 +3104,8 @@
       "facilityProfile": "Profil de l’établissement",
       "places": "Infos des établissements",
       "audit": "Journal d’audit",
-      "reports": "Rapport d’activité"
+      "reports": "Rapport d’activité",
+      "help": "Aide"
     },
     "group": {
       "care": "Mes soins",
@@ -3740,5 +3744,110 @@
     "atLeast": "au moins {n}",
     "toDate": "{month} (en cours)",
     "partial": "Le mois en cours est compté jusqu’à maintenant."
+  },
+  "info": {
+    "onThisPage": "Sur cette page",
+    "help": {
+      "title": "Aide",
+      "intro": "Comment utiliser JoRapha. Si votre question n’est pas ici, écrivez au support.",
+      "contact": "Écrire au support",
+      "contactText": "Connecté ? Envoyez une demande depuis « Aide et réclamations » dans votre menu. Nous répondons dans l’application.",
+      "signInToContact": "Se connecter pour écrire au support",
+      "topics": {
+        "account": {
+          "title": "Créer un compte",
+          "text": "Choisissez « Créer un compte » et connectez-vous avec un code envoyé sur votre téléphone ou un lien envoyé par e-mail. Complétez ensuite votre profil. L’inscription ne prouve pas votre identité : un établissement pourra vous demander un document plus tard."
+        },
+        "booking": {
+          "title": "Réserver une consultation",
+          "text": "Ouvrez « Réserver », choisissez un créneau libre, puis envoyez votre demande. Le clinicien la confirme ; en attendant, le créneau vous est réservé. Vous pouvez filtrer par type de consultation, établissement, jour, moment de la journée et prix."
+        },
+        "appointments": {
+          "title": "Modifier ou annuler un rendez-vous",
+          "text": "Ouvrez « Rendez-vous » pour voir vos rendez-vous, demander un autre horaire ou annuler. Si vous demandez un autre horaire, votre rendez-vous reste valable jusqu’à la réponse."
+        },
+        "family": {
+          "title": "Réserver pour quelqu’un d’autre",
+          "text": "Dans « Famille et partage », vous gérez les personnes dont vous vous occupez et choisissez pour qui vous réservez. Vous y voyez aussi qui a ouvert un dossier."
+        },
+        "prices": {
+          "title": "Prix",
+          "text": "Un créneau libre affiche le prix approuvé par l’établissement, avec sa source et sa date de mise à jour, ou indique qu’aucun prix approuvé n’est connu. Les consultations à distance sont gratuites. Vous pouvez payer sur place ou, lorsque c’est proposé, à l’avance par Mobile Money ; le prix et les frais éventuels sont affichés avant tout paiement."
+        },
+        "offline": {
+          "title": "Connexion faible ou absente",
+          "text": "Sur ce site, rien n’est envoyé sans connexion : si vous la perdez, réessayez une fois connecté. Dans les applications mobiles JoRapha, ce que vous enregistrez sans connexion affiche son état : en attente (pas encore envoyé), synchronisation, synchronisé (reçu), rejeté ou conflit (à vérifier). Il n’est reçu que lorsqu’il affiche synchronisé."
+        },
+        "privacy": {
+          "title": "Vos données",
+          "text": "Seules les personnes qui vous soignent, et celles que vous choisissez, peuvent voir votre dossier. En cas d’urgence, un clinicien peut l’ouvrir ; c’est enregistré et vous est montré. Chaque accès est enregistré. Lisez l’avis de confidentialité pour en savoir plus."
+        },
+        "professionals": {
+          "title": "Pour les professionnels de santé",
+          "text": "Les cliniciens et le personnel demandent à rejoindre JoRapha depuis « Demander à rejoindre ». Vos titres sont vérifiés par la plateforme avant que vous puissiez soigner via JoRapha."
+        }
+      }
+    },
+    "about": {
+      "title": "À propos de JoRapha",
+      "intro": "JoRapha est une plateforme de santé numérique qui relie patients et aidants à des cliniciens, établissements, laboratoires et pharmacies vérifiés.",
+      "pilot": "JoRapha est un projet pilote dans les régions de l’Est, de l’Adamaoua et du Nord du Cameroun, en commençant par Bertoua. Cette version ne contient que des données de test.",
+      "sections": {
+        "who": {
+          "title": "Pour qui",
+          "text": "Patients et aidants, cliniciens, équipes des établissements, agents de santé communautaires, personnel des laboratoires et des pharmacies."
+        },
+        "what": {
+          "title": "Ce que fait JoRapha",
+          "text": "Trouver un établissement de santé, réserver des consultations sur place ou à distance, recevoir résultats et ordonnances, assurer le suivi après une visite et soutenir les agents de santé communautaires sur le terrain."
+        },
+        "how": {
+          "title": "Comment ça marche",
+          "text": "JoRapha fonctionne sur des téléphones peu coûteux et avec une connexion faible. Les professionnels sont vérifiés avant de pouvoir soigner. Les prix et les disponibilités affichent toujours leur source et leur date de mise à jour."
+        },
+        "privacy": {
+          "title": "La confidentialité d’abord",
+          "text": "Les données de santé ne sont montrées qu’aux personnes qui en ont besoin. Un accès d’urgence est possible et toujours enregistré. JoRapha ne met jamais de détails de santé dans les SMS ou les notifications."
+        },
+        "limits": {
+          "title": "Ce que JoRapha n’est pas",
+          "text": "JoRapha ne soigne pas lui-même et ne remplace pas une consultation."
+        }
+      }
+    },
+    "terms": {
+      "title": "Conditions d’utilisation",
+      "draft": "PROJET À FAIRE RELIRE PAR UN JURISTE. Ce texte est provisoire et n’est pas approuvé. Ne vous y fiez pas.",
+      "sections": {
+        "service": {
+          "title": "Le service",
+          "text": "[À RELIRE PAR UN JURISTE] Ce que fournit JoRapha, qui l’exploite et dans quelles régions."
+        },
+        "accounts": {
+          "title": "Comptes",
+          "text": "[À RELIRE PAR UN JURISTE] Qui peut créer un compte, comment l’identité est vérifiée et comment protéger un compte."
+        },
+        "care": {
+          "title": "Soins et responsabilité",
+          "text": "[À RELIRE PAR UN JURISTE] JoRapha vous met en relation avec des professionnels ; les soins sont donnés par ces professionnels et établissements. JoRapha n’est pas un service d’urgence."
+        },
+        "fees": {
+          "title": "Prix et paiement",
+          "text": "[À RELIRE PAR UN JURISTE] Comment les prix sont fixés et affichés, comment se fait le paiement et ce qui se passe en cas d’annulation."
+        },
+        "conduct": {
+          "title": "Utilisation acceptable",
+          "text": "[À RELIRE PAR UN JURISTE] Ce que les utilisateurs peuvent et ne peuvent pas faire sur la plateforme."
+        },
+        "data": {
+          "title": "Données personnelles",
+          "text": "[À RELIRE PAR UN JURISTE] Comment les données personnelles sont traitées. Voir l’avis de confidentialité."
+        },
+        "changes": {
+          "title": "Modifications et contact",
+          "text": "[À RELIRE PAR UN JURISTE] Comment ces conditions changent, le droit applicable et comment contacter JoRapha."
+        }
+      }
+    }
   }
 }
