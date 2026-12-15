@@ -7,7 +7,12 @@ import { buttonClass } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
-import { matchesName } from '@/lib/scheduling/search';
+import {
+  matchesName,
+  matchesSpecialty,
+  type Specialty,
+  specialtiesOf,
+} from '@/lib/scheduling/search';
 
 import { type BookFor, BookingPanel, type SlotRow } from './BookingPanel';
 
@@ -36,9 +41,24 @@ export function SlotSearch({
   days: number;
 }) {
   const t = useTranslations('scheduling');
+  const tc = useTranslations('credentialing');
   const [query, setQuery] = useState('');
-  const shown = useMemo(() => slots.filter((s) => matchesName(s, query)), [slots, query]);
-  const searching = filtering || query.trim().length >= 2;
+  // Kept in the browser only, like the name search: a specialty can hint at the patient's health.
+  const [chosen, setSpecialty] = useState<Specialty | null>(null);
+  const specialties = useMemo(() => specialtiesOf(slots), [slots]);
+  // Never filter by a specialty that has no chip on screen: the filter would be hidden.
+  const specialty = chosen !== null && specialties.includes(chosen) ? chosen : null;
+  const shown = useMemo(
+    () => slots.filter((s) => matchesName(s, query) && matchesSpecialty(s, specialty)),
+    [slots, query, specialty],
+  );
+  const searching = filtering || query.trim().length >= 2 || specialty !== null;
+  const chip = (on: boolean) =>
+    `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${
+      on
+        ? 'bg-brand-700 text-white shadow-sm'
+        : 'bg-white text-ink-700 ring-1 ring-slate-200 hover:bg-brand-50 hover:ring-brand-300'
+    }`;
 
   return (
     <div className="space-y-4">
@@ -65,6 +85,36 @@ export function SlotSearch({
         </p>
       </div>
 
+      {specialties.length > 0 ? (
+        <div role="group" aria-label={t('book.search.specialty')}>
+          <p className="text-sm font-semibold text-ink-900">{t('book.search.specialty')}</p>
+          <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            <button
+              type="button"
+              aria-pressed={specialty === null}
+              onClick={() => setSpecialty(null)}
+              className={chip(specialty === null)}
+            >
+              {t('book.search.allSpecialties')}
+            </button>
+            {specialties.map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={specialty === code}
+                onClick={() => setSpecialty(code)}
+                className={chip(specialty === code)}
+              >
+                {tc(`specialties.${code}`)}
+              </button>
+            ))}
+          </div>
+          {specialty !== null ? (
+            <p className="mt-1 text-xs text-ink-600">{t('book.search.specialtyHint')}</p>
+          ) : null}
+        </div>
+      ) : null}
+
       <p className="text-sm font-semibold text-ink-900" role="status">
         {t('book.search.results', { n: shown.length })}
       </p>
@@ -81,7 +131,10 @@ export function SlotSearch({
               <Link
                 href="/patient/book"
                 className={buttonClass('secondary')}
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  setSpecialty(null);
+                }}
               >
                 {t('book.search.clear')}
               </Link>

@@ -233,12 +233,15 @@ export default async function BookPage({ params, searchParams }: Props) {
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-amber-950">
               {t('book.search.limited', { n: SLOT_LIMIT })}
               {search.org ? null : ` ${t('book.search.limitedFacilities')}`}
+              {` ${t('book.search.limitedSpecialties')}`}
               {search.sort === 'price' ? ` ${t('book.search.limitedPrice')}` : null}
             </p>
           ) : null}
         </div>
 
         <SlotSearch
+          // A new search starts without a specialty chosen, so no hidden filter is carried over.
+          key={searchHref(search)}
           slots={shown}
           bookFor={bookFor}
           filtering={filters > 0}

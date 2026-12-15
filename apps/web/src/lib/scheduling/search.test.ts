@@ -7,8 +7,10 @@ import {
   filterSlots,
   fold,
   matchesName,
+  matchesSpecialty,
   readSearch,
   searchHref,
+  specialtiesOf,
 } from './search';
 
 const today = '2026-12-15';
@@ -122,5 +124,27 @@ describe('booking search', () => {
     expect(searchHref(s)).toBe('/patient/book?channel=audio&days=7');
     expect(searchHref(readSearch({}, today))).toBe('/patient/book');
     expect(activeFilters(s)).toBe(2);
+  });
+});
+
+describe('specialties', () => {
+  const rows = [
+    { specialty_code: 'paediatrics' },
+    { specialty_code: null },
+    { specialty_code: 'general_practice' },
+    { specialty_code: 'paediatrics' },
+    { specialty_code: 'astrology' },
+    { specialty_code: 'other' },
+  ];
+
+  it('lists the known specialties found, once each, in the approved order, without "other"', () => {
+    expect(specialtiesOf(rows)).toEqual(['general_practice', 'paediatrics']);
+    expect(specialtiesOf([])).toEqual([]);
+  });
+
+  it('matches the chosen specialty only, and everything when none is chosen', () => {
+    expect(rows.filter((r) => matchesSpecialty(r, 'paediatrics'))).toHaveLength(2);
+    expect(rows.filter((r) => matchesSpecialty(r, null))).toHaveLength(6);
+    expect(matchesSpecialty({ specialty_code: null }, 'surgery')).toBe(false);
   });
 });

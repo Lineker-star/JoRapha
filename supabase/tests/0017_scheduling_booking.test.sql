@@ -208,7 +208,7 @@ select ok(not has_function_privilege('authenticated', 'private.scheduling_sweep(
   'the private scheduling helpers are not callable');
 select ok(not has_function_privilege('anon',
   'api.request_appointment(uuid, uuid, uuid, uuid, integer, uuid, timestamptz)', 'EXECUTE')
-  and not has_function_privilege('anon', 'api.find_slots(uuid, uuid, text, date, integer)', 'EXECUTE'),
+  and not has_function_privilege('anon', 'api.find_slots(uuid, uuid, text, date, integer, text)', 'EXECUTE'),
   'anonymous visitors cannot search or book');
 select ok(pg_get_function_result('api.facility_schedule(uuid, date, integer)'::regprocedure) !~ 'patient',
   'the facility schedule has no patient column');

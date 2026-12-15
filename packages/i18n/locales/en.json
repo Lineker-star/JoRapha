@@ -1844,7 +1844,7 @@
         "label": "Search by clinician, facility or place",
         "placeholder": "Clinician, facility or place",
         "submit": "Search",
-        "hint": "Names of clinicians, facilities or places only. What you type stays on this device.",
+        "hint": "Names of clinicians, facilities or places only. What you type, and the specialty you choose, stay on this device.",
         "filtersCount": "Filters ({n})",
         "facility": "Facility",
         "from": "From",
@@ -1874,7 +1874,11 @@
         "noMatchLimitedText": "There may be other free times. Choose a facility or a type of consultation, then search again.",
         "noMatch": "No free time matches your search",
         "noMatchText": "Change the search or the filters, or clear them.",
-        "emptyDays": "No free time in the next {n} days"
+        "emptyDays": "No free time in the next {n} days",
+        "specialty": "Specialty",
+        "allSpecialties": "All specialties",
+        "limitedSpecialties": "The specialty list shows only the specialties found among these times.",
+        "specialtyHint": "Clinicians without a recorded specialty appear under \"All specialties\"."
       }
     },
     "schedule": {
