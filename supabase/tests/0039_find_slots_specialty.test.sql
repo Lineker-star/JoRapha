@@ -1,4 +1,4 @@
--- pgTAP: 0050_find_slots_specialty. Free times can be filtered by the specialty on the approved practitioner role.
+-- pgTAP: 0050_find_slots_specialty. Free times can be filtered by the specialty recorded on the practitioner role.
 --   users …f7a00000000N  1 platform admin · 2 clinician D (role: paediatrics) · 3 clinician E (role: none, but
 --   declares surgery on their own profile) · 4 patient
 --   D and E each have one free video time three days from now, at their own facility.
@@ -105,7 +105,7 @@ select is(array(select pg_temp.mine(null)), array['Dr Spec D:paediatrics', 'Dr S
 select is(array(select pg_temp.mine('paediatrics')), array['Dr Spec D:paediatrics'],
   'paediatrics finds only the clinician whose role is paediatrics');
 select is(array(select pg_temp.mine('surgery')), array[]::text[],
-  'a specialty the clinician only declared on their own profile is not used');
+  'a later edit of the clinician''s own profile specialty is not used');
 select is(array(select pg_temp.mine('midwifery')), array[]::text[], 'a specialty nobody has finds nothing');
 select is((select count(*)::int from api.find_slots(
   p_organization_id => '00000000-0000-4000-8000-f7b000000003', p_from => current_setting('tap.day')::date,

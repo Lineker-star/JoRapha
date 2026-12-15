@@ -1,9 +1,9 @@
 -- 0050: patients can search free times by specialty (general practice, paediatrics, …), as the booking page's
 -- "browse by specialty" row. find_slots gains an optional p_specialty filter and returns the specialty of each time.
 --
--- The specialty is the one on the practitioner_role (set when the facility approved the clinician, 0018), never the
--- clinician's own declaration on provider.practitioner: a patient filtering for paediatrics must only see roles a
--- facility accepted as such. Everything else is unchanged from 0028: same callers, same checks, same 200-row limit.
+-- The specialty is the one on the practitioner_role: the clinician's declared specialty as it stood when a reviewer
+-- activated them (0018). Later edits to provider.practitioner.specialty_code are not used. It is not checked against a
+-- specialist credential, so patient-facing text must never call it verified (open point for credentialing governance). Everything else is unchanged from 0028: same callers, same checks, same 200-row limit.
 --
 -- The return type and the arguments change, so the function is dropped and created again with its grants.
 
@@ -78,4 +78,5 @@ grant execute on function api.find_slots(uuid, uuid, text, date, integer, text) 
 
 comment on function api.find_slots(uuid, uuid, text, date, integer, text) is
   'Open times of bookable clinicians for an active signed-in user, at most 200, optionally filtered by facility, '
-  'clinician, channel and specialty. The specialty is the one on the facility-approved practitioner role.';
+  'clinician, channel and specialty. The specialty is the one recorded on the practitioner role at activation '
+  '(declared, not verified against a specialist credential).';

@@ -154,12 +154,12 @@ export function searchHref(s: BookingSearch): string {
 
 /**
  * The specialties found among the loaded free times, in the order of the approved list (credentialing). Codes the
- * web does not know are left out rather than shown raw. Like the name search, the chosen specialty stays in the
+ * web does not know are left out rather than shown raw, and so is "other", which tells a patient nothing. Like the name search, the chosen specialty stays in the
  * browser: it can hint at the patient's health (for example obstetrics), so it never goes into the page address.
  */
 export function specialtiesOf(slots: { specialty_code: string | null }[]): Specialty[] {
   const found = new Set(slots.map((s) => s.specialty_code));
-  return SPECIALTIES.filter((code) => found.has(code));
+  return SPECIALTIES.filter((code) => code !== 'other' && found.has(code));
 }
 
 /** Whether a free time matches the chosen specialty; no choice matches everything. */

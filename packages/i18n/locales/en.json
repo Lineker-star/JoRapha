@@ -1876,7 +1876,9 @@
         "noMatchText": "Change the search or the filters, or clear them.",
         "emptyDays": "No free time in the next {n} days",
         "specialty": "Specialty",
-        "allSpecialties": "All specialties"
+        "allSpecialties": "All specialties",
+        "limitedSpecialties": "The specialty list shows only the specialties found among these times.",
+        "specialtyHint": "Clinicians without a recorded specialty appear under \"All specialties\"."
       }
     },
     "schedule": {

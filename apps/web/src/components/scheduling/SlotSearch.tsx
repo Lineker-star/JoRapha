@@ -44,8 +44,10 @@ export function SlotSearch({
   const tc = useTranslations('credentialing');
   const [query, setQuery] = useState('');
   // Kept in the browser only, like the name search: a specialty can hint at the patient's health.
-  const [specialty, setSpecialty] = useState<Specialty | null>(null);
+  const [chosen, setSpecialty] = useState<Specialty | null>(null);
   const specialties = useMemo(() => specialtiesOf(slots), [slots]);
+  // Never filter by a specialty that has no chip on screen: the filter would be hidden.
+  const specialty = chosen !== null && specialties.includes(chosen) ? chosen : null;
   const shown = useMemo(
     () => slots.filter((s) => matchesName(s, query) && matchesSpecialty(s, specialty)),
     [slots, query, specialty],
@@ -107,6 +109,9 @@ export function SlotSearch({
               </button>
             ))}
           </div>
+          {specialty !== null ? (
+            <p className="mt-1 text-xs text-ink-600">{t('book.search.specialtyHint')}</p>
+          ) : null}
         </div>
       ) : null}
 

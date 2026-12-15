@@ -1876,7 +1876,9 @@
         "noMatchText": "Modifiez la recherche ou les filtres, ou effacez-les.",
         "emptyDays": "Aucun créneau libre dans les {n} prochains jours",
         "specialty": "Spécialité",
-        "allSpecialties": "Toutes les spécialités"
+        "allSpecialties": "Toutes les spécialités",
+        "limitedSpecialties": "La liste des spécialités ne montre que celles trouvées parmi ces horaires.",
+        "specialtyHint": "Les soignants sans spécialité enregistrée apparaissent sous « Toutes les spécialités »."
       }
     },
     "schedule": {

@@ -134,16 +134,17 @@ describe('specialties', () => {
     { specialty_code: 'general_practice' },
     { specialty_code: 'paediatrics' },
     { specialty_code: 'astrology' },
+    { specialty_code: 'other' },
   ];
 
-  it('lists the known specialties found, once each, in the approved order', () => {
+  it('lists the known specialties found, once each, in the approved order, without "other"', () => {
     expect(specialtiesOf(rows)).toEqual(['general_practice', 'paediatrics']);
     expect(specialtiesOf([])).toEqual([]);
   });
 
   it('matches the chosen specialty only, and everything when none is chosen', () => {
     expect(rows.filter((r) => matchesSpecialty(r, 'paediatrics'))).toHaveLength(2);
-    expect(rows.filter((r) => matchesSpecialty(r, null))).toHaveLength(5);
+    expect(rows.filter((r) => matchesSpecialty(r, null))).toHaveLength(6);
     expect(matchesSpecialty({ specialty_code: null }, 'surgery')).toBe(false);
   });
 });
