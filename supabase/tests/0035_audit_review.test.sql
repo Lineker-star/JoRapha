@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(37);
 
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-f4a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
@@ -34,7 +34,7 @@ insert into audit.audit_event (actor_user_id, actor_role, action, entity_schema,
    '00000000-0000-4000-8000-f4d000000001', 'emergency', 'success', 'unconscious on arrival'),
   -- The patient acts on their own record, and a caregiver acts on their behalf.
   ('00000000-0000-4000-8000-f4a000000003', 'patient', 'read', 'patient', 'patient',
-   '00000000-0000-4000-8000-f4d000000001', 'own_record', 'success', 'own_record');
+   '00000000-0000-4000-8000-f4d000000001', 'own_record', 'success', 'print');
 insert into audit.audit_event (actor_user_id, actor_role, on_behalf_of_patient_id, action, entity_schema, entity_table,
   purpose_of_use) values
   ('00000000-0000-4000-8000-f4a000000005', 'caregiver', '00000000-0000-4000-8000-f4d000000001', 'read', 'patient',
@@ -90,7 +90,7 @@ select is(position('unconscious' in api.audit_review(p_patient_jorapha_id => cur
 select ok((api.audit_review(p_patient_jorapha_id => current_setting('tap.jr'), p_action => 'break_glass')
   -> 'events' -> 0 ->> 'reason_typed')::boolean, 'only the fact that one was typed');
 select is(api.audit_review(p_patient_jorapha_id => current_setting('tap.jr'), p_actor_role => 'patient')
-  -> 'events' -> 0 ->> 'reason', 'own_record', 'reasons that are codes are returned');
+  -> 'events' -> 0 ->> 'reason', 'print', 'fixed reasons written by the database are returned');
 select is(api.audit_review(p_patient_jorapha_id => current_setting('tap.jr')) ->> 'patient_status', 'active',
   'the record''s status is returned');
 select is(api.audit_review(p_patient_jorapha_id => current_setting('tap.jr'), p_actor_role => 'clinician')
@@ -150,6 +150,21 @@ select pg_temp.as_user(3, 'aal1');
 set local role authenticated;
 select ok(exists (select 1 from api.my_access_history() as h where h.purpose = 'audit_review'),
   'and the patient sees it in their access history');
+reset role;
+
+-- A typed reason of one word is still hidden, and an emergency access never shows its reason.
+insert into audit.audit_event (actor_user_id, actor_role, action, entity_schema, entity_table, patient_id, reason)
+values ('00000000-0000-4000-8000-f4a000000004', 'clinician', 'amend', 'clinical', 'note',
+   '00000000-0000-4000-8000-f4d000000001', 'overdose'),
+  ('00000000-0000-4000-8000-f4a000000004', 'clinician', 'break_glass', 'clinical', 'break_glass',
+   '00000000-0000-4000-8000-f4d000000001', 'expired');
+select pg_temp.as_user(1);
+set local role authenticated;
+select is(position('overdose' in api.audit_review(p_patient_jorapha_id => current_setting('tap.jr'),
+  p_action => 'amend')::text), 0, 'a one-word typed reason is not returned');
+select ok((select bool_and(e ->> 'reason' is null and (e ->> 'reason_typed')::boolean)
+  from jsonb_array_elements(api.audit_review(p_patient_jorapha_id => current_setting('tap.jr'),
+    p_action => 'break_glass') -> 'events') as e), 'nor the reason of an emergency access');
 reset role;
 
 -- A suspended platform admin is refused.

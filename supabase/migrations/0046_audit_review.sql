@@ -9,8 +9,9 @@
 --   3. Patients are shown by JoRapha ID only, never by name. Staff who acted are shown by the name of their profile;
 --      patients, caregivers and anyone else who acted are shown by role only.
 --   4. Reasons typed by people (emergency access, consent withdrawal, admin changes) may hold health details: they are
---      not returned here, only the fact that one was typed. Reasons that are codes (lower-case words) are returned.
---      Emergency-access reasons stay in the emergency-access review (0026).
+--      not returned here, only the fact that one was typed. Only the fixed reasons written by the database itself
+--      (private.audit_reason_codes, the literal reasons of migrations 0001-0046) are returned, and never the reason of
+--      an emergency access, which stays in the emergency-access review (0026).
 --   5. Every review is itself audited. A review filtered on one patient is logged against that patient, so the patient
 --      sees in their access history that a platform administrator looked at the list of who used their record. A
 --      review without a patient filter is not logged against the patients it lists (decisions-needed §13).
@@ -18,6 +19,33 @@
 --      reviewer sees when it was merged into another record or entered in error.
 
 create index if not exists audit_event_time_idx on audit.audit_event (occurred_at desc);
+
+-- The fixed reasons the database writes in the trail. Any other reason may have been typed by a person.
+create or replace function private.audit_reason_codes()
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array[
+      'a new version was approved', 'accepted', 'access_ended', 'activated', 'ai explanation', 'allergy_override',
+      'applicant identity viewed', 'approve', 'assisted enrolment', 'audit_review', 'cancel', 'cancelled',
+      'caregiver rejected', 'caregiver verified', 'check in', 'chw_reference', 'clinical approval',
+      'closed_by_facility', 'complete', 'confirm', 'consultation_queue', 'contact details', 'correction',
+      'correction applied', 'correction rejected', 'create', 'credential document opened',
+      'credential expired (daily sweep)', 'decline', 'declined', 'dependant registered', 'device id collision',
+      'empty_directory_confirmed', 'ended by a records reviewer', 'ended by the patient',
+      'entered in error', 'entered_in_error', 'expired', 'follow_up_unassigned', 'follow_up_worklist', 'hidden',
+      'lab:released', 'lab:reviewed', 'lab_label', 'lab_team', 'lab_worklist', 'legal authority refused',
+      'legal authority verified', 'merge approved', 'merge proposed', 'merge rejected', 'more info sent', 'no show',
+      'not a duplicate', 'not accepted in time (alert)', 'passed to admins', 'pharmacy_queue', 'print',
+      'profession_verified', 'receipt', 'refund requested', 'reject', 'renewal submitted',
+      'replaced by a new version', 'rescheduled', 'sealed_document_infected', 'sent', 'signed', 'sms off', 'sms on',
+      'start', 'subject hidden', 'supervisor_overview', 'supervisor_review', 'suspended', 'taken',
+      'teleconsultation_join', 'test environment: first platform administrator', 'test registration closed',
+      'test registration opened', 'upload_limit_reset', 'withdraw', 'withdrawn'];
+$$;
+revoke execute on function private.audit_reason_codes() from public, anon;
 
 create or replace function api.audit_review(p_from timestamptz default null, p_to timestamptz default null,
   p_action text default null, p_outcome text default null, p_actor_role text default null,
@@ -82,8 +110,10 @@ begin
         'patient', (select p.jorapha_id from patient.patient as p
           where p.id = coalesce(f.patient_id, f.on_behalf_of_patient_id)),
         'purpose', f.purpose_of_use, 'outcome', f.outcome,
-        'reason', case when f.reason ~ '^[a-z_]{1,60}$' then f.reason end,
-        'reason_typed', f.reason is not null and f.reason !~ '^[a-z_]{1,60}$')
+        'reason', case when f.action <> 'break_glass' and f.reason = any (private.audit_reason_codes())
+          then f.reason end,
+        'reason_typed', f.reason is not null
+          and (f.action = 'break_glass' or f.reason <> all (private.audit_reason_codes())))
         order by f.occurred_at desc, f.id desc) filter (where f.rn <= 50), '[]'::jsonb) from found as f),
     (select count(*) > 50 from found),
     (select jsonb_build_object('total', count(*),
