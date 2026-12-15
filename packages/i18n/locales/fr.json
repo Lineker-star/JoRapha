@@ -1844,7 +1844,7 @@
         "label": "Rechercher un soignant, une formation sanitaire ou un lieu",
         "placeholder": "Soignant, formation sanitaire ou lieu",
         "submit": "Rechercher",
-        "hint": "Noms de soignants, d’établissements ou de lieux uniquement. Ce que vous tapez reste sur cet appareil.",
+        "hint": "Noms de soignants, d’établissements ou de lieux uniquement. Ce que vous tapez, et la spécialité choisie, restent sur cet appareil.",
         "filtersCount": "Filtres ({n})",
         "facility": "Formation sanitaire",
         "from": "À partir du",
@@ -1874,7 +1874,9 @@
         "noMatchLimitedText": "Il peut y avoir d'autres créneaux libres. Choisissez un établissement ou un type de consultation, puis cherchez à nouveau.",
         "noMatch": "Aucun créneau libre ne correspond à votre recherche",
         "noMatchText": "Modifiez la recherche ou les filtres, ou effacez-les.",
-        "emptyDays": "Aucun créneau libre dans les {n} prochains jours"
+        "emptyDays": "Aucun créneau libre dans les {n} prochains jours",
+        "specialty": "Spécialité",
+        "allSpecialties": "Toutes les spécialités"
       }
     },
     "schedule": {

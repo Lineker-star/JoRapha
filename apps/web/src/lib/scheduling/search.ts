@@ -1,4 +1,7 @@
+import { SPECIALTIES } from '../credentialing/rules';
 import { CHANNELS, type Channel, TIME_ZONE } from './rules';
+
+export type Specialty = (typeof SPECIALTIES)[number];
 
 /** Parts of the day, in Cameroon time: morning before noon, afternoon before 17:00, evening after. */
 export const DAY_PARTS = ['morning', 'afternoon', 'evening'] as const;
@@ -147,4 +150,22 @@ export function searchHref(s: BookingSearch): string {
   if (s.sort !== 'soonest') q.set('sort', s.sort);
   const text = q.toString();
   return text ? `/patient/book?${text}` : '/patient/book';
+}
+
+/**
+ * The specialties found among the loaded free times, in the order of the approved list (credentialing). Codes the
+ * web does not know are left out rather than shown raw. Like the name search, the chosen specialty stays in the
+ * browser: it can hint at the patient's health (for example obstetrics), so it never goes into the page address.
+ */
+export function specialtiesOf(slots: { specialty_code: string | null }[]): Specialty[] {
+  const found = new Set(slots.map((s) => s.specialty_code));
+  return SPECIALTIES.filter((code) => found.has(code));
+}
+
+/** Whether a free time matches the chosen specialty; no choice matches everything. */
+export function matchesSpecialty(
+  slot: { specialty_code: string | null },
+  specialty: Specialty | null,
+): boolean {
+  return specialty === null || slot.specialty_code === specialty;
 }

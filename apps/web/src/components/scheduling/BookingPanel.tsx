@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
+import { SPECIALTIES } from '@/lib/credentialing/rules';
 import { requestAppointment, rescheduleAppointment } from '@/lib/scheduling/actions';
 import { type Channel, groupByDay, TIME_ZONE } from '@/lib/scheduling/rules';
 
@@ -23,6 +24,8 @@ export interface SlotRow {
   price_xaf: number | null;
   price_source: 'free_remote' | 'facility_approved' | null;
   price_updated_at: string | null;
+  /** From the facility-approved role (0050); null when none was given. */
+  specialty_code: string | null;
 }
 
 export interface BookFor {
@@ -42,8 +45,10 @@ export function BookingPanel({
   moves?: { appointmentId: string; startsAt: string };
 }) {
   const t = useTranslations('scheduling');
+  const tc = useTranslations('credentialing');
   const format = useFormatter();
   const [chosen, setChosen] = useState<SlotRow | null>(null);
+  const chosenSpecialty = SPECIALTIES.find((code) => code === chosen?.specialty_code);
   const details = useRef<HTMLElement>(null);
   // On a phone the details are below the list: bring them into view when a time is chosen.
   useEffect(() => {
@@ -139,7 +144,15 @@ export function BookingPanel({
                 <div className="flex gap-2">
                   <dt className="sr-only">{t('book.clinician')}</dt>
                   <Icon name="stethoscope" className="h-5 w-5 text-brand-700" />
-                  <dd>{chosen.practitioner_name ?? t('book.clinician')}</dd>
+                  <dd>
+                    {chosen.practitioner_name ?? t('book.clinician')}
+                    {chosenSpecialty ? (
+                      <span className="block text-ink-600">
+                        <span className="sr-only">{t('book.search.specialty')} </span>
+                        {tc(`specialties.${chosenSpecialty}`)}
+                      </span>
+                    ) : null}
+                  </dd>
                 </div>
                 <div className="flex gap-2">
                   <dt className="sr-only">{t('book.place')}</dt>
