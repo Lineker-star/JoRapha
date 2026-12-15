@@ -10,9 +10,10 @@ import {
   doualaToday,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
+import { patientIdentityLine, type PatientIdentityRow } from '@/lib/scheduling/identity';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-interface Row {
+interface Row extends PatientIdentityRow {
   appointment_id: string;
   starts_at: string;
   channel: Channel;
@@ -46,6 +47,12 @@ export default async function ConsultationsPage({ params }: LocaleParams) {
             : 0,
     );
 
+  const identities = new Map(
+    await Promise.all(
+      rows.map(async (r) => [r.appointment_id, await patientIdentityLine(r)] as const),
+    ),
+  );
+
   return (
     <>
       <PageHeader title={t('list.title')} intro={t('list.intro')} icon="stethoscope" />
@@ -61,6 +68,7 @@ export default async function ConsultationsPage({ params }: LocaleParams) {
                     <p className="font-semibold text-ink-900">
                       {r.patient_name ?? ts('schedule.patient')}
                     </p>
+                    <p className="text-sm text-ink-700">{identities.get(r.appointment_id)}</p>
                     <p className="text-sm text-ink-600">
                       {format.dateTime(new Date(r.starts_at), {
                         dateStyle: 'medium',
