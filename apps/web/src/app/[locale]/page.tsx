@@ -232,7 +232,7 @@ export default async function HomePage({ params }: LocaleParams) {
               className="group flex flex-col rounded-3xl border border-slate-200/70 bg-white p-6 shadow-card transition hover:-translate-y-1 hover:shadow-lift"
             >
               <div className="flex items-center justify-between">
-                <span className="text-3xl font-bold text-brand-100 transition group-hover:text-brand-200">
+                <span className="text-3xl font-bold text-brand-300 transition group-hover:text-brand-500">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b from-brand-500 to-brand-700 text-white shadow-glow">
@@ -334,7 +334,7 @@ export default async function HomePage({ params }: LocaleParams) {
                 <div className="mt-3 h-14 rounded-xl bg-brand-100" />
                 <div className="mt-2 h-8 rounded-lg bg-slate-100" />
                 <div className="mt-2 h-8 rounded-lg bg-slate-100" />
-                <div className="mt-2 h-8 rounded-lg bg-accent-100" />
+                <div className="mt-2 h-8 rounded-lg bg-brand-100" />
               </div>
             </div>
           </div>

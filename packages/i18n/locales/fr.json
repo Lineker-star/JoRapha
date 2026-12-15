@@ -1452,7 +1452,7 @@
         },
         "access": {
           "title": "Des accès visibles",
-          "text": "Chaque ouverture de votre dossier est enregistrée et vous est montrée."
+          "text": "Les ouvertures de votre dossier sont enregistrées et vous sont montrées."
         },
         "offline": {
           "title": "Pensé pour les réseaux faibles",
@@ -1555,15 +1555,15 @@
         "tab": "Résultats",
         "title": "Résultats et ordonnances",
         "badge": "Dans votre dossier",
-        "text": "Les résultats publiés par le laboratoire et les ordonnances de votre soignant, dans un dossier que vous contrôlez.",
+        "text": "Les résultats de laboratoire, une fois revus avec vous par votre soignant, et les ordonnances de votre soignant, dans un dossier que vous contrôlez.",
         "cta": "Ouvrir mon dossier de santé"
       },
       "learn": {
-        "tab": "Conseils santé",
+        "tab": "Infos santé",
         "title": "Des informations de santé fiables",
         "badge": "Relues par des soignants",
         "text": "Des articles courts approuvés par des relecteurs cliniques, en français et en anglais.",
-        "cta": "Lire les conseils santé"
+        "cta": "Lire les informations santé"
       }
     },
     "journey": {
@@ -1596,14 +1596,14 @@
           "title": "Suivre",
           "text": "Résultats, ordonnances et suivis prévus restent dans votre dossier.",
           "cta": "Mon dossier de santé",
-          "point1": "Résultats dès leur publication",
+          "point1": "Résultats de laboratoire après revue par votre soignant",
           "point2": "Rappels dans l’application"
         }
       }
     },
     "why": {
       "title": "Pourquoi choisir JoRapha",
-      "intro": "Conçu avec des soignants et des agents de santé communautaires pour l’Est, l’Adamaoua et le Nord."
+      "intro": "Conçu pour les soignants, les agents de santé communautaires et les patients de l’Est, de l’Adamaoua et du Nord."
     },
     "help": "Besoin d’aide ?"
   },

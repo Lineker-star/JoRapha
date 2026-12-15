@@ -1452,7 +1452,7 @@
         },
         "access": {
           "title": "Access you can see",
-          "text": "Every opening of your record is logged and shown to you."
+          "text": "Openings of your record are logged and shown to you."
         },
         "offline": {
           "title": "Built for weak networks",
@@ -1555,15 +1555,15 @@
         "tab": "Results",
         "title": "Results and prescriptions",
         "badge": "In your record",
-        "text": "Lab results released by the laboratory and prescriptions from your clinician, in one record you control.",
+        "text": "Lab results, once your clinician has reviewed them with you, and prescriptions from your clinician, in one record you control.",
         "cta": "Open my health record"
       },
       "learn": {
-        "tab": "Health advice",
+        "tab": "Health information",
         "title": "Reliable health information",
         "badge": "Reviewed by clinicians",
         "text": "Short articles approved by clinical reviewers, in French and English.",
-        "cta": "Read health advice"
+        "cta": "Read health information"
       }
     },
     "journey": {
@@ -1596,14 +1596,14 @@
           "title": "Follow up",
           "text": "Results, prescriptions and planned follow-ups stay in your record.",
           "cta": "My health record",
-          "point1": "Lab results when released",
+          "point1": "Lab results after your clinician reviews them",
           "point2": "Reminders in the app"
         }
       }
     },
     "why": {
       "title": "Why choose JoRapha",
-      "intro": "Built with clinicians and community health workers for the East, Adamawa and North regions."
+      "intro": "Designed for clinicians, community health workers and patients in the East, Adamawa and North regions."
     },
     "help": "Need help?"
   },
