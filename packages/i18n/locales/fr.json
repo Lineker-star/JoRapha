@@ -4027,7 +4027,7 @@
       "title": "Comment ça marche",
       "account": "Créez un compte avec votre adresse e-mail, puis activez la vérification en deux étapes.",
       "send": "Décrivez votre établissement, ses services et sa position exacte.",
-      "check": "Un administrateur JoRapha vérifie votre autorisation et appelle ou visite l’établissement.",
+      "check": "Un administrateur JoRapha vérifie votre autorisation, puis appelle l’établissement à son numéro officiel et vous demande le code affiché sur cette page.",
       "live": "Une fois approuvé, l’établissement apparaît dans la recherche publique, et vous gérez ses informations, son personnel et ses horaires."
     },
     "public": "Votre établissement n’est pas public, et vous n’y avez aucun accès, tant qu’il n’a pas été vérifié.",
@@ -4092,7 +4092,7 @@
       "contactName": "Votre nom complet",
       "contactRole": "Votre fonction dans l’établissement",
       "submit": "Envoyer la demande",
-      "sent": "Demande envoyée. Nous contacterons l’établissement pour la vérifier.",
+      "sent": "Demande envoyée. Gardez le code de vérification affiché plus haut : nous vous le demanderons en appelant l’établissement.",
       "nobodyTold": "Enregistrée, mais aucun administrateur n’a pu être prévenu pour l’instant. Écrivez à l’assistance si rien ne se passe d’ici une semaine."
     },
     "review": {
@@ -4114,8 +4114,7 @@
       "source": "Comment avez-vous vérifié ?",
       "licenceSource": "Source officielle de l’autorisation",
       "licenceSourceHint": "Par exemple le registre ou la lettre du ministère de la Santé publique, avec sa date. N’écrivez aucune donnée personnelle.",
-      "callHint": "Appelez un numéro trouvé dans une source officielle, pas seulement celui indiqué ici.",
-      "applicantOk": "L’établissement lui-même a confirmé que cette personne peut le gérer.",
+      "callHint": "Trouvez le numéro de l’établissement dans une source officielle, pas dans ce formulaire. Appelez-le et demandez à parler au demandeur par son nom.",
       "positionOk": "J’ai vérifié la position sur la carte avec l’établissement.",
       "approveSubmit": "Approuver et publier",
       "approved": "Approuvé. L’établissement est dans l’annuaire.",
@@ -4140,7 +4139,14 @@
       "detailsOk": "J’ai vérifié avec l’établissement le téléphone, l’adresse, les services et les heures d’ouverture, tels que les patients les verront.",
       "differentOk": "Ce n’est aucun des doublons possibles ci-dessus : c’est un établissement différent.",
       "removedNoApprove": "Cela ressemble à un lieu retiré pour raison de sécurité : il ne peut pas être approuvé ici. Vérifiez et rétablissez ce lieu dans l’annuaire, ou refusez cette demande.",
-      "approvedNotListed": "Approuvé, mais l’établissement n’est pas encore dans l’annuaire. Vérifiez-le dans les informations des établissements."
+      "approvedNotListed": "Approuvé, mais l’établissement n’est pas encore dans l’annuaire. Vérifiez-le dans les informations des établissements.",
+      "account": "Nom sur le compte : {name}",
+      "accountUnknown": "Ce compte n’a pas encore de nom.",
+      "accountDiffers": "Le nom sur le compte n’est pas celui du demandeur. Soyez prudent.",
+      "otherApplications": "Autres demandes ouvertes qui se ressemblent",
+      "code": "Code de vérification lu par le demandeur",
+      "codeHint": "Demandez à {name} de lire le code à 6 chiffres affiché sur sa page JoRapha. Il prouve que le compte appartient à la personne que l’établissement connaît. Essais restants : {left}.",
+      "codeLocked": "Trop de codes erronés : cette demande ne peut plus qu’être refusée. Le demandeur peut en envoyer une nouvelle."
     },
     "errors": {
       "tryAgain": "Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez.",
@@ -4152,10 +4158,18 @@
       "alreadySent": "Ce formulaire a déjà été envoyé. Actualisez la page.",
       "notPending": "Cette demande a déjà été traitée. Actualisez la page.",
       "sourceRequired": "Indiquez comment vous avez vérifié et la source officielle.",
-      "confirmationRequired": "Complétez la source et cochez toutes les confirmations.",
+      "confirmationRequired": "Complétez la source et le code à 6 chiffres, et cochez toutes les confirmations.",
       "applicantInactive": "Le compte du demandeur n’est plus actif.",
       "placeRemoved": "Cela ressemble à un lieu retiré pour raison de sécurité. Il doit être vérifié et rétabli dans l’annuaire.",
-      "duplicateCheck": "Un établissement semblable existe. Actualisez la page, comparez-les, puis confirmez que celui-ci est différent."
+      "duplicateCheck": "Un établissement semblable existe. Actualisez la page, comparez-les, puis confirmez que celui-ci est différent.",
+      "codeRequired": "Saisissez le code à 6 chiffres lu par le demandeur.",
+      "wrongCode": "Ce n’est pas le code de cette demande. N’approuvez pas : la personne au téléphone n’est peut-être pas le titulaire du compte.",
+      "codeLocked": "Trop de codes erronés. Cette demande ne peut plus qu’être refusée."
+    },
+    "code": {
+      "title": "Votre code de vérification",
+      "text": "Nous appellerons l’établissement à son numéro officiel, demanderons à vous parler et vous demanderons de lire ce code. Gardez-le avec vous. Ne le donnez à personne d’autre, et jamais à quelqu’un qui vous appelle à un autre numéro.",
+      "locked": "Ce code a été mal saisi trop de fois. Retirez cette demande et envoyez-en une nouvelle."
     }
   }
 }

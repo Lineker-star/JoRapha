@@ -4027,7 +4027,7 @@
       "title": "How it works",
       "account": "Create an account with your e-mail address, then set up two-step verification.",
       "send": "Describe your facility, its services and its exact position.",
-      "check": "A JoRapha administrator checks your authorization and calls or visits the facility.",
+      "check": "A JoRapha administrator checks your authorization, then calls the facility on its official number and asks you for the code shown on this page.",
       "live": "Once approved, the facility appears in the public search, and you can manage its details, staff and schedule."
     },
     "public": "Your facility is not public, and you have no access to it, until it has been checked.",
@@ -4092,7 +4092,7 @@
       "contactName": "Your full name",
       "contactRole": "Your function at the facility",
       "submit": "Send the application",
-      "sent": "Application sent. We will contact the facility to check it.",
+      "sent": "Application sent. Keep the check code shown above: we will ask you for it when we call the facility.",
       "nobodyTold": "Saved, but no administrator could be told for now. Write to support if nothing happens within a week."
     },
     "review": {
@@ -4114,8 +4114,7 @@
       "source": "How did you check?",
       "licenceSource": "Official source of the authorization",
       "licenceSourceHint": "For example the register or the letter of the Ministry of Public Health, with its date. Do not write personal details.",
-      "callHint": "Call a number you found in an official source, not only the one given here.",
-      "applicantOk": "The facility itself confirmed that this person may manage it.",
+      "callHint": "Find the facility’s number in an official source, not in this form. Call it and ask for the applicant by name.",
       "positionOk": "I checked the position on the map with the facility.",
       "approveSubmit": "Approve and publish",
       "approved": "Approved. The facility is in the directory.",
@@ -4140,7 +4139,14 @@
       "detailsOk": "I checked the phone number, the address, the services and the opening hours with the facility, as patients will see them.",
       "differentOk": "This is not one of the possible duplicates above: it is a different facility.",
       "removedNoApprove": "This looks like a place that was removed for safety, so it cannot be approved here. Check and restore that place in the directory, or refuse this application.",
-      "approvedNotListed": "Approved, but the facility is not in the directory yet. Check it under Facility details."
+      "approvedNotListed": "Approved, but the facility is not in the directory yet. Check it under Facility details.",
+      "account": "Name on the account: {name}",
+      "accountUnknown": "This account has no name yet.",
+      "accountDiffers": "The name on the account is not the name of the applicant. Be careful.",
+      "otherApplications": "Other open applications that look the same",
+      "code": "Check code read out by the applicant",
+      "codeHint": "Ask {name} to read the 6-digit code on their JoRapha page. It proves that the account belongs to the person the facility knows. Tries left: {left}.",
+      "codeLocked": "Too many wrong codes: this application can only be refused. The applicant can send a new one."
     },
     "errors": {
       "tryAgain": "It did not work. Check your connection and try again.",
@@ -4152,10 +4158,18 @@
       "alreadySent": "This form was already sent. Refresh the page.",
       "notPending": "This application was already decided. Refresh the page.",
       "sourceRequired": "Say how you checked, and name the official source.",
-      "confirmationRequired": "Complete the source and tick every confirmation.",
+      "confirmationRequired": "Complete the source and the 6-digit code, and tick every confirmation.",
       "applicantInactive": "The account of the applicant is no longer active.",
       "placeRemoved": "This looks like a place that was removed for safety. It must be checked and restored in the directory instead.",
-      "duplicateCheck": "A similar facility exists. Refresh the page, compare them, then confirm that this one is different."
+      "duplicateCheck": "A similar facility exists. Refresh the page, compare them, then confirm that this one is different.",
+      "codeRequired": "Type the 6-digit code the applicant reads out.",
+      "wrongCode": "This is not the code of this application. Do not approve: the person on the phone may not be the owner of the account.",
+      "codeLocked": "Too many wrong codes. This application can only be refused."
+    },
+    "code": {
+      "title": "Your check code",
+      "text": "We will call the facility on its official number, ask for you, and ask you to read this code. Have it with you. Do not give it to anyone else, and never to someone who calls you on another number.",
+      "locked": "This code was entered wrongly too many times. Withdraw this application and send a new one."
     }
   }
 }

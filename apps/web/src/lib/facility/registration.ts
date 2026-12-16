@@ -69,12 +69,34 @@ const application = z.object({
   contact_role: z.string(),
   decided_at: z.string().nullable(),
   refusal: z.enum(REGISTRATION_REFUSALS).nullable(),
+  /** Only for the person who applied, while it waits. */
+  check_code: z.string().optional(),
+  codes_left: z.number().optional(),
 });
 export type FacilityApplication = z.infer<typeof application>;
 export const myApplicationsSchema = z.array(application);
 
-const staffApplication = application.extend({
+/** Two spellings of the same name: accents, case, order and extra spaces do not matter. */
+export function sameName(a: string, b: string): boolean {
+  const key = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean)
+      .sort()
+      .join(' ');
+  return key(a) === key(b);
+}
+
+const staffApplication = application.omit({ check_code: true }).extend({
   mine: z.boolean(),
+  codes_left: z.number(),
+  account_name: z.string().nullable(),
+  other_applications: z.array(
+    z.object({ name: z.string(), town: z.string(), submitted_at: z.string() }),
+  ),
   similar: z.array(
     z.object({
       name: z.string(),
@@ -120,6 +142,8 @@ const CODES: Readonly<Record<string, RegistrationError>> = {
   APPLICANT_INACTIVE: 'applicantInactive',
   PLACE_REMOVED: 'placeRemoved',
   DUPLICATE_CHECK_REQUIRED: 'duplicateCheck',
+  CODE_REQUIRED: 'codeRequired',
+  CODE_LOCKED: 'codeLocked',
 };
 export function registrationErrorKey(error: {
   code?: string;

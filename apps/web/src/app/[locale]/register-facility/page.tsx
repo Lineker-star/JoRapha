@@ -48,6 +48,15 @@ async function Application({
             ? t('mine.refused', { date: day(a.decided_at), reason: t(`refusals.${a.refusal}`) })
             : t('mine.sent', { date: day(a.submitted_at) })}
       </p>
+      {a.status === 'pending' && a.check_code ? (
+        <div className="rounded-2xl bg-brand-100 p-4 text-brand-950">
+          <p className="text-sm font-semibold">{t('code.title')}</p>
+          <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.2em]">
+            {`${a.check_code.slice(0, 3)} ${a.check_code.slice(3)}`}
+          </p>
+          <p className="mt-2 text-sm">{t(a.codes_left === 0 ? 'code.locked' : 'code.text')}</p>
+        </div>
+      ) : null}
       {a.status === 'pending' ? (
         <ActionForm
           action={withdrawApplication}

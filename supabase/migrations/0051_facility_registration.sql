@@ -8,6 +8,11 @@
 --      (a) a phone call or a site visit, never the applicant's word alone, (b) the official source used to check the
 --      authorization to operate, and (c) a confirmation that the facility itself named the applicant as its
 --      administrator: a correct facility with the wrong administrator would hand over its schedule and payments.
+--      The facility can only confirm a name, and anyone can type the name of a real director. So each application has
+--      a random code, shown only to the account that sent it. The admin calls the facility on its official number,
+--      asks for that person and types the code they read out: this ties the phone call to the account that gets the
+--      role (security review, 2026-12-16). The admin never sees the code. After 5 wrong codes the application can
+--      only be refused.
 --   3. An approval creates, in one transaction, the verified organization, its place with a dated directory check
 --      (RULE-08), its services, and the applicant's facility_admin membership. The place is then in the public search.
 --   4. Opening hours are optional. When given, they carry the source and date of the check.
@@ -90,6 +95,9 @@ create table if not exists provider.organization_application (
   services text[] not null check (cardinality(services) between 1 and 6 and services <@ array['general_consultation',
     'maternity', 'vaccination', 'laboratory', 'pharmacy', 'other']::text[]),
   opening_hours jsonb check (opening_hours is null or private.valid_opening_hours(opening_hours)),
+  -- Shown to the applicant only, never in the admin's queue (decision 2).
+  check_code text not null check (check_code ~ '^[0-9]{6}$'),
+  wrong_codes integer not null default 0 check (wrong_codes between 0 and 5),
   status text not null default 'pending' check (status in ('pending', 'approved', 'refused', 'withdrawn')),
   decided_by uuid references identity.user_account (id),
   decided_at timestamptz,
@@ -116,7 +124,7 @@ create index if not exists organization_application_queue_idx
 create index if not exists organization_application_user_idx
   on provider.organization_application (submitted_by, created_at desc);
 select private.add_row_triggers('provider.organization_application', array['status', 'decided_by', 'decided_at',
-  'check_source', 'licence_source', 'refusal', 'organization_id']);
+  'check_source', 'licence_source', 'refusal', 'organization_id', 'wrong_codes']);
 create or replace trigger c_status_transition before update on provider.organization_application
   for each row execute function private.guard_status_transition('status', 'pending>approved', 'pending>refused',
     'pending>withdrawn');
@@ -172,7 +180,15 @@ as $$
       'contact_name', p_a.contact_name, 'contact_role', p_a.contact_role,
       'decided_at', private.iso_time(p_a.decided_at), 'refusal', p_a.refusal)
     || case when p_staff then jsonb_build_object(
-         'mine', p_a.submitted_by = auth.uid(),
+         'mine', p_a.submitted_by = auth.uid(), 'codes_left', 5 - p_a.wrong_codes,
+         -- The name on the account that would get the role, next to the name typed in the form.
+         'account_name', private.person_name(p_a.submitted_by),
+         'other_applications', coalesce((
+           select jsonb_agg(jsonb_build_object('name', q.name, 'town', q.district,
+               'submitted_at', private.iso_time(q.created_at)) order by q.created_at, q.id)
+           from provider.organization_application as q
+           where q.status = 'pending' and q.id <> p_a.id and (q.phone = p_a.phone
+             or lower(q.name) = lower(p_a.name) or lower(q.licence_number) = lower(p_a.licence_number))), '[]'::jsonb),
          'similar', coalesce((
            select jsonb_agg(jsonb_build_object('name', m.name, 'organization', m.organization, 'town', m.town,
                'metres', m.metres, 'same_phone', m.same_phone, 'same_name', m.same_name,
@@ -180,6 +196,8 @@ as $$
              order by m.state <> 'removed', m.metres nulls last, m.name)
            from (select * from private.facility_application_matches(p_a) as q
                  order by q.state <> 'removed', q.metres nulls last limit 20) as m), '[]'::jsonb))
+       when p_a.status = 'pending' and p_a.submitted_by = auth.uid() then
+         jsonb_build_object('check_code', p_a.check_code, 'codes_left', 5 - p_a.wrong_codes)
        else '{}'::jsonb end;
 $$;
 revoke execute on function private.facility_application_json(provider.organization_application, boolean)
@@ -234,10 +252,13 @@ begin
   end if;
   begin
     insert into provider.organization_application (id, submitted_by, contact_name, contact_role, kind, ownership, name,
-      licence_number, phone, address_text, district, region, lat, lng, services, opening_hours, client_created_at)
+      licence_number, phone, address_text, district, region, lat, lng, services, opening_hours, check_code,
+      client_created_at)
     values (p_id, auth.uid(), trim(p_contact_name), trim(p_contact_role), p_kind, p_ownership, trim(p_name),
       trim(p_licence_number), trim(p_phone), trim(p_address), trim(p_town), p_region, round(p_lat, 5),
-      round(p_lng, 5), v_services, p_hours, p_client_created_at);
+      round(p_lng, 5), v_services, p_hours,
+      lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 1000000)::text, 6, '0'),
+      p_client_created_at);
   exception when check_violation or not_null_violation or numeric_value_out_of_range then
     raise exception 'INVALID' using errcode = '22023';
   end;
@@ -321,7 +342,7 @@ end;
 $$;
 
 create or replace function api.decide_facility_application(p_id uuid, p_approve boolean, p_source text default null,
-  p_licence_source text default null, p_applicant_confirmed boolean default false,
+  p_licence_source text default null, p_code text default null,
   p_position_confirmed boolean default false, p_details_confirmed boolean default false,
   p_different_confirmed boolean default false, p_refusal text default null)
 returns jsonb
@@ -333,6 +354,7 @@ declare
   v_a provider.organization_application;
   v_org uuid;
   v_place uuid;
+  v_member uuid;
 begin
   if not private.is_credential_reviewer() then
     raise exception 'NOT_ALLOWED' using errcode = '42501';
@@ -366,9 +388,21 @@ begin
      or char_length(trim(coalesce(p_licence_source, ''))) not between 3 and 300 then
     raise exception 'SOURCE_REQUIRED' using errcode = '22023';
   end if;
-  if not coalesce(p_applicant_confirmed, false) or not coalesce(p_position_confirmed, false)
-     or not coalesce(p_details_confirmed, false) then
+  if not coalesce(p_position_confirmed, false) or not coalesce(p_details_confirmed, false) then
     raise exception 'CONFIRMATION_REQUIRED' using errcode = '22023';
+  end if;
+  if v_a.wrong_codes >= 5 then
+    raise exception 'CODE_LOCKED' using errcode = '22023';
+  end if;
+  if coalesce(p_code, '') !~ '^[0-9]{6}$' then
+    raise exception 'CODE_REQUIRED' using errcode = '22023';
+  end if;
+  if p_code <> v_a.check_code then
+    -- An answer, not an exception: an exception would undo the count.
+    update provider.organization_application set wrong_codes = wrong_codes + 1 where id = p_id;
+    perform private.log_event('amend', 'provider', 'organization_application', p_id, p_reason => 'wrong_code',
+      p_actor_role => 'platform_admin', p_outcome => 'denied');
+    return jsonb_build_object('status', 'wrong_code', 'codes_left', 4 - v_a.wrong_codes);
   end if;
   -- One approval at a time, so two copies of a facility cannot be approved together. The page may also be old.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('facility_approval', 0));
@@ -402,7 +436,11 @@ begin
   update provider.location set last_verified_at = now(), last_verified_by = auth.uid(),
     last_verified_source = p_source where id = v_place;
   insert into identity.membership (user_account_id, role, organization_id, granted_by)
-  values (v_a.submitted_by, 'facility_admin', v_org, auth.uid());
+  values (v_a.submitted_by, 'facility_admin', v_org, auth.uid())
+  returning id into v_member;
+  -- The same event as every other role given (0020), so the audit review finds it.
+  perform private.log_event('grant', 'identity', 'membership', v_member, p_reason => 'facility_admin',
+    p_actor_role => 'platform_admin');
 
   update provider.organization_application set status = 'approved', check_source = p_source,
     licence_source = trim(p_licence_source), organization_id = v_org, decided_by = auth.uid(), decided_at = now()
@@ -425,7 +463,7 @@ begin
   foreach v_f in array array[
     'api.apply_facility(uuid, text, text, text, text, text, text, text, text, text, text, numeric, numeric, text[], jsonb, timestamptz)',
     'api.my_facility_applications()', 'api.withdraw_facility_application(uuid)', 'api.facility_application_queue()',
-    'api.decide_facility_application(uuid, boolean, text, text, boolean, boolean, boolean, boolean, text)'
+    'api.decide_facility_application(uuid, boolean, text, text, text, boolean, boolean, boolean, text)'
   ] loop
     execute format('revoke execute on function %s from public, anon', v_f);
     execute format('grant execute on function %s to authenticated', v_f);

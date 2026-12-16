@@ -32,6 +32,8 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<ActionSta
   revalidatePath('/[locale]', 'layout');
   if (z.object({ told: z.literal(0) }).safeParse(data).success)
     return { done: true, info: 'nobodyTold' };
+  if (z.object({ status: z.literal('wrong_code') }).safeParse(data).success)
+    return { error: 'wrongCode' };
   if (z.object({ listed: z.literal(false) }).safeParse(data).success)
     return { done: true, info: 'notListed' };
   return { done: true };
@@ -99,19 +101,23 @@ export async function approveApplication(_prev: ActionState, form: FormData): Pr
       applicationId: id,
       source: z.enum(REGISTRATION_SOURCES),
       licenceSource: text(3, 300),
-      applicantOk: z.literal('yes'),
+      code: z.string().regex(/^\d{6}$/),
       positionOk: z.literal('yes'),
       detailsOk: z.literal('yes'),
       differentOk: z.literal('yes').optional(),
     })
-    .safeParse(Object.fromEntries(form));
+    .safeParse({
+      ...Object.fromEntries(form),
+      // People read it out in groups: "123 456".
+      code: String(form.get('code') ?? '').replace(/\D/g, ''),
+    });
   if (!p.success) return { error: 'confirmationRequired' };
   return rpc('decide_facility_application', {
     p_id: p.data.applicationId,
     p_approve: true,
     p_source: p.data.source,
     p_licence_source: p.data.licenceSource,
-    p_applicant_confirmed: true,
+    p_code: p.data.code,
     p_position_confirmed: true,
     p_details_confirmed: true,
     p_different_confirmed: p.data.differentOk === 'yes',

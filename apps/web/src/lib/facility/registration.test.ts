@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { registrationErrorKey, unusualServices } from './registration';
+import { registrationErrorKey, sameName, unusualServices } from './registration';
+
+describe('sameName', () => {
+  it('ignores accents, case and order, and sees another person', () => {
+    expect(sameName('Élise  Test-Abena', 'test abena ELISE')).toBe(true);
+    expect(sameName('Élise Abena', 'Élise Ngono')).toBe(false);
+  });
+});
 
 describe('unusualServices', () => {
   it('points at services a pharmacy or a laboratory does not usually offer', () => {

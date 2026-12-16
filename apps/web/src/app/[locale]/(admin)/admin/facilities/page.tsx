@@ -13,6 +13,7 @@ import { dayText } from '@/lib/facility/profile';
 import {
   REGISTRATION_REFUSALS,
   REGISTRATION_SOURCES,
+  sameName,
   type StaffApplication,
   unusualServices,
 } from '@/lib/facility/registration';
@@ -54,6 +55,16 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
           })}
         </p>
         <p>{t('review.contact', { name: a.contact_name, role: a.contact_role })}</p>
+        <p>
+          {a.account_name
+            ? t('review.account', { name: a.account_name })
+            : t('review.accountUnknown')}
+        </p>
+        {a.account_name && !sameName(a.account_name, a.contact_name) ? (
+          <p role="note" className="rounded-xl bg-amber-50 px-3 py-2 font-medium text-amber-950">
+            {t('review.accountDiffers')}
+          </p>
+        ) : null}
         <p>{t('review.licence', { number: a.licence_number })}</p>
         <p>{[a.address, a.town, t(`regions.${a.region}`)].join(', ')}</p>
         <p>
@@ -97,6 +108,27 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
           {t('review.unusual', { list: unusual.map((s) => td(`services.${s}`)).join(', ') })}
         </p>
       ) : null}
+      {a.other_applications.length > 0 ? (
+        <div role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <p className="font-semibold">{t('review.otherApplications')}</p>
+          <ul className="mt-1 list-disc pl-5">
+            {a.other_applications.map((o, i) => (
+              <li key={i}>
+                {[
+                  o.name,
+                  o.town,
+                  t('mine.sent', {
+                    date: format.dateTime(new Date(o.submitted_at), {
+                      dateStyle: 'medium',
+                      timeZone: TIME_ZONE,
+                    }),
+                  }),
+                ].join(' · ')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {a.similar.length > 0 ? (
         <div role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
           <p className="font-semibold">{t('review.similar')}</p>
@@ -129,9 +161,9 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
         <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm">{t('review.own')}</p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          {removed ? (
+          {removed || a.codes_left === 0 ? (
             <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">
-              {t('review.removedNoApprove')}
+              {t(removed ? 'review.removedNoApprove' : 'review.codeLocked')}
             </p>
           ) : (
             <details className="rounded-2xl border border-brand-100 bg-white">
@@ -166,16 +198,16 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
                   maxLength={300}
                   autoComplete="off"
                 />
-                <label className={tick}>
-                  <input
-                    type="checkbox"
-                    name="applicantOk"
-                    value="yes"
-                    required
-                    className="mt-1 h-5 w-5 shrink-0"
-                  />
-                  {t('review.applicantOk')}
-                </label>
+                <Field
+                  label={t('review.code')}
+                  hint={t('review.codeHint', { name: a.contact_name, left: a.codes_left })}
+                  name="code"
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9 ]{6,8}"
+                  maxLength={8}
+                  autoComplete="off"
+                />
                 <label className={tick}>
                   <input
                     type="checkbox"
