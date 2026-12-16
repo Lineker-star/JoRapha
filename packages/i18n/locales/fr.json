@@ -1593,7 +1593,7 @@
       "book": "Prendre rendez-vous",
       "results": "Mes résultats",
       "medicines": "Mes médicaments",
-      "advice": "Conseils santé",
+      "advice": "Infos santé",
       "register": "Inscrire un établissement"
     }
   },
@@ -3193,7 +3193,7 @@
       "appointments": "Rendez-vous",
       "book": "Réserver",
       "health": "Santé",
-      "learn": "Conseils santé",
+      "learn": "Infos santé",
       "findCare": "Trouver un soin",
       "profile": "Mon profil",
       "family": "Famille et partage",
@@ -3280,7 +3280,7 @@
     "card": "Ma carte JoRapha",
     "cardHint": "Montrez ce numéro à la formation sanitaire.",
     "people": "Les personnes que j’aide",
-    "learnTitle": "Conseils santé",
+    "learnTitle": "Infos santé",
     "learnText": "Des textes courts vérifiés par des soignants. Téléchargez-les pour les lire sans réseau.",
     "book": "Prendre rendez-vous",
     "find": "Trouver un centre",

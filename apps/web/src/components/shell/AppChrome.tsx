@@ -209,6 +209,7 @@ function AppFrame({
           </ul>
         </div>
       ))}
+      {signedIn ? <p className="mt-5 px-3 text-xs text-ink-600">{t('site.footer.pilot')}</p> : null}
     </nav>
   );
 
@@ -435,6 +436,27 @@ function AppFrame({
   );
 }
 
+/** People also read printed pages on a phone, and an installed app has no browser Back button. Never on paper. */
+function PrintedPageBar({ home }: { home: string }) {
+  const t = useTranslations('app');
+  const router = useRouter();
+  return (
+    <div className="sticky top-0 z-30 border-b border-brand-100 bg-white/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
+      <button
+        type="button"
+        onClick={() => {
+          if (window.history.length > 1) router.back();
+          else router.push(home);
+        }}
+        className="inline-flex min-h-12 items-center gap-1 rounded-xl px-2 font-semibold text-brand-700"
+      >
+        <Icon name="chevronLeft" className="h-6 w-6" />
+        {t('back')}
+      </button>
+    </div>
+  );
+}
+
 /** The app frame, or a bare page for the ones made to be printed. */
 export function AppChrome({
   signedIn,
@@ -450,6 +472,7 @@ export function AppChrome({
   children: ReactNode;
 }) {
   const path = usePathname();
+  const t = useTranslations('app');
   if (inApp(path))
     return (
       <AppFrame path={path} signedIn={signedIn} roles={roles} unread={unread} footer={footer}>
@@ -458,8 +481,13 @@ export function AppChrome({
     );
   return (
     <div className="flex min-h-dvh flex-col">
+      <PrintedPageBar home={signedIn ? areaHref(areaOf(path, roles)) : '/'} />
       <OfflineBar />
       <main className="flex-1">{children}</main>
+      <p className="mx-auto flex max-w-6xl items-start gap-2 px-4 py-6 text-sm font-medium text-accent-700 print:hidden">
+        <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+        {t('emergency')}
+      </p>
     </div>
   );
 }

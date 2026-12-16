@@ -1593,7 +1593,7 @@
       "book": "Book a visit",
       "results": "My results",
       "medicines": "My medicines",
-      "advice": "Health advice",
+      "advice": "Health information",
       "register": "Register a facility"
     }
   },
@@ -3193,7 +3193,7 @@
       "appointments": "Appointments",
       "book": "Book",
       "health": "Health",
-      "learn": "Health advice",
+      "learn": "Health information",
       "findCare": "Find care",
       "profile": "My profile",
       "family": "Family and sharing",
@@ -3280,7 +3280,7 @@
     "card": "My JoRapha card",
     "cardHint": "Show this number at the health facility.",
     "people": "People I care for",
-    "learnTitle": "Health advice",
+    "learnTitle": "Health information",
     "learnText": "Short texts checked by clinicians. Download them to read without a network.",
     "book": "Book a visit",
     "find": "Find a facility",
