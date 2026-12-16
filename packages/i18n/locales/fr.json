@@ -1987,8 +1987,9 @@
       "calendar": {
         "add": "Ajouter à mon agenda",
         "title": "Rendez-vous JoRapha",
-        "note": "Ouvrez JoRapha pour les détails. Cette entrée ne change pas si le rendez-vous est déplacé ou annulé.",
-        "hint": "Seule l’heure est enregistrée, sans nom ni lieu. L’entrée ne change pas si le rendez-vous est déplacé ou annulé."
+        "note": "Ouvrez JoRapha pour les détails. Cette entrée ne change pas toute seule : si le rendez-vous est déplacé ou annulé, supprimez-la.",
+        "hint": "Enregistre l’heure, le titre « Rendez-vous JoRapha » et une référence de réservation : aucun nom, aucun lieu. Votre agenda peut en faire une copie sur d’autres services. Si le rendez-vous est déplacé ou annulé, supprimez l’entrée : elle ne change pas toute seule.",
+        "addFor": "Ajouter à mon agenda : {when}"
       }
     },
     "move": {

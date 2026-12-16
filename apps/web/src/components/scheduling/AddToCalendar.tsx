@@ -11,10 +11,13 @@ export function AddToCalendar({
   appointmentId,
   startsAt,
   endsAt,
+  when,
 }: {
   appointmentId: string;
   startsAt: string;
   endsAt: string;
+  /** The visit's date and time as shown on its card: tells the buttons apart for screen readers. */
+  when: string;
 }) {
   const t = useTranslations('scheduling.appointments.calendar');
   const save = () => {
@@ -32,7 +35,12 @@ export function AddToCalendar({
   };
   return (
     <div className="w-full sm:w-auto">
-      <button type="button" onClick={save} className={buttonClass('secondary')}>
+      <button
+        type="button"
+        onClick={save}
+        aria-label={t('addFor', { when })}
+        className={buttonClass('secondary')}
+      >
         <Icon name="calendar" />
         {t('add')}
       </button>

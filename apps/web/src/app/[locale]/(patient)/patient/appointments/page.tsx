@@ -180,8 +180,16 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
           {t('move.action')}
         </Link>
       ) : null}
-      {r.status === 'confirmed' && new Date(r.starts_at).getTime() > now ? (
-        <AddToCalendar appointmentId={r.appointment_id} startsAt={r.starts_at} endsAt={r.ends_at} />
+      {/* Not while another time is asked for: the entry would soon be out of date. */}
+      {r.status === 'confirmed' &&
+      new Date(r.starts_at).getTime() > now &&
+      !asked.has(r.appointment_id) ? (
+        <AddToCalendar
+          appointmentId={r.appointment_id}
+          startsAt={r.starts_at}
+          endsAt={r.ends_at}
+          when={short(r.starts_at)}
+        />
       ) : null}
       {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}
     </AppointmentCard>

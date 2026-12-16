@@ -1987,8 +1987,9 @@
       "calendar": {
         "add": "Add to my calendar",
         "title": "JoRapha appointment",
-        "note": "Open JoRapha for the details. This entry does not change if the appointment is moved or cancelled.",
-        "hint": "Only the time is saved, without names or place. The entry does not change if the appointment is moved or cancelled."
+        "note": "Open JoRapha for the details. This entry does not change by itself: if the appointment is moved or cancelled, delete it.",
+        "hint": "Saves the time, the title “JoRapha appointment” and a booking reference: no names, no place. Your calendar may copy it to other services. If the appointment is moved or cancelled, delete the entry: it does not change by itself.",
+        "addFor": "Add to my calendar: {when}"
       }
     },
     "move": {
