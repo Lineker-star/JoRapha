@@ -221,6 +221,13 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
       roles: PLATFORM,
     },
     {
+      href: '/admin/facilities',
+      key: 'facilities',
+      icon: 'building',
+      group: 'reviews',
+      roles: PLATFORM,
+    },
+    {
       href: '/admin/places',
       key: 'places',
       icon: 'building',
@@ -283,9 +290,16 @@ export function activeItem(path: string, items: NavItem[]): NavItem | undefined 
 
 /** Pages shown inside the app frame for a signed-in person. Public and printed pages keep the website frame. */
 export const inApp = (path: string) =>
-  ['/patient', '/clinician', '/facility', '/admin', '/account', '/directory', '/apply'].some((p) =>
-    inside(path, p),
-  );
+  [
+    '/patient',
+    '/clinician',
+    '/facility',
+    '/admin',
+    '/account',
+    '/directory',
+    '/apply',
+    '/register-facility',
+  ].some((p) => inside(path, p));
 
 /** Calls and conversations use the whole phone screen, like in any messaging app. */
 export const fullScreen = (path: string) => /\/(?:call|messages)$/.test(path);

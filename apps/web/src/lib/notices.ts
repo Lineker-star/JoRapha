@@ -37,6 +37,7 @@ const ACTION: readonly string[] = [
   'referral_received',
   'referral_unanswered',
   'incident_opened',
+  'facility_application_submitted',
   'place_change_submitted',
   'place_check_due',
   'place_closed',
@@ -132,6 +133,8 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
   if (code === 'support_answered') return '/account/support';
   if (code === 'support_received') return '/admin/support';
   if (code === 'incident_opened') return '/admin/incidents';
+  if (code === 'facility_application_submitted') return '/admin/facilities';
+  if (code === 'facility_application_decided') return '/register-facility';
   if (code === 'place_change_submitted') return '/admin/places';
   if (code === 'place_closed') return '/admin/directory';
   if (code === 'place_change_decided' || code === 'place_check_due') return '/facility/profile';
@@ -156,6 +159,7 @@ const ICONS: [prefix: string, icon: IconName][] = [
   ['caregiver_', 'users'],
   ['directory_', 'mapPin'],
   ['place_', 'building'],
+  ['facility_', 'building'],
 ];
 export const noticeIcon = (code: string): IconName =>
   ICONS.find(([prefix]) => code.startsWith(prefix))?.[1] ?? 'bell';

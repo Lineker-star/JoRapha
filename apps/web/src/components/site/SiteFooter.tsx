@@ -19,6 +19,7 @@ export async function SiteFooter() {
       title: t('site.footer.professionals'),
       links: [
         { href: '/apply', label: t('site.footer.apply') },
+        { href: '/register-facility', label: t('register.title') },
         { href: '/sign-in', label: t('site.footer.staffSignIn') },
       ],
     },

@@ -711,7 +711,9 @@
         "place_change_submitted": "Un établissement a proposé de nouvelles informations pour l’un de ses sites. Avis du {date}.",
         "place_change_decided": "Une proposition sur les informations de votre établissement a été traitée. Avis du {date}.",
         "place_check_due": "Les informations de l’un de vos sites doivent être confirmées avant le {date}, sinon il quittera l’annuaire.",
-        "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}."
+        "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}.",
+        "facility_application_submitted": "Un établissement demande à rejoindre JoRapha. Avis du {date}.",
+        "facility_application_decided": "Votre demande d’inscription d’un établissement a été traitée. Avis du {date}."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -1627,7 +1629,7 @@
       },
       "remote": {
         "title": "Par vidéo, téléphone ou messages",
-        "text": "Envoyez votre demande depuis chez vous. Une fois confirmée par le soignant, vous vous parlez à l’heure du rendez-vous. Si le réseau est faible, continuez avec le son seul ou par messages.",
+        "text": "Envoyez votre demande depuis chez vous. Une fois la demande confirmée par le soignant, vous vous parlez à l’heure du rendez-vous. Si le réseau est faible, continuez avec le son seul ou par messages.",
         "cta": "Réserver à distance"
       },
       "record": {
@@ -3272,7 +3274,8 @@
       "places": "Infos des établissements",
       "audit": "Journal d’audit",
       "reports": "Rapport d’activité",
-      "help": "Aide"
+      "help": "Aide",
+      "facilities": "Établissements à vérifier"
     },
     "group": {
       "care": "Mes soins",
@@ -4015,6 +4018,128 @@
           "text": "[À RELIRE PAR UN JURISTE] Comment ces conditions changent, le droit applicable et comment contacter JoRapha."
         }
       }
+    }
+  },
+  "register": {
+    "title": "Inscrire un établissement",
+    "intro": "Hôpitaux, centres de santé, cliniques, laboratoires et pharmacies, publics ou privés : présentez vos services au public et permettez aux patients de vous trouver sur la carte.",
+    "steps": {
+      "title": "Comment ça marche",
+      "account": "Créez un compte avec votre adresse e-mail, puis activez la vérification en deux étapes.",
+      "send": "Décrivez votre établissement, ses services et sa position exacte.",
+      "check": "Un administrateur JoRapha vérifie votre autorisation et appelle ou visite l’établissement.",
+      "live": "Une fois approuvé, l’établissement apparaît dans la recherche publique, et vous gérez ses informations, son personnel et ses horaires."
+    },
+    "public": "Votre établissement n’est pas public, et vous n’y avez aucun accès, tant qu’il n’a pas été vérifié.",
+    "signIn": "Se connecter et commencer",
+    "another": "Inscrire un autre établissement",
+    "mine": {
+      "title": "Vos demandes",
+      "unavailable": "Vos demandes n’ont pas pu être chargées. Actualisez la page avant d’en envoyer une nouvelle.",
+      "sent": "Envoyée le {date}.",
+      "withdraw": "Retirer cette demande",
+      "withdrawn": "Retirée.",
+      "approved": "Approuvée le {date}. Déconnectez-vous puis reconnectez-vous pour ouvrir l’espace établissement.",
+      "refused": "Refusée le {date} : {reason}"
+    },
+    "status": {
+      "pending": "En attente de vérification",
+      "approved": "Approuvée",
+      "refused": "Refusée",
+      "withdrawn": "Retirée"
+    },
+    "refusals": {
+      "not_reached": "nous n’avons pas pu joindre l’établissement.",
+      "licence_not_confirmed": "l’autorisation d’exercer n’a pas pu être confirmée.",
+      "applicant_not_confirmed": "l’établissement n’a pas confirmé que vous pouvez le gérer.",
+      "duplicate": "cet établissement est déjà inscrit.",
+      "incomplete": "des informations manquent ou ne sont pas claires."
+    },
+    "ownerships": {
+      "public": "Public (État ou commune)",
+      "private": "Privé",
+      "faith_based": "Confessionnel",
+      "association": "Association ou ONG"
+    },
+    "regions": {
+      "Adamaoua": "Adamaoua",
+      "Centre": "Centre",
+      "Est": "Est",
+      "Extrême-Nord": "Extrême-Nord",
+      "Littoral": "Littoral",
+      "Nord": "Nord",
+      "Nord-Ouest": "Nord-Ouest",
+      "Ouest": "Ouest",
+      "Sud": "Sud",
+      "Sud-Ouest": "Sud-Ouest"
+    },
+    "form": {
+      "facility": "L’établissement",
+      "choose": "Choisir…",
+      "kind": "Type d’établissement",
+      "ownership": "Géré par",
+      "name": "Nom officiel",
+      "licence": "Numéro d’autorisation",
+      "licenceHint": "Le numéro de l’autorisation d’ouverture ou d’exercice. Nous le vérifions auprès de l’autorité.",
+      "phoneHint": "Avec l’indicatif du pays, par exemple +237 6 50 00 00 00. Les patients verront ce numéro.",
+      "services": "Services proposés (au moins un)",
+      "where": "Où il se trouve",
+      "region": "Région",
+      "positionHint": "Les patients se rendent à ce point. Utilisez votre téléphone devant l’entrée, ou saisissez les coordonnées.",
+      "hours": "Heures d’ouverture (facultatif)",
+      "you": "Vous",
+      "youHint": "Nous demandons à l’établissement de confirmer que vous pouvez le gérer sur JoRapha.",
+      "contactName": "Votre nom complet",
+      "contactRole": "Votre fonction dans l’établissement",
+      "submit": "Envoyer la demande",
+      "sent": "Demande envoyée. Nous contacterons l’établissement pour la vérifier.",
+      "nobodyTold": "Enregistrée, mais aucun administrateur n’a pu être prévenu pour l’instant. Écrivez à l’assistance si rien ne se passe d’ici une semaine."
+    },
+    "review": {
+      "title": "Établissements à vérifier",
+      "intro": "Vérifiez chaque établissement avant qu’il ne devienne public. L’approbation le crée dans l’annuaire et en confie la gestion au demandeur.",
+      "none": "Aucune demande à vérifier.",
+      "unavailable": "Les demandes n’ont pas pu être chargées. Cela ne veut pas dire qu’il n’y en a aucune.",
+      "count": "{count, plural, one {# demande} other {# demandes}} à vérifier, la plus ancienne d’abord.",
+      "contact": "Demandeur : {name}, {role}",
+      "licence": "Numéro d’autorisation : {number}",
+      "services": "Services : {list}",
+      "map": "Voir la position sur OpenStreetMap",
+      "similar": "Doublons possibles",
+      "metres": "à environ {metres} m",
+      "samePhone": "même téléphone",
+      "sameName": "même nom",
+      "own": "C’est votre propre demande : un autre administrateur doit décider.",
+      "approve": "Approuver",
+      "source": "Comment avez-vous vérifié ?",
+      "licenceSource": "Source officielle de l’autorisation",
+      "licenceSourceHint": "Par exemple le registre ou la lettre du ministère de la Santé publique, avec sa date. N’écrivez aucune donnée personnelle.",
+      "callHint": "Appelez un numéro trouvé dans une source officielle, pas seulement celui indiqué ici.",
+      "applicantOk": "L’établissement lui-même a confirmé que cette personne peut le gérer.",
+      "positionOk": "J’ai vérifié la position sur la carte avec l’établissement.",
+      "approveSubmit": "Approuver et publier",
+      "approved": "Approuvé. L’établissement est dans l’annuaire.",
+      "refuse": "Refuser",
+      "reason": "Motif",
+      "refuseSubmit": "Refuser la demande",
+      "refused": "Refusée. Le demandeur en connaît la raison.",
+      "recent": "Décidées ces 30 derniers jours",
+      "recentApproved": "Approuvée le {date} par {who}",
+      "recentRefused": "Refusée le {date} par {who} : {reason}",
+      "someone": "un administrateur"
+    },
+    "errors": {
+      "tryAgain": "Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez.",
+      "notAllowed": "Vous ne pouvez pas faire cela. Reconnectez-vous avec la vérification en deux étapes.",
+      "ownApplication": "Vous ne pouvez pas décider de votre propre demande.",
+      "invalid": "Des informations manquent ou ne sont pas valides. Vérifiez le téléphone et la position (au Cameroun), et choisissez au moins un service.",
+      "hoursIncomplete": "Complétez les heures d’ouverture : un jour ouvert doit avoir ses horaires.",
+      "tooMany": "Vous avez trop de demandes. Attendez une réponse ou retirez-en une.",
+      "alreadySent": "Ce formulaire a déjà été envoyé. Actualisez la page.",
+      "notPending": "Cette demande a déjà été traitée. Actualisez la page.",
+      "sourceRequired": "Indiquez comment vous avez vérifié et la source officielle.",
+      "confirmationRequired": "Complétez la source et cochez les deux confirmations.",
+      "applicantInactive": "Le compte du demandeur n’est plus actif."
     }
   }
 }

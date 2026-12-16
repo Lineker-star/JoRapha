@@ -448,6 +448,10 @@ export default async function HomePage({ params }: LocaleParams) {
                 <Icon name="stethoscope" />
                 {t('credentialing.apply.title')}
               </Link>
+              <Link href="/register-facility" className={buttonClass('gold')}>
+                <Icon name="building" />
+                {t('register.title')}
+              </Link>
               <Link href="/sign-in" className={buttonClass('secondary')}>
                 {t('landing.pros.signIn')}
               </Link>

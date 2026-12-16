@@ -711,7 +711,9 @@
         "place_change_submitted": "A facility proposed new details for one of its places. Notice of {date}.",
         "place_change_decided": "A proposal about the details of your facility was decided. Notice of {date}.",
         "place_check_due": "The details of one of your places must be confirmed before {date}, or it leaves the directory.",
-        "place_closed": "A facility marked one of its places as closed. Notice of {date}."
+        "place_closed": "A facility marked one of its places as closed. Notice of {date}.",
+        "facility_application_submitted": "A facility asks to join JoRapha. Notice of {date}.",
+        "facility_application_decided": "Your application to register a facility was decided. Notice of {date}."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -3272,7 +3274,8 @@
       "places": "Facility details",
       "audit": "Audit trail",
       "reports": "Activity report",
-      "help": "Help"
+      "help": "Help",
+      "facilities": "Facilities asking to join"
     },
     "group": {
       "care": "My care",
@@ -4015,6 +4018,128 @@
           "text": "[FOR LEGAL REVIEW] How these terms change, the applicable law and how to contact JoRapha."
         }
       }
+    }
+  },
+  "register": {
+    "title": "Register a facility",
+    "intro": "Hospitals, health centres, clinics, laboratories and pharmacies, public or private: present your services to the public and let patients find you on the map.",
+    "steps": {
+      "title": "How it works",
+      "account": "Create an account with your e-mail address, then set up two-step verification.",
+      "send": "Describe your facility, its services and its exact position.",
+      "check": "A JoRapha administrator checks your authorization and calls or visits the facility.",
+      "live": "Once approved, the facility appears in the public search, and you can manage its details, staff and schedule."
+    },
+    "public": "Your facility is not public, and you have no access to it, until it has been checked.",
+    "signIn": "Sign in and start",
+    "another": "Register another facility",
+    "mine": {
+      "title": "Your applications",
+      "unavailable": "Your applications could not be loaded. Refresh the page before you send a new one.",
+      "sent": "Sent on {date}.",
+      "withdraw": "Withdraw this application",
+      "withdrawn": "Withdrawn.",
+      "approved": "Approved on {date}. Sign out and sign in again to open the facility area.",
+      "refused": "Refused on {date}: {reason}"
+    },
+    "status": {
+      "pending": "Waiting for a check",
+      "approved": "Approved",
+      "refused": "Refused",
+      "withdrawn": "Withdrawn"
+    },
+    "refusals": {
+      "not_reached": "we could not reach the facility.",
+      "licence_not_confirmed": "the authorization to operate could not be confirmed.",
+      "applicant_not_confirmed": "the facility did not confirm that you may manage it.",
+      "duplicate": "this facility is already registered.",
+      "incomplete": "some details are missing or unclear."
+    },
+    "ownerships": {
+      "public": "Public (State or council)",
+      "private": "Private",
+      "faith_based": "Faith-based",
+      "association": "Association or NGO"
+    },
+    "regions": {
+      "Adamaoua": "Adamawa",
+      "Centre": "Centre",
+      "Est": "East",
+      "Extrême-Nord": "Far North",
+      "Littoral": "Littoral",
+      "Nord": "North",
+      "Nord-Ouest": "North-West",
+      "Ouest": "West",
+      "Sud": "South",
+      "Sud-Ouest": "South-West"
+    },
+    "form": {
+      "facility": "The facility",
+      "choose": "Choose…",
+      "kind": "Type of facility",
+      "ownership": "Run by",
+      "name": "Official name",
+      "licence": "Authorization number",
+      "licenceHint": "The number of the authorization to open or operate. We check it with the authority.",
+      "phoneHint": "With the country code, for example +237 6 50 00 00 00. Patients will see this number.",
+      "services": "Services offered (at least one)",
+      "where": "Where it is",
+      "region": "Region",
+      "positionHint": "Patients travel to this point. Use your phone while you stand at the entrance, or type the coordinates.",
+      "hours": "Opening hours (optional)",
+      "you": "You",
+      "youHint": "We ask the facility to confirm that you may manage it on JoRapha.",
+      "contactName": "Your full name",
+      "contactRole": "Your function at the facility",
+      "submit": "Send the application",
+      "sent": "Application sent. We will contact the facility to check it.",
+      "nobodyTold": "Saved, but no administrator could be told for now. Write to support if nothing happens within a week."
+    },
+    "review": {
+      "title": "Facilities asking to join",
+      "intro": "Check each facility before it becomes public. Approving creates it in the directory and gives the applicant its administration.",
+      "none": "No application to check.",
+      "unavailable": "The applications could not be loaded. This does not mean that there are none.",
+      "count": "{count, plural, one {# application} other {# applications}} to check, oldest first.",
+      "contact": "Applicant: {name}, {role}",
+      "licence": "Authorization number: {number}",
+      "services": "Services: {list}",
+      "map": "See the position on OpenStreetMap",
+      "similar": "Possible duplicates",
+      "metres": "about {metres} m away",
+      "samePhone": "same phone",
+      "sameName": "same name",
+      "own": "This is your own application: another administrator must decide.",
+      "approve": "Approve",
+      "source": "How did you check?",
+      "licenceSource": "Official source of the authorization",
+      "licenceSourceHint": "For example the register or the letter of the Ministry of Public Health, with its date. Do not write personal details.",
+      "callHint": "Call a number you found in an official source, not only the one given here.",
+      "applicantOk": "The facility itself confirmed that this person may manage it.",
+      "positionOk": "I checked the position on the map with the facility.",
+      "approveSubmit": "Approve and publish",
+      "approved": "Approved. The facility is in the directory.",
+      "refuse": "Refuse",
+      "reason": "Reason",
+      "refuseSubmit": "Refuse the application",
+      "refused": "Refused. The applicant is told why.",
+      "recent": "Decided in the last 30 days",
+      "recentApproved": "Approved on {date} by {who}",
+      "recentRefused": "Refused on {date} by {who}: {reason}",
+      "someone": "an administrator"
+    },
+    "errors": {
+      "tryAgain": "It did not work. Check your connection and try again.",
+      "notAllowed": "You cannot do this. Sign in again with two-step verification.",
+      "ownApplication": "You cannot decide on your own application.",
+      "invalid": "Some details are missing or not valid. Check the phone number and the position (in Cameroon), and choose at least one service.",
+      "hoursIncomplete": "Complete the opening hours: a day marked open needs its times.",
+      "tooMany": "You have too many applications. Wait for an answer, or withdraw one.",
+      "alreadySent": "This form was already sent. Refresh the page.",
+      "notPending": "This application was already decided. Refresh the page.",
+      "sourceRequired": "Say how you checked, and name the official source.",
+      "confirmationRequired": "Complete the source and tick both confirmations.",
+      "applicantInactive": "The account of the applicant is no longer active."
     }
   }
 }
