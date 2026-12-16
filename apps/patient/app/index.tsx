@@ -1,34 +1,80 @@
-import { Image } from 'expo-image';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useAppSession } from '../src/lib/AppSession';
 import { Message, PrimaryButton, SecondaryButton } from '../src/components/ui';
+import { TabBar, type TabItem } from '../src/components/TabBar';
+import { SITE_URL } from '../src/config';
+import { useAppSession } from '../src/lib/AppSession';
+import { unreadCount } from '../src/lib/inbox';
+import { onNoticeOpened, onNoticeReceived, refreshPush } from '../src/lib/push';
+import { AppointmentsTab } from '../src/screens/AppointmentsTab';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
+import { HomeTab } from '../src/screens/HomeTab';
 import { LockScreen } from '../src/screens/LockScreen';
+import { NoticesTab } from '../src/screens/NoticesTab';
+import { ProfileTab } from '../src/screens/ProfileTab';
 import { RecordScreen } from '../src/screens/RecordScreen';
-import { SecuritySettings } from '../src/screens/SecuritySettings';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
-const helloImage = require('../assets/images/hello.webp');
+type Tab = 'home' | 'appointments' | 'care' | 'notices' | 'profile';
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const session = useAppSession();
   const { userId, locked, covered, account, startRequest, startUnlock, signOut } = session;
-  // Belongs to one account: a sign-in, a sign-out or another account closes the directory. So does a failed e-mail
-  // link, so that its message is seen.
-  const directoryKey = `${account}:${session.linkFailures}`;
-  const [directoryFor, setDirectoryFor] = useState<string | null>(null);
-  const showDirectory = directoryFor === directoryKey;
-  const openDirectory = () => setDirectoryFor(directoryKey);
-  const closeDirectory = useCallback(() => setDirectoryFor(null), []);
-  // "My record" also belongs to one account.
-  const [recordFor, setRecordFor] = useState<string | null>(null);
-  const showRecord = recordFor === directoryKey;
-  const closeRecord = useCallback(() => setRecordFor(null), []);
+  // What is open belongs to one account: a sign-in, a sign-out or another account starts again at the first tab. So
+  // does a failed e-mail link, so that its message is seen.
+  const accountKey = `${account}:${session.linkFailures}`;
+  const [open, setOpen] = useState<{ key: string; tab: Tab; record: boolean } | null>(null);
+  const here = open?.key === accountKey ? open : null;
+  const tab = here?.tab ?? 'home';
+  const showRecord = here?.record ?? false;
+  const go = useCallback(
+    (next: Tab) => setOpen({ key: accountKey, tab: next, record: false }),
+    [accountKey],
+  );
+  const goHome = useCallback(() => go('home'), [go]);
+  const openRecord = () => setOpen({ key: accountKey, tab, record: true });
+  const closeRecord = useCallback(
+    () => setOpen({ key: accountKey, tab, record: false }),
+    [accountKey, tab],
+  );
+
+  // Notices: the number on the tab, and what a tapped notice opens. The lock still comes first.
+  const [unread, setUnread] = useState<{ key: string; count: number | null } | null>(null);
+  const refreshUnread = useCallback(() => {
+    if (!userId) return;
+    unreadCount().then(
+      (count) => setUnread({ key: accountKey, count }),
+      () => setUnread({ key: accountKey, count: null }),
+    );
+  }, [userId, accountKey]);
+  const ready = Boolean(userId) && locked === false;
+  useEffect(() => {
+    if (ready) refreshUnread();
+  }, [ready, refreshUnread]);
+  useEffect(() => {
+    if (!userId) return;
+    return onNoticeOpened(() => go('notices'));
+  }, [userId, go]);
+  useEffect(() => (userId ? onNoticeReceived(refreshUnread) : undefined), [userId, refreshUnread]);
+  const { startAccountCheck } = session;
+  useEffect(() => {
+    if (userId) void refreshPush(userId, startAccountCheck()).catch(() => undefined);
+  }, [userId, account, startAccountCheck]);
+
+  // Android's Back: from the record to its tab, from a tab to the first one, then out of the app.
+  useEffect(() => {
+    if (!ready || (tab === 'home' && !showRecord) || tab === 'care') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showRecord) closeRecord();
+      else goHome();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [ready, tab, showRecord, closeRecord, goHome]);
 
   if (userId && locked === null && session.lockUnreadable) {
     return (
@@ -50,19 +96,25 @@ export default function HomeScreen() {
     );
   }
   if (!userId) {
+    const visitorTabs: TabItem<'home' | 'care'>[] = [
+      { id: 'home', label: t('app.nav.signIn'), icon: 'user' },
+      { id: 'care', label: t('app.nav.findCare'), icon: 'mapPin' },
+    ];
+    const showDirectory = tab === 'care';
     return (
-      <View className="flex-1">
-        {/* Stays mounted (hidden from sight, touch and screen readers): an SMS code can still be entered later. */}
-        <View className="flex-1" style={showDirectory ? { display: 'none' } : undefined}>
-          <SignInScreen
-            linkFailed={session.linkFailed}
-            onAction={session.clearLinkFailure}
-            onOpenDirectory={openDirectory}
-          />
+      <View className="flex-1 bg-white">
+        <View className="flex-1">
+          {/* Stays mounted (hidden from sight, touch and screen readers): an SMS code can still be entered later. */}
+          <View className="flex-1" style={showDirectory ? { display: 'none' } : undefined}>
+            <SignInScreen
+              linkFailed={session.linkFailed}
+              onAction={session.clearLinkFailure}
+              onOpenDirectory={() => go('care')}
+            />
+          </View>
+          {showDirectory ? <DirectoryScreen onBack={goHome} startRequest={startRequest} /> : null}
         </View>
-        {showDirectory ? (
-          <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
-        ) : null}
+        <TabBar items={visitorTabs} active={showDirectory ? 'care' : 'home'} onChange={go} />
       </View>
     );
   }
@@ -76,50 +128,66 @@ export default function HomeScreen() {
         startSignOut={session.startSignOut}
       />
     );
-  const nextLanguage = i18n.language === 'fr' ? 'en' : 'fr';
-  const content = showDirectory ? (
-    <DirectoryScreen onBack={closeDirectory} startRequest={startRequest} />
-  ) : showRecord ? (
+  const website = (path: string) =>
+    void Linking.openURL(`${SITE_URL}/${i18n.language === 'en' ? 'en' : 'fr'}${path}`);
+  const book = () => website('/patient/book');
+  const count = unread?.key === accountKey ? unread.count : 0;
+  const tabs: TabItem<Tab>[] = [
+    { id: 'home', label: t('app.nav.home'), icon: 'home' },
+    { id: 'appointments', label: t('app.nav.appointments'), icon: 'calendar' },
+    { id: 'care', label: t('app.nav.findCare'), icon: 'mapPin' },
+    {
+      id: 'notices',
+      label: t('app.nav.notifications'),
+      icon: 'bell',
+      badge: count,
+      badgeLabel:
+        count === null
+          ? t('app.unreadUnknown')
+          : count > 0
+            ? t('mobile.app.unread', { count })
+            : t('app.nav.notifications'),
+    },
+    { id: 'profile', label: t('mobile.app.me'), icon: 'user' },
+  ];
+  const screen = showRecord ? (
     <RecordScreen key={account} userId={userId} onBack={closeRecord} />
+  ) : tab === 'appointments' ? (
+    <AppointmentsTab
+      key={account}
+      onBook={book}
+      onManage={() => website('/patient/appointments')}
+    />
+  ) : tab === 'care' ? (
+    <DirectoryScreen onBack={goHome} startRequest={startRequest} />
+  ) : tab === 'notices' ? (
+    <NoticesTab key={account} onChanged={refreshUnread} />
+  ) : tab === 'profile' ? (
+    <ProfileTab
+      key={account}
+      userId={userId}
+      onRecord={openRecord}
+      onWebsite={() => website('/patient')}
+      onSignOut={signOut}
+      onLockChanged={session.applyLockSetting}
+      startAccountCheck={startAccountCheck}
+    />
   ) : (
-    <SafeAreaView className="flex-1 bg-white">
-      <ScrollView contentContainerClassName="pb-10">
-        <Image
-          source={helloImage}
-          accessibilityLabel={t('mobile.patient.imageAlt')}
-          contentFit="cover"
-          style={{ width: '100%', aspectRatio: 3 / 2 }}
-        />
-        <View className="gap-4 px-6 pt-6">
-          <Text className="text-sm font-semibold uppercase tracking-widest text-brand-700">
-            {t('common.appName')}
-          </Text>
-          <Text accessibilityRole="header" className="text-3xl font-bold text-ink-900">
-            {t('mobile.patient.title')}
-          </Text>
-          <Text className="text-lg leading-7 text-ink-600">{t('mobile.patient.body')}</Text>
-          <PrimaryButton
-            label={t('mobile.record.open')}
-            onPress={() => setRecordFor(directoryKey)}
-          />
-          <PrimaryButton label={t('directory.title')} onPress={openDirectory} />
-          <SecuritySettings
-            onSignOut={signOut}
-            onLockChanged={session.applyLockSetting}
-            key={account}
-            userId={userId}
-            startAccountCheck={session.startAccountCheck}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void i18n.changeLanguage(nextLanguage)}
-            className="mt-2 min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5 active:bg-brand-700"
-          >
-            <Text className="text-base font-semibold text-white">{t('mobile.switchLanguage')}</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <HomeTab
+      key={account}
+      onAppointments={() => go('appointments')}
+      onFindCare={() => go('care')}
+      onNotices={() => go('notices')}
+      onProfile={() => go('profile')}
+      onRecord={openRecord}
+      onBook={book}
+    />
+  );
+  const content = (
+    <View className="flex-1">
+      <View className="flex-1">{screen}</View>
+      <TabBar items={tabs} active={tab} onChange={go} />
+    </View>
   );
 
   // Not in the foreground (app switcher, permission prompt, call…) with the lock on: an opaque cover hides the

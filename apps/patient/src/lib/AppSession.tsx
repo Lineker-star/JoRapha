@@ -15,6 +15,7 @@ import { AppState, Platform } from 'react-native';
 import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
+import { finishTurnOff, turnOffPush } from './push';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 
@@ -134,6 +135,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       if (event === 'SIGNED_OUT') {
         changeUser(null);
+        // Nor do notices for this person keep arriving on a phone somebody else may use next.
+        void turnOffPush().catch(() => undefined);
         // Also when the server ended the session: the offline copy never stays after a sign-out.
         void deleteRecordCopies();
         // Sent as soon as the session is removed from the phone, before the server answers.
@@ -190,6 +193,16 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.remove();
   }, [state, update]);
+
+  // A push cancellation that had no connection, perhaps from an earlier sign-out: tried again here.
+  useEffect(() => {
+    const finish = () => void finishTurnOff().catch(() => undefined);
+    finish();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') finish();
+    });
+    return () => subscription.remove();
+  }, []);
 
   // The lock is removed afterwards (removeLock). If the session cannot be removed, there is no SIGNED_OUT event and
   // the lock stays.

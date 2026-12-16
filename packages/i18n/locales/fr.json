@@ -143,6 +143,32 @@
       "helpingDetail": "Vous aidez {{name}} : {{scopes}}, jusqu'au {{date}}.",
       "refused": "{{name}} : accès refusé.",
       "childAdded": "Enfant ajouté. Un vérificateur des dossiers va contrôler votre preuve."
+    },
+    "app": {
+      "book": "Prendre rendez-vous",
+      "me": "Moi",
+      "next": "Prochain rendez-vous",
+      "forMe": "Pour moi",
+      "forWho": "Pour {{name}}",
+      "waitingUntil": "Pas encore confirmé. En attente d’une réponse jusqu’au {{time}}.",
+      "visitsFailed": "Vos rendez-vous n’ont pas pu être chargés. Cela ne veut pas dire que vous n’en avez pas. Vérifiez votre connexion et réessayez.",
+      "noticesFailed": "Vos notifications n’ont pas pu être chargées. Vérifiez votre connexion et réessayez.",
+      "noNotices": "Aucune notification pour l’instant.",
+      "markRead": "Marquer comme lu",
+      "unread": "Notifications, {{count}} non lues",
+      "onWeb": "Réserver, déplacer, annuler et rejoindre un rendez-vous s’ouvrent sur le site JoRapha, où vous vous connectez avec le même compte.",
+      "manage": "Gérer ou rejoindre un rendez-vous sur le site",
+      "website": "Ouvrir le site JoRapha",
+      "push": {
+        "title": "Notifications sur ce téléphone",
+        "text": "Votre téléphone affiche seulement « Vous avez un nouveau message dans JoRapha » : jamais un nom, un lieu ni rien sur votre santé. L’envoi doit aussi être activé par l’équipe JoRapha.",
+        "on": "Activées sur ce téléphone.",
+        "turnOn": "Activer les notifications",
+        "turnOff": "Désactiver les notifications",
+        "denied": "Les notifications sont refusées dans les réglages de votre téléphone.",
+        "openSettings": "Ouvrir les réglages du téléphone",
+        "unavailable": "Les notifications ne sont pas disponibles pour le moment : cette version de l’application, ce téléphone ou la connexion ne le permet pas. Vous les voyez toujours dans l’onglet Notifications."
+      }
     }
   },
   "sync": {
@@ -3288,7 +3314,7 @@
     "medicines": "Médicaments",
     "messages": "Messages",
     "family": "Ma famille",
-    "learn": "Conseils",
+    "learn": "Infos santé",
     "profile": "Mon profil",
     "forMe": "Pour moi",
     "forWho": "Pour {name}",

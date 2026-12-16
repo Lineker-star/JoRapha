@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { finishTurnOff, pushState, refreshPush, turnOffPush, turnOnPush } from './push';
+
+const { stored, unregister, rpc } = vi.hoisted(() => ({
+  stored: new Map<string, string>(),
+  unregister: vi.fn<() => Promise<void>>(),
+  rpc: vi.fn<() => Promise<{ error: Error | null }>>(),
+}));
+
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { extra: { eas: { projectId: 'project' } } } },
+}));
+vi.mock('expo-notifications', () => ({
+  AndroidImportance: { DEFAULT: 3 },
+  AndroidNotificationVisibility: { PRIVATE: 2 },
+  setNotificationHandler: () => undefined,
+  setNotificationChannelAsync: () => Promise.resolve(null),
+  getPermissionsAsync: () => Promise.resolve({ granted: true, canAskAgain: true }),
+  getExpoPushTokenAsync: () => Promise.resolve({ data: 'ExponentPushToken[synthetic]' }),
+  unregisterForNotificationsAsync: unregister,
+  dismissAllNotificationsAsync: () => Promise.resolve(),
+}));
+vi.mock('./device', () => ({
+  getDeviceId: () => Promise.resolve('device'),
+  registerDevice: () => Promise.resolve(),
+}));
+vi.mock('./supabase', () => ({ supabase: { schema: () => ({ rpc }) } }));
+vi.mock('./secureStorage', () => ({
+  secureStorage: {
+    getItem: (k: string) => Promise.resolve(stored.get(k) ?? null),
+    setItem: (k: string, v: string) => Promise.resolve(void stored.set(k, v)),
+    removeItem: (k: string) => Promise.resolve(void stored.delete(k)),
+  },
+}));
+
+const same = () => true;
+
+beforeEach(() => {
+  stored.clear();
+  unregister.mockReset().mockResolvedValue(undefined);
+  rpc.mockReset().mockResolvedValue({ error: null });
+});
+
+describe('push on this phone', () => {
+  it('is on only for the person who turned it on', async () => {
+    expect(await turnOnPush('ama', same)).toBe('on');
+    expect(await pushState('ama')).toBe('on');
+    expect(await pushState('bih')).toBe('off');
+    rpc.mockClear();
+    await refreshPush('bih', same);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('is not on when the server refused or the account changed', async () => {
+    rpc.mockResolvedValueOnce({ error: new Error('NOT_ALLOWED') });
+    await expect(turnOnPush('ama', same)).rejects.toThrow();
+    expect(await turnOnPush('ama', () => false)).toBe('off');
+    expect(await pushState('ama')).toBe('off');
+  });
+
+  it('cancels later when the answer to a registration was lost', async () => {
+    rpc.mockRejectedValueOnce(new Error('timeout'));
+    await expect(turnOnPush('ama', same)).rejects.toThrow('timeout');
+    await finishTurnOff();
+    expect(unregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an earlier registration when only its refresh failed', async () => {
+    await turnOnPush('ama', same);
+    rpc.mockRejectedValueOnce(new Error('timeout'));
+    await expect(refreshPush('ama', same)).rejects.toThrow('timeout');
+    await finishTurnOff();
+    expect(unregister).not.toHaveBeenCalled();
+    expect(await pushState('ama')).toBe('on');
+  });
+
+  it('cancels again later when there was no connection at sign-out', async () => {
+    await turnOnPush('ama', same);
+    unregister.mockRejectedValueOnce(new Error('offline'));
+    await expect(turnOffPush()).rejects.toThrow('offline');
+    expect(await pushState('ama')).toBe('off');
+    await finishTurnOff();
+    expect(unregister).toHaveBeenCalledTimes(2);
+    await finishTurnOff();
+    expect(unregister).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels after a registration that was still running at sign-out', async () => {
+    let answer: (value: { error: null }) => void = () => undefined;
+    rpc.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const on = turnOnPush('ama', same);
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalled());
+    const off = turnOffPush();
+    answer({ error: null });
+    await Promise.all([on, off]);
+    expect(await pushState('ama')).toBe('off');
+    expect(unregister).toHaveBeenCalledTimes(1);
+  });
+});
