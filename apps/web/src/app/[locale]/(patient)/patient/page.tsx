@@ -324,7 +324,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
       <div className="grid gap-4 md:grid-cols-2">
         <Link
           href="/patient/content"
-          className="flex items-center gap-4 rounded-3xl bg-gold-50 p-5 ring-1 ring-gold-100 transition active:scale-[0.99]"
+          className="flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100 transition active:scale-[0.99]"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-900 text-gold-300">
             <Icon name="book" className="h-6 w-6" />

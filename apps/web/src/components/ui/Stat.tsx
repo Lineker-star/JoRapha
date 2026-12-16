@@ -5,7 +5,6 @@ import { Icon, type IconName } from './Icon';
 const tones = {
   brand: 'bg-brand-100 text-brand-800',
   amber: 'bg-amber-100 text-amber-900',
-  gold: 'bg-gold-100 text-gold-700',
   slate: 'bg-slate-200 text-ink-700',
   red: 'bg-red-100 text-red-800',
 };
