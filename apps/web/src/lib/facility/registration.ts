@@ -1,21 +1,8 @@
-import { FACILITY_TYPES, SERVICE_TYPES } from '@jorapha/domain';
+import { FACILITY_TYPES, REGIONS, SERVICE_TYPES } from '@jorapha/domain';
 import type { Messages } from '@jorapha/i18n';
 import { z } from 'zod';
 
 export const OWNERSHIPS = ['public', 'private', 'faith_based', 'association'] as const;
-/** The ten regions, as stored and shown in the directory (0051). */
-export const REGIONS = [
-  'Adamaoua',
-  'Centre',
-  'Est',
-  'Extrême-Nord',
-  'Littoral',
-  'Nord',
-  'Nord-Ouest',
-  'Ouest',
-  'Sud',
-  'Sud-Ouest',
-] as const;
 /** Checks that count for a new facility: never the applicant's word alone. */
 export const REGISTRATION_SOURCES = ['phone_call', 'site_visit'] as const;
 export const REGISTRATION_REFUSALS = [

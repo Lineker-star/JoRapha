@@ -25,12 +25,102 @@ export const SERVICE_TYPES = [
 ] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
-/** Town centres (real coordinates), so nobody has to share a location to search. */
-export const TOWNS = [
-  { id: 'bertoua', lat: 4.58, lng: 13.68 },
-  { id: 'batouri', lat: 4.43, lng: 14.37 },
-  { id: 'abong_mbang', lat: 3.98, lng: 13.17 },
+/** The ten regions, as stored and shown in the directory; the pilot regions first. */
+export const REGIONS = [
+  'Est',
+  'Adamaoua',
+  'Nord',
+  'Centre',
+  'Extrême-Nord',
+  'Littoral',
+  'Nord-Ouest',
+  'Ouest',
+  'Sud',
+  'Sud-Ouest',
 ] as const;
+export type Region = (typeof REGIONS)[number];
+
+/**
+ * Town centres, so nobody has to share a location to search. Real positions from OpenStreetMap (ODbL), each checked to
+ * be in its region: many villages share the name of a town elsewhere. In the order of REGIONS, main town first.
+ */
+export const TOWNS = [
+  { id: 'bertoua', name: 'Bertoua', region: 'Est', lat: 4.58, lng: 13.68 },
+  { id: 'abong_mbang', name: 'Abong-Mbang', region: 'Est', lat: 3.98, lng: 13.17 },
+  { id: 'batouri', name: 'Batouri', region: 'Est', lat: 4.43, lng: 14.37 },
+  { id: 'belabo', name: 'Bélabo', region: 'Est', lat: 4.92, lng: 13.29 },
+  { id: 'betare_oya', name: 'Bétaré-Oya', region: 'Est', lat: 5.59, lng: 14.09 },
+  { id: 'doume', name: 'Doumé', region: 'Est', lat: 4.24, lng: 13.45 },
+  { id: 'garoua_boulai', name: 'Garoua-Boulaï', region: 'Est', lat: 5.89, lng: 14.55 },
+  { id: 'lomie', name: 'Lomié', region: 'Est', lat: 3.16, lng: 13.62 },
+  { id: 'moloundou', name: 'Moloundou', region: 'Est', lat: 2.04, lng: 15.22 },
+  { id: 'yokadouma', name: 'Yokadouma', region: 'Est', lat: 3.52, lng: 15.05 },
+  { id: 'ngaoundere', name: 'Ngaoundéré', region: 'Adamaoua', lat: 7.32, lng: 13.59 },
+  { id: 'banyo', name: 'Banyo', region: 'Adamaoua', lat: 6.75, lng: 11.81 },
+  { id: 'djohong', name: 'Djohong', region: 'Adamaoua', lat: 6.84, lng: 14.69 },
+  { id: 'meiganga', name: 'Meiganga', region: 'Adamaoua', lat: 6.52, lng: 14.29 },
+  { id: 'tibati', name: 'Tibati', region: 'Adamaoua', lat: 6.47, lng: 12.63 },
+  { id: 'tignere', name: 'Tignère', region: 'Adamaoua', lat: 7.37, lng: 12.65 },
+  { id: 'garoua', name: 'Garoua', region: 'Nord', lat: 9.31, lng: 13.39 },
+  { id: 'figuil', name: 'Figuil', region: 'Nord', lat: 9.76, lng: 13.96 },
+  { id: 'guider', name: 'Guider', region: 'Nord', lat: 9.93, lng: 13.95 },
+  { id: 'poli', name: 'Poli', region: 'Nord', lat: 8.48, lng: 13.24 },
+  { id: 'tchollire', name: 'Tcholliré', region: 'Nord', lat: 8.4, lng: 14.17 },
+  { id: 'touboro', name: 'Touboro', region: 'Nord', lat: 7.77, lng: 15.35 },
+  { id: 'yaounde', name: 'Yaoundé', region: 'Centre', lat: 3.87, lng: 11.52 },
+  { id: 'akonolinga', name: 'Akonolinga', region: 'Centre', lat: 3.77, lng: 12.24 },
+  { id: 'bafia', name: 'Bafia', region: 'Centre', lat: 4.74, lng: 11.22 },
+  { id: 'eseka', name: 'Eséka', region: 'Centre', lat: 3.64, lng: 10.77 },
+  { id: 'mbalmayo', name: 'Mbalmayo', region: 'Centre', lat: 3.52, lng: 11.5 },
+  { id: 'mfou', name: 'Mfou', region: 'Centre', lat: 3.72, lng: 11.64 },
+  { id: 'monatele', name: 'Monatélé', region: 'Centre', lat: 4.26, lng: 11.2 },
+  { id: 'nanga_eboko', name: 'Nanga Eboko', region: 'Centre', lat: 4.67, lng: 12.37 },
+  { id: 'ntui', name: 'Ntui', region: 'Centre', lat: 4.45, lng: 11.63 },
+  { id: 'obala', name: 'Obala', region: 'Centre', lat: 4.17, lng: 11.53 },
+  { id: 'maroua', name: 'Maroua', region: 'Extrême-Nord', lat: 10.6, lng: 14.33 },
+  { id: 'kaele', name: 'Kaélé', region: 'Extrême-Nord', lat: 10.11, lng: 14.45 },
+  { id: 'kousseri', name: 'Kousséri', region: 'Extrême-Nord', lat: 12.08, lng: 15.02 },
+  { id: 'mokolo', name: 'Mokolo', region: 'Extrême-Nord', lat: 10.74, lng: 13.8 },
+  { id: 'mora', name: 'Mora', region: 'Extrême-Nord', lat: 11.05, lng: 14.13 },
+  { id: 'yagoua', name: 'Yagoua', region: 'Extrême-Nord', lat: 10.34, lng: 15.23 },
+  { id: 'douala', name: 'Douala', region: 'Littoral', lat: 4.04, lng: 9.71 },
+  { id: 'edea', name: 'Edéa', region: 'Littoral', lat: 3.8, lng: 10.13 },
+  { id: 'loum', name: 'Loum', region: 'Littoral', lat: 4.72, lng: 9.73 },
+  { id: 'manjo', name: 'Manjo', region: 'Littoral', lat: 4.85, lng: 9.82 },
+  { id: 'nkongsamba', name: 'Nkongsamba', region: 'Littoral', lat: 4.95, lng: 9.94 },
+  { id: 'yabassi', name: 'Yabassi', region: 'Littoral', lat: 4.46, lng: 9.97 },
+  { id: 'bamenda', name: 'Bamenda', region: 'Nord-Ouest', lat: 5.96, lng: 10.15 },
+  { id: 'fundong', name: 'Fundong', region: 'Nord-Ouest', lat: 6.28, lng: 10.28 },
+  { id: 'kumbo', name: 'Kumbo', region: 'Nord-Ouest', lat: 6.21, lng: 10.69 },
+  { id: 'mbengwi', name: 'Mbengwi', region: 'Nord-Ouest', lat: 6, lng: 10.01 },
+  { id: 'ndop', name: 'Ndop', region: 'Nord-Ouest', lat: 5.99, lng: 10.44 },
+  { id: 'nkambe', name: 'Nkambé', region: 'Nord-Ouest', lat: 6.58, lng: 10.71 },
+  { id: 'wum', name: 'Wum', region: 'Nord-Ouest', lat: 6.39, lng: 10.08 },
+  { id: 'bafoussam', name: 'Bafoussam', region: 'Ouest', lat: 5.48, lng: 10.42 },
+  { id: 'bafang', name: 'Bafang', region: 'Ouest', lat: 5.16, lng: 10.18 },
+  { id: 'baham', name: 'Baham', region: 'Ouest', lat: 5.33, lng: 10.37 },
+  { id: 'bangangte', name: 'Bangangté', region: 'Ouest', lat: 5.14, lng: 10.52 },
+  { id: 'dschang', name: 'Dschang', region: 'Ouest', lat: 5.45, lng: 10.05 },
+  { id: 'foumban', name: 'Foumban', region: 'Ouest', lat: 5.73, lng: 10.9 },
+  { id: 'foumbot', name: 'Foumbot', region: 'Ouest', lat: 5.51, lng: 10.64 },
+  { id: 'mbouda', name: 'Mbouda', region: 'Ouest', lat: 5.63, lng: 10.25 },
+  { id: 'ebolowa', name: 'Ebolowa', region: 'Sud', lat: 2.92, lng: 11.15 },
+  { id: 'ambam', name: 'Ambam', region: 'Sud', lat: 2.39, lng: 11.27 },
+  { id: 'djoum', name: 'Djoum', region: 'Sud', lat: 2.67, lng: 12.68 },
+  { id: 'kribi', name: 'Kribi', region: 'Sud', lat: 2.94, lng: 9.91 },
+  { id: 'sangmelima', name: 'Sangmélima', region: 'Sud', lat: 2.94, lng: 11.98 },
+  { id: 'buea', name: 'Buea', region: 'Sud-Ouest', lat: 4.16, lng: 9.23 },
+  { id: 'kumba', name: 'Kumba', region: 'Sud-Ouest', lat: 4.64, lng: 9.44 },
+  { id: 'limbe', name: 'Limbe', region: 'Sud-Ouest', lat: 4.01, lng: 9.21 },
+  { id: 'mamfe', name: 'Mamfe', region: 'Sud-Ouest', lat: 5.75, lng: 9.32 },
+  { id: 'tiko', name: 'Tiko', region: 'Sud-Ouest', lat: 4.08, lng: 9.37 },
+] as const satisfies readonly {
+  id: string;
+  name: string;
+  region: Region;
+  lat: number;
+  lng: number;
+}[];
 export type TownId = (typeof TOWNS)[number]['id'];
 
 /** Who or what the details or hours come from (RULE-08). */

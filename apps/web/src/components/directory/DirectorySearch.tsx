@@ -6,6 +6,7 @@ import {
   hoursAreOld,
   type ListedFacility,
   MAX_RESULTS,
+  REGIONS,
   ROUNDING_ERROR_KM,
   SEARCH_RADIUS_KM,
   SERVICE_TYPES,
@@ -55,6 +56,10 @@ function approximatePosition(): Promise<Start | null> {
   });
 }
 
+const townName = (id: TownId) => TOWNS.find((x) => x.id === id)?.name ?? '';
+const fromLabel = (t: ReturnType<typeof useTranslations<'directory'>>, origin: Origin) =>
+  origin.id === 'here' ? t('fromHere') : t('fromTown', { town: townName(origin.id) });
+
 function FacilityCard({
   facility,
   origin,
@@ -70,7 +75,7 @@ function FacilityCard({
   const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
   const { hours } = facility;
   const distance = distanceLabel(facility.distance_km, origin.errorKm);
-  const from = origin.id === 'here' ? t('fromHere') : t(`fromTowns.${origin.id}`);
+  const from = fromLabel(t, origin);
   return (
     <li className="space-y-2 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4">
       <div className="flex flex-wrap justify-between gap-2">
@@ -142,6 +147,7 @@ function FacilityCard({
  */
 export function DirectorySearch() {
   const t = useTranslations('directory');
+  const tr = useTranslations('register.regions');
   const [town, setTown] = useState<TownId | ''>('');
   const [service, setService] = useState('');
   const [asking, setAsking] = useState(false);
@@ -260,12 +266,17 @@ export function DirectorySearch() {
           <option value="" disabled>
             {t('chooseTown')}
           </option>
-          {TOWNS.map((x) => (
-            <option key={x.id} value={x.id}>
-              {t(`towns.${x.id}`)}
-            </option>
+          {REGIONS.map((r) => (
+            <optgroup key={r} label={tr(r)}>
+              {TOWNS.filter((x) => x.region === r).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </SelectField>
+        <p className="text-sm text-ink-600">{t('otherTown')}</p>
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass()}>
             {t('search')}
@@ -326,7 +337,7 @@ export function DirectorySearch() {
             <p>
               {t('web.empty', {
                 km: SEARCH_RADIUS_KM,
-                from: origin.id === 'here' ? t('fromHere') : t(`fromTowns.${origin.id}`),
+                from: fromLabel(t, origin),
               })}
             </p>
           ) : (
