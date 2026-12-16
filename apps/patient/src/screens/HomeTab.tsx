@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { AppointmentCard } from '../components/AppointmentCard';
 import { BRAND, Icon, type IconName } from '../components/Icon';
-import { TabScreen, useLoaded } from '../components/screen';
+import { TabScreen, useLoaded, useNow } from '../components/screen';
 import { Message } from '../components/ui';
+import { VisitsStatus } from '../components/VisitsStatus';
 import { splitAppointments } from '../lib/appointments';
 import { loadAppointments } from '../lib/inbox';
 
@@ -45,8 +45,8 @@ export function HomeTab({
 }) {
   const { t } = useTranslation();
   const visits = useLoaded(loadAppointments);
-  const [now] = useState(() => Date.now());
-  const next = visits.data ? splitAppointments(visits.data, now).upcoming[0] : undefined;
+  const now = useNow();
+  const next = visits.data ? splitAppointments(visits.data.rows, now).upcoming[0] : undefined;
   return (
     <TabScreen
       title={t('mobile.patient.title')}
@@ -77,10 +77,11 @@ export function HomeTab({
         ) : visits.data === null ? (
           <ActivityIndicator color={BRAND} />
         ) : next ? (
-          <AppointmentCard a={next} now={now} />
+          <AppointmentCard a={next} visits={visits.data} now={now} />
         ) : (
           <Text className="text-base text-ink-600">{t('scheduling.appointments.none')}</Text>
         )}
+        {visits.data ? <VisitsStatus visits={visits.data} at={visits.at} /> : null}
       </View>
     </TabScreen>
   );

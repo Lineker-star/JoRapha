@@ -20,6 +20,7 @@ export interface Appointment {
   ends_at: string;
   channel: 'in_person' | 'video' | 'audio' | 'chat';
   status: AppointmentStatus;
+  reason_code: string | null;
   hold_expires_at: string;
   practitioner_name: string | null;
   organization_name: string;
@@ -32,6 +33,23 @@ export interface Caregiver {
   patient_id: string | null;
   effective: boolean;
   scopes: string[];
+}
+
+/** A request for another time, and the visit it would replace. */
+export interface Move {
+  appointment_id: string;
+  replaced_appointment_id: string;
+  replaced_starts_at: string;
+  replaced_status: AppointmentStatus;
+}
+
+export interface Visits {
+  rows: Appointment[];
+  moves: Move[];
+  /** Requests for another time could not be read: a visit may be about to change. */
+  movesFailed: boolean;
+  /** The server does not name some people this person may book for: their visits are missing here. */
+  someHidden: boolean;
 }
 
 const ACTIVE: readonly AppointmentStatus[] = [
@@ -58,6 +76,33 @@ export const peopleHelped = (links: readonly Caregiver[]): string[] => [
       .map((l) => l.patient_id as string),
   ),
 ];
+
+/** People this person may book for, whose visits the server does not let the app ask for. */
+export const someHidden = (links: readonly Caregiver[]): boolean =>
+  links.some((l) => l.effective && l.patient_id === null && l.scopes.includes('book_appointments'));
+
+/** What to say about a change of time: on the request, the visit it would replace; on that visit, that it is asked. */
+export function moveOf(
+  a: Appointment,
+  visits: Pick<Visits, 'rows' | 'moves'>,
+  now: number,
+): { kind: 'replaces'; when: string } | { kind: 'pending' } | null {
+  if (a.status === 'requested') {
+    const move = visits.moves.find((m) => m.appointment_id === a.appointment_id);
+    return move?.replaced_status === 'confirmed' && !holdExpired(a, now)
+      ? { kind: 'replaces', when: move.replaced_starts_at }
+      : null;
+  }
+  const asked = visits.moves.some(
+    (m) =>
+      m.replaced_appointment_id === a.appointment_id &&
+      visits.rows.some(
+        (r) =>
+          r.appointment_id === m.appointment_id && r.status === 'requested' && !holdExpired(r, now),
+      ),
+  );
+  return a.status === 'confirmed' && asked ? { kind: 'pending' } : null;
+}
 
 export function splitAppointments(
   rows: readonly Appointment[],

@@ -49,22 +49,23 @@ async function register(userId: string, stillSame: () => boolean): Promise<PushS
     });
   const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)
     ?.eas?.projectId;
+  if (!projectId) return 'unavailable';
+  // From here on this phone may be known to Expo and to our server. Until that is confirmed for this person, it counts
+  // as something to cancel: a refusal, a lost answer or a closed app must not leave it receiving for anybody.
+  if ((await secureStorage.getItem(KEY_OWNER)) !== userId)
+    await secureStorage.setItem(KEY_CANCEL, '1');
   let token: string;
   try {
-    if (!projectId) return 'unavailable';
     token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   } catch {
     // No push service in this build (Firebase file missing), no Google services on the phone, or no connection.
     return 'unavailable';
   }
-  await registerDevice();
+  await registerDevice(userId);
   if (!stillSame()) return 'off';
-  // If the answer is lost, the server may have the token while this phone says "off": then it is cancelled later.
-  if ((await secureStorage.getItem(KEY_OWNER)) !== userId)
-    await secureStorage.setItem(KEY_CANCEL, '1');
   const { error } = await supabase
     .schema('api')
-    .rpc('register_push_token', { p_device_id: await getDeviceId(), p_token: token });
+    .rpc('register_push_token', { p_device_id: await getDeviceId(userId), p_token: token });
   if (error) throw error;
   await secureStorage.setItem(KEY_OWNER, userId);
   await secureStorage.removeItem(KEY_CANCEL);
@@ -94,27 +95,37 @@ export async function refreshPush(userId: string, stillSame: () => boolean): Pro
 }
 
 async function cancelToken(): Promise<void> {
+  // First: the library would otherwise fetch a new token at the next start and connect this phone again by itself.
+  // It is a setting on the phone, so it also works without a connection.
+  await Notifications.setAutoServerRegistrationEnabledAsync(false);
   await Notifications.unregisterForNotificationsAsync();
   await secureStorage.removeItem(KEY_CANCEL);
 }
 
-/**
- * This phone stops receiving: the token itself is cancelled. Also at sign-out, so that notices for one person do not
- * keep reaching a phone somebody else uses next. Throws without a connection; finishTurnOff then tries again.
- */
+async function giveUp(): Promise<void> {
+  // The note first: if the app is closed half-way, the next start finishes the work.
+  await secureStorage.setItem(KEY_CANCEL, '1');
+  await secureStorage.removeItem(KEY_OWNER);
+  await Notifications.dismissAllNotificationsAsync();
+}
+
+/** This phone stops receiving: the token itself is cancelled. Throws without a connection; keepPushFor tries again. */
 export function turnOffPush(): Promise<void> {
   return inTurn(async () => {
-    const wasOn = (await secureStorage.getItem(KEY_OWNER)) !== null;
-    if (wasOn) await secureStorage.setItem(KEY_CANCEL, '1');
-    await secureStorage.removeItem(KEY_OWNER);
-    await Notifications.dismissAllNotificationsAsync();
-    if ((await secureStorage.getItem(KEY_CANCEL)) !== null) await cancelToken();
+    await giveUp();
+    await cancelToken();
   });
 }
 
-/** At each start and return to the app: finishes a cancellation that had no connection. */
-export function finishTurnOff(): Promise<void> {
+/**
+ * At each start, return to the app and change of account (null = signed out): notices for one person do not keep
+ * reaching a phone somebody else uses next. Compares what is stored, so it does not depend on having seen the sign-out,
+ * and finishes a cancellation that had no connection.
+ */
+export function keepPushFor(userId: string | null): Promise<void> {
   return inTurn(async () => {
+    const owner = await secureStorage.getItem(KEY_OWNER);
+    if (owner !== null && owner !== userId) await giveUp();
     if ((await secureStorage.getItem(KEY_CANCEL)) !== null) await cancelToken();
   });
 }

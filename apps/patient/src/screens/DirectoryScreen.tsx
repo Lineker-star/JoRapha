@@ -40,6 +40,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EmergencyLine } from '../components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { ReadResult, RefreshFailure } from '../lib/directoryCache';
 import {
@@ -423,7 +424,9 @@ export function DirectoryScreen({
         <View className="rounded-2xl border-2 border-red-700 bg-red-50 p-4">
           <Text className="text-base font-medium text-red-900">{notice}</Text>
         </View>
-      ) : null}
+      ) : (
+        <EmergencyLine />
+      )}
 
       {directory ? (
         <View className="gap-1">

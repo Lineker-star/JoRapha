@@ -1,4 +1,11 @@
-import { type Appointment, type Caregiver, peopleHelped } from './appointments';
+import {
+  type Appointment,
+  type Caregiver,
+  type Move,
+  peopleHelped,
+  someHidden,
+  type Visits,
+} from './appointments';
 import { supabase } from './supabase';
 
 export interface Notice {
@@ -8,31 +15,38 @@ export interface Notice {
   read_at: string | null;
 }
 
+/** An answer in another shape is an error, never an empty list. */
+function list<T>(data: unknown): T[] {
+  if (!Array.isArray(data)) throw new Error('unexpected answer');
+  return data as T[];
+}
+
 /** Throws when anything could not be read: a missing visit must never look like "no visit". */
-export async function loadAppointments(): Promise<Appointment[]> {
+export async function loadAppointments(): Promise<Visits> {
   const api = supabase.schema('api');
   const links = await api.rpc('my_care_links');
   if (links.error) throw links.error;
-  const people = peopleHelped(
-    (links.data as { as_caregiver?: Caregiver[] } | null)?.as_caregiver ?? [],
-  );
-  const answers = await Promise.all([
-    api.rpc('my_appointments', {}),
-    ...people.map((id) => api.rpc('my_appointments', { p_patient_id: id })),
+  const helped = list<Caregiver>((links.data as { as_caregiver?: unknown } | null)?.as_caregiver);
+  const asked = [{}, ...peopleHelped(helped).map((id) => ({ p_patient_id: id }))];
+  const [visits, moves] = await Promise.all([
+    Promise.all(asked.map((who) => api.rpc('my_appointments', who))),
+    Promise.all(asked.map((who) => api.rpc('my_reschedules', who))),
   ]);
-  return answers.flatMap((answer, i) => {
-    if (answer.error) throw answer.error;
-    return ((answer.data ?? []) as Omit<Appointment, 'mine'>[]).map((a) => ({
-      ...a,
-      mine: i === 0,
-    }));
-  });
+  return {
+    rows: visits.flatMap((answer, i) => {
+      if (answer.error) throw answer.error;
+      return list<Omit<Appointment, 'mine'>>(answer.data).map((a) => ({ ...a, mine: i === 0 }));
+    }),
+    moves: moves.flatMap((m) => (Array.isArray(m.data) ? (m.data as Move[]) : [])),
+    movesFailed: moves.some((m) => m.error !== null || !Array.isArray(m.data)),
+    someHidden: someHidden(helped),
+  };
 }
 
 export async function loadNotices(): Promise<Notice[]> {
   const { data, error } = await supabase.schema('api').rpc('my_notifications', { p_limit: 50 });
   if (error) throw error;
-  return (data ?? []) as Notice[];
+  return list<Notice>(data);
 }
 
 export async function unreadCount(): Promise<number> {
@@ -40,7 +54,7 @@ export async function unreadCount(): Promise<number> {
     .schema('api')
     .rpc('my_unread_notifications', { p_limit: 1 });
   if (error) throw error;
-  return Number((data as { unread_total: number }[] | null)?.[0]?.unread_total ?? 0);
+  return Number(list<{ unread_total: number }>(data)[0]?.unread_total ?? 0);
 }
 
 export async function markRead(id: string): Promise<void> {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Appointment, holdExpired, peopleHelped, splitAppointments } from './appointments';
+import {
+  type Appointment,
+  holdExpired,
+  moveOf,
+  peopleHelped,
+  someHidden,
+  splitAppointments,
+} from './appointments';
 
 const now = Date.parse('2026-12-16T10:00:00Z');
 const visit = (id: string, over: Partial<Appointment> = {}): Appointment => ({
@@ -10,6 +17,7 @@ const visit = (id: string, over: Partial<Appointment> = {}): Appointment => ({
   ends_at: '2026-12-17T08:30:00Z',
   channel: 'in_person',
   status: 'confirmed',
+  reason_code: null,
   hold_expires_at: '2026-12-17T07:00:00Z',
   practitioner_name: 'Dr Test',
   organization_name: 'Test Hospital',
@@ -50,5 +58,39 @@ describe('appointments', () => {
         { patient_id: null, effective: true, scopes: ['view_record'] },
       ]),
     ).toEqual(['a']);
+  });
+
+  it('says when the visits of somebody this person may book for are missing', () => {
+    const link = { patient_id: null, effective: true, scopes: ['book_appointments'] };
+    expect(someHidden([link])).toBe(true);
+    expect(someHidden([{ ...link, effective: false }])).toBe(false);
+    expect(someHidden([{ ...link, patient_id: 'a' }])).toBe(false);
+    expect(someHidden([{ ...link, scopes: ['receive_notifications'] }])).toBe(false);
+  });
+
+  it('links a request for another time to the visit it would replace, until nobody answers', () => {
+    const old = visit('old');
+    const asked = visit('new', {
+      status: 'requested',
+      starts_at: '2026-12-18T08:00:00Z',
+      ends_at: '2026-12-18T08:30:00Z',
+    });
+    const visits = {
+      rows: [old, asked, visit('other')],
+      moves: [
+        {
+          appointment_id: 'new',
+          replaced_appointment_id: 'old',
+          replaced_starts_at: old.starts_at,
+          replaced_status: 'confirmed' as const,
+        },
+      ],
+    };
+    expect(moveOf(asked, visits, now)).toEqual({ kind: 'replaces', when: old.starts_at });
+    expect(moveOf(old, visits, now)).toEqual({ kind: 'pending' });
+    expect(moveOf(visit('other'), visits, now)).toBeNull();
+    const late = Date.parse('2026-12-17T07:00:00Z');
+    expect(moveOf(asked, visits, late)).toBeNull();
+    expect(moveOf(old, visits, late)).toBeNull();
   });
 });

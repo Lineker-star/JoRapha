@@ -15,7 +15,7 @@ import { AppState, Platform } from 'react-native';
 import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
-import { finishTurnOff, turnOffPush } from './push';
+import { keepPushFor } from './push';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 
@@ -135,8 +135,6 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       if (event === 'SIGNED_OUT') {
         changeUser(null);
-        // Nor do notices for this person keep arriving on a phone somebody else may use next.
-        void turnOffPush().catch(() => undefined);
         // Also when the server ended the session: the offline copy never stays after a sign-out.
         void deleteRecordCopies();
         // Sent as soon as the session is removed from the phone, before the server answers.
@@ -145,7 +143,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         if (id) removeLock(id);
       } else if (session) changeUser(session.user.id);
       // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
-      if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
+      if (event === 'SIGNED_IN' && session)
+        void registerDevice(session.user.id).catch(() => undefined);
     });
     return () => data.subscription.unsubscribe();
   }, [changeUser, removeLock]);
@@ -194,15 +193,17 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [state, update]);
 
-  // A push cancellation that had no connection, perhaps from an earlier sign-out: tried again here.
+  // Notices on this phone are for the signed-in person only: cancelled after a sign-out or for another account, and
+  // tried again while there is no connection.
   useEffect(() => {
-    const finish = () => void finishTurnOff().catch(() => undefined);
-    finish();
+    if (userId === undefined) return;
+    const check = () => void keepPushFor(userId).catch(() => undefined);
+    check();
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') finish();
+      if (next === 'active') check();
     });
     return () => subscription.remove();
-  }, []);
+  }, [userId, account]);
 
   // The lock is removed afterwards (removeLock). If the session cannot be removed, there is no SIGNED_OUT event and
   // the lock stays.

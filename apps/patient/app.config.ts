@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { AndroidConfig, withAndroidManifest } from 'expo/config-plugins';
 
 // Push on Android needs the Firebase file of the owner's project, kept in EAS as the file variable
 // GOOGLE_SERVICES_JSON (docs/ops/mobile-release.md). Without it the app works and says that notices are not available.
@@ -70,4 +71,12 @@ const config: ExpoConfig = {
   owner: 'rektech',
 };
 
-export default config;
+// Firebase would otherwise contact Google for a token at the first start, before the person turns notices on.
+export default withAndroidManifest(config, (c) => {
+  AndroidConfig.Manifest.addMetaDataItemToMainApplication(
+    AndroidConfig.Manifest.getMainApplicationOrThrow(c.modResults),
+    'firebase_messaging_auto_init_enabled',
+    'false',
+  );
+  return c;
+});

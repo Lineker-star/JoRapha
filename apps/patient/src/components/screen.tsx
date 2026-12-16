@@ -1,9 +1,21 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { onNoticeReceived } from '../lib/push';
 import { BRAND, Icon, type IconName } from './Icon';
+
+/** Ends every screen, also when there is no approved emergency notice yet. */
+export function EmergencyLine() {
+  const { t } = useTranslation();
+  return (
+    <View className="flex-row gap-2 pt-2">
+      <Icon name="alert" size={18} color="#c2410c" />
+      <Text className="flex-1 text-sm font-medium text-orange-700">{t('app.emergency')}</Text>
+    </View>
+  );
+}
 
 /** One tab: a large title, pull to refresh, and a readable width on tablets. The emergency line ends every one. */
 export function TabScreen({
@@ -19,7 +31,6 @@ export function TabScreen({
   onRefresh?: () => void;
   children: ReactNode;
 }) {
-  const { t } = useTranslation();
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-brand-50">
       <ScrollView
@@ -38,10 +49,7 @@ export function TabScreen({
           {intro ? <Text className="text-base text-ink-600">{intro}</Text> : null}
         </View>
         {children}
-        <View className="flex-row gap-2 pt-2">
-          <Icon name="alert" size={18} color="#c2410c" />
-          <Text className="flex-1 text-sm font-medium text-orange-700">{t('app.emergency')}</Text>
-        </View>
+        <EmergencyLine />
       </ScrollView>
     </SafeAreaView>
   );
@@ -86,16 +94,39 @@ export function LinkRow({
 
 export interface Loaded<T> {
   data: T | null;
+  /** When the server gave this answer. */
+  at: number | null;
   /** The last read failed: what is on screen, if anything, may be out of date. */
   failed: boolean;
   loading: boolean;
   reload: () => void;
 }
 
-/** Reads from the server when the tab opens and on request. An answer that comes too late is ignored. */
+/** The time now, moving on while the app stays open: a visit must not stay "next" after it is over. */
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 30_000);
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') tick();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, []);
+  return now;
+}
+
+/**
+ * Reads from the server when the tab opens, on request, when the person comes back to the app and when a notice
+ * arrives: an app left open must not keep showing a visit that was cancelled meanwhile. An answer that comes too late is ignored.
+ */
 export function useLoaded<T>(read: () => Promise<T>): Loaded<T> {
-  const [state, setState] = useState<{ data: T | null; failed: boolean; loading: boolean }>({
+  const [state, setState] = useState<Omit<Loaded<T>, 'reload'>>({
     data: null,
+    at: null,
     failed: false,
     loading: true,
   });
@@ -104,11 +135,13 @@ export function useLoaded<T>(read: () => Promise<T>): Loaded<T> {
     const current = ++attempt.current;
     read().then(
       (data) => {
-        if (current === attempt.current) setState({ data, failed: false, loading: false });
+        if (current === attempt.current)
+          setState({ data, at: Date.now(), failed: false, loading: false });
       },
       () => {
         // The old answer is dropped: an old time must not stay under "could not be loaded".
-        if (current === attempt.current) setState({ data: null, failed: true, loading: false });
+        if (current === attempt.current)
+          setState({ data: null, at: null, failed: true, loading: false });
       },
     );
   }, [read]);
@@ -122,6 +155,16 @@ export function useLoaded<T>(read: () => Promise<T>): Loaded<T> {
   const reload = useCallback(() => {
     setState((s) => ({ ...s, loading: true }));
     run();
+  }, [run]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') run();
+    });
+    const stop = onNoticeReceived(run);
+    return () => {
+      subscription.remove();
+      stop();
+    };
   }, [run]);
   return { ...state, reload };
 }

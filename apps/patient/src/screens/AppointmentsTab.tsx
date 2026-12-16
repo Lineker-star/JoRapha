@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppointmentCard } from '../components/AppointmentCard';
 import { BRAND } from '../components/Icon';
-import { TabScreen, useLoaded } from '../components/screen';
+import { TabScreen, useLoaded, useNow } from '../components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
+import { VisitsStatus } from '../components/VisitsStatus';
 import { splitAppointments } from '../lib/appointments';
 import { loadAppointments } from '../lib/inbox';
 
@@ -19,8 +19,9 @@ export function AppointmentsTab({
 }) {
   const { t } = useTranslation();
   const visits = useLoaded(loadAppointments);
-  const [now] = useState(() => Date.now());
-  const split = visits.data ? splitAppointments(visits.data, now) : null;
+  const now = useNow();
+  const data = visits.data;
+  const split = data ? splitAppointments(data.rows, now) : null;
   return (
     <TabScreen
       title={t('scheduling.appointments.title')}
@@ -35,10 +36,11 @@ export function AppointmentsTab({
           <Message tone="error">{t('mobile.app.visitsFailed')}</Message>
           <SecondaryButton label={t('mobile.record.retry')} onPress={visits.reload} />
         </>
-      ) : split === null ? (
+      ) : data === null || split === null ? (
         <ActivityIndicator color={BRAND} />
       ) : (
         <>
+          <VisitsStatus visits={data} at={visits.at} />
           <Text accessibilityRole="header" className="text-xl font-bold text-brand-900">
             {t('scheduling.appointments.upcoming')}
           </Text>
@@ -47,7 +49,7 @@ export function AppointmentsTab({
           ) : (
             <View className="gap-3">
               {split.upcoming.map((a) => (
-                <AppointmentCard key={a.appointment_id} a={a} now={now} />
+                <AppointmentCard key={a.appointment_id} a={a} visits={data} now={now} />
               ))}
               <SecondaryButton label={t('mobile.app.manage')} onPress={onManage} />
             </View>
@@ -58,7 +60,7 @@ export function AppointmentsTab({
                 {t('scheduling.appointments.past')}
               </Text>
               {split.past.map((a) => (
-                <AppointmentCard key={a.appointment_id} a={a} now={now} />
+                <AppointmentCard key={a.appointment_id} a={a} visits={data} now={now} />
               ))}
             </View>
           ) : null}

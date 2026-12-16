@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, BackHandler, Linking, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Message, PrimaryButton, SecondaryButton } from '../src/components/ui';
@@ -53,7 +53,12 @@ export default function HomeScreen() {
   }, [userId, accountKey]);
   const ready = Boolean(userId) && locked === false;
   useEffect(() => {
-    if (ready) refreshUnread();
+    if (!ready) return;
+    refreshUnread();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') refreshUnread();
+    });
+    return () => subscription.remove();
   }, [ready, refreshUnread]);
   useEffect(() => {
     if (!userId) return;

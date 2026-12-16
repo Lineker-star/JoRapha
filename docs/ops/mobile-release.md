@@ -57,6 +57,9 @@ The app works without this; it then says that notices are not available and stil
    decision 9). Then a platform administrator turns the `push` channel on (`api.set_notification_channel`), and the
    `notify-worker` function needs its schedule and its `EXPO_ACCESS_TOKEN` secret.
 
+Before step 5, also: let the server forget a phone's token when notices are turned off (not built yet), change the text
+`mobile.app.push.on`, which says that JoRapha does not send yet, and try sign-out and a second account on a real phone.
+
 iPhone push needs the Apple Developer account (see iPhone below).
 
 ## Each new test build

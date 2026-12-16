@@ -161,14 +161,17 @@
       "website": "Open the JoRapha website",
       "push": {
         "title": "Notifications on this phone",
-        "text": "Your phone shows only “You have a new message in JoRapha”: never a name, a place or anything about your health. Sending has to be switched on by the JoRapha team too.",
-        "on": "On for this phone.",
+        "text": "Your phone would show only “You have a new message in JoRapha”: never a name, a place or anything about your health.",
+        "on": "This phone is ready, but JoRapha does not send notifications to phones yet. Check the Notifications tab.",
         "turnOn": "Turn on notifications",
         "turnOff": "Turn off notifications",
         "denied": "Notifications are refused in the settings of your phone.",
         "openSettings": "Open the phone settings",
         "unavailable": "Notifications are not available now: this version of the app, this phone or the connection does not allow them. You still see them in the Notifications tab."
-      }
+      },
+      "updated": "Updated {{time}}, Cameroon time.",
+      "someHidden": "You help somebody whose appointments cannot be shown here. Ask them about their appointments.",
+      "movesFailed": "Requests for another time could not be read. An appointment below may be about to change: refresh before you travel."
     }
   },
   "sync": {
