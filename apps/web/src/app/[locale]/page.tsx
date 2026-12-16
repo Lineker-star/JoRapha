@@ -55,7 +55,7 @@ const FEATURES: {
 
 const WAYS: { key: 'visit' | 'remote' | 'record'; image: string; href: string }[] = [
   { key: 'visit', image: '/images/photos/visit.webp', href: '/patient/book' },
-  { key: 'remote', image: '/images/photos/video-home.webp', href: '/patient/book' },
+  { key: 'remote', image: '/images/photos/video-patient.webp', href: '/patient/book' },
   { key: 'record', image: '/images/photos/records.webp', href: '/patient/health' },
 ];
 

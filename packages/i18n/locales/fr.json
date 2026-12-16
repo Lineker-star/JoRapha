@@ -1345,7 +1345,7 @@
     "get": {
       "title": "L’application sur votre téléphone",
       "now": "Installer maintenant",
-      "nowText": "En un geste, depuis cette page",
+      "nowText": "Version web, connexion nécessaire",
       "android": "Installer sur Android",
       "androidText": "Version de test (.apk), données fictives",
       "iphone": "Installer sur iPhone",
@@ -1627,12 +1627,12 @@
       },
       "remote": {
         "title": "Par vidéo, téléphone ou messages",
-        "text": "Parlez au soignant depuis chez vous une fois la demande confirmée. Si le réseau est faible, continuez avec le son seul ou par messages.",
+        "text": "Envoyez votre demande depuis chez vous. Une fois confirmée par le soignant, vous vous parlez à l’heure du rendez-vous. Si le réseau est faible, continuez avec le son seul ou par messages.",
         "cta": "Réserver à distance"
       },
       "record": {
         "title": "Avec votre dossier à portée de main",
-        "text": "Suivez vos visites, vos ordonnances et vos résultats validés. Vous choisissez qui voit votre dossier ; les accès d’urgence sont enregistrés et contrôlés.",
+        "text": "Suivez vos visites, vos ordonnances et vos résultats revus par votre soignant. Vous choisissez qui voit votre dossier ; les accès d’urgence sont enregistrés et contrôlés.",
         "cta": "Ouvrir mon dossier"
       }
     }

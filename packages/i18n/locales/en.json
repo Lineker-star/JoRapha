@@ -1345,7 +1345,7 @@
     "get": {
       "title": "Get the app on your phone",
       "now": "Install now",
-      "nowText": "In one tap, from this page",
+      "nowText": "Web version, needs a connection",
       "android": "Install on Android",
       "androidText": "Test version (.apk), made-up data",
       "iphone": "Install on iPhone",
@@ -1627,7 +1627,7 @@
       },
       "remote": {
         "title": "By video, phone or messages",
-        "text": "Talk to the clinician from home once your request is confirmed. On a weak network, continue with sound only or by messages.",
+        "text": "Send your request from home. Once the clinician confirms, you talk at the time of your visit. On a weak network, continue with sound only or by messages.",
         "cta": "Book a remote visit"
       },
       "record": {

@@ -30,7 +30,7 @@ export function InfoPage({
   contentsLabel: string;
   sections: InfoSection[];
   children?: ReactNode;
-  /** Decorative photo beside the title. */
+  /** Decorative photo beside the title; not on phones, where it would push the notices down. */
   image?: string;
 }) {
   return (
@@ -47,7 +47,7 @@ export function InfoPage({
             {intro ? <p className="mt-2 max-w-2xl text-base text-ink-700">{intro}</p> : null}
           </div>
           {image ? (
-            <div className="relative aspect-[16/9] overflow-hidden rounded-3xl border-4 border-white shadow-lift sm:aspect-[4/3]">
+            <div className="relative hidden aspect-[4/3] overflow-hidden rounded-3xl border-4 border-white shadow-lift sm:block">
               <Image
                 src={image}
                 alt=""

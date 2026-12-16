@@ -62,7 +62,7 @@ export default async function FamilyPage({ params }: LocaleParams) {
   return (
     <>
       <PageHeader
-        image="/images/photos/video-home.webp"
+        image="/images/photos/consultation.webp"
         title={tp('title')}
         intro={tp('intro')}
         icon="users"
