@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(51);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -226,6 +226,45 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select is((select count(*)::int from storage.objects where bucket_id = 'lab-results'), 0, 'nor the patient');
+reset role;
+
+-- ── The label (name, birth date, test): only that laboratory and the ordering clinician ──────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is(api.lab_label('00000000-0000-4000-8000-d19000000001') -> 'patient' ->> 'birth_date', '1985-03-02', 'staff of that laboratory read the label');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is(api.lab_label('00000000-0000-4000-8000-d19000000001') -> 'patient' ->> 'given_names', 'Person 1', 'and so does the ordering clinician');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'lab staff without two-step sign-in do not');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor the clinician without it');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000008","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor staff of another laboratory');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor the patient');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000009","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor a platform administrator');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000009999')$$, '42501', null,
+  'an unknown order gets the same refusal');
+reset role;
+select set_config('request.jwt.claims', '', true);
+set local role anon;
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'a visitor cannot call it');
 reset role;
 
 select * from finish();
