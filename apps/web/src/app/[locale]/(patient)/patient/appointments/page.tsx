@@ -183,6 +183,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
       {/* Not while another time is asked for: the entry would soon be out of date. */}
       {r.status === 'confirmed' &&
       new Date(r.starts_at).getTime() > now &&
+      !movesFailed &&
       !asked.has(r.appointment_id) ? (
         <AddToCalendar
           appointmentId={r.appointment_id}
