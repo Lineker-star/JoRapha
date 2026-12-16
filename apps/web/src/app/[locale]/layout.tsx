@@ -72,7 +72,7 @@ async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread:
 }
 
 export const viewport: Viewport = {
-  themeColor: '#172554',
+  themeColor: '#bae6fd',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

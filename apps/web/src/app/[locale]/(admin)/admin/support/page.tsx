@@ -35,7 +35,7 @@ export default async function SupportQueuePage({
               aria-current={s === status ? 'page' : undefined}
               className={`flex min-h-12 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${
                 s === status
-                  ? 'bg-brand-600 text-white'
+                  ? 'bg-brand-400 text-brand-950'
                   : 'border border-slate-300 bg-white text-ink-900'
               }`}
             >

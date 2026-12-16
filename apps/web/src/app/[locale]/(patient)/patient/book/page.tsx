@@ -77,7 +77,7 @@ export default async function BookPage({ params, searchParams }: Props) {
   const chip = (active: boolean) =>
     `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ring-1 ring-inset ${
       active
-        ? 'bg-brand-600 text-white ring-brand-600'
+        ? 'bg-brand-400 text-brand-950 ring-brand-400'
         : 'bg-white text-ink-700 ring-slate-300 hover:bg-brand-50'
     }`;
 

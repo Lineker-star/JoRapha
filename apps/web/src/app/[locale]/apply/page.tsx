@@ -66,7 +66,7 @@ export default async function ApplyPage({ params }: LocaleParams) {
         </ol>
         <Link
           href={`/sign-in?next=${next}`}
-          className="inline-flex min-h-12 items-center rounded-lg bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700"
+          className="inline-flex min-h-12 items-center rounded-lg bg-brand-400 px-4 font-semibold text-brand-950 hover:bg-brand-300"
         >
           {t('apply.signIn')}
         </Link>

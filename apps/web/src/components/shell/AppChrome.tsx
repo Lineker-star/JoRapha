@@ -77,7 +77,7 @@ function Bell({ unread }: { unread: number | null }) {
       {unread !== 0 ? (
         <span
           aria-hidden="true"
-          className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-700 px-1 text-[11px] font-bold text-white ring-2 ring-white"
+          className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-400 px-1 text-[11px] font-bold text-brand-950 ring-2 ring-white"
         >
           {unread === null ? '?' : unread > 9 ? '9+' : unread}
         </span>
@@ -177,14 +177,14 @@ function AppFrame({
                     aria-current={on ? 'page' : undefined}
                     className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
                       on
-                        ? 'bg-brand-600 text-white shadow-sm'
+                        ? 'bg-brand-200 text-brand-950 shadow-sm'
                         : 'text-ink-700 hover:bg-brand-50 hover:text-brand-800'
                     }`}
                   >
                     <Icon name={i.icon} className="h-5 w-5 shrink-0" />
                     <span className="min-w-0 truncate">{t(`app.nav.${i.key}`)}</span>
                     {i.key === 'notifications' && unread !== null && unread > 0 ? (
-                      <span className="ml-auto rounded-full bg-brand-700 px-2 text-xs font-bold text-white">
+                      <span className="ml-auto rounded-full bg-gold-400 px-2 text-xs font-bold text-brand-950">
                         {unread}
                       </span>
                     ) : null}
@@ -326,7 +326,7 @@ function AppFrame({
                     <span
                       className={
                         i.main
-                          ? 'flex h-9 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md'
+                          ? 'flex h-9 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-300 to-brand-400 text-brand-950 shadow-md'
                           : `flex h-8 w-14 items-center justify-center rounded-full transition-colors ${on ? 'bg-brand-100' : ''}`
                       }
                     >

@@ -139,7 +139,7 @@ function TabButton({
       role="tab"
       aria-selected={selected}
       onClick={onSelect}
-      className={`min-h-12 flex-1 rounded-lg px-3 font-medium ${selected ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-surface-muted'}`}
+      className={`min-h-12 flex-1 rounded-lg px-3 font-medium ${selected ? 'bg-brand-400 text-brand-950' : 'text-ink-600 hover:bg-surface-muted'}`}
     >
       {children}
     </button>

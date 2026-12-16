@@ -163,11 +163,13 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-3 shadow-sm ${
                   m.mine
-                    ? 'bg-brand-600 text-white'
+                    ? 'bg-brand-200 text-brand-950'
                     : 'border border-slate-200 bg-white text-ink-900'
                 }`}
               >
-                <p className={`text-xs font-semibold ${m.mine ? 'text-brand-50' : 'text-ink-600'}`}>
+                <p
+                  className={`text-xs font-semibold ${m.mine ? 'text-brand-900' : 'text-ink-600'}`}
+                >
                   {sideLabel(m)}
                   {' · '}
                   {format.dateTime(new Date(m.created_at), {
@@ -182,7 +184,7 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
                     type="button"
                     onClick={() => void open(m.attachment!.path)}
                     className={`mt-2 inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold underline ${
-                      m.mine ? 'text-white' : 'text-brand-700'
+                      m.mine ? 'text-brand-950' : 'text-brand-700'
                     }`}
                   >
                     <Icon name="file" className="h-4 w-4" />

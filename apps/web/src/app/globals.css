@@ -2,18 +2,19 @@
 
 /* Mirrors @jorapha/ui tokens (Tailwind 4 reads tokens from CSS). Keep in sync with packages/ui/src/index.ts. */
 @theme {
-  /* Royal blue to navy. 600 and darker pass WCAG AA with white text (600: 6.7:1, 700: 8.7:1). */
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
-  --color-brand-800: #1e3a8a;
-  --color-brand-900: #172554;
-  --color-brand-950: #0b1638;
+  /* Light sky blue. Fills are 200-400 with 950 text (400: 6.5:1), never white text on 300-500. 700 and darker are
+     for text and lines on white (700: 5.9:1). */
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-200: #bae6fd;
+  --color-brand-300: #7dd3fc;
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #0ea5e9;
+  --color-brand-600: #0277b5;
+  --color-brand-700: #0369a1;
+  --color-brand-800: #075985;
+  --color-brand-900: #0c4a6e;
+  --color-brand-950: #082f49;
   /* Gold for highlights. 500 only on navy (7.5:1) or as decoration; 700 for text on white (5.6:1). Never for alerts. */
   --color-gold-50: #fdf8ea;
   --color-gold-100: #f8ecc7;
@@ -31,15 +32,15 @@
   --color-ink-700: #334155;
   --color-ink-600: #475569;
   --color-ink-400: #94a3b8;
-  --color-surface-muted: #f2f5fb;
-  --color-surface-subtle: #f8fafd;
+  --color-surface-muted: #eef8fe;
+  --color-surface-subtle: #f7fcff;
   --font-sans:
     var(--font-jakarta), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, 'Times New Roman', serif;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
   --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 32px rgb(15 23 42 / 0.1);
-  --shadow-glow: 0 10px 30px -10px rgb(29 78 216 / 0.45);
+  --shadow-glow: 0 10px 30px -10px rgb(14 165 233 / 0.45);
 }
 
 html {
@@ -124,4 +125,24 @@ h2 {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   letter-spacing: -0.01em;
+}
+
+/* Hero clouds drift slowly; still when the person asks for less motion (the rule above). */
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(2.5rem, -1rem, 0);
+  }
+}
+
+.drift {
+  animation: drift 14s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    animation: none;
+  }
 }

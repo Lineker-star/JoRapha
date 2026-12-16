@@ -35,8 +35,7 @@
   "areas": {
     "patient": {
       "title": "Patient area",
-      "description": "Book appointments, view your record and your results.",
-      "imageAlt": "A clinician in consultation with a patient"
+      "description": "Book appointments, view your record and your results."
     },
     "clinician": {
       "title": "Clinician area",
@@ -45,13 +44,11 @@
     },
     "facility": {
       "title": "Facility area",
-      "description": "Manage your facility's profile, staff and services.",
-      "imageAlt": "Hospital room ready for a patient"
+      "description": "Manage your facility's profile, staff and services."
     },
     "admin": {
       "title": "Admin console",
-      "description": "Configure the platform, users and policies.",
-      "imageAlt": "Clinician monitoring medical screens"
+      "description": "Configure the platform, users and policies."
     },
     "records": {
       "title": "Records review"
@@ -1529,11 +1526,11 @@
     "hero": {
       "eyebrow": "Digital health network · Cameroon pilot",
       "title": "Connecting <g>patients</g>, <g>clinicians</g> and <g>facilities</g> <u>for care that reaches everyone.</u>",
-      "photoAlt": "A clinician in a white coat with a stethoscope talks with a patient at her desk",
       "verifiedTitle": "Verified clinician",
       "verifiedText": "Licence checked before giving care",
       "confirmTitle": "Request sent",
-      "confirmText": "The clinician confirms your time"
+      "confirmText": "The clinician confirms your time",
+      "imageAlt": "Illustration: a phone showing a visit, in front of hills with a home, a health centre and a pharmacy linked together"
     },
     "tabs": {
       "label": "What do you need?",

@@ -39,19 +39,19 @@ export async function SiteFooter() {
           {t('pwa.offline.emergency')}
         </p>
       </div>
-      <div className="bg-brand-950 text-white">
+      <div className="bg-brand-100 text-brand-950">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2">
               <LogoMark className="h-8 w-8" />
               <span className="font-display text-xl font-semibold">{t('common.appName')}</span>
             </div>
-            <p className="mt-3 max-w-sm text-sm text-slate-300">{t('common.tagline')}</p>
-            <p className="mt-2 max-w-sm text-sm text-slate-400">{t('site.footer.pilot')}</p>
+            <p className="mt-3 max-w-sm text-sm text-brand-900">{t('common.tagline')}</p>
+            <p className="mt-2 max-w-sm text-sm text-brand-900">{t('site.footer.pilot')}</p>
           </div>
           {columns.map((col) => (
             <div key={col.title}>
-              <p className="text-sm font-semibold tracking-wide text-gold-300 uppercase">
+              <p className="text-sm font-semibold tracking-wide text-brand-800 uppercase">
                 {col.title}
               </p>
               <ul className="mt-3 space-y-1">
@@ -59,7 +59,7 @@ export async function SiteFooter() {
                   <li key={l.href}>
                     <Link
                       href={l.href}
-                      className="inline-flex min-h-10 items-center text-sm text-slate-300 hover:text-white"
+                      className="inline-flex min-h-10 items-center text-sm text-brand-900 hover:text-brand-700 hover:underline"
                     >
                       {l.label}
                     </Link>
@@ -69,8 +69,8 @@ export async function SiteFooter() {
             </div>
           ))}
         </div>
-        <div className="border-t border-white/10">
-          <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-slate-400">
+        <div className="border-t border-brand-200">
+          <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-brand-900">
             {t('site.footer.rights', { year: new Date().getFullYear() })}
           </p>
         </div>

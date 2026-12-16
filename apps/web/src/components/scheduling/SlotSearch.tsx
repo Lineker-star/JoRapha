@@ -76,7 +76,7 @@ export function SlotSearch({
   const chip = (on: boolean) =>
     `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${
       on
-        ? 'bg-brand-700 text-white shadow-sm'
+        ? 'bg-brand-400 text-brand-950 shadow-sm'
         : 'bg-white text-ink-700 ring-1 ring-slate-200 hover:bg-brand-50 hover:ring-brand-300'
     }`;
 
@@ -149,7 +149,9 @@ export function SlotSearch({
               aria-pressed={view === v}
               onClick={() => setView(v)}
               className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
-                view === v ? 'bg-brand-700 text-white shadow-sm' : 'text-ink-700 hover:bg-brand-50'
+                view === v
+                  ? 'bg-brand-400 text-brand-950 shadow-sm'
+                  : 'text-ink-700 hover:bg-brand-50'
               }`}
             >
               <Icon name={v === 'times' ? 'calendar' : 'users'} className="h-4 w-4" />

@@ -9,10 +9,10 @@ const sharp = createRequire(fromWeb.resolve('next/package.json'))('sharp');
 
 const defs = `<defs>
   <linearGradient id="m" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#2f5fe0"/><stop offset="0.55" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0b1638"/>
+    <stop offset="0" stop-color="#7dd3fc"/><stop offset="0.55" stop-color="#38a9ec"/><stop offset="1" stop-color="#0b86cc"/>
   </linearGradient>
   <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#f3d27a"/><stop offset="1" stop-color="#c8941f"/>
+    <stop offset="0" stop-color="#ffe39a"/><stop offset="1" stop-color="#f0b429"/>
   </linearGradient>
 </defs>`;
 const cross =

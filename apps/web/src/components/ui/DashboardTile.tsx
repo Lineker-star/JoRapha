@@ -26,7 +26,7 @@ export function DashboardTile({
         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
           soon
             ? 'bg-slate-100 text-ink-400'
-            : 'bg-brand-50 text-brand-700 group-hover:bg-brand-600 group-hover:text-white'
+            : 'bg-brand-50 text-brand-700 group-hover:bg-brand-300 group-hover:text-brand-950'
         } transition-colors`}
       >
         <Icon name={icon} className="h-6 w-6" />

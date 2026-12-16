@@ -19,7 +19,7 @@ const config: ExpoConfig = {
   android: {
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
-      backgroundColor: '#1e3a8a',
+      backgroundColor: '#0ea5e9',
     },
     package: 'cm.jorapha.patient',
     // Directory search needs only an approximate position (Step 2.4): precise location cannot even be requested.

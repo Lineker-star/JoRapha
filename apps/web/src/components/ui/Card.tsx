@@ -39,7 +39,7 @@ export function PageHeader({
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 pt-3 pb-2 sm:pt-6 lg:py-9">
         <div className="flex items-start gap-4">
           {icon ? (
-            <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm sm:flex">
+            <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-200 text-brand-900 shadow-sm sm:flex">
               <Icon name={icon} className="h-6 w-6" />
             </span>
           ) : null}

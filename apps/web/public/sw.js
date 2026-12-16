@@ -2,7 +2,7 @@
 // (/_next/static), icons, images and the two offline pages. It never caches pages, API answers or anything from
 // Supabase, because those can hold personal or health data (CLAUDE.md). When a page cannot be reached offline, the
 // offline page of the same language is shown instead.
-const VERSION = 'jorapha-shell-v3';
+const VERSION = 'jorapha-shell-v4';
 const OFFLINE_PAGES = ['/fr/offline', '/en/offline'];
 
 self.addEventListener('install', (event) => {
