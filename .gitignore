@@ -26,6 +26,8 @@ apps/*/ios/
 *.mobileprovision
 *.keystore
 !debug.keystore
+google-services.json
+GoogleService-Info.plist
 
 # env — only .env.example is committed
 .env

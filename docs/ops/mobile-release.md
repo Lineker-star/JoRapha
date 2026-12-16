@@ -42,6 +42,26 @@ repository is public, so anyone can download this file: never build it against r
 
    Answer "yes" to generating a new keystore. EAS keeps it; nothing is committed.
 
+## Push notices (optional, your accounts)
+
+The app works without this; it then says that notices are not available and still lists them in its Notifications tab.
+
+1. **Firebase (Android).** console.firebase.google.com → create a project → add an Android app with the package
+   `cm.jorapha.patient` → download `google-services.json`. Never commit it.
+2. **Give the file to EAS.** expo.dev → project `jorapha-patient` → Environment variables → **preview** → new variable
+   of type **file** named `GOOGLE_SERVICES_JSON`.
+3. **Let Expo send.** Firebase → Project settings → Service accounts → generate a key, then expo.dev → project →
+   Credentials → Android → FCM V1 service account key. It is a secret: upload it only there.
+4. Run the Android test build again (below).
+5. **Sending stays off on the server** until the ADR-004 privacy and hosting reviews pass and you approve (Step 3.1,
+   decision 9). Then a platform administrator turns the `push` channel on (`api.set_notification_channel`), and the
+   `notify-worker` function needs its schedule and its `EXPO_ACCESS_TOKEN` secret.
+
+Before step 5, also: let the server forget a phone's token when notices are turned off (not built yet), change the text
+`mobile.app.push.on`, which says that JoRapha does not send yet, and try sign-out and a second account on a real phone.
+
+iPhone push needs the Apple Developer account (see iPhone below).
+
 ## Each new test build
 
 GitHub → Actions → **Android test build** → Run workflow (branch `main`). It takes about 15–30 minutes. When it is

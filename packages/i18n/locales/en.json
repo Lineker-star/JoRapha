@@ -143,6 +143,35 @@
       "helpingDetail": "You help {{name}}: {{scopes}}, until {{date}}.",
       "refused": "{{name}}: access refused.",
       "childAdded": "Child added. A records reviewer will check your proof."
+    },
+    "app": {
+      "book": "Book a visit",
+      "me": "Me",
+      "next": "Next appointment",
+      "forMe": "For me",
+      "forWho": "For {{name}}",
+      "waitingUntil": "Not confirmed yet. Waiting for an answer until {{time}}.",
+      "visitsFailed": "Your appointments could not be loaded. This does not mean that you have none. Check your connection and try again.",
+      "noticesFailed": "Your notifications could not be loaded. Check your connection and try again.",
+      "noNotices": "No notifications yet.",
+      "markRead": "Mark as read",
+      "unread": "Notifications, {{count}} unread",
+      "onWeb": "Booking, moving, cancelling and joining a visit open the JoRapha website, where you sign in with the same account.",
+      "manage": "Manage or join a visit on the website",
+      "website": "Open the JoRapha website",
+      "push": {
+        "title": "Notifications on this phone",
+        "text": "Your phone would show only “You have a new message in JoRapha”: never a name, a place or anything about your health.",
+        "on": "This phone is ready, but JoRapha does not send notifications to phones yet. Check the Notifications tab.",
+        "turnOn": "Turn on notifications",
+        "turnOff": "Turn off notifications",
+        "denied": "Notifications are refused in the settings of your phone.",
+        "openSettings": "Open the phone settings",
+        "unavailable": "Notifications are not available now: this version of the app, this phone or the connection does not allow them. You still see them in the Notifications tab."
+      },
+      "updated": "Updated {{time}}, Cameroon time.",
+      "someHidden": "You help somebody whose appointments cannot be shown here. Ask them about their appointments.",
+      "movesFailed": "Requests for another time could not be read. An appointment below may be about to change: refresh before you travel."
     }
   },
   "sync": {
@@ -3288,7 +3317,7 @@
     "medicines": "Medicines",
     "messages": "Messages",
     "family": "My family",
-    "learn": "Advice",
+    "learn": "Information",
     "profile": "My profile",
     "forMe": "For me",
     "forWho": "For {name}",

@@ -15,6 +15,7 @@ import { AppState, Platform } from 'react-native';
 import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
+import { keepPushFor } from './push';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 
@@ -142,7 +143,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         if (id) removeLock(id);
       } else if (session) changeUser(session.user.id);
       // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
-      if (event === 'SIGNED_IN') void registerDevice().catch(() => undefined);
+      if (event === 'SIGNED_IN' && session)
+        void registerDevice(session.user.id).catch(() => undefined);
     });
     return () => data.subscription.unsubscribe();
   }, [changeUser, removeLock]);
@@ -190,6 +192,18 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.remove();
   }, [state, update]);
+
+  // Notices on this phone are for the signed-in person only: cancelled after a sign-out or for another account, and
+  // tried again while there is no connection.
+  useEffect(() => {
+    if (userId === undefined) return;
+    const check = () => void keepPushFor(userId).catch(() => undefined);
+    check();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') check();
+    });
+    return () => subscription.remove();
+  }, [userId, account]);
 
   // The lock is removed afterwards (removeLock). If the session cannot be removed, there is no SIGNED_OUT event and
   // the lock stays.

@@ -1,4 +1,9 @@
 import type { ExpoConfig } from 'expo/config';
+import { AndroidConfig, withAndroidManifest } from 'expo/config-plugins';
+
+// Push on Android needs the Firebase file of the owner's project, kept in EAS as the file variable
+// GOOGLE_SERVICES_JSON (docs/ops/mobile-release.md). Without it the app works and says that notices are not available.
+const GOOGLE_SERVICES = process.env.GOOGLE_SERVICES_JSON;
 
 // Public identifier of the EAS project @rektech/jorapha-patient (not a secret), linked by the owner with
 // `npx eas-cli init` in apps/patient (docs/ops/mobile-release.md).
@@ -14,7 +19,7 @@ const config: ExpoConfig = {
   icon: './assets/images/icon.png',
   ios: {
     bundleIdentifier: 'cm.jorapha.patient',
-    supportsTablet: false,
+    supportsTablet: true,
   },
   android: {
     adaptiveIcon: {
@@ -22,6 +27,7 @@ const config: ExpoConfig = {
       backgroundColor: '#0ea5e9',
     },
     package: 'cm.jorapha.patient',
+    ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     // Directory search needs only an approximate position (Step 2.4): precise location cannot even be requested.
     permissions: ['ACCESS_COARSE_LOCATION'],
     blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
@@ -30,6 +36,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-localization',
     'expo-secure-store',
+    ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#0277b5' }],
     [
       'expo-location',
       {
@@ -64,4 +71,12 @@ const config: ExpoConfig = {
   owner: 'rektech',
 };
 
-export default config;
+// Firebase would otherwise contact Google for a token at the first start, before the person turns notices on.
+export default withAndroidManifest(config, (c) => {
+  AndroidConfig.Manifest.addMetaDataItemToMainApplication(
+    AndroidConfig.Manifest.getMainApplicationOrThrow(c.modResults),
+    'firebase_messaging_auto_init_enabled',
+    'false',
+  );
+  return c;
+});

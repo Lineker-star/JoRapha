@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EmergencyLine } from '../components/screen';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import {
   birthKey,
@@ -304,6 +305,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
           {loadState ? (
             <PrimaryButton label={t('mobile.record.retry')} onPress={() => void load()} />
           ) : null}
+          <EmergencyLine />
         </View>
       </SafeAreaView>
     );
@@ -483,6 +485,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
             </>
           )}
         </View>
+        <EmergencyLine />
       </ScrollView>
       {status}
     </SafeAreaView>
