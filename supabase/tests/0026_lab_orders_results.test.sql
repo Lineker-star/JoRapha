@@ -1,13 +1,13 @@
 -- pgTAP: 0037_lab_orders_results (playbook Step 5.1). Order → specimen → result → validated release → clinician
 -- review → patient. Acceptance: unreleased results invisible to patient and clinician; only a validator releases;
 -- release creates a notification and an audit event.
---   users …d1a00000000N  1 patient P · 3 clinician D · 5 lab staff S · 6 lab validator V · 7 lab admin F ·
+--   users …d1a00000000N  1 patient P · 2 another clinician of the same centre · 3 clinician D · 5 lab staff S · 6 lab validator V · 7 lab admin F ·
 --          8 lab staff X of another laboratory · 9 platform admin
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(53);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -26,11 +26,11 @@ select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-d1a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', 'tap.lab.' || n || '@jorapha.test'
-from unnest(array['1', '3', '5', '6', '7', '8', '9']) as n;
+from unnest(array['1', '2', '3', '5', '6', '7', '8', '9']) as n;
 insert into identity.person (id, user_account_id, family_name, given_names, sex, birth_date)
 select ('00000000-0000-4000-8000-d1c00000000' || n)::uuid, ('00000000-0000-4000-8000-d1a00000000' || n)::uuid,
   'Lab', 'Person ' || n, 'female', '1985-03-02'
-from unnest(array['1', '3', '5', '6', '7', '8']) as n;
+from unnest(array['1', '2', '3', '5', '6', '7', '8']) as n;
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status) values
   ('00000000-0000-4000-8000-d1b000000001', 'health_centre', 'TAP Lab Centre', 'verified', '00000000-0000-4000-8000-d1a000000009', now(), 'active'),
   ('00000000-0000-4000-8000-d1b000000002', 'laboratory', 'TAP Laboratory', 'verified', '00000000-0000-4000-8000-d1a000000009', now(), 'active'),
@@ -38,6 +38,7 @@ insert into provider.organization (id, kind, name, verification_status, verified
 insert into identity.membership (user_account_id, role, organization_id, granted_by) values
   ('00000000-0000-4000-8000-d1a000000009', 'platform_admin', null, null),
   ('00000000-0000-4000-8000-d1a000000003', 'clinician', '00000000-0000-4000-8000-d1b000000001', '00000000-0000-4000-8000-d1a000000009'),
+  ('00000000-0000-4000-8000-d1a000000002', 'clinician', '00000000-0000-4000-8000-d1b000000001', '00000000-0000-4000-8000-d1a000000009'),
   ('00000000-0000-4000-8000-d1a000000005', 'lab_staff', '00000000-0000-4000-8000-d1b000000002', '00000000-0000-4000-8000-d1a000000009'),
   ('00000000-0000-4000-8000-d1a000000006', 'lab_staff', '00000000-0000-4000-8000-d1b000000002', '00000000-0000-4000-8000-d1a000000009'),
   ('00000000-0000-4000-8000-d1a000000007', 'facility_admin', '00000000-0000-4000-8000-d1b000000002', '00000000-0000-4000-8000-d1a000000009'),
@@ -47,11 +48,14 @@ insert into patient.patient (id, person_id) values
 insert into patient.consent (patient_id, purpose, policy_text_version) values
   ('00000000-0000-4000-8000-d1d000000001', 'platform_care', 'v1');
 insert into provider.practitioner (id, person_id, display_name, status) values
-  ('00000000-0000-4000-8000-d1e000000001', '00000000-0000-4000-8000-d1c000000003', 'Dr Lab Tester', 'active');
+  ('00000000-0000-4000-8000-d1e000000001', '00000000-0000-4000-8000-d1c000000003', 'Dr Lab Tester', 'active'),
+  ('00000000-0000-4000-8000-d1e000000003', '00000000-0000-4000-8000-d1c000000002', 'Dr Lab Other', 'active');
 insert into provider.credential (practitioner_id, kind, issuer, number, verification_status, expires_on) values
-  ('00000000-0000-4000-8000-d1e000000001', 'registration', 'TAP council', 'TAP-LAB-1', 'verified', current_date + 365);
+  ('00000000-0000-4000-8000-d1e000000001', 'registration', 'TAP council', 'TAP-LAB-1', 'verified', current_date + 365),
+  ('00000000-0000-4000-8000-d1e000000003', 'registration', 'TAP council', 'TAP-LAB-2', 'verified', current_date + 365);
 insert into provider.practitioner_role (id, practitioner_id, organization_id, role_code) values
-  ('00000000-0000-4000-8000-d1e000000002', '00000000-0000-4000-8000-d1e000000001', '00000000-0000-4000-8000-d1b000000001', 'doctor');
+  ('00000000-0000-4000-8000-d1e000000002', '00000000-0000-4000-8000-d1e000000001', '00000000-0000-4000-8000-d1b000000001', 'doctor'),
+  ('00000000-0000-4000-8000-d1e000000004', '00000000-0000-4000-8000-d1e000000003', '00000000-0000-4000-8000-d1b000000001', 'doctor');
 insert into clinical.care_relationship (patient_id, practitioner_role_id, basis, valid_to) values
   ('00000000-0000-4000-8000-d1d000000001', '00000000-0000-4000-8000-d1e000000002', 'appointment', now() + interval '1 day');
 insert into clinical.encounter (id, patient_id, practitioner_role_id, organization_id) values
@@ -239,33 +243,37 @@ select is(api.lab_label('00000000-0000-4000-8000-d19000000001') -> 'patient' ->>
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'lab staff without two-step sign-in do not');
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', 'NOT_ALLOWED', 'lab staff without two-step sign-in do not');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor the clinician without it');
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', 'NOT_ALLOWED', 'nor the clinician without it');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000008","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor staff of another laboratory');
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', 'NOT_ALLOWED', 'nor staff of another laboratory');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000002","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($select api.lab_label('00000000-0000-4000-8000-d19000000001')$, '42501', 'NOT_ALLOWED',
+  'nor another clinician of the same centre who did not order the test');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor the patient');
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', 'NOT_ALLOWED', 'nor the patient');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000009","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'nor a platform administrator');
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', 'NOT_ALLOWED', 'nor a platform administrator');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000009999')$$, '42501', null,
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000009999')$$, '42501', 'NOT_ALLOWED',
   'an unknown order gets the same refusal');
 reset role;
-select set_config('request.jwt.claims', '', true);
-set local role anon;
-select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', null, 'a visitor cannot call it');
-reset role;
+select ok(not has_function_privilege('anon', 'api.lab_label(uuid)', 'execute'), 'a visitor cannot call it');
+select is((select count(*)::int from audit.audit_event where reason = 'lab_label'
+  and entity_id = '00000000-0000-4000-8000-d19000000001'), 2, 'each reading of the label is recorded, and only those');
 
 select * from finish();
 rollback;
