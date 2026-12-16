@@ -327,6 +327,12 @@ export function DirectoryScreen({
     setPlace(town);
   }
 
+  /** Another region: the results of a town in the old one must not stay below it. Keeps the person's own position. */
+  function chooseRegion(next: Region) {
+    setRegion(next);
+    if (place && place.id !== 'here' && next !== region) setPlace(null);
+  }
+
   function cancelLocate(request: number) {
     if (request !== locationRequest.current) return;
     locationRequest.current++;
@@ -514,7 +520,7 @@ export function DirectoryScreen({
                 key={r}
                 label={t(`register.regions.${r}`)}
                 selected={region === r}
-                onPress={() => setRegion(r)}
+                onPress={() => chooseRegion(r)}
               />
             ))}
           </View>
@@ -534,6 +540,7 @@ export function DirectoryScreen({
               onPress={() => setAsking(true)}
             />
           </View>
+          <Text className="text-sm text-ink-600">{t('directory.otherTown')}</Text>
           {asking ? (
             <View className="gap-3 rounded-2xl border border-brand-600 p-4">
               <Text className="text-lg font-semibold text-ink-900">

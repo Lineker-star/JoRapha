@@ -433,6 +433,8 @@ describe('towns', () => {
   it('places towns whose name is shared with a village elsewhere', () => {
     const at = (id: string) => TOWNS.find((t) => t.id === id);
     expect(at('bamenda')).toMatchObject({ region: 'Nord-Ouest', lat: 5.96, lng: 10.15 });
+    // Two places called Mfou in the same division, 42 km apart: this is the town.
+    expect(at('mfou')).toMatchObject({ region: 'Centre', lat: 3.72, lng: 11.64 });
     expect(at('mokolo')).toMatchObject({ region: 'Extrême-Nord', lat: 10.74, lng: 13.8 });
   });
 });

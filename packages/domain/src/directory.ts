@@ -72,7 +72,7 @@ export const TOWNS = [
   { id: 'bafia', name: 'Bafia', region: 'Centre', lat: 4.74, lng: 11.22 },
   { id: 'eseka', name: 'Eséka', region: 'Centre', lat: 3.64, lng: 10.77 },
   { id: 'mbalmayo', name: 'Mbalmayo', region: 'Centre', lat: 3.52, lng: 11.5 },
-  { id: 'mfou', name: 'Mfou', region: 'Centre', lat: 3.96, lng: 11.93 },
+  { id: 'mfou', name: 'Mfou', region: 'Centre', lat: 3.72, lng: 11.64 },
   { id: 'monatele', name: 'Monatélé', region: 'Centre', lat: 4.26, lng: 11.2 },
   { id: 'nanga_eboko', name: 'Nanga Eboko', region: 'Centre', lat: 4.67, lng: 12.37 },
   { id: 'ntui', name: 'Ntui', region: 'Centre', lat: 4.45, lng: 11.63 },
