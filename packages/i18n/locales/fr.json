@@ -1983,7 +1983,13 @@
       "waiting": "En attente de réponse jusqu’au {time}",
       "cancel": "Annuler",
       "cancelConfirm": "Oui, annuler",
-      "cancelQuestion": "Annuler ce rendez-vous ?"
+      "cancelQuestion": "Annuler ce rendez-vous ?",
+      "calendar": {
+        "add": "Ajouter à mon agenda",
+        "title": "Rendez-vous JoRapha",
+        "note": "Ouvrez JoRapha pour les détails. Cette entrée ne change pas si le rendez-vous est déplacé ou annulé.",
+        "hint": "Seule l’heure est enregistrée, sans nom ni lieu. L’entrée ne change pas si le rendez-vous est déplacé ou annulé."
+      }
     },
     "move": {
       "action": "Changer l’heure",

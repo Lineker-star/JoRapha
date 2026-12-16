@@ -1983,7 +1983,13 @@
       "waiting": "Waiting for an answer until {time}",
       "cancel": "Cancel",
       "cancelConfirm": "Yes, cancel",
-      "cancelQuestion": "Cancel this appointment?"
+      "cancelQuestion": "Cancel this appointment?",
+      "calendar": {
+        "add": "Add to my calendar",
+        "title": "JoRapha appointment",
+        "note": "Open JoRapha for the details. This entry does not change if the appointment is moved or cancelled.",
+        "hint": "Only the time is saved, without names or place. The entry does not change if the appointment is moved or cancelled."
+      }
     },
     "move": {
       "action": "Change the time",
