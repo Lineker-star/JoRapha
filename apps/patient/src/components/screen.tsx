@@ -4,6 +4,7 @@ import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { onNoticeReceived } from '../lib/push';
+import { withLimit } from '../lib/withLimit';
 import { BRAND, Icon, type IconName } from './Icon';
 
 /** Ends every screen, also when there is no approved emergency notice yet. */
@@ -92,6 +93,9 @@ export function LinkRow({
   );
 }
 
+/** After this, "could not be loaded" is more honest than an old answer. */
+const READ_LIMIT = 20_000;
+
 export interface Loaded<T> {
   data: T | null;
   /** When the server gave this answer. */
@@ -133,7 +137,7 @@ export function useLoaded<T>(read: () => Promise<T>): Loaded<T> {
   const attempt = useRef(0);
   const run = useCallback(() => {
     const current = ++attempt.current;
-    read().then(
+    withLimit(read(), READ_LIMIT).then(
       (data) => {
         if (current === attempt.current)
           setState({ data, at: Date.now(), failed: false, loading: false });
@@ -158,13 +162,14 @@ export function useLoaded<T>(read: () => Promise<T>): Loaded<T> {
   }, [run]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') run();
+      // Shows that it is reading again: what is on screen is from before.
+      if (next === 'active') reload();
     });
-    const stop = onNoticeReceived(run);
+    const stop = onNoticeReceived(reload);
     return () => {
       subscription.remove();
       stop();
     };
-  }, [run]);
+  }, [reload]);
   return { ...state, reload };
 }

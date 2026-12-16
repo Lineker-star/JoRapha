@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { getDeviceId, registerDevice } from './device';
 import { secureStorage } from './secureStorage';
 import { supabase } from './supabase';
+import { withLimit } from './withLimit';
 
 /*
  * Push notices (Step 5.3). The server only ever sends the neutral sentence "You have a new message in JoRapha": never a
@@ -16,6 +17,7 @@ const KEY_OWNER = 'jorapha.push.owner';
 /** Set while this phone's token still has to be cancelled: that needs a connection, so it may take several tries. */
 const KEY_CANCEL = 'jorapha.push.cancel';
 const CHANNEL = 'default';
+const SERVER_LIMIT = 3_000;
 
 /** off: not asked or turned off. denied: refused in the phone's settings. unavailable: this build cannot receive any. */
 export type PushState = 'on' | 'off' | 'denied' | 'unavailable';
@@ -40,6 +42,8 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
 }
 
 async function register(userId: string, stillSame: () => boolean): Promise<PushState> {
+  // The phone's permission question can stay open for long: somebody else may be signed in by now.
+  if (!stillSame()) return 'off';
   if (Platform.OS === 'android')
     // Android shows nothing without a channel. Private: the text stays off the lock screen if the phone hides content.
     await Notifications.setNotificationChannelAsync(CHANNEL, {
@@ -61,6 +65,7 @@ async function register(userId: string, stillSame: () => boolean): Promise<PushS
     // No push service in this build (Firebase file missing), no Google services on the phone, or no connection.
     return 'unavailable';
   }
+  if (!stillSame()) return 'off';
   await registerDevice(userId);
   if (!stillSame()) return 'off';
   const { error } = await supabase
@@ -109,12 +114,34 @@ async function giveUp(): Promise<void> {
   await Notifications.dismissAllNotificationsAsync();
 }
 
+/** The server forgets this phone too. Needs the session of this person, and a connection: best effort. */
+async function forgetOnServer(userId: string): Promise<void> {
+  const { error } = await supabase
+    .schema('api')
+    .rpc('revoke_push_token', { p_device_id: await getDeviceId(userId) });
+  if (error) throw error;
+}
+
 /** This phone stops receiving: the token itself is cancelled. Throws without a connection; keepPushFor tries again. */
-export function turnOffPush(): Promise<void> {
+export function turnOffPush(userId: string): Promise<void> {
   return inTurn(async () => {
     await giveUp();
+    await withLimit(forgetOnServer(userId), SERVER_LIMIT).catch(() => undefined);
     await cancelToken();
   });
+}
+
+/**
+ * Just before a sign-out, while the session still exists. Never fails and never holds the sign-out up for long:
+ * keepPushFor cancels the token on the phone afterwards in any case.
+ */
+export async function endPushBeforeSignOut(userId: string): Promise<void> {
+  const work = inTurn(async () => {
+    if ((await secureStorage.getItem(KEY_OWNER)) !== userId) return;
+    await giveUp();
+    await withLimit(forgetOnServer(userId), SERVER_LIMIT);
+  });
+  await withLimit(work, SERVER_LIMIT).catch(() => undefined);
 }
 
 /**
