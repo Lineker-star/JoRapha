@@ -1875,7 +1875,9 @@
         "noMatch": "Aucun créneau libre ne correspond à votre recherche",
         "noMatchText": "Modifiez la recherche ou les filtres, ou effacez-les.",
         "emptyDays": "Aucun créneau libre dans les {n} prochains jours",
-        "specialty": "Spécialité",
+        "specialty": "Spécialité déclarée",
+        "declared": "Spécialité déclarée : {specialty}",
+        "declaredNote": "Chaque soignant indique lui-même sa spécialité. Elle n’a pas été vérifiée par rapport à un diplôme de spécialiste.",
         "allSpecialties": "Toutes les spécialités",
         "limitedSpecialties": "La liste des spécialités ne montre que celles trouvées parmi ces horaires.",
         "specialtyHint": "Les soignants sans spécialité enregistrée apparaissent sous « Toutes les spécialités »."
