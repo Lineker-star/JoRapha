@@ -12,17 +12,17 @@ const NAV = [
 ] as const;
 
 /**
- * Sticky site header, a floating pill over the page. Phones: logo, account, language and a small menu; wider screens
- * show the links inline.
+ * Sticky site header: a full-width white bar under a thin gold rule. Phones: logo, account, language and a small menu;
+ * wider screens show the links inline.
  */
 export async function SiteHeader() {
   const t = await getTranslations();
   return (
-    <header className="sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3 print:hidden">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 rounded-full border border-slate-200/70 bg-white/85 pr-2 pl-3 shadow-card backdrop-blur-md sm:pl-4">
+    <header className="sticky top-0 z-30 border-t-[3px] border-b border-t-gold-400 border-b-slate-200 bg-white/95 backdrop-blur-md print:hidden">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 px-3 sm:px-4">
         <Link href="/" className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1">
           <LogoMark />
-          <span className="sr-only text-lg font-bold tracking-tight text-ink-900 min-[420px]:not-sr-only">
+          <span className="sr-only font-display text-xl font-semibold tracking-tight text-brand-900 min-[420px]:not-sr-only">
             {t('common.appName')}
           </span>
         </Link>
@@ -31,7 +31,7 @@ export async function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-full px-4 py-2 text-sm font-medium text-ink-700 hover:bg-brand-50 hover:text-brand-800"
+              className="relative px-4 py-2 text-sm font-semibold text-ink-700 after:absolute after:inset-x-4 after:-bottom-0.5 after:h-0.5 after:scale-x-0 after:bg-gold-400 after:transition hover:text-brand-800 hover:after:scale-x-100"
             >
               {t(`site.nav.${item.key}`)}
             </Link>

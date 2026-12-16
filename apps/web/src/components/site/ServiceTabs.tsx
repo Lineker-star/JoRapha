@@ -28,7 +28,7 @@ export function ServiceTabs() {
       <div
         role="tablist"
         aria-label={t('label')}
-        className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+        className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0"
       >
         {SERVICES.map((s) => {
           const selected = s.key === active;
@@ -41,15 +41,15 @@ export function ServiceTabs() {
               aria-selected={selected}
               aria-controls="service-panel"
               onClick={() => setActive(s.key)}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+              className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-semibold transition ${
                 selected
-                  ? 'bg-white text-ink-900 shadow-card ring-1 ring-brand-200'
-                  : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'
+                  ? 'border-gold-400 text-brand-900'
+                  : 'border-transparent text-ink-600 hover:text-brand-800'
               }`}
             >
               <Icon
                 name={s.icon}
-                className={`h-4 w-4 ${selected ? 'text-brand-600' : 'text-ink-400'}`}
+                className={`h-4 w-4 ${selected ? 'text-brand-700' : 'text-ink-400'}`}
               />
               {t(`${s.key}.tab`)}
             </button>
@@ -60,24 +60,26 @@ export function ServiceTabs() {
         id="service-panel"
         role="tabpanel"
         aria-labelledby={`service-tab-${current.key}`}
-        className="mt-4 grid gap-5 rounded-3xl border border-white bg-white/80 p-5 shadow-lift backdrop-blur sm:grid-cols-[1fr_auto] sm:items-center sm:p-6"
+        className="grid gap-5 pt-5 sm:grid-cols-[1fr_auto] sm:items-center"
       >
         <div>
-          <h2 className="text-lg font-bold text-ink-900 sm:text-xl">{t(`${current.key}.title`)}</h2>
-          <p className="mt-2 inline-flex rounded-full bg-brand-50 px-3 py-1 text-xs font-bold tracking-wide text-brand-700 uppercase ring-1 ring-brand-100">
+          <h2 className="text-xl font-semibold text-brand-950 sm:text-2xl">
+            {t(`${current.key}.title`)}
+          </h2>
+          <p className="mt-2 inline-flex rounded-md bg-gold-50 px-2.5 py-1 text-xs font-bold tracking-wide text-gold-700 uppercase ring-1 ring-gold-100">
             {t(`${current.key}.badge`)}
           </p>
           <p className="mt-3 text-sm leading-relaxed text-ink-600">{t(`${current.key}.text`)}</p>
         </div>
         <Link
           href={current.href}
-          className="group inline-flex min-h-14 items-center justify-between gap-3 rounded-full bg-gradient-to-b from-brand-600 to-brand-700 py-2 pr-2 pl-3 font-semibold text-white shadow-glow transition hover:from-brand-700 hover:to-brand-800"
+          className="group inline-flex min-h-14 items-center justify-between gap-3 rounded-xl bg-brand-900 py-2 pr-2 pl-3 font-semibold text-white transition hover:bg-brand-800"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-gold-300">
             <Icon name={current.icon} className="h-5 w-5" />
           </span>
           <span className="px-1">{t(`${current.key}.cta`)}</span>
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-brand-700 transition group-hover:translate-x-0.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gold-400 text-brand-950 transition group-hover:translate-x-0.5">
             <Icon name="arrowRight" className="h-5 w-5" />
           </span>
         </Link>

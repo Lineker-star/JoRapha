@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
-import { Montserrat } from 'next/font/google';
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { ServiceWorkerRegistration } from '@/components/pwa/Pwa';
@@ -17,10 +17,15 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import '../globals.css';
 
 // Self-hosted at build time by next/font: no request to Google from the visitor's browser.
-const montserrat = Montserrat({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-montserrat',
+  variable: '--font-jakarta',
+});
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-fraunces',
 });
 
 export const dynamicParams = false;
@@ -37,7 +42,13 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
     title: t('common.appName'),
     description: t('common.tagline'),
     manifest: '/manifest.webmanifest',
-    icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
+    icons: {
+      icon: [
+        { url: '/icons/icon.svg', type: 'image/svg+xml' },
+        { url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' },
+      ],
+      apple: '/icons/apple-touch-icon.png',
+    },
     appleWebApp: { capable: true, title: t('common.appName'), statusBarStyle: 'default' },
   };
 }
@@ -61,7 +72,7 @@ async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread:
 }
 
 export const viewport: Viewport = {
-  themeColor: '#047857',
+  themeColor: '#172554',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -74,7 +85,7 @@ export default async function LocaleLayout({
   const locale = await resolveLocaleParam(params);
   const state = await frameState();
   return (
-    <html lang={locale} className={montserrat.variable}>
+    <html lang={locale} className={`${jakarta.variable} ${fraunces.variable}`}>
       <body className="font-sans antialiased">
         <NextIntlClientProvider>
           <ServiceWorkerRegistration />

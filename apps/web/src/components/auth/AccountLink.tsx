@@ -15,7 +15,7 @@ export async function AccountLink() {
   return (
     <Link
       href={signedIn ? '/account' : '/sign-in'}
-      className="inline-flex min-h-10 items-center rounded-full bg-ink-900 px-4 text-sm font-semibold whitespace-nowrap text-white shadow-sm hover:bg-slate-800"
+      className="inline-flex min-h-10 items-center rounded-lg bg-brand-900 px-4 text-sm font-semibold whitespace-nowrap text-white shadow-sm hover:bg-brand-800"
     >
       {signedIn ? t('account') : t('signIn')}
     </Link>

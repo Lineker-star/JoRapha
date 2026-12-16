@@ -1443,7 +1443,7 @@
       "consent": "You control your data",
       "bilingual": "French and English",
       "title": "Every clinician checked.",
-      "titleGreen": "Every access recorded.",
+      "titleAccent": "Every access recorded.",
       "intro": "JoRapha checks professional licences before anyone gives care, shows prices with their source, and keeps a record of every person who opens your file.",
       "cards": {
         "licence": {

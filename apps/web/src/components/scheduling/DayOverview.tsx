@@ -84,7 +84,7 @@ export async function DayOverview({ rows, href }: { rows: DayRow[] | null; href:
             value={count('completed')}
             unavailable={unavailable}
             icon="check"
-            tone="green"
+            tone="brand"
           />
         </div>
       </section>

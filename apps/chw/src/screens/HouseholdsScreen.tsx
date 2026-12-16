@@ -28,9 +28,9 @@ type Row = {
 const STATE_STYLE: Record<SyncState, string> = {
   pending: 'bg-amber-100 text-amber-900',
   syncing: 'bg-sky-100 text-sky-900',
-  synced: 'bg-emerald-100 text-emerald-900',
+  synced: 'bg-slate-200 text-slate-900',
   rejected: 'bg-red-100 text-red-900',
-  conflict: 'bg-orange-100 text-orange-900',
+  conflict: 'bg-purple-100 text-purple-900',
 };
 
 export function HouseholdsScreen({
