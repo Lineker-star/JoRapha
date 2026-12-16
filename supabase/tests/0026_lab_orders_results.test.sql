@@ -1,8 +1,8 @@
 -- pgTAP: 0037_lab_orders_results (playbook Step 5.1). Order → specimen → result → validated release → clinician
 -- review → patient. Acceptance: unreleased results invisible to patient and clinician; only a validator releases;
 -- release creates a notification and an audit event.
---   users …d1a00000000N  1 patient P · 2 another clinician of the same centre · 3 clinician D · 5 lab staff S · 6 lab validator V · 7 lab admin F ·
---          8 lab staff X of another laboratory · 9 platform admin
+--   users …d1a00000000N  1 patient P · 2 another clinician of the same centre · 3 clinician D · 5 lab staff S ·
+--          6 lab validator V · 7 lab admin F · 8 lab staff X of another laboratory · 9 platform admin
 begin;
 
 create extension if not exists pgtap with schema extensions;
@@ -255,7 +255,7 @@ select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000002","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select throws_ok($select api.lab_label('00000000-0000-4000-8000-d19000000001')$, '42501', 'NOT_ALLOWED',
+select throws_ok($$select api.lab_label('00000000-0000-4000-8000-d19000000001')$$, '42501', 'NOT_ALLOWED',
   'nor another clinician of the same centre who did not order the test');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal2"}', true);
