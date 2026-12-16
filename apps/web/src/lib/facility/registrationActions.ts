@@ -1,6 +1,6 @@
 'use server';
 
-import { FACILITY_TYPES, SERVICE_TYPES } from '@jorapha/domain';
+import { FACILITY_TYPES, REGIONS, SERVICE_TYPES } from '@jorapha/domain';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
@@ -10,7 +10,6 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { hoursFromForm, normalPhone } from './profile';
 import {
   OWNERSHIPS,
-  REGIONS,
   REGISTRATION_REFUSALS,
   REGISTRATION_SOURCES,
   registrationErrorKey,

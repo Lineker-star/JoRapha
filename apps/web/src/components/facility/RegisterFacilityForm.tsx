@@ -1,13 +1,13 @@
 'use client';
 
-import { DAYS, FACILITY_TYPES, SERVICE_TYPES } from '@jorapha/domain';
+import { DAYS, FACILITY_TYPES, REGIONS, SERVICE_TYPES } from '@jorapha/domain';
 import { useTranslations } from 'next-intl';
 
 import { Field } from '@/components/auth/FormParts';
 import { SelectField } from '@/components/support/Fields';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { dayFromHours } from '@/lib/facility/profile';
-import { OWNERSHIPS, REGIONS } from '@/lib/facility/registration';
+import { OWNERSHIPS } from '@/lib/facility/registration';
 import { applyFacility } from '@/lib/facility/registrationActions';
 
 import { DayRow, PositionFields } from './PlaceForm';

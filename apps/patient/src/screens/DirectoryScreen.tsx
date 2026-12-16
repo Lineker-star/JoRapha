@@ -11,6 +11,8 @@ import {
   referenceTime,
   ROUNDING_ERROR_KM,
   SEARCH_RADIUS_KM,
+  type Region,
+  REGIONS,
   SERVICE_TYPES,
   type ServiceType,
   type Start,
@@ -222,6 +224,7 @@ export function DirectoryScreen({
   const [unreadable, setUnreadable] = useState(false);
   const [service, setService] = useState<ServiceType | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
+  const [region, setRegion] = useState<Region>(REGIONS[0]);
   const [locating, setLocating] = useState(false);
   // Only the latest location request counts. Choosing a town, a new request, a real lock, sign-out or leaving the
   // screen makes earlier ones ignored, before a position is requested if possible.
@@ -386,7 +389,11 @@ export function DirectoryScreen({
       timeZone: 'Africa/Douala',
     });
   const from =
-    !place || place.id === 'here' ? t('directory.fromHere') : t(`directory.fromTowns.${place.id}`);
+    !place || place.id === 'here'
+      ? t('directory.fromHere')
+      : t('directory.mobile.fromTown', {
+          town: TOWNS.find((town) => town.id === place.id)?.name ?? '',
+        });
   const hasPlaces = facilities.length > 0;
   const tooOld = directory !== null && isTooOld(directory, now);
   const paused = directory?.updatesPaused ?? false;
@@ -500,12 +507,23 @@ export function DirectoryScreen({
               />
             ))}
           </View>
+          <Text className="text-base font-semibold text-ink-900">{t('register.form.region')}</Text>
+          <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
+            {REGIONS.map((r) => (
+              <Choice
+                key={r}
+                label={t(`register.regions.${r}`)}
+                selected={region === r}
+                onPress={() => setRegion(r)}
+              />
+            ))}
+          </View>
           <Text className="text-base font-semibold text-ink-900">{t('directory.town')}</Text>
           <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
-            {TOWNS.map((town) => (
+            {TOWNS.filter((town) => town.region === region).map((town) => (
               <Choice
                 key={town.id}
-                label={t(`directory.towns.${town.id}`)}
+                label={town.name}
                 selected={place?.id === town.id}
                 onPress={() => chooseTown({ ...town, errorKm: ROUNDING_ERROR_KM })}
               />

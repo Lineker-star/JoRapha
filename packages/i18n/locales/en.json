@@ -838,11 +838,6 @@
     "intro": "Find a verified facility, with no account needed.",
     "town": "Town",
     "chooseTown": "Choose a town…",
-    "towns": {
-      "bertoua": "Bertoua",
-      "batouri": "Batouri",
-      "abong_mbang": "Abong-Mbang"
-    },
     "service": "Service",
     "allServices": "All services",
     "services": {
@@ -927,7 +922,8 @@
       },
       "pausedMayInclude": "It may include places that have since been removed. Call before you travel.",
       "removalsFailed": "JoRapha could not check whether any place was removed for safety. It will keep trying while you are online. Call before you travel.",
-      "unreadable": "The list saved on this phone could not be opened. This does not mean that there are no facilities near you. Try again."
+      "unreadable": "The list saved on this phone could not be opened. This does not mean that there are no facilities near you. Try again.",
+      "fromTown": "the centre of {{town}}"
     },
     "sources": {
       "facility_declaration": "declared by the facility",
@@ -938,11 +934,6 @@
     "locating": "Finding your location…",
     "filterNotice": "Places with no service information are not shown here. Choose \"All services\" to see them.",
     "hoursUnavailable": "Opening hours unavailable",
-    "fromTowns": {
-      "bertoua": "the centre of Bertoua",
-      "batouri": "the centre of Batouri",
-      "abong_mbang": "the centre of Abong-Mbang"
-    },
     "tooManySearches": "Search is temporarily limited. This does not mean that there are no facilities near you. Wait a few minutes, then try again.",
     "hoursOld": "These hours may be out of date. Call to check them.",
     "unavailable": "The facility directory is temporarily unavailable. This does not mean that there are no facilities near you. Please try again later.",
@@ -953,7 +944,9 @@
       "label": "Map of the facilities found",
       "notice": "The map is loaded from OpenStreetMap, whose servers see the area shown. The list above stays the reference.",
       "failed": "The map could not be shown on this device. Use the list."
-    }
+    },
+    "fromTown": "the centre of {town}",
+    "otherTown": "Your town is not in the list? Choose the nearest one, or use your approximate location."
   },
   "directoryAdmin": {
     "title": "Facility list for phones",
@@ -4147,7 +4140,7 @@
       "code": "Check code read out by the applicant",
       "codeHint": "Ask {name} to read the 6-digit code on their JoRapha page. It proves that the account belongs to the person the facility knows. Tries left: {left}.",
       "codeLocked": "Too many wrong codes: this application can only be refused. The applicant can send a new one.",
-      "removedNear": "A place near here was removed for safety. Make sure that this is not the same one."
+      "removedNear": "One of the places below was removed for safety. Make sure that this is not the same one."
     },
     "errors": {
       "tryAgain": "It did not work. Check your connection and try again.",

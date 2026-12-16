@@ -21,6 +21,7 @@ import {
   searchAnswerSchema,
   STALE_AFTER_DAYS,
   type StoredDirectory,
+  REGIONS,
   TOWNS,
   usableFacilities,
   usablePosition,
@@ -413,5 +414,25 @@ describe('offline search', () => {
     const [first] = nearestFacilities([facility(1, { lat: 4.59 })], TOWNS[0], null);
     expect(first?.distance_km).toBe(1.1);
     expect(first).not.toHaveProperty('lat');
+  });
+});
+
+describe('towns', () => {
+  it('has towns in every region, once each, inside Cameroon', () => {
+    for (const region of REGIONS)
+      expect(TOWNS.filter((t) => t.region === region).length, region).toBeGreaterThan(3);
+    expect(new Set(TOWNS.map((t) => t.id)).size).toBe(TOWNS.length);
+    for (const t of TOWNS) {
+      expect(t.lat, t.id).toBeGreaterThan(1.6);
+      expect(t.lat, t.id).toBeLessThan(13.1);
+      expect(t.lng, t.id).toBeGreaterThan(8.3);
+      expect(t.lng, t.id).toBeLessThan(16.3);
+    }
+  });
+
+  it('places towns whose name is shared with a village elsewhere', () => {
+    const at = (id: string) => TOWNS.find((t) => t.id === id);
+    expect(at('bamenda')).toMatchObject({ region: 'Nord-Ouest', lat: 5.96, lng: 10.15 });
+    expect(at('mokolo')).toMatchObject({ region: 'Extrême-Nord', lat: 10.74, lng: 13.8 });
   });
 });

@@ -838,11 +838,6 @@
     "intro": "Recherchez une structure vérifiée, sans créer de compte.",
     "town": "Ville",
     "chooseTown": "Choisir une ville…",
-    "towns": {
-      "bertoua": "Bertoua",
-      "batouri": "Batouri",
-      "abong_mbang": "Abong-Mbang"
-    },
     "service": "Service",
     "allServices": "Tous les services",
     "services": {
@@ -927,7 +922,8 @@
       },
       "pausedMayInclude": "Elle peut contenir des structures retirées depuis. Appelez avant de vous déplacer.",
       "removalsFailed": "JoRapha n’a pas pu vérifier si une structure a été retirée pour des raisons de sécurité. L’application réessaiera tant que vous serez connecté à Internet. Appelez avant de vous déplacer.",
-      "unreadable": "La liste enregistrée sur ce téléphone n’a pas pu être ouverte. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Réessayez."
+      "unreadable": "La liste enregistrée sur ce téléphone n’a pas pu être ouverte. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Réessayez.",
+      "fromTown": "{{town}}, centre-ville"
     },
     "sources": {
       "facility_declaration": "déclaration de la structure",
@@ -938,11 +934,6 @@
     "locating": "Recherche de votre position…",
     "filterNotice": "Les structures dont les services ne sont pas renseignés n’apparaissent pas ici. Choisissez « Tous les services » pour les voir.",
     "hoursUnavailable": "Horaires indisponibles",
-    "fromTowns": {
-      "bertoua": "centre de Bertoua",
-      "batouri": "centre de Batouri",
-      "abong_mbang": "centre d’Abong-Mbang"
-    },
     "tooManySearches": "La recherche est limitée pour le moment. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Patientez quelques minutes, puis réessayez.",
     "hoursOld": "Ces horaires sont peut-être périmés. Appelez pour les vérifier.",
     "unavailable": "L’annuaire des structures est temporairement indisponible. Cela ne veut pas dire qu’il n’y a aucune structure près de chez vous. Veuillez réessayer plus tard.",
@@ -953,7 +944,9 @@
       "label": "Carte des structures trouvées",
       "notice": "La carte vient d'OpenStreetMap, dont les serveurs voient la zone affichée. La liste ci-dessus reste la référence.",
       "failed": "La carte ne peut pas s'afficher sur cet appareil. Utilisez la liste."
-    }
+    },
+    "fromTown": "{town}, centre-ville",
+    "otherTown": "Votre ville n’est pas dans la liste ? Choisissez la plus proche ou utilisez votre position approximative."
   },
   "directoryAdmin": {
     "title": "Liste des structures pour les téléphones",
@@ -4147,7 +4140,7 @@
       "code": "Code de vérification lu par le demandeur",
       "codeHint": "Demandez à {name} de lire le code à 6 chiffres affiché sur sa page JoRapha. Il prouve que le compte appartient à la personne que l’établissement connaît. Essais restants : {left}.",
       "codeLocked": "Trop de codes erronés : cette demande ne peut plus qu’être refusée. Le demandeur peut en envoyer une nouvelle.",
-      "removedNear": "Un lieu proche a été retiré pour raison de sécurité. Assurez-vous qu’il ne s’agit pas du même."
+      "removedNear": "Un des lieux ci-dessous a été retiré pour raison de sécurité. Assurez-vous qu’il ne s’agit pas du même."
     },
     "errors": {
       "tryAgain": "Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez.",
