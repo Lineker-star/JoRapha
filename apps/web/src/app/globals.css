@@ -2,24 +2,26 @@
 
 /* Mirrors @jorapha/ui tokens (Tailwind 4 reads tokens from CSS). Keep in sync with packages/ui/src/index.ts. */
 @theme {
-  /* Emerald care green. 600 and darker pass WCAG AA with white text (600: 5.5:1). */
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-200: #a7f3d0;
-  --color-brand-300: #6ee7b7;
-  --color-brand-400: #34d399;
-  --color-brand-500: #10b981;
-  --color-brand-600: #047857;
-  --color-brand-700: #065f46;
-  --color-brand-800: #064e3b;
-  --color-brand-900: #053b2d;
-  /* Warm gold for highlights. 600 only for large headings (4.1:1), 700 for body text. Never for alerts. */
-  --color-gold-50: #fbf6ec;
-  --color-gold-100: #f4e8cf;
-  --color-gold-300: #e2c48f;
-  --color-gold-500: #c9a063;
-  --color-gold-600: #a17533;
-  --color-gold-700: #8f6527;
+  /* Royal blue to navy. 600 and darker pass WCAG AA with white text (600: 6.7:1, 700: 8.7:1). */
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+  --color-brand-800: #1e3a8a;
+  --color-brand-900: #172554;
+  --color-brand-950: #0b1638;
+  /* Gold for highlights. 500 only on navy (7.5:1) or as decoration; 700 for text on white (5.6:1). Never for alerts. */
+  --color-gold-50: #fdf8ea;
+  --color-gold-100: #f8ecc7;
+  --color-gold-300: #ecc96a;
+  --color-gold-400: #e2b443;
+  --color-gold-500: #d4a12a;
+  --color-gold-600: #a97c14;
+  --color-gold-700: #86620f;
   --color-accent-50: #fff7ed;
   --color-accent-100: #ffedd5;
   --color-accent-500: #f97316;
@@ -29,14 +31,15 @@
   --color-ink-700: #334155;
   --color-ink-600: #475569;
   --color-ink-400: #94a3b8;
-  --color-surface-muted: #f1f7f4;
-  --color-surface-subtle: #f8fbf9;
+  --color-surface-muted: #f2f5fb;
+  --color-surface-subtle: #f8fafd;
   --font-sans:
-    var(--font-montserrat), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    var(--font-jakarta), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, 'Times New Roman', serif;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
   --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 32px rgb(15 23 42 / 0.1);
-  --shadow-glow: 0 10px 30px -8px rgb(4 120 87 / 0.45);
+  --shadow-glow: 0 10px 30px -10px rgb(29 78 216 / 0.45);
 }
 
 html {
@@ -113,4 +116,12 @@ summary {
 
 html:has(dialog.sheet[open]) {
   overflow: hidden;
+}
+
+/* Page titles in the serif display face; everything else stays in the sans. */
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
 }

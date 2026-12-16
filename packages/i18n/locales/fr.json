@@ -1443,7 +1443,7 @@
       "consent": "Vous contrôlez vos données",
       "bilingual": "Français et anglais",
       "title": "Chaque soignant vérifié.",
-      "titleGreen": "Chaque accès enregistré.",
+      "titleAccent": "Chaque accès enregistré.",
       "intro": "JoRapha vérifie les autorisations d’exercer avant toute prise en charge, affiche les prix avec leur source et enregistre chaque personne qui ouvre votre dossier.",
       "cards": {
         "licence": {

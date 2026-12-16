@@ -32,44 +32,48 @@ export async function SiteFooter() {
     },
   ];
   return (
-    <footer className="border-t border-slate-200 bg-white print:hidden">
+    <footer className="print:hidden">
       <div className="bg-accent-50">
         <p className="mx-auto flex max-w-6xl items-start gap-3 px-4 py-3 text-sm font-medium text-accent-700">
           <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" />
           {t('pwa.offline.emergency')}
         </p>
       </div>
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="lg:col-span-2">
-          <div className="flex items-center gap-2">
-            <LogoMark className="h-8 w-8" />
-            <span className="text-lg font-bold">{t('common.appName')}</span>
+      <div className="bg-brand-950 text-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <div className="flex items-center gap-2">
+              <LogoMark className="h-8 w-8" />
+              <span className="font-display text-xl font-semibold">{t('common.appName')}</span>
+            </div>
+            <p className="mt-3 max-w-sm text-sm text-slate-300">{t('common.tagline')}</p>
+            <p className="mt-2 max-w-sm text-sm text-slate-400">{t('site.footer.pilot')}</p>
           </div>
-          <p className="mt-3 max-w-sm text-sm text-ink-600">{t('common.tagline')}</p>
-          <p className="mt-2 max-w-sm text-sm text-ink-400">{t('site.footer.pilot')}</p>
+          {columns.map((col) => (
+            <div key={col.title}>
+              <p className="text-sm font-semibold tracking-wide text-gold-300 uppercase">
+                {col.title}
+              </p>
+              <ul className="mt-3 space-y-1">
+                {col.links.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      className="inline-flex min-h-10 items-center text-sm text-slate-300 hover:text-white"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-        {columns.map((col) => (
-          <div key={col.title}>
-            <p className="text-sm font-semibold text-ink-900">{col.title}</p>
-            <ul className="mt-3 space-y-1">
-              {col.links.map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={l.href}
-                    className="inline-flex min-h-10 items-center text-sm text-ink-600 hover:text-brand-700"
-                  >
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <div className="border-t border-slate-100">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-ink-400">
-          {t('site.footer.rights', { year: new Date().getFullYear() })}
-        </p>
+        <div className="border-t border-white/10">
+          <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-slate-400">
+            {t('site.footer.rights', { year: new Date().getFullYear() })}
+          </p>
+        </div>
       </div>
     </footer>
   );

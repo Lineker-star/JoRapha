@@ -42,27 +42,27 @@ const QUICK: {
   tone: string;
 }[] = [
   { href: '/patient/book', key: 'book', icon: 'calendar', tone: 'bg-brand-100 text-brand-800' },
-  { href: '/directory', key: 'find', icon: 'mapPin', tone: 'bg-emerald-100 text-emerald-800' },
+  { href: '/directory', key: 'find', icon: 'mapPin', tone: 'bg-gold-100 text-gold-700' },
   {
     href: '/patient/health#results',
     key: 'results',
     icon: 'flask',
-    tone: 'bg-violet-100 text-violet-800',
+    tone: 'bg-indigo-100 text-indigo-800',
   },
   {
     href: '/patient/health#medicines',
     key: 'medicines',
     icon: 'pill',
-    tone: 'bg-rose-100 text-rose-800',
+    tone: 'bg-sky-100 text-sky-900',
   },
   {
     href: '/patient/appointments',
     key: 'messages',
     icon: 'message',
-    tone: 'bg-sky-100 text-sky-800',
+    tone: 'bg-brand-100 text-brand-800',
   },
-  { href: '/patient/family', key: 'family', icon: 'users', tone: 'bg-amber-100 text-amber-900' },
-  { href: '/patient/content', key: 'learn', icon: 'book', tone: 'bg-teal-100 text-teal-800' },
+  { href: '/patient/family', key: 'family', icon: 'users', tone: 'bg-gold-100 text-gold-700' },
+  { href: '/patient/content', key: 'learn', icon: 'book', tone: 'bg-indigo-100 text-indigo-800' },
   { href: '/patient/profile', key: 'profile', icon: 'user', tone: 'bg-slate-200 text-ink-700' },
 ];
 
@@ -324,14 +324,14 @@ export default async function PatientHomePage({ params }: LocaleParams) {
       <div className="grid gap-4 md:grid-cols-2">
         <Link
           href="/patient/content"
-          className="flex items-center gap-4 rounded-3xl bg-teal-50 p-5 ring-1 ring-teal-100 transition active:scale-[0.99]"
+          className="flex items-center gap-4 rounded-3xl bg-gold-50 p-5 ring-1 ring-gold-100 transition active:scale-[0.99]"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-900 text-gold-300">
             <Icon name="book" className="h-6 w-6" />
           </span>
           <span className="min-w-0">
-            <span className="block font-semibold text-teal-950">{h('learnTitle')}</span>
-            <span className="mt-0.5 block text-sm text-teal-900">{h('learnText')}</span>
+            <span className="block font-semibold text-ink-900">{h('learnTitle')}</span>
+            <span className="mt-0.5 block text-sm text-ink-700">{h('learnText')}</span>
           </span>
         </Link>
         {assistant.success && assistant.data.available ? (
