@@ -1,13 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { buttonClass } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import {
+  cliniciansOf,
   matchesName,
   matchesSpecialty,
   type Specialty,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/scheduling/search';
 
 import { type BookFor, BookingPanel, type SlotRow } from './BookingPanel';
+import { ClinicianCards } from './ClinicianCards';
 
 const control =
   'block min-h-12 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-10 text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none';
@@ -48,11 +50,29 @@ export function SlotSearch({
   const specialties = useMemo(() => specialtiesOf(slots), [slots]);
   // Never filter by a specialty that has no chip on screen: the filter would be hidden.
   const specialty = chosen !== null && specialties.includes(chosen) ? chosen : null;
-  const shown = useMemo(
+  const matched = useMemo(
     () => slots.filter((s) => matchesName(s, query) && matchesSpecialty(s, specialty)),
     [slots, query, specialty],
   );
-  const searching = filtering || query.trim().length >= 2 || specialty !== null;
+  const cards = useMemo(() => cliniciansOf(matched), [matched]);
+  // The clinician chosen from a card, also browser-only. Ignored once no card shows them, so it is never hidden.
+  const [view, setView] = useState<'times' | 'clinicians'>('times');
+  const [picked, setPicked] = useState<string | null>(null);
+  const clinician = cards.find((c) => c.id === picked) ?? null;
+  const shown = useMemo(
+    () => (clinician ? matched.filter((s) => s.practitioner_id === clinician.id) : matched),
+    [matched, clinician],
+  );
+  const searching =
+    filtering || query.trim().length >= 2 || specialty !== null || clinician !== null;
+  const banner = useRef<HTMLHeadingElement>(null);
+  const [moveFocus, setMoveFocus] = useState(false);
+  useEffect(() => {
+    if (moveFocus && banner.current) {
+      banner.current.focus();
+      setMoveFocus(false);
+    }
+  }, [moveFocus]);
   const chip = (on: boolean) =>
     `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${
       on
@@ -116,11 +136,63 @@ export function SlotSearch({
         </div>
       ) : null}
 
+      {slots.length > 0 ? (
+        <div
+          role="group"
+          aria-label={t('book.search.view')}
+          className="inline-flex rounded-full bg-white p-1 ring-1 ring-slate-200"
+        >
+          {(['times', 'clinicians'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+                view === v ? 'bg-brand-700 text-white shadow-sm' : 'text-ink-700 hover:bg-brand-50'
+              }`}
+            >
+              <Icon name={v === 'times' ? 'calendar' : 'users'} className="h-4 w-4" />
+              {t(`book.search.views.${v}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {view === 'times' && clinician ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-brand-50 p-3 ring-1 ring-brand-100">
+          <h2 ref={banner} tabIndex={-1} className="text-sm font-semibold text-ink-900">
+            {t('book.search.cards.only', { name: clinician.name ?? t('book.clinician') })}
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setPicked(null);
+              setView('clinicians');
+            }}
+            className={buttonClass('secondary')}
+          >
+            {t('book.search.cards.all')}
+          </button>
+        </div>
+      ) : null}
+
       <p className="text-sm font-semibold text-ink-900" role="status">
-        {t('book.search.results', { n: shown.length })}
+        {view === 'clinicians'
+          ? t('book.search.cards.count', { n: cards.length })
+          : t('book.search.results', { n: shown.length })}
       </p>
 
-      {shown.length === 0 ? (
+      {view === 'clinicians' && cards.length > 0 ? (
+        <ClinicianCards
+          cards={cards}
+          onChoose={(id) => {
+            setPicked(id);
+            setView('times');
+            setMoveFocus(true);
+          }}
+        />
+      ) : shown.length === 0 ? (
         searching ? (
           <EmptyState
             icon="search"
@@ -135,6 +207,7 @@ export function SlotSearch({
                 onClick={() => {
                   setQuery('');
                   setSpecialty(null);
+                  setPicked(null);
                 }}
               >
                 {t('book.search.clear')}

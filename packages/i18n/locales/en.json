@@ -1880,7 +1880,22 @@
         "declaredNote": "Each clinician states their own specialty. It has not been checked against a specialist qualification.",
         "allSpecialties": "All specialties",
         "limitedSpecialties": "The specialty list shows only the specialties found among these times.",
-        "specialtyHint": "Clinicians without a recorded specialty appear under \"All specialties\"."
+        "specialtyHint": "Clinicians without a recorded specialty appear under \"All specialties\".",
+        "view": "Show the free times",
+        "views": {
+          "times": "By time",
+          "clinicians": "By clinician"
+        },
+        "cards": {
+          "count": "{n, plural, =0 {No clinician} one {# clinician with free times} other {# clinicians with free times}}",
+          "channels": "Types of consultation",
+          "next": "Next free time: {when}",
+          "see": "See free times",
+          "seeFor": "See the free times of {name}",
+          "only": "Free times with {name}",
+          "all": "Show all clinicians"
+        },
+        "limitedClinicians": "The clinician list shows only the clinicians found among these times, and their number of free times may be higher."
       }
     },
     "schedule": {

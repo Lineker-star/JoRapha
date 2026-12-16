@@ -169,3 +169,47 @@ export function matchesSpecialty(
 ): boolean {
   return specialty === null || slot.specialty_code === specialty;
 }
+
+/** One clinician among the free times, for the "by clinician" view. */
+export interface ClinicianCard {
+  id: string;
+  name: string | null;
+  /** Declared specialties found on their times (never verified; see 0050). */
+  specialties: Specialty[];
+  facilities: string[];
+  channels: Channel[];
+  /** Start of their soonest free time. */
+  next: string;
+  count: number;
+}
+
+type ByClinician = {
+  practitioner_id: string;
+  practitioner_name: string | null;
+  organization_name: string;
+  channel: Channel;
+  starts_at: string;
+  specialty_code: string | null;
+};
+
+/**
+ * The clinicians who have free times among these, soonest first. Only what the times already say: no price here,
+ * as a price is shown only with its source and date (RULE-08), on the time itself.
+ */
+export function cliniciansOf(slots: ByClinician[]): ClinicianCard[] {
+  const by = new Map<string, ByClinician[]>();
+  for (const s of slots) by.set(s.practitioner_id, [...(by.get(s.practitioner_id) ?? []), s]);
+  return [...by.entries()]
+    .map(([id, own]) => ({
+      id,
+      name: own.find((s) => s.practitioner_name)?.practitioner_name ?? null,
+      specialties: specialtiesOf(own),
+      facilities: [...new Set(own.map((s) => s.organization_name))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+      channels: CHANNELS.filter((c) => own.some((s) => s.channel === c)),
+      next: own.map((s) => s.starts_at).reduce((a, b) => (b < a ? b : a)),
+      count: own.length,
+    }))
+    .sort((a, b) => a.next.localeCompare(b.next) || a.id.localeCompare(b.id));
+}
