@@ -65,6 +65,7 @@ export default async function ClinicianSchedulePage({ params }: LocaleParams) {
   return (
     <>
       <PageHeader
+        image="/images/photos/video-clinician.webp"
         title={t('schedule.title')}
         intro={t('schedule.intro')}
         icon="calendar"

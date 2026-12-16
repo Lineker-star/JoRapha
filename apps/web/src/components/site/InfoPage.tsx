@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -20,6 +21,7 @@ export function InfoPage({
   contentsLabel,
   sections,
   children,
+  image,
 }: {
   icon: IconName;
   title: string;
@@ -28,18 +30,33 @@ export function InfoPage({
   contentsLabel: string;
   sections: InfoSection[];
   children?: ReactNode;
+  /** Decorative photo beside the title. */
+  image?: string;
 }) {
   return (
-    <div className="bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
-            <Icon name={icon} className="h-6 w-6" />
-          </span>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink-900 sm:text-3xl">
-            {title}
-          </h1>
-          {intro ? <p className="mt-2 max-w-2xl text-base text-ink-600">{intro}</p> : null}
+    <div>
+      <header className="bg-gradient-to-b from-brand-200 to-brand-50">
+        <div
+          className={`mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 sm:py-12 ${image ? 'sm:grid-cols-[1.3fr_1fr]' : ''}`}
+        >
+          <div>
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card">
+              <Icon name={icon} className="h-6 w-6" />
+            </span>
+            <h1 className="mt-4 text-3xl font-semibold text-brand-950 sm:text-4xl">{title}</h1>
+            {intro ? <p className="mt-2 max-w-2xl text-base text-ink-700">{intro}</p> : null}
+          </div>
+          {image ? (
+            <div className="relative aspect-[16/9] overflow-hidden rounded-3xl border-4 border-white shadow-lift sm:aspect-[4/3]">
+              <Image
+                src={image}
+                alt=""
+                fill
+                sizes="(min-width: 640px) 24rem, 92vw"
+                className="object-cover"
+              />
+            </div>
+          ) : null}
         </div>
       </header>
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-8 lg:grid-cols-[14rem_1fr]">

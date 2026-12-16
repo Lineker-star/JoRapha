@@ -40,7 +40,7 @@
     "clinician": {
       "title": "Clinician area",
       "description": "Manage availability, consult, document and refer.",
-      "imageAlt": "Doctor holding a stethoscope"
+      "imageAlt": "A clinician talks with a patient by video on a computer"
     },
     "facility": {
       "title": "Facility area",
@@ -1341,6 +1341,21 @@
       "title": "You are offline",
       "text": "This page needs a connection. Nothing was sent. Try again when you are connected.",
       "emergency": "JoRapha is not an emergency service. In an emergency, go to the nearest health facility."
+    },
+    "get": {
+      "title": "Get the app on your phone",
+      "now": "Install now",
+      "nowText": "In one tap, from this page",
+      "android": "Install on Android",
+      "androidText": "Test version (.apk), made-up data",
+      "iphone": "Install on iPhone",
+      "iphoneText": "In three steps, no App Store",
+      "stepsTitle": "Install JoRapha on iPhone or iPad",
+      "step1": "Open this page in Safari and tap the Share button.",
+      "step2": "Choose \"Add to Home Screen\".",
+      "step3": "Tap \"Add\". JoRapha opens from its icon, like an app.",
+      "noStore": "There is no App Store version yet. This installs the web version, which needs a connection.",
+      "close": "Close"
     }
   },
   "nav": {
@@ -1530,7 +1545,7 @@
       "verifiedText": "Licence checked before giving care",
       "confirmTitle": "Request sent",
       "confirmText": "The clinician confirms your time",
-      "imageAlt": "Illustration: a phone showing a visit, in front of hills with a home, a health centre and a pharmacy linked together"
+      "imageAlt": "A smiling clinician in a white coat listens to a patient at his desk"
     },
     "tabs": {
       "label": "What do you need?",
@@ -1602,7 +1617,25 @@
       "title": "Why choose JoRapha",
       "intro": "Designed for clinicians, community health workers and patients in the East, Adamawa and North regions."
     },
-    "help": "Need help?"
+    "help": "Need help?",
+    "ways": {
+      "title": "Care the way that suits you",
+      "visit": {
+        "title": "At the facility",
+        "text": "Choose a free time and send your request. You see the price and where it comes from first, and the clinician confirms.",
+        "cta": "Find a free time"
+      },
+      "remote": {
+        "title": "By video, phone or messages",
+        "text": "Talk to the clinician from home once your request is confirmed. On a weak network, continue with sound only or by messages.",
+        "cta": "Book a remote visit"
+      },
+      "record": {
+        "title": "With your record at hand",
+        "text": "Follow visits, prescriptions and reviewed results. You choose who sees your record; emergency access is recorded and reviewed.",
+        "cta": "Open my record"
+      }
+    }
   },
   "dashboard": {
     "soon": "Coming soon",

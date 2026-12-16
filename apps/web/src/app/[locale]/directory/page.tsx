@@ -12,7 +12,12 @@ export default async function DirectoryPage({ params }: LocaleParams) {
   const t = await getTranslations('directory');
   return (
     <>
-      <PageHeader title={t('title')} intro={t('intro')} icon="mapPin" />
+      <PageHeader
+        image="/images/photos/corridor.webp"
+        title={t('title')}
+        intro={t('intro')}
+        icon="mapPin"
+      />
       <section className="mx-auto max-w-2xl space-y-6 px-4 py-5">
         {/* Approved text only, exactly as written (packages/i18n/content/README.md). */}
         {notice ? (

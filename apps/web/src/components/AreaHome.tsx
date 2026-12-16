@@ -14,6 +14,7 @@ export function AreaHome({
   overview,
   tools,
   children,
+  image,
 }: {
   title: string;
   intro: string;
@@ -23,10 +24,11 @@ export function AreaHome({
   /** Title of the list of tools. */
   tools: string;
   children: ReactNode;
+  image?: string;
 }) {
   return (
     <>
-      <PageHeader title={title} intro={intro} eyebrow={eyebrow} icon={icon} />
+      <PageHeader image={image} title={title} intro={intro} eyebrow={eyebrow} icon={icon} />
       <Notices />
       <div className="mx-auto max-w-6xl space-y-7 px-4 py-5 lg:py-8">
         {overview}

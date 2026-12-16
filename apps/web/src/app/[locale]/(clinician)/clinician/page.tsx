@@ -24,6 +24,7 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
       );
   return (
     <AreaHome
+      image="/images/photos/stethoscope.webp"
       title={t('areas.clinician.title')}
       intro={t('dashboard.clinician.intro')}
       eyebrow={t('dashboard.greeting')}

@@ -1,12 +1,12 @@
 import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 
+import { InstallApp } from '@/components/pwa/InstallApp';
 import { InstallButton } from '@/components/pwa/Pwa';
 import { HeroScene } from '@/components/site/HeroScene';
 import { ServiceTabs } from '@/components/site/ServiceTabs';
 import { buttonClass } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { LogoMark } from '@/components/ui/Logo';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { areaHref, areas } from '@/lib/areas';
@@ -53,6 +53,12 @@ const FEATURES: {
   { key: 'community', icon: 'heart' },
 ];
 
+const WAYS: { key: 'visit' | 'remote' | 'record'; image: string; href: string }[] = [
+  { key: 'visit', image: '/images/photos/visit.webp', href: '/patient/book' },
+  { key: 'remote', image: '/images/photos/video-home.webp', href: '/patient/book' },
+  { key: 'record', image: '/images/photos/records.webp', href: '/patient/health' },
+];
+
 export default async function HomePage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
@@ -66,7 +72,7 @@ export default async function HomePage({ params }: LocaleParams) {
 
   return (
     <>
-      {/* Hero: a light sky with clouds and a wave, our own drawing and two facts. */}
+      {/* Hero: a light sky with clouds and a wave, a photo, the app to install and two facts. */}
       <section className="relative isolate overflow-hidden bg-gradient-to-b from-brand-200 via-brand-100 to-white text-brand-950">
         <div
           aria-hidden="true"
@@ -135,7 +141,10 @@ export default async function HomePage({ params }: LocaleParams) {
                 </>
               )}
             </div>
-            <ul className="mt-9 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
+            <div className="mt-7">
+              <InstallApp apk={apk} />
+            </div>
+            <ul className="mt-8 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
               {TRUST.map(({ key, icon }) => (
                 <li
                   key={key}
@@ -148,10 +157,25 @@ export default async function HomePage({ params }: LocaleParams) {
             </ul>
           </div>
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <HeroScene
-              label={t('landing.hero.imageAlt')}
-              className="mx-auto h-auto w-full max-w-[30rem]"
-            />
+            <div className="relative mx-auto max-w-[34rem]">
+              <span
+                aria-hidden="true"
+                className="absolute -top-4 -right-3 h-2/3 w-2/3 rounded-[2.5rem] bg-gold-300 sm:-right-5"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-4 -left-3 h-2/3 w-2/3 rounded-[2.5rem] bg-brand-400 sm:-left-5"
+              />
+              <Image
+                src="/images/photos/consultation.webp"
+                alt={t('landing.hero.imageAlt')}
+                width={740}
+                height={486}
+                priority
+                sizes="(min-width: 1024px) 34rem, 92vw"
+                className="relative aspect-[5/4] w-full rounded-[2.25rem] border-4 border-white object-cover object-[30%_center] shadow-lift"
+              />
+            </div>
             <div className="relative -mt-3 grid gap-3 sm:-mt-6 sm:grid-cols-2">
               <div className="flex items-start gap-3 rounded-xl bg-white/95 p-3 shadow-lift ring-1 ring-brand-100">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-200 text-brand-900">
@@ -186,6 +210,45 @@ export default async function HomePage({ params }: LocaleParams) {
           <ServiceTabs />
         </div>
       </div>
+
+      {/* Ways to get care, in pictures. */}
+      <section className="mx-auto max-w-6xl px-4 pt-16 sm:pt-24" aria-labelledby="ways">
+        <h2 id="ways" className="max-w-2xl text-3xl font-semibold text-brand-950 sm:text-5xl">
+          {t('landing.ways.title')}
+        </h2>
+        <ul className="mt-8 grid gap-5 md:grid-cols-3">
+          {WAYS.map(({ key, image, href }) => (
+            <li key={key}>
+              <Link
+                href={href}
+                className="group flex h-full flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-card transition hover:-translate-y-1 hover:shadow-lift sm:max-md:flex-row"
+              >
+                <span className="relative block aspect-[16/10] overflow-hidden sm:max-md:aspect-auto sm:max-md:w-2/5 sm:max-md:shrink-0">
+                  <Image
+                    src={image}
+                    alt=""
+                    fill
+                    sizes="(min-width: 768px) 24rem, 92vw"
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                  />
+                </span>
+                <span className="flex flex-1 flex-col p-5 sm:p-6">
+                  <span className="text-xl font-bold text-brand-950">
+                    {t(`landing.ways.${key}.title`)}
+                  </span>
+                  <span className="mt-2 text-sm leading-relaxed text-ink-600">
+                    {t(`landing.ways.${key}.text`)}
+                  </span>
+                  <span className="mt-auto inline-flex min-h-11 items-center gap-1 pt-4 text-sm font-semibold text-brand-700">
+                    {t(`landing.ways.${key}.cta`)}
+                    <Icon name="arrowRight" className="h-4 w-4" />
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Trust: facts about how the platform works, never invented numbers. */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="trust">
@@ -354,21 +417,7 @@ export default async function HomePage({ params }: LocaleParams) {
             ) : null}
           </div>
           <div className="hidden justify-center md:flex" aria-hidden="true">
-            <div className="relative h-72 w-40 rounded-[2.2rem] border-[3px] border-white bg-brand-400 p-3 shadow-lift">
-              <div className="h-full rounded-[1.6rem] bg-white p-3">
-                <div className="flex items-center gap-2">
-                  <LogoMark className="h-6 w-6" />
-                  <div className="h-2.5 w-14 rounded-full bg-brand-100" />
-                </div>
-                <div className="mt-4 h-16 rounded-xl bg-brand-200" />
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div className="h-12 rounded-lg bg-brand-50" />
-                  <div className="h-12 rounded-lg bg-gold-100" />
-                  <div className="h-12 rounded-lg bg-gold-100" />
-                  <div className="h-12 rounded-lg bg-brand-50" />
-                </div>
-              </div>
-            </div>
+            <HeroScene className="h-72 w-auto" />
           </div>
         </div>
       </section>
@@ -382,10 +431,10 @@ export default async function HomePage({ params }: LocaleParams) {
               className="absolute -right-3 -bottom-3 h-full w-full rounded-2xl border-2 border-gold-400"
             />
             <Image
-              src="/images/area-clinician.webp"
+              src="/images/photos/video-clinician.webp"
               alt={t('areas.clinician.imageAlt')}
-              width={900}
-              height={600}
+              width={686}
+              height={447}
               className="relative h-64 w-full rounded-2xl object-cover md:h-80"
             />
           </div>
@@ -413,23 +462,28 @@ export default async function HomePage({ params }: LocaleParams) {
           {t('landing.areas')}
         </h2>
         <ul className="no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {areas.map(({ id, icon }) => (
+          {areas.map(({ id, icon, image }) => (
             <li key={id} className="w-64 shrink-0 snap-start sm:w-auto">
               <Link
                 href={areaHref(id)}
                 className="group block h-full overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-gold-400 hover:shadow-lift"
               >
-                <span
-                  aria-hidden="true"
-                  className="relative flex h-32 items-center justify-center overflow-hidden bg-gradient-to-br from-brand-100 to-brand-200"
-                >
-                  <span className="absolute -top-10 -right-8 h-28 w-28 rounded-full bg-gold-100" />
-                  <span className="absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-white/70" />
-                  <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card">
-                    <Icon name={icon} className="h-8 w-8" />
+                <span className="relative block h-36">
+                  <Image
+                    src={image}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) 18rem, (min-width: 640px) 50vw, 16rem"
+                    className="object-cover"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-5 left-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-700 shadow-card"
+                  >
+                    <Icon name={icon} className="h-6 w-6" />
                   </span>
                 </span>
-                <div className="border-t-2 border-gold-400 p-4">
+                <div className="border-t-2 border-gold-400 p-4 pt-7">
                   <h3 className="flex items-center justify-between font-semibold text-brand-950 group-hover:text-brand-700">
                     {t(`areas.${id}.title`)}
                     <Icon name="chevronRight" className="h-4 w-4 text-gold-600" />

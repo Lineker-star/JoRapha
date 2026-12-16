@@ -40,7 +40,7 @@
     "clinician": {
       "title": "Espace soignant",
       "description": "Gérer vos disponibilités, consulter, documenter et orienter.",
-      "imageAlt": "Médecin tenant un stéthoscope"
+      "imageAlt": "Une soignante parle avec une patiente par vidéo sur un ordinateur"
     },
     "facility": {
       "title": "Espace établissement",
@@ -1341,6 +1341,21 @@
       "title": "Vous êtes hors connexion",
       "text": "Cette page a besoin d'une connexion. Rien n'a été envoyé. Réessayez quand vous serez connecté.",
       "emergency": "JoRapha n'est pas un service d'urgence. En cas d'urgence, rendez-vous dans la structure de santé la plus proche."
+    },
+    "get": {
+      "title": "L’application sur votre téléphone",
+      "now": "Installer maintenant",
+      "nowText": "En un geste, depuis cette page",
+      "android": "Installer sur Android",
+      "androidText": "Version de test (.apk), données fictives",
+      "iphone": "Installer sur iPhone",
+      "iphoneText": "En trois étapes, sans App Store",
+      "stepsTitle": "Installer JoRapha sur iPhone ou iPad",
+      "step1": "Ouvrez cette page dans Safari et touchez le bouton Partager.",
+      "step2": "Choisissez « Sur l’écran d’accueil ».",
+      "step3": "Touchez « Ajouter ». JoRapha s’ouvre depuis son icône, comme une application.",
+      "noStore": "Il n’y a pas encore de version sur l’App Store. Ceci installe la version web, qui a besoin d’une connexion.",
+      "close": "Fermer"
     }
   },
   "nav": {
@@ -1530,7 +1545,7 @@
       "verifiedText": "Diplôme et inscription vérifiés avant de soigner",
       "confirmTitle": "Demande envoyée",
       "confirmText": "Le soignant confirme votre horaire",
-      "imageAlt": "Illustration : un téléphone affichant un rendez-vous, devant des collines où une maison, un centre de santé et une pharmacie sont reliés"
+      "imageAlt": "Un soignant souriant en blouse blanche écoute un patient à son bureau"
     },
     "tabs": {
       "label": "De quoi avez-vous besoin ?",
@@ -1602,7 +1617,25 @@
       "title": "Pourquoi choisir JoRapha",
       "intro": "Conçu pour les soignants, les agents de santé communautaires et les patients de l’Est, de l’Adamaoua et du Nord."
     },
-    "help": "Besoin d’aide ?"
+    "help": "Besoin d’aide ?",
+    "ways": {
+      "title": "Des soins à votre façon",
+      "visit": {
+        "title": "Dans la structure de santé",
+        "text": "Choisissez un horaire libre et envoyez votre demande. Vous voyez d’abord le prix et sa source, puis le soignant confirme.",
+        "cta": "Trouver un horaire libre"
+      },
+      "remote": {
+        "title": "Par vidéo, téléphone ou messages",
+        "text": "Parlez au soignant depuis chez vous une fois la demande confirmée. Si le réseau est faible, continuez avec le son seul ou par messages.",
+        "cta": "Réserver à distance"
+      },
+      "record": {
+        "title": "Avec votre dossier à portée de main",
+        "text": "Suivez vos visites, vos ordonnances et vos résultats validés. Vous choisissez qui voit votre dossier ; les accès d’urgence sont enregistrés et contrôlés.",
+        "cta": "Ouvrir mon dossier"
+      }
+    }
   },
   "dashboard": {
     "soon": "Bientôt",
