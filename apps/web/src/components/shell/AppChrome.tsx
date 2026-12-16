@@ -77,7 +77,7 @@ function Bell({ unread }: { unread: number | null }) {
       {unread !== 0 ? (
         <span
           aria-hidden="true"
-          className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-400 px-1 text-[11px] font-bold text-brand-950 ring-2 ring-white"
+          className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-700 px-1 text-[11px] font-bold text-white ring-2 ring-white"
         >
           {unread === null ? '?' : unread > 9 ? '9+' : unread}
         </span>
@@ -184,7 +184,7 @@ function AppFrame({
                     <Icon name={i.icon} className="h-5 w-5 shrink-0" />
                     <span className="min-w-0 truncate">{t(`app.nav.${i.key}`)}</span>
                     {i.key === 'notifications' && unread !== null && unread > 0 ? (
-                      <span className="ml-auto rounded-full bg-gold-400 px-2 text-xs font-bold text-brand-950">
+                      <span className="ml-auto rounded-full bg-brand-700 px-2 text-xs font-bold text-white">
                         {unread}
                       </span>
                     ) : null}
@@ -296,7 +296,7 @@ function AppFrame({
         <main
           id="content"
           tabIndex={-1}
-          className={`flex-1 outline-none ${full ? '' : 'pb-28 lg:pb-12'}`}
+          className={`flex-1 outline-none ${full ? '' : 'pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-12'}`}
         >
           {children}
           {full ? null : (
