@@ -104,7 +104,7 @@ export function BookingPanel({
                       aria-pressed={active}
                       className={`flex min-h-14 w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
                         active
-                          ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                          ? 'border-brand-600 bg-brand-400 text-brand-950 shadow-sm'
                           : 'border-slate-200 bg-white hover:border-brand-400 hover:bg-brand-50'
                       }`}
                     >
@@ -113,7 +113,7 @@ export function BookingPanel({
                         {time(s.starts_at)}
                       </span>
                       <span
-                        className={`truncate text-xs ${active ? 'text-brand-100' : 'text-ink-600'}`}
+                        className={`truncate text-xs ${active ? 'text-brand-950' : 'text-ink-600'}`}
                       >
                         {s.practitioner_name ?? t('book.clinician')}
                       </span>

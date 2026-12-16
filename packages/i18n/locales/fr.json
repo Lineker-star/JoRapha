@@ -35,8 +35,7 @@
   "areas": {
     "patient": {
       "title": "Espace patient",
-      "description": "Prendre rendez-vous, consulter votre dossier et vos résultats.",
-      "imageAlt": "Une soignante en consultation avec une patiente"
+      "description": "Prendre rendez-vous, consulter votre dossier et vos résultats."
     },
     "clinician": {
       "title": "Espace soignant",
@@ -45,13 +44,11 @@
     },
     "facility": {
       "title": "Espace établissement",
-      "description": "Gérer le profil, le personnel et les services de votre établissement.",
-      "imageAlt": "Chambre d'hôpital prête à accueillir un patient"
+      "description": "Gérer le profil, le personnel et les services de votre établissement."
     },
     "admin": {
       "title": "Console d'administration",
-      "description": "Configurer la plateforme, les utilisateurs et les politiques.",
-      "imageAlt": "Soignant surveillant des écrans médicaux"
+      "description": "Configurer la plateforme, les utilisateurs et les politiques."
     },
     "records": {
       "title": "Vérification des dossiers"
@@ -1529,11 +1526,11 @@
     "hero": {
       "eyebrow": "Réseau de santé numérique · Projet pilote au Cameroun",
       "title": "Relier <g>patients</g>, <g>soignants</g> et <g>établissements</g> <u>pour des soins qui atteignent chacun.</u>",
-      "photoAlt": "Une soignante en blouse blanche avec un stéthoscope parle avec une patiente à son bureau",
       "verifiedTitle": "Soignant vérifié",
       "verifiedText": "Diplôme et inscription vérifiés avant de soigner",
       "confirmTitle": "Demande envoyée",
-      "confirmText": "Le soignant confirme votre horaire"
+      "confirmText": "Le soignant confirme votre horaire",
+      "imageAlt": "Illustration : un téléphone affichant un rendez-vous, devant des collines où une maison, un centre de santé et une pharmacie sont reliés"
     },
     "tabs": {
       "label": "De quoi avez-vous besoin ?",

@@ -1,6 +1,3 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import { messages } from '@jorapha/i18n';
 import { describe, expect, it } from 'vitest';
 
@@ -18,13 +15,6 @@ describe('web areas', () => {
         expect(messages[locale].areas[id].title.length).toBeGreaterThan(0);
         expect(messages[locale].areas[id].description.length).toBeGreaterThan(0);
       }
-    }
-  });
-
-  it('points every area at an image that exists', () => {
-    for (const { image } of areas) {
-      const file = fileURLToPath(new URL(`../../public${image}`, import.meta.url));
-      expect(existsSync(file), image).toBe(true);
     }
   });
 

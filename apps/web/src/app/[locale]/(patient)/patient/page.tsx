@@ -47,7 +47,7 @@ const QUICK: {
     href: '/patient/health#results',
     key: 'results',
     icon: 'flask',
-    tone: 'bg-indigo-100 text-indigo-800',
+    tone: 'bg-brand-200 text-brand-900',
   },
   {
     href: '/patient/health#medicines',
@@ -62,7 +62,7 @@ const QUICK: {
     tone: 'bg-brand-100 text-brand-800',
   },
   { href: '/patient/family', key: 'family', icon: 'users', tone: 'bg-gold-100 text-gold-700' },
-  { href: '/patient/content', key: 'learn', icon: 'book', tone: 'bg-indigo-100 text-indigo-800' },
+  { href: '/patient/content', key: 'learn', icon: 'book', tone: 'bg-brand-200 text-brand-900' },
   { href: '/patient/profile', key: 'profile', icon: 'user', tone: 'bg-slate-200 text-ink-700' },
 ];
 
@@ -169,12 +169,12 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                 // A request is not an appointment yet: it must not look like one.
                 pending
                   ? 'border-2 border-dashed border-amber-400 bg-white text-ink-900'
-                  : 'bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-lift'
+                  : 'bg-gradient-to-br from-brand-200 to-brand-400 text-brand-950 shadow-lift'
               }`}
             >
               <span
                 className={`flex w-16 shrink-0 flex-col items-center rounded-2xl py-2 ring-1 ${
-                  pending ? 'bg-amber-50 ring-amber-200' : 'bg-white/15 ring-white/20'
+                  pending ? 'bg-amber-50 ring-amber-200' : 'bg-white/60 ring-white/70'
                 }`}
               >
                 <span className="text-2xl leading-none font-bold">
@@ -195,7 +195,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                   {next.practitioner_name ?? ts('book.clinician')}
                 </span>
                 <span
-                  className={`block truncate text-sm ${pending ? 'text-ink-600' : 'text-brand-50'}`}
+                  className={`block truncate text-sm ${pending ? 'text-ink-600' : 'text-brand-950'}`}
                 >
                   {next.organization_name}
                 </span>
@@ -251,14 +251,14 @@ export default async function PatientHomePage({ params }: LocaleParams) {
         {/* The number to show at the desk */}
         <section aria-labelledby="card" className="min-w-0">
           <SectionTitle id="card" title={h('card')} />
-          <div className="relative mt-3 overflow-hidden rounded-3xl bg-gradient-to-br from-ink-900 to-brand-900 p-5 text-white shadow-lift">
+          <div className="relative mt-3 overflow-hidden rounded-3xl border border-brand-200 bg-gradient-to-br from-white via-brand-50 to-brand-200 p-5 text-brand-950 shadow-lift">
             <span
               aria-hidden="true"
-              className="absolute -top-16 -right-12 h-44 w-44 rounded-full bg-brand-400/20"
+              className="absolute -top-16 -right-12 h-44 w-44 rounded-full bg-white/60"
             />
             <div className="flex items-center justify-between">
               <LogoMark className="h-9 w-9" />
-              <Icon name="shield" className="h-5 w-5 text-brand-200" />
+              <Icon name="shield" className="h-5 w-5 text-brand-700" />
             </div>
             <p className="mt-5 truncate font-medium">
               {`${me.person.given_names} ${me.person.family_name}`}
@@ -270,7 +270,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
             >
               {me.jorapha_id ?? ''}
             </p>
-            <p className="mt-2 text-xs text-brand-100">{h('cardHint')}</p>
+            <p className="mt-2 text-xs text-brand-900">{h('cardHint')}</p>
           </div>
         </section>
       </div>
@@ -326,7 +326,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
           href="/patient/content"
           className="flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100 transition active:scale-[0.99]"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-900 text-gold-300">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-300 text-brand-950">
             <Icon name="book" className="h-6 w-6" />
           </span>
           <span className="min-w-0">
@@ -339,7 +339,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
             href="/patient/assistant"
             className="flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100"
           >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-700 text-white">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-300 text-brand-950">
               <Icon name="message" className="h-6 w-6" />
             </span>
             <span className="font-semibold text-brand-900">{ta('title')}</span>

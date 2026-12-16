@@ -1,10 +1,12 @@
-/** The four web areas (route groups) and their illustration in public/images. */
+import type { IconName } from '../components/ui/Icon';
+
+/** The four web areas (route groups) and the icon of their card on the landing page. */
 export const areas = [
-  { id: 'patient', image: '/images/area-patient.webp' },
-  { id: 'clinician', image: '/images/area-clinician.webp' },
-  { id: 'facility', image: '/images/area-facility.webp' },
-  { id: 'admin', image: '/images/area-admin.webp' },
-] as const;
+  { id: 'patient', icon: 'heart' },
+  { id: 'clinician', icon: 'stethoscope' },
+  { id: 'facility', icon: 'building' },
+  { id: 'admin', icon: 'settings' },
+] as const satisfies readonly { id: string; icon: IconName }[];
 
 export type AreaId = (typeof areas)[number]['id'];
 

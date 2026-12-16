@@ -73,9 +73,9 @@ export function ServiceTabs() {
         </div>
         <Link
           href={current.href}
-          className="group inline-flex min-h-14 items-center justify-between gap-3 rounded-xl bg-brand-900 py-2 pr-2 pl-3 font-semibold text-white transition hover:bg-brand-800"
+          className="group inline-flex min-h-14 items-center justify-between gap-3 rounded-xl bg-brand-400 py-2 pr-2 pl-3 font-semibold text-brand-950 transition hover:bg-brand-300"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-gold-300">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/60 text-brand-900">
             <Icon name={current.icon} className="h-5 w-5" />
           </span>
           <span className="px-1">{t(`${current.key}.cta`)}</span>

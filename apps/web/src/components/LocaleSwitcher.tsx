@@ -22,7 +22,7 @@ export function LocaleSwitcher() {
           aria-label={t(`locales.${locale}`)}
           className={
             locale === current
-              ? 'rounded-lg bg-brand-600 px-2 py-2 font-semibold text-white sm:px-3'
+              ? 'rounded-lg bg-brand-200 px-2 py-2 font-semibold text-brand-950 sm:px-3'
               : 'rounded-lg px-2 py-2 text-ink-600 hover:bg-surface-muted sm:px-3'
           }
         >

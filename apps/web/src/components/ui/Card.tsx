@@ -13,7 +13,7 @@ export function Card({
 }) {
   return (
     <Tag
-      className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card sm:p-6 ${className}`}
+      className={`rounded-3xl border border-brand-100 bg-white p-5 shadow-card sm:p-6 ${className}`}
     >
       {children}
     </Tag>
@@ -35,25 +35,34 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="lg:border-b lg:border-slate-200/70 lg:bg-gradient-to-br lg:from-brand-50 lg:via-white lg:to-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 pt-3 pb-2 sm:pt-6 lg:py-9">
+    <div className="mx-auto max-w-6xl px-4 pt-3 sm:pt-6">
+      <div className="relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden pb-2 lg:rounded-3xl lg:border lg:border-brand-100 lg:bg-gradient-to-br lg:from-brand-200 lg:via-brand-100 lg:to-white lg:p-8 lg:shadow-card">
+        <span
+          aria-hidden="true"
+          className="absolute -top-16 -right-10 -z-10 hidden h-48 w-48 rounded-full bg-white/60 lg:block"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute -right-4 -bottom-24 -z-10 hidden h-48 w-72 rounded-full bg-brand-200/60 lg:block"
+        />
         <div className="flex items-start gap-4">
           {icon ? (
-            <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm sm:flex">
+            <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card ring-1 ring-brand-100 sm:flex">
               <Icon name={icon} className="h-6 w-6" />
             </span>
           ) : null}
           <div>
             {eyebrow ? (
-              <p className="hidden text-sm font-semibold tracking-wide text-brand-700 uppercase lg:block">
+              <p className="hidden items-center gap-2 text-sm font-semibold tracking-wide text-brand-800 uppercase lg:flex">
+                <span className="h-0.5 w-6 rounded-full bg-gold-400" aria-hidden="true" />
                 {eyebrow}
               </p>
             ) : null}
-            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-ink-900 lg:text-3xl">
+            <h1 className="text-[1.75rem] leading-tight font-semibold text-brand-950 lg:text-4xl">
               {title}
             </h1>
             {intro ? (
-              <p className="mt-1.5 max-w-2xl text-[15px] text-ink-600 lg:text-base">{intro}</p>
+              <p className="mt-1.5 max-w-2xl text-[15px] text-ink-700 lg:text-base">{intro}</p>
             ) : null}
           </div>
         </div>
@@ -94,8 +103,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+    <div className="flex flex-col items-center rounded-3xl border-2 border-dashed border-brand-200 bg-gradient-to-b from-white to-brand-50 px-6 py-10 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-brand-700 shadow-sm">
         <Icon name={icon} className="h-6 w-6" />
       </span>
       <p className="mt-4 font-semibold text-ink-900">{title}</p>

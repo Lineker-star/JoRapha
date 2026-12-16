@@ -93,7 +93,7 @@ export default async function MyHealthPage({
                   aria-current={c.patientId === current.patientId ? 'page' : undefined}
                   className={`inline-flex min-h-12 items-center rounded-full whitespace-nowrap px-4 text-sm font-semibold ring-1 ${
                     c.patientId === current.patientId
-                      ? 'bg-brand-700 text-white ring-brand-700'
+                      ? 'bg-brand-400 text-brand-950 ring-brand-400'
                       : 'bg-white text-ink-800 ring-slate-300'
                   }`}
                 >

@@ -42,9 +42,9 @@ export default async function HelpPage({ params }: LocaleParams) {
         text: t(`info.help.topics.${k}.text`),
       }))}
     >
-      <section className="rounded-2xl bg-brand-700 p-5 text-white">
+      <section className="rounded-2xl bg-brand-200 p-5 text-brand-950">
         <h2 className="text-lg font-semibold">{t('info.help.contact')}</h2>
-        <p className="mt-1 text-brand-50">{t('info.help.contactText')}</p>
+        <p className="mt-1 text-brand-950">{t('info.help.contactText')}</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
             href={userId ? '/account/support' : '/sign-in'}
@@ -54,7 +54,7 @@ export default async function HelpPage({ params }: LocaleParams) {
           </Link>
           <Link
             href="/privacy"
-            className="inline-flex min-h-12 items-center font-semibold text-white underline"
+            className="inline-flex min-h-12 items-center font-semibold text-brand-950 underline"
           >
             {t('site.footer.privacy')}
           </Link>

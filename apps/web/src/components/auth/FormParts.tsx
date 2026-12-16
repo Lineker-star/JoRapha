@@ -27,7 +27,7 @@ export function SubmitButton({ children }: { children: ReactNode }) {
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="min-h-12 w-full rounded-lg bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+      className="min-h-12 w-full rounded-lg bg-brand-400 px-4 font-semibold text-brand-950 hover:bg-brand-300 disabled:opacity-60"
     >
       {children}
     </button>

@@ -50,7 +50,7 @@ function OfflineBar({ pinned = false }: { pinned?: boolean }) {
       aria-live="polite"
       className={`print:hidden ${
         pinned
-          ? 'fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 lg:bottom-0 lg:left-[17rem]'
+          ? 'fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:bottom-0 lg:left-[17rem]'
           : ''
       }`}
     >
@@ -149,7 +149,7 @@ function AppFrame({
               href={areaHref(a)}
               aria-current={a === area ? 'true' : undefined}
               className={`flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium ${
-                a === area ? 'bg-brand-50 text-brand-800' : 'text-ink-700 hover:bg-slate-50'
+                a === area ? 'bg-white text-brand-900 shadow-sm' : 'text-ink-700 hover:bg-white/70'
               }`}
             >
               {t(`areas.${a}.title`)}
@@ -164,7 +164,7 @@ function AppFrame({
     <nav aria-label={t('app.menu')}>
       {grouped(items).map(([group, list]) => (
         <div key={group} className="mt-5 first:mt-0">
-          <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-ink-600 uppercase">
+          <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-brand-800 uppercase">
             {t(`app.group.${group}`)}
           </p>
           <ul className="space-y-0.5">
@@ -175,10 +175,10 @@ function AppFrame({
                   <Link
                     href={i.href}
                     aria-current={on ? 'page' : undefined}
-                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
+                    className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
                       on
-                        ? 'bg-brand-600 text-white shadow-sm'
-                        : 'text-ink-700 hover:bg-brand-50 hover:text-brand-800'
+                        ? 'bg-white font-semibold text-brand-950 shadow-card ring-1 ring-brand-100 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-gold-400'
+                        : 'text-ink-700 hover:bg-white/70 hover:text-brand-800'
                     }`}
                   >
                     <Icon name={i.icon} className="h-5 w-5 shrink-0" />
@@ -208,30 +208,32 @@ function AppFrame({
       </a>
 
       {/* Computer: side menu */}
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-slate-200/80 bg-white lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-brand-100 bg-gradient-to-b from-brand-100 via-brand-50 to-white lg:flex print:hidden">
         <Link href="/" className="flex h-16 shrink-0 items-center gap-2 px-5">
           <LogoMark />
-          <span className="text-lg font-bold tracking-tight">{t('common.appName')}</span>
+          <span className="font-display text-xl font-semibold text-brand-950">
+            {t('common.appName')}
+          </span>
         </Link>
         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">{menu}</div>
-        <div className="space-y-2 border-t border-slate-200/80 p-3">
+        <div className="space-y-2 border-t border-brand-100 p-3">
           {areaLinks ? (
             <details>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-white/70 [&::-webkit-details-marker]:hidden">
                 <Icon name="grid" className="h-5 w-5" />
                 {t('app.switchArea')}
               </summary>
               {areaLinks}
             </details>
           ) : null}
-          <SignOutForm className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-slate-50" />
+          <SignOutForm className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-white/70" />
         </div>
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-col">
         <header
-          className={`sticky top-0 z-30 border-b bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[border-color,box-shadow] print:hidden ${
-            scrolled ? 'border-slate-200 shadow-sm' : 'border-transparent lg:border-slate-200/70'
+          className={`sticky top-0 z-30 border-t-[3px] border-b border-t-gold-400 bg-white/75 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[border-color,box-shadow] print:hidden ${
+            scrolled ? 'border-b-brand-100 shadow-sm' : 'border-b-transparent'
           }`}
         >
           <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4 lg:h-16">
@@ -239,7 +241,9 @@ function AppFrame({
               {home ? (
                 <Link href="/" className="flex items-center gap-2 px-2 py-1">
                   <LogoMark className="h-8 w-8" />
-                  <span className="text-lg font-bold tracking-tight">{t('common.appName')}</span>
+                  <span className="font-display text-xl font-semibold text-brand-950">
+                    {t('common.appName')}
+                  </span>
                 </Link>
               ) : (
                 <>
@@ -271,7 +275,7 @@ function AppFrame({
                 </>
               )}
             </div>
-            <p className="hidden flex-1 truncate text-sm font-semibold text-ink-600 lg:block">
+            <p className="hidden flex-1 truncate text-sm font-semibold text-brand-800 lg:block">
               {t(`areas.${area}.title`)}
             </p>
             <div className="hidden lg:block">
@@ -281,7 +285,7 @@ function AppFrame({
             <Link
               href="/account"
               aria-label={t('auth.header.account')}
-              className="hidden h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-brand-800 hover:bg-brand-200 sm:flex"
+              className="hidden h-11 w-11 items-center justify-center rounded-full bg-white text-brand-800 shadow-sm ring-1 ring-brand-100 hover:bg-brand-100 sm:flex"
             >
               <Icon name="user" className="h-5 w-5" />
             </Link>
@@ -292,7 +296,7 @@ function AppFrame({
         <main
           id="content"
           tabIndex={-1}
-          className={`flex-1 outline-none ${full ? '' : 'pb-28 lg:pb-12'}`}
+          className={`flex-1 outline-none ${full ? '' : 'pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-12'}`}
         >
           {children}
           {full ? null : (
@@ -308,7 +312,7 @@ function AppFrame({
       {full ? null : (
         <nav
           aria-label={t('nav.label')}
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgb(15_23_42/0.07)] backdrop-blur-md lg:hidden print:hidden"
+          className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border border-brand-100 bg-white/90 shadow-lift backdrop-blur-md lg:hidden print:hidden"
         >
           <ul className="mx-auto flex max-w-lg">
             {tabs.map((i) => {
@@ -326,8 +330,8 @@ function AppFrame({
                     <span
                       className={
                         i.main
-                          ? 'flex h-9 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md'
-                          : `flex h-8 w-14 items-center justify-center rounded-full transition-colors ${on ? 'bg-brand-100' : ''}`
+                          ? 'flex h-9 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-300 to-brand-400 text-brand-950 shadow-md'
+                          : `flex h-8 w-14 items-center justify-center rounded-full transition-colors ${on ? 'bg-brand-200 text-brand-950' : ''}`
                       }
                     >
                       <Icon name={i.icon} className="h-6 w-6" />
@@ -364,7 +368,7 @@ function AppFrame({
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
-        className="sheet m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-0 shadow-lift sm:mx-auto sm:max-w-lg lg:hidden"
+        className="sheet m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-gradient-to-b from-brand-50 to-white p-0 shadow-lift sm:mx-auto sm:max-w-lg lg:hidden"
       >
         <div className="p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true" />
@@ -382,7 +386,7 @@ function AppFrame({
           {menu}
           {areaLinks ? (
             <div className="mt-5">
-              <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-ink-600 uppercase">
+              <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-brand-800 uppercase">
                 {t('app.switchArea')}
               </p>
               {areaLinks}

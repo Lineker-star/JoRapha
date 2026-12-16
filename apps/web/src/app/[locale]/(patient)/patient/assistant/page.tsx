@@ -88,7 +88,7 @@ export default async function AssistantPage({
                   aria-current={k === task ? 'page' : undefined}
                   className={`inline-flex min-h-12 items-center rounded-xl border px-4 font-medium ${
                     k === task
-                      ? 'border-brand-700 bg-brand-700 text-white'
+                      ? 'border-brand-400 bg-brand-400 text-brand-950'
                       : 'border-slate-300 bg-white text-ink-900'
                   }`}
                 >
