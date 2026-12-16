@@ -109,6 +109,7 @@ export function SlotSearch({
               </button>
             ))}
           </div>
+          <p className="mt-1 text-xs text-ink-600">{t('book.search.declaredNote')}</p>
           {specialty !== null ? (
             <p className="mt-1 text-xs text-ink-600">{t('book.search.specialtyHint')}</p>
           ) : null}

@@ -148,8 +148,9 @@ export function BookingPanel({
                     {chosen.practitioner_name ?? t('book.clinician')}
                     {chosenSpecialty ? (
                       <span className="block text-ink-600">
-                        <span className="sr-only">{t('book.search.specialty')} </span>
-                        {tc(`specialties.${chosenSpecialty}`)}
+                        {t('book.search.declared', {
+                          specialty: tc(`specialties.${chosenSpecialty}`),
+                        })}
                       </span>
                     ) : null}
                   </dd>
