@@ -19,7 +19,7 @@ import {
 const box =
   'block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
-function DayRow({ day, initial }: { day: (typeof DAYS)[number]; initial: DayForm }) {
+export function DayRow({ day, initial }: { day: (typeof DAYS)[number]; initial: DayForm }) {
   const t = useTranslations('places.form');
   const td = useTranslations('directory.days');
   const [mode, setMode] = useState<DayMode | ''>(initial.mode);
@@ -67,13 +67,16 @@ function DayRow({ day, initial }: { day: (typeof DAYS)[number]; initial: DayForm
   );
 }
 
-/** The whole set of details as the facility declares them today. Nothing changes before a platform admin checks it. */
-export function PlaceForm({
-  place,
-  errors,
+/** Latitude and longitude, typed or read from this device. `lat` and `lng`: the position known today, if any. */
+export function PositionFields({
+  hint,
+  required = false,
+  ...now
 }: {
-  place: FacilityPlace;
-  errors: Record<string, string>;
+  hint: string;
+  required?: boolean;
+  lat?: number | null;
+  lng?: number | null;
 }) {
   const t = useTranslations('places.form');
   const [lat, setLat] = useState('');
@@ -95,6 +98,57 @@ export function PlaceForm({
       { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
     );
   };
+
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-semibold text-ink-900">{t('position')}</legend>
+      <p className="text-sm text-ink-600">{hint}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label={t('lat')}
+          name="lat"
+          required={required}
+          inputMode="decimal"
+          value={lat}
+          onChange={(e) => setLat(e.target.value)}
+          placeholder={String(now.lat ?? '')}
+        />
+        <Field
+          label={t('lng')}
+          name="lng"
+          required={required}
+          inputMode="decimal"
+          value={lng}
+          onChange={(e) => setLng(e.target.value)}
+          placeholder={String(now.lng ?? '')}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={locate}
+        disabled={where === 'busy'}
+        className={buttonClass('secondary')}
+      >
+        {t(where === 'busy' ? 'locating' : 'locate')}
+      </button>
+      {where === 'failed' || where === 'vague' || where === 'done' ? (
+        <p role="status" className="text-sm text-ink-700">
+          {t(`located.${where}`)}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** The whole set of details as the facility declares them today. Nothing changes before a platform admin checks it. */
+export function PlaceForm({
+  place,
+  errors,
+}: {
+  place: FacilityPlace;
+  errors: Record<string, string>;
+}) {
+  const t = useTranslations('places.form');
 
   return (
     <ActionForm
@@ -135,41 +189,7 @@ export function PlaceForm({
         maxLength={100}
         defaultValue={place.town ?? ''}
       />
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-semibold text-ink-900">{t('position')}</legend>
-        <p className="text-sm text-ink-600">{t('positionHint')}</p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field
-            label={t('lat')}
-            name="lat"
-            inputMode="decimal"
-            value={lat}
-            onChange={(e) => setLat(e.target.value)}
-            placeholder={place.lat === null ? '' : String(place.lat)}
-          />
-          <Field
-            label={t('lng')}
-            name="lng"
-            inputMode="decimal"
-            value={lng}
-            onChange={(e) => setLng(e.target.value)}
-            placeholder={place.lng === null ? '' : String(place.lng)}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={locate}
-          disabled={where === 'busy'}
-          className={buttonClass('secondary')}
-        >
-          {t(where === 'busy' ? 'locating' : 'locate')}
-        </button>
-        {where === 'failed' || where === 'vague' || where === 'done' ? (
-          <p role="status" className="text-sm text-ink-700">
-            {t(`located.${where}`)}
-          </p>
-        ) : null}
-      </fieldset>
+      <PositionFields hint={t('positionHint')} lat={place.lat} lng={place.lng} />
       <div className="space-y-2">
         <p className="text-sm font-semibold text-ink-900">{t('hours')}</p>
         <p className="text-sm text-ink-600">{t('hoursHint')}</p>

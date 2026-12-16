@@ -134,7 +134,8 @@ privacy review. Until each one is decided, the software keeps the safe default s
 **Privacy review**
 
 - Who may be a records reviewer, and how often their work is checked.
-- How long registration, consent and audit records are kept.
+- How long registration, consent and audit records are kept, and the names of people who applied for a facility (0051),
+  also when the application was refused or withdrawn. Today: no limit.
 - Evidence files: they need the same virus scanning and quarantine as clinician documents, and hosted uploads are still
   closed. Until then, reviewers record only that they saw an original in person, and CHW enrolment that needs
   consent evidence cannot be completed on a hosted project.
