@@ -26,6 +26,29 @@ export const REGISTRATION_REFUSALS = [
   'incomplete',
 ] as const;
 
+/** State of a place that looks like the one applied for. */
+export const MATCH_STATES = [
+  'removed',
+  'inactive',
+  'closed',
+  'suspended',
+  'listed',
+  'not_listed',
+] as const;
+
+/** Services one would not expect from this type of facility: the admin is asked to check them twice. */
+export function unusualServices(
+  kind: (typeof FACILITY_TYPES)[number],
+  services: readonly (typeof SERVICE_TYPES)[number][],
+) {
+  const usual: Partial<Record<typeof kind, readonly string[]>> = {
+    pharmacy: ['pharmacy', 'other'],
+    laboratory: ['laboratory', 'other'],
+  };
+  const expected = usual[kind];
+  return expected ? services.filter((s) => !expected.includes(s)) : [];
+}
+
 const application = z.object({
   id: z.guid(),
   status: z.enum(['pending', 'approved', 'refused', 'withdrawn']),
@@ -58,8 +81,10 @@ const staffApplication = application.extend({
       organization: z.string(),
       town: z.string().nullable(),
       metres: z.number().nullable(),
-      same_phone: z.boolean().nullable(),
-      same_name: z.boolean().nullable(),
+      same_phone: z.boolean(),
+      same_name: z.boolean(),
+      same_licence: z.boolean(),
+      state: z.enum(MATCH_STATES),
     }),
   ),
 });
@@ -93,6 +118,8 @@ const CODES: Readonly<Record<string, RegistrationError>> = {
   SOURCE_REQUIRED: 'sourceRequired',
   CONFIRMATION_REQUIRED: 'confirmationRequired',
   APPLICANT_INACTIVE: 'applicantInactive',
+  PLACE_REMOVED: 'placeRemoved',
+  DUPLICATE_CHECK_REQUIRED: 'duplicateCheck',
 };
 export function registrationErrorKey(error: {
   code?: string;

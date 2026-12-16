@@ -32,6 +32,8 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<ActionSta
   revalidatePath('/[locale]', 'layout');
   if (z.object({ told: z.literal(0) }).safeParse(data).success)
     return { done: true, info: 'nobodyTold' };
+  if (z.object({ listed: z.literal(false) }).safeParse(data).success)
+    return { done: true, info: 'notListed' };
   return { done: true };
 }
 
@@ -99,6 +101,8 @@ export async function approveApplication(_prev: ActionState, form: FormData): Pr
       licenceSource: text(3, 300),
       applicantOk: z.literal('yes'),
       positionOk: z.literal('yes'),
+      detailsOk: z.literal('yes'),
+      differentOk: z.literal('yes').optional(),
     })
     .safeParse(Object.fromEntries(form));
   if (!p.success) return { error: 'confirmationRequired' };
@@ -109,6 +113,8 @@ export async function approveApplication(_prev: ActionState, form: FormData): Pr
     p_licence_source: p.data.licenceSource,
     p_applicant_confirmed: true,
     p_position_confirmed: true,
+    p_details_confirmed: true,
+    p_different_confirmed: p.data.differentOk === 'yes',
   });
 }
 

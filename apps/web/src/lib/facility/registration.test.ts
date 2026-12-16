@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { registrationErrorKey } from './registration';
+import { registrationErrorKey, unusualServices } from './registration';
+
+describe('unusualServices', () => {
+  it('points at services a pharmacy or a laboratory does not usually offer', () => {
+    expect(unusualServices('pharmacy', ['pharmacy', 'maternity'])).toEqual(['maternity']);
+    expect(unusualServices('laboratory', ['laboratory', 'other'])).toEqual([]);
+    expect(unusualServices('hospital', ['maternity', 'pharmacy'])).toEqual([]);
+  });
+});
 
 describe('registrationErrorKey', () => {
   it('names the refusals of the database', () => {

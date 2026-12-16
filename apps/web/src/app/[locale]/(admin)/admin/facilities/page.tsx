@@ -14,6 +14,7 @@ import {
   REGISTRATION_REFUSALS,
   REGISTRATION_SOURCES,
   type StaffApplication,
+  unusualServices,
 } from '@/lib/facility/registration';
 import { approveApplication, refuseApplication } from '@/lib/facility/registrationActions';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
@@ -25,6 +26,11 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
   const tp = await getTranslations('places');
   const td = await getTranslations('directory');
   const format = await getFormatter();
+  const unusual = unusualServices(a.kind, a.services);
+  // The database refuses this approval too: a removed place goes through its own check and restore.
+  const removed = a.similar.some(
+    (s) => s.state === 'removed' && (s.same_phone || s.same_name || s.same_licence),
+  );
   const words = { closed: td('closed'), allDay: tp('allDay'), notGiven: td('notGiven') };
   return (
     <Card as="li" className="space-y-4">
@@ -86,6 +92,11 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
       ) : (
         <p className="text-sm text-ink-600">{td('noHours')}</p>
       )}
+      {unusual.length > 0 ? (
+        <p role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {t('review.unusual', { list: unusual.map((s) => td(`services.${s}`)).join(', ') })}
+        </p>
+      ) : null}
       {a.similar.length > 0 ? (
         <div role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
           <p className="font-semibold">{t('review.similar')}</p>
@@ -98,9 +109,17 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
                   s.metres === null ? null : t('review.metres', { metres: s.metres }),
                   s.same_phone ? t('review.samePhone') : null,
                   s.same_name ? t('review.sameName') : null,
+                  s.same_licence ? t('review.sameLicence') : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
+                <span className="ml-2">
+                  <Badge
+                    tone={s.state === 'listed' || s.state === 'not_listed' ? 'neutral' : 'danger'}
+                  >
+                    {t(`review.states.${s.state}`)}
+                  </Badge>
+                </span>
               </li>
             ))}
           </ul>
@@ -110,59 +129,88 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
         <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm">{t('review.own')}</p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <details className="rounded-2xl border border-brand-100 bg-white">
-            <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-brand-800">
-              {t('review.approve')}
-            </summary>
-            <ActionForm
-              action={approveApplication}
-              errors={errors}
-              hidden={{ applicationId: a.id }}
-              submitLabel={t('review.approveSubmit')}
-              doneMessage={t('review.approved')}
-              className="space-y-3 border-t border-brand-100 p-4"
-            >
-              <p className="text-sm font-medium text-ink-900">{t('review.callHint')}</p>
-              <SelectField
-                label={t('review.source')}
-                name="source"
-                placeholder={t('form.choose')}
-                options={REGISTRATION_SOURCES.map((s) => ({
-                  value: s,
-                  label: td(`sources.${s}`),
-                }))}
-              />
-              <Field
-                label={t('review.licenceSource')}
-                hint={t('review.licenceSourceHint')}
-                name="licenceSource"
-                required
-                minLength={3}
-                maxLength={300}
-                autoComplete="off"
-              />
-              <label className={tick}>
-                <input
-                  type="checkbox"
-                  name="applicantOk"
-                  value="yes"
-                  required
-                  className="mt-1 h-5 w-5 shrink-0"
+          {removed ? (
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">
+              {t('review.removedNoApprove')}
+            </p>
+          ) : (
+            <details className="rounded-2xl border border-brand-100 bg-white">
+              <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-brand-800">
+                {t('review.approve')}
+              </summary>
+              <ActionForm
+                action={approveApplication}
+                errors={errors}
+                hidden={{ applicationId: a.id }}
+                submitLabel={t('review.approveSubmit')}
+                doneMessage={t('review.approved')}
+                infos={{ notListed: t('review.approvedNotListed') }}
+                className="space-y-3 border-t border-brand-100 p-4"
+              >
+                <p className="text-sm font-medium text-ink-900">{t('review.callHint')}</p>
+                <SelectField
+                  label={t('review.source')}
+                  name="source"
+                  placeholder={t('form.choose')}
+                  options={REGISTRATION_SOURCES.map((s) => ({
+                    value: s,
+                    label: td(`sources.${s}`),
+                  }))}
                 />
-                {t('review.applicantOk')}
-              </label>
-              <label className={tick}>
-                <input
-                  type="checkbox"
-                  name="positionOk"
-                  value="yes"
+                <Field
+                  label={t('review.licenceSource')}
+                  hint={t('review.licenceSourceHint')}
+                  name="licenceSource"
                   required
-                  className="mt-1 h-5 w-5 shrink-0"
+                  minLength={3}
+                  maxLength={300}
+                  autoComplete="off"
                 />
-                {t('review.positionOk')}
-              </label>
-            </ActionForm>
-          </details>
+                <label className={tick}>
+                  <input
+                    type="checkbox"
+                    name="applicantOk"
+                    value="yes"
+                    required
+                    className="mt-1 h-5 w-5 shrink-0"
+                  />
+                  {t('review.applicantOk')}
+                </label>
+                <label className={tick}>
+                  <input
+                    type="checkbox"
+                    name="positionOk"
+                    value="yes"
+                    required
+                    className="mt-1 h-5 w-5 shrink-0"
+                  />
+                  {t('review.positionOk')}
+                </label>
+                <label className={tick}>
+                  <input
+                    type="checkbox"
+                    name="detailsOk"
+                    value="yes"
+                    required
+                    className="mt-1 h-5 w-5 shrink-0"
+                  />
+                  {t('review.detailsOk')}
+                </label>
+                {a.similar.length > 0 ? (
+                  <label className={tick}>
+                    <input
+                      type="checkbox"
+                      name="differentOk"
+                      value="yes"
+                      required
+                      className="mt-1 h-5 w-5 shrink-0"
+                    />
+                    {t('review.differentOk')}
+                  </label>
+                ) : null}
+              </ActionForm>
+            </details>
+          )}
           <details className="rounded-2xl border border-brand-100 bg-white">
             <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-red-800">
               {t('review.refuse')}

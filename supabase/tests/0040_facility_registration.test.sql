@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(50);
 
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-f8a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
@@ -41,10 +41,11 @@ select ok((select bool_and(not has_function_privilege('anon', f, 'execute')
     and has_function_privilege('authenticated', f, 'execute')) from unnest(array[
   'api.apply_facility(uuid, text, text, text, text, text, text, text, text, text, text, numeric, numeric, text[], jsonb, timestamptz)',
   'api.my_facility_applications()', 'api.withdraw_facility_application(uuid)', 'api.facility_application_queue()',
-  'api.decide_facility_application(uuid, boolean, text, text, boolean, boolean, text)']) as f),
+  'api.decide_facility_application(uuid, boolean, text, text, boolean, boolean, boolean, boolean, text)']) as f),
   'anonymous visitors can call none of the functions');
 select ok((select bool_and(not has_function_privilege('authenticated', f, 'execute')) from unnest(array[
   'private.facility_application_json(provider.organization_application, boolean)',
+  'private.facility_application_matches(provider.organization_application)',
   'private.valid_place_hours(jsonb)']) as f), 'nor signed-in users the internal ones');
 
 -- ── Applying ────────────────────────────────────────────────────────────────────────────────────
@@ -69,7 +70,7 @@ select is(jsonb_array_length(api.my_facility_applications()), 1, 'the applicant 
 select ok(not (api.my_facility_applications() -> 0 ? 'similar'), 'without the check for duplicates');
 select throws_ok($$select api.facility_application_queue()$$, '42501', 'NOT_ALLOWED', 'the applicant cannot read the queue');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true, 'phone_call',
-  'Test register', true, true)$$, '42501', 'NOT_ALLOWED', 'nor decide');
+  'Test register', true, true, true)$$, '42501', 'NOT_ALLOWED', 'nor decide');
 reset role;
 select is((select count(*)::int from provider.organization where name = 'TAP Synthetic Clinic'), 0,
   'an application creates no organization');
@@ -99,24 +100,43 @@ select throws_ok($$select api.facility_application_queue()$$, '42501', 'NOT_ALLO
 select pg_temp.as_user(3);
 select is((api.facility_application_queue() ->> 'total')::int, 4, 'an admin sees the open applications');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true,
-  'facility_declaration', 'Test register', true, true)$$, '22023', 'SOURCE_REQUIRED', 'the applicant''s word is not a check');
+  'facility_declaration', 'Test register', true, true, true)$$, '22023', 'SOURCE_REQUIRED', 'the applicant''s word is not a check');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true, 'phone_call',
-  null, true, true)$$, '22023', 'SOURCE_REQUIRED', 'the official source of the authorization is required');
+  null, true, true, true)$$, '22023', 'SOURCE_REQUIRED', 'the official source of the authorization is required');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true, 'phone_call',
-  'Test register', false, true)$$, '22023', 'CONFIRMATION_REQUIRED', 'the facility must confirm the applicant');
+  'Test register', false, true, true)$$, '22023', 'CONFIRMATION_REQUIRED', 'the facility must confirm the applicant');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true, 'phone_call',
-  'Test register', true, false)$$, '22023', 'CONFIRMATION_REQUIRED', 'and the position must be confirmed');
+  'Test register', true, false, true)$$, '22023', 'CONFIRMATION_REQUIRED', 'and the position must be confirmed');
+select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true, 'phone_call',
+  'Test register', true, true, false)$$, '22023', 'CONFIRMATION_REQUIRED', 'and every detail patients will see');
 select is(api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', true, 'phone_call', 'Test register',
-  true, true) ->> 'listed', 'true', 'an approved facility is in the directory');
+  true, true, true) ->> 'listed', 'true', 'an approved facility is in the directory');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000001', false,
   p_refusal => 'duplicate')$$, '22023', 'NOT_PENDING', 'a decision is final');
 select is(api.facility_application_queue() #>> '{pending,0,similar,0,organization}', 'TAP Synthetic Clinic',
   'the next application at the same place shows the possible duplicate');
+select is(api.facility_application_queue() #>> '{pending,0,similar,0,state}', 'listed', 'with its state');
+select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000003', true, 'phone_call',
+  'Test register', true, true, true)$$, '22023', 'DUPLICATE_CHECK_REQUIRED', 'approving it needs a word on the duplicate');
 select is(api.decide_facility_application('00000000-0000-4000-8000-f8c000000003', false, p_refusal => 'duplicate')
   ->> 'status', 'refused', 'and can be refused');
+select is(api.decide_facility_application('00000000-0000-4000-8000-f8c000000004', true, 'site_visit', 'Test register',
+  true, true, true, true) ->> 'status', 'approved', 'a different facility at the same address can be approved');
 select lives_ok($$select pg_temp.apply(7, 'TAP Admin Clinic')$$, 'an admin can apply too');
 select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000007', true, 'phone_call',
-  'Test register', true, true)$$, '42501', 'OWN_APPLICATION', 'but not decide on their own application');
+  'Test register', true, true, true, true)$$, '42501', 'OWN_APPLICATION', 'but not decide on their own application');
+reset role;
+
+-- A place removed for safety never comes back through a new application.
+insert into provider.directory_removal (location_id, action, removed_at, reason, acted_by)
+select l.id, 'remove', now(), 'TAP synthetic safety reason', '00000000-0000-4000-8000-f8a000000003'
+from provider.location as l where l.name = 'TAP Synthetic Clinic';
+select pg_temp.as_user(3);
+set local role authenticated;
+select is(api.facility_application_queue() #>> '{pending,0,similar,0,state}', 'removed',
+  'the admin sees first that a match was removed for safety');
+select throws_ok($$select api.decide_facility_application('00000000-0000-4000-8000-f8c000000005', true, 'site_visit',
+  'Test register', true, true, true, true)$$, '22023', 'PLACE_REMOVED', 'and cannot approve it again');
 reset role;
 
 select results_eq($$select m.role, o.verification_status, o.status, l.last_verified_source, l.opening_hours_source,

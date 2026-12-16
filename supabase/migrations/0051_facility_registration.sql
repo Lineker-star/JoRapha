@@ -12,8 +12,12 @@
 --      (RULE-08), its services, and the applicant's facility_admin membership. The place is then in the public search.
 --   4. Opening hours are optional. When given, they carry the source and date of the check.
 --   5. The position is required and must be inside Cameroon's bounding box. The admin sees it on a map and must
---      confirm it, because patients travel to it.
---   6. Possible duplicates (same phone, same name, or within 300 m) are shown to the admin, who decides.
+--      confirm it, because patients travel to it. The admin also confirms every detail patients will see (phone,
+--      address, services, hours): the listing says they were checked (clinical review, 2026-12-16).
+--   6. Possible duplicates (same phone, name or authorization number, or within 300 m) are shown with their state,
+--      closed and inactive places included, and searched again at approval: the admin must then say that this is a
+--      different facility. When the phone, the name or the number matches a place removed for safety, the approval is
+--      refused: that place goes through its own check and restore (0022), never around it (clinical review).
 --   7. At most 3 open applications and 5 new ones in 24 hours for one account.
 --   8. No document upload: hosted uploads wait for the malware scanner. The authorization number is checked with the
 --      authority instead.
@@ -122,6 +126,38 @@ alter table provider.organization_application force row level security;
 revoke all on provider.organization_application from public, anon, authenticated, service_role;
 
 -- ── 3. Helpers ─────────────────────────────────────────────────────────────────────────────────
+create or replace function private.facility_application_matches(p_a provider.organization_application)
+returns table (location_id uuid, name text, organization text, town text, metres integer, same_phone boolean,
+  same_name boolean, same_licence boolean, state text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.* from (
+    select l.id, l.name, o.name, l.district,
+      round(extensions.st_distance(l.position, extensions.st_setsrid(extensions.st_makepoint(
+        p_a.lng::float8, p_a.lat::float8), 4326)::extensions.geography))::integer as metres,
+      coalesce(l.phone = p_a.phone or o.phone = p_a.phone, false) as same_phone,
+      lower(trim(o.name)) = lower(trim(p_a.name)) or lower(trim(l.name)) = lower(trim(p_a.name)) as same_name,
+      coalesce(lower(trim(o.licence_number)) = lower(trim(p_a.licence_number)), false) as same_licence,
+      case
+        when exists (select 1 from private.directory_removal_state() as r where r.location_id = l.id and r.active)
+          then 'removed'
+        when l.status = 'inactive' or o.status = 'inactive' then 'inactive'
+        when l.status = 'suspended' then 'closed'
+        when o.status = 'suspended' then 'suspended'
+        when exists (select 1 from private.directory_entries(array[l.id])) then 'listed'
+        else 'not_listed' end as state
+    from provider.location as l
+    join provider.organization as o on o.id = l.organization_id
+    where o.id is distinct from p_a.organization_id
+  ) as m
+  where m.same_phone or m.same_name or m.same_licence or m.metres <= 300;
+$$;
+revoke execute on function private.facility_application_matches(provider.organization_application)
+  from public, anon, authenticated;
+
 create or replace function private.facility_application_json(p_a provider.organization_application, p_staff boolean)
 returns jsonb
 language sql
@@ -138,24 +174,12 @@ as $$
     || case when p_staff then jsonb_build_object(
          'mine', p_a.submitted_by = auth.uid(),
          'similar', coalesce((
-           select jsonb_agg(jsonb_build_object('name', s.name, 'organization', s.organization, 'town', s.town,
-               'metres', s.metres, 'same_phone', s.same_phone, 'same_name', s.same_name)
-             order by s.metres nulls last, s.name)
-           from (
-             select l.name, o.name as organization, l.district as town,
-               round(extensions.st_distance(l.position, extensions.st_setsrid(extensions.st_makepoint(
-                 p_a.lng::float8, p_a.lat::float8), 4326)::extensions.geography))::integer as metres,
-               coalesce(l.phone, o.phone) = p_a.phone as same_phone,
-               lower(trim(o.name)) = lower(trim(p_a.name)) or lower(trim(l.name)) = lower(trim(p_a.name)) as same_name
-             from provider.location as l
-             join provider.organization as o on o.id = l.organization_id
-             where l.status <> 'inactive' and (
-               l.phone = p_a.phone or o.phone = p_a.phone
-               or lower(trim(o.name)) = lower(trim(p_a.name)) or lower(trim(l.name)) = lower(trim(p_a.name))
-               or extensions.st_dwithin(l.position, extensions.st_setsrid(extensions.st_makepoint(
-                    p_a.lng::float8, p_a.lat::float8), 4326)::extensions.geography, 300))
-             order by 4 nulls last limit 10
-           ) as s), '[]'::jsonb))
+           select jsonb_agg(jsonb_build_object('name', m.name, 'organization', m.organization, 'town', m.town,
+               'metres', m.metres, 'same_phone', m.same_phone, 'same_name', m.same_name,
+               'same_licence', m.same_licence, 'state', m.state)
+             order by m.state <> 'removed', m.metres nulls last, m.name)
+           from (select * from private.facility_application_matches(p_a) as q
+                 order by q.state <> 'removed', q.metres nulls last limit 20) as m), '[]'::jsonb))
        else '{}'::jsonb end;
 $$;
 revoke execute on function private.facility_application_json(provider.organization_application, boolean)
@@ -298,7 +322,8 @@ $$;
 
 create or replace function api.decide_facility_application(p_id uuid, p_approve boolean, p_source text default null,
   p_licence_source text default null, p_applicant_confirmed boolean default false,
-  p_position_confirmed boolean default false, p_refusal text default null)
+  p_position_confirmed boolean default false, p_details_confirmed boolean default false,
+  p_different_confirmed boolean default false, p_refusal text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -341,8 +366,19 @@ begin
      or char_length(trim(coalesce(p_licence_source, ''))) not between 3 and 300 then
     raise exception 'SOURCE_REQUIRED' using errcode = '22023';
   end if;
-  if not coalesce(p_applicant_confirmed, false) or not coalesce(p_position_confirmed, false) then
+  if not coalesce(p_applicant_confirmed, false) or not coalesce(p_position_confirmed, false)
+     or not coalesce(p_details_confirmed, false) then
     raise exception 'CONFIRMATION_REQUIRED' using errcode = '22023';
+  end if;
+  -- One approval at a time, so two copies of a facility cannot be approved together. The page may also be old.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('facility_approval', 0));
+  if exists (select 1 from private.facility_application_matches(v_a) as m
+      where m.state = 'removed' and (m.same_phone or m.same_name or m.same_licence)) then
+    raise exception 'PLACE_REMOVED' using errcode = '22023';
+  end if;
+  if not coalesce(p_different_confirmed, false)
+     and exists (select 1 from private.facility_application_matches(v_a)) then
+    raise exception 'DUPLICATE_CHECK_REQUIRED' using errcode = '22023';
   end if;
   -- The account may have been closed or suspended while the application waited.
   if not exists (select 1 from identity.user_account as u where u.id = v_a.submitted_by and u.status = 'active') then
@@ -389,7 +425,7 @@ begin
   foreach v_f in array array[
     'api.apply_facility(uuid, text, text, text, text, text, text, text, text, text, text, numeric, numeric, text[], jsonb, timestamptz)',
     'api.my_facility_applications()', 'api.withdraw_facility_application(uuid)', 'api.facility_application_queue()',
-    'api.decide_facility_application(uuid, boolean, text, text, boolean, boolean, text)'
+    'api.decide_facility_application(uuid, boolean, text, text, boolean, boolean, boolean, boolean, text)'
   ] loop
     execute format('revoke execute on function %s from public, anon', v_f);
     execute format('grant execute on function %s to authenticated', v_f);

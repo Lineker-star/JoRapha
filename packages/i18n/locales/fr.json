@@ -4126,7 +4126,21 @@
       "recent": "Décidées ces 30 derniers jours",
       "recentApproved": "Approuvée le {date} par {who}",
       "recentRefused": "Refusée le {date} par {who} : {reason}",
-      "someone": "un administrateur"
+      "someone": "un administrateur",
+      "sameLicence": "même numéro d’autorisation",
+      "states": {
+        "removed": "Retiré pour raison de sécurité",
+        "inactive": "Inactif",
+        "closed": "Fermé",
+        "suspended": "Suspendu",
+        "listed": "Dans l’annuaire",
+        "not_listed": "Pas dans l’annuaire"
+      },
+      "unusual": "Inhabituel pour ce type d’établissement, à vérifier : {list}.",
+      "detailsOk": "J’ai vérifié avec l’établissement le téléphone, l’adresse, les services et les heures d’ouverture, tels que les patients les verront.",
+      "differentOk": "Ce n’est aucun des doublons possibles ci-dessus : c’est un établissement différent.",
+      "removedNoApprove": "Cela ressemble à un lieu retiré pour raison de sécurité : il ne peut pas être approuvé ici. Vérifiez et rétablissez ce lieu dans l’annuaire, ou refusez cette demande.",
+      "approvedNotListed": "Approuvé, mais l’établissement n’est pas encore dans l’annuaire. Vérifiez-le dans les informations des établissements."
     },
     "errors": {
       "tryAgain": "Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez.",
@@ -4138,8 +4152,10 @@
       "alreadySent": "Ce formulaire a déjà été envoyé. Actualisez la page.",
       "notPending": "Cette demande a déjà été traitée. Actualisez la page.",
       "sourceRequired": "Indiquez comment vous avez vérifié et la source officielle.",
-      "confirmationRequired": "Complétez la source et cochez les deux confirmations.",
-      "applicantInactive": "Le compte du demandeur n’est plus actif."
+      "confirmationRequired": "Complétez la source et cochez toutes les confirmations.",
+      "applicantInactive": "Le compte du demandeur n’est plus actif.",
+      "placeRemoved": "Cela ressemble à un lieu retiré pour raison de sécurité. Il doit être vérifié et rétabli dans l’annuaire.",
+      "duplicateCheck": "Un établissement semblable existe. Actualisez la page, comparez-les, puis confirmez que celui-ci est différent."
     }
   }
 }

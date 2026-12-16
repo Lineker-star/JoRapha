@@ -4126,7 +4126,21 @@
       "recent": "Decided in the last 30 days",
       "recentApproved": "Approved on {date} by {who}",
       "recentRefused": "Refused on {date} by {who}: {reason}",
-      "someone": "an administrator"
+      "someone": "an administrator",
+      "sameLicence": "same authorization number",
+      "states": {
+        "removed": "Removed for safety",
+        "inactive": "Inactive",
+        "closed": "Closed",
+        "suspended": "Suspended",
+        "listed": "In the directory",
+        "not_listed": "Not in the directory"
+      },
+      "unusual": "Unusual for this type of facility, please check: {list}.",
+      "detailsOk": "I checked the phone number, the address, the services and the opening hours with the facility, as patients will see them.",
+      "differentOk": "This is not one of the possible duplicates above: it is a different facility.",
+      "removedNoApprove": "This looks like a place that was removed for safety, so it cannot be approved here. Check and restore that place in the directory, or refuse this application.",
+      "approvedNotListed": "Approved, but the facility is not in the directory yet. Check it under Facility details."
     },
     "errors": {
       "tryAgain": "It did not work. Check your connection and try again.",
@@ -4138,8 +4152,10 @@
       "alreadySent": "This form was already sent. Refresh the page.",
       "notPending": "This application was already decided. Refresh the page.",
       "sourceRequired": "Say how you checked, and name the official source.",
-      "confirmationRequired": "Complete the source and tick both confirmations.",
-      "applicantInactive": "The account of the applicant is no longer active."
+      "confirmationRequired": "Complete the source and tick every confirmation.",
+      "applicantInactive": "The account of the applicant is no longer active.",
+      "placeRemoved": "This looks like a place that was removed for safety. It must be checked and restored in the directory instead.",
+      "duplicateCheck": "A similar facility exists. Refresh the page, compare them, then confirm that this one is different."
     }
   }
 }
