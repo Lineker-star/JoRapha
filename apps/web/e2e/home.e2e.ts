@@ -36,3 +36,17 @@ test('the site is installable: manifest, icons, service worker and offline page'
   await page.goto('/fr/offline');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
+
+test('every page is sent with the security headers', async ({ request }) => {
+  for (const path of ['/fr', '/en/sign-in', '/fr/directory']) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['x-frame-options'], path).toBe('DENY');
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(headers['permissions-policy'], path).toContain('camera=(self)');
+    // Report-only for now; never eval in a production build.
+    const csp = headers['content-security-policy-report-only'] ?? '';
+    expect(csp, path).toContain("frame-ancestors 'none'");
+    expect(csp, path).not.toContain('unsafe-eval');
+  }
+});
