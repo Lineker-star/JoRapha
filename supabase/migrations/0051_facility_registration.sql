@@ -21,8 +21,8 @@
 --      address, services, hours): the listing says they were checked (clinical review, 2026-12-16).
 --   6. Possible duplicates (same phone, name or authorization number, or within 300 m) are shown with their state,
 --      closed and inactive places included, and searched again at approval: the admin must then say that this is a
---      different facility. When the phone, the name or the number matches a place removed for safety, the approval is
---      refused: that place goes through its own check and restore (0022), never around it (clinical review).
+--      different facility. When the phone or the number matches a place removed for safety, or its name in the same
+--      town or within 30 km (many towns have a "Pharmacie du Centre"), the approval is refused: that place goes through its own check and restore (0022), never around it (clinical review).
 --   7. At most 3 open applications and 5 new ones in 24 hours for one account.
 --   8. No document upload: hosted uploads wait for the malware scanner. The authorization number is checked with the
 --      authority instead.
@@ -134,21 +134,28 @@ alter table provider.organization_application force row level security;
 revoke all on provider.organization_application from public, anon, authenticated, service_role;
 
 -- ── 3. Helpers ─────────────────────────────────────────────────────────────────────────────────
+-- Names are compared without accents, case or punctuation, numbers without separators: a place removed for safety
+-- must not come back through another spelling (clinical review).
 create or replace function private.facility_application_matches(p_a provider.organization_application)
 returns table (location_id uuid, name text, organization text, town text, metres integer, same_phone boolean,
-  same_name boolean, same_licence boolean, state text)
+  same_name boolean, same_licence boolean, state text, blocks boolean)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select m.* from (
-    select l.id, l.name, o.name, l.district,
+  select m.*, m.state = 'removed' and (m.same_phone or m.same_licence or (m.same_name and (
+      coalesce(m.metres <= 30000, false)
+      or private.search_text(m.town) = private.search_text(p_a.district)))) as blocks
+  from (
+    select l.id, l.name, o.name as organization, l.district as town,
       round(extensions.st_distance(l.position, extensions.st_setsrid(extensions.st_makepoint(
         p_a.lng::float8, p_a.lat::float8), 4326)::extensions.geography))::integer as metres,
       coalesce(l.phone = p_a.phone or o.phone = p_a.phone, false) as same_phone,
-      lower(trim(o.name)) = lower(trim(p_a.name)) or lower(trim(l.name)) = lower(trim(p_a.name)) as same_name,
-      coalesce(lower(trim(o.licence_number)) = lower(trim(p_a.licence_number)), false) as same_licence,
+      private.search_text(p_a.name) <> '' and private.search_text(p_a.name)
+        in (private.search_text(o.name), private.search_text(l.name)) as same_name,
+      private.normalize_registration(p_a.licence_number) <> '' and private.normalize_registration(o.licence_number)
+        = private.normalize_registration(p_a.licence_number) as same_licence,
       case
         when exists (select 1 from private.directory_removal_state() as r where r.location_id = l.id and r.active)
           then 'removed'
@@ -188,11 +195,13 @@ as $$
                'submitted_at', private.iso_time(q.created_at)) order by q.created_at, q.id)
            from provider.organization_application as q
            where q.status = 'pending' and q.id <> p_a.id and (q.phone = p_a.phone
-             or lower(q.name) = lower(p_a.name) or lower(q.licence_number) = lower(p_a.licence_number))), '[]'::jsonb),
+             or private.search_text(q.name) = private.search_text(p_a.name)
+             or private.normalize_registration(q.licence_number)
+               = private.normalize_registration(p_a.licence_number))), '[]'::jsonb),
          'similar', coalesce((
            select jsonb_agg(jsonb_build_object('name', m.name, 'organization', m.organization, 'town', m.town,
                'metres', m.metres, 'same_phone', m.same_phone, 'same_name', m.same_name,
-               'same_licence', m.same_licence, 'state', m.state)
+               'same_licence', m.same_licence, 'state', m.state, 'blocks', m.blocks)
              order by m.state <> 'removed', m.metres nulls last, m.name)
            from (select * from private.facility_application_matches(p_a) as q
                  order by q.state <> 'removed', q.metres nulls last limit 20) as m), '[]'::jsonb))
@@ -406,8 +415,7 @@ begin
   end if;
   -- One approval at a time, so two copies of a facility cannot be approved together. The page may also be old.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('facility_approval', 0));
-  if exists (select 1 from private.facility_application_matches(v_a) as m
-      where m.state = 'removed' and (m.same_phone or m.same_name or m.same_licence)) then
+  if exists (select 1 from private.facility_application_matches(v_a) as m where m.blocks) then
     raise exception 'PLACE_REMOVED' using errcode = '22023';
   end if;
   if not coalesce(p_different_confirmed, false)

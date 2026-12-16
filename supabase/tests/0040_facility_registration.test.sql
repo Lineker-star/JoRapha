@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(79);
 
 insert into auth.users (id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-f8a00000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
@@ -224,7 +224,21 @@ select is(api.facility_application_queue() #>> '{pending,0,similar,0,state}', 'r
   'the admin sees first that a match was removed for safety');
 select throws_ok($$select pg_temp.approve(5, p_source => 'site_visit', p_different => true)$$, '22023',
   'PLACE_REMOVED', 'and cannot approve it again');
+select pg_temp.as_user(1);
+select lives_ok($$select pg_temp.apply(8, 'táp  Synthétic-CLINIC', 5.12345, p_phone => '+237000000778')$$,
+  'the same place under another spelling, with another phone and position');
+select lives_ok($$select api.apply_facility('00000000-0000-4000-8000-f8c000000010', 'Test Contact', 'Director',
+  'clinic', 'private', 'TAP Synthetic Clinic', 'TAP-AUTH-9', '+237000000779', 'Synthetic road', 'Garoua', 'Nord', 9.3,
+  13.4, array['vaccination'])$$, 'and another facility of the same name in a distant town');
 reset role;
+select is((select m.same_name and not m.blocks from provider.organization_application as a,
+    private.facility_application_matches(a) as m
+  where a.id = '00000000-0000-4000-8000-f8c000000010' and m.state = 'removed'), true,
+  'which is shown but not refused for its name alone');
+select is((select m.same_name and m.blocks from provider.organization_application as a,
+    private.facility_application_matches(a) as m
+  where a.id = '00000000-0000-4000-8000-f8c000000008' and m.state = 'removed'), true,
+  'is recognised as the removed one');
 
 select * from finish();
 rollback;

@@ -4146,7 +4146,8 @@
       "otherApplications": "Autres demandes ouvertes qui se ressemblent",
       "code": "Code de vérification lu par le demandeur",
       "codeHint": "Demandez à {name} de lire le code à 6 chiffres affiché sur sa page JoRapha. Il prouve que le compte appartient à la personne que l’établissement connaît. Essais restants : {left}.",
-      "codeLocked": "Trop de codes erronés : cette demande ne peut plus qu’être refusée. Le demandeur peut en envoyer une nouvelle."
+      "codeLocked": "Trop de codes erronés : cette demande ne peut plus qu’être refusée. Le demandeur peut en envoyer une nouvelle.",
+      "removedNear": "Un lieu proche a été retiré pour raison de sécurité. Assurez-vous qu’il ne s’agit pas du même."
     },
     "errors": {
       "tryAgain": "Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez.",

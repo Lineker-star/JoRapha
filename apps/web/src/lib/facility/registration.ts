@@ -107,6 +107,8 @@ const staffApplication = application.omit({ check_code: true }).extend({
       same_name: z.boolean(),
       same_licence: z.boolean(),
       state: z.enum(MATCH_STATES),
+      /** A place removed for safety that this one matches: the approval is refused. */
+      blocks: z.boolean(),
     }),
   ),
 });

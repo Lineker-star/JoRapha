@@ -29,9 +29,7 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
   const format = await getFormatter();
   const unusual = unusualServices(a.kind, a.services);
   // The database refuses this approval too: a removed place goes through its own check and restore.
-  const removed = a.similar.some(
-    (s) => s.state === 'removed' && (s.same_phone || s.same_name || s.same_licence),
-  );
+  const removed = a.similar.some((s) => s.blocks);
   const words = { closed: td('closed'), allDay: tp('allDay'), notGiven: td('notGiven') };
   return (
     <Card as="li" className="space-y-4">
@@ -132,6 +130,9 @@ async function Application({ a, errors }: { a: StaffApplication; errors: Record<
       {a.similar.length > 0 ? (
         <div role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
           <p className="font-semibold">{t('review.similar')}</p>
+          {!removed && a.similar.some((s) => s.state === 'removed') ? (
+            <p className="mt-1 font-medium text-red-800">{t('review.removedNear')}</p>
+          ) : null}
           <ul className="mt-1 list-disc pl-5">
             {a.similar.map((s, i) => (
               <li key={i}>

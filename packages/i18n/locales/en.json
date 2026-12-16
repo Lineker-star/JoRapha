@@ -4146,7 +4146,8 @@
       "otherApplications": "Other open applications that look the same",
       "code": "Check code read out by the applicant",
       "codeHint": "Ask {name} to read the 6-digit code on their JoRapha page. It proves that the account belongs to the person the facility knows. Tries left: {left}.",
-      "codeLocked": "Too many wrong codes: this application can only be refused. The applicant can send a new one."
+      "codeLocked": "Too many wrong codes: this application can only be refused. The applicant can send a new one.",
+      "removedNear": "A place near here was removed for safety. Make sure that this is not the same one."
     },
     "errors": {
       "tryAgain": "It did not work. Check your connection and try again.",
