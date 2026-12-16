@@ -84,6 +84,7 @@ export default async function BookPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader
+        image="/images/photos/visit.webp"
         title={t('book.title')}
         intro={t('book.intro')}
         icon="calendar"

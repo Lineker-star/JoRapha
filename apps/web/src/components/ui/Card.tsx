@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 
 import { Icon, type IconName } from './Icon';
@@ -27,25 +28,36 @@ export function PageHeader({
   eyebrow,
   icon,
   actions,
+  image,
 }: {
   title: string;
   intro?: string | undefined;
   eyebrow?: string | undefined;
   icon?: IconName | undefined;
   actions?: ReactNode;
+  /** Decorative photo on the right of the banner, on computers only: phones keep the space for the page. */
+  image?: string | undefined;
 }) {
   return (
     <div className="mx-auto max-w-6xl px-4 pt-3 sm:pt-6">
       <div className="relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden pb-2 lg:rounded-3xl lg:border lg:border-brand-100 lg:bg-gradient-to-br lg:from-brand-200 lg:via-brand-100 lg:to-white lg:p-8 lg:shadow-card">
-        <span
-          aria-hidden="true"
-          className="absolute -top-16 -right-10 -z-10 hidden h-48 w-48 rounded-full bg-white/60 lg:block"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute -right-4 -bottom-24 -z-10 hidden h-48 w-72 rounded-full bg-brand-200/60 lg:block"
-        />
-        <div className="flex items-start gap-4">
+        {image ? (
+          <span className="absolute inset-y-0 right-0 -z-10 hidden w-[45%] [mask-image:linear-gradient(to_right,transparent,#000_45%)] lg:block">
+            <Image src={image} alt="" fill sizes="32rem" className="object-cover" />
+          </span>
+        ) : (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute -top-16 -right-10 -z-10 hidden h-48 w-48 rounded-full bg-white/60 lg:block"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute -right-4 -bottom-24 -z-10 hidden h-48 w-72 rounded-full bg-brand-200/60 lg:block"
+            />
+          </>
+        )}
+        <div className={`flex items-start gap-4 ${image ? 'lg:max-w-[58%]' : ''}`}>
           {icon ? (
             <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card ring-1 ring-brand-100 sm:flex">
               <Icon name={icon} className="h-6 w-6" />

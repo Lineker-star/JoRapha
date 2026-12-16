@@ -26,6 +26,7 @@ export default async function HelpPage({ params }: LocaleParams) {
 
   return (
     <InfoPage
+      image="/images/photos/video-patient.webp"
       icon="book"
       title={t('info.help.title')}
       intro={t('info.help.intro')}

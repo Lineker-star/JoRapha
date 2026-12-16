@@ -199,6 +199,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
   return (
     <>
       <PageHeader
+        image="/images/photos/video-patient.webp"
         title={t('appointments.title')}
         intro={t('appointments.intro')}
         icon="calendar"

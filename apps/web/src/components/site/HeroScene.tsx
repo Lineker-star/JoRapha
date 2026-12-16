@@ -1,11 +1,10 @@
 /**
- * The landing page picture: our own drawing, so no photo rights and no real person. A phone with a visit, in front of
- * hills where a home, a health centre and a pharmacy are linked. It holds no words, so it needs no translation; the
- * description comes in as `label`.
+ * Our own drawing for the app section: a phone with a visit, in front of hills where a home, a health centre and a
+ * pharmacy are linked. Decorative: the text beside it says what matters.
  */
-export function HeroScene({ label, className }: { label: string; className?: string }) {
+export function HeroScene({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 560 540" role="img" aria-label={label} className={className}>
+    <svg viewBox="0 0 560 540" aria-hidden="true" className={className}>
       <defs>
         <linearGradient id="hs-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#bae6fd" />
