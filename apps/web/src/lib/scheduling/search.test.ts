@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cliniciansOf,
   activeFilters,
   addDays,
   dayPartOf,
@@ -146,5 +147,57 @@ describe('specialties', () => {
     expect(rows.filter((r) => matchesSpecialty(r, 'paediatrics'))).toHaveLength(2);
     expect(rows.filter((r) => matchesSpecialty(r, null))).toHaveLength(6);
     expect(matchesSpecialty({ specialty_code: null }, 'surgery')).toBe(false);
+  });
+});
+
+describe('clinicians', () => {
+  const P = '00000000-0000-4000-8000-0000000000a1';
+  const Q = '00000000-0000-4000-8000-0000000000a2';
+  const row = (over: Partial<Parameters<typeof cliniciansOf>[0][number]>) => ({
+    practitioner_id: P,
+    practitioner_name: 'Dr Test Mballa',
+    organization_name: 'CSI Test Bétaré-Oya',
+    channel: 'in_person' as const,
+    starts_at: '2026-12-16T08:00:00.000Z',
+    specialty_code: 'general_practice',
+    ...over,
+  });
+
+  it('groups free times by clinician, soonest clinician first', () => {
+    const cards = cliniciansOf([
+      row({ starts_at: '2026-12-17T08:00:00.000Z' }),
+      row({
+        practitioner_id: Q,
+        practitioner_name: 'Dr Test Abena',
+        starts_at: '2026-12-16T09:00:00.000Z',
+      }),
+      row({
+        starts_at: '2026-12-16T10:00:00.000Z',
+        channel: 'video',
+        organization_name: 'Hôpital Test Bertoua',
+      }),
+    ]);
+    expect(cards.map((c) => c.id)).toEqual([Q, P]);
+    expect(cards[1]).toEqual({
+      id: P,
+      name: 'Dr Test Mballa',
+      specialties: ['general_practice'],
+      facilities: ['CSI Test Bétaré-Oya', 'Hôpital Test Bertoua'],
+      channels: ['in_person', 'video'],
+      next: '2026-12-16T10:00:00.000Z',
+      count: 2,
+    });
+  });
+
+  it('keeps only known declared specialties and copes with a missing name', () => {
+    const [card] = cliniciansOf([
+      row({ practitioner_name: null, specialty_code: null }),
+      row({ specialty_code: 'other' }),
+      row({ specialty_code: 'astrology' }),
+    ]);
+    expect(card?.name).toBe('Dr Test Mballa');
+    expect(card?.specialties).toEqual([]);
+    expect(cliniciansOf([row({ practitioner_name: null })])[0]?.name).toBeNull();
+    expect(cliniciansOf([])).toEqual([]);
   });
 });

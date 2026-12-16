@@ -1880,7 +1880,21 @@
         "declaredNote": "Chaque soignant indique lui-même sa spécialité. Elle n’a pas été vérifiée par rapport à un diplôme de spécialiste.",
         "allSpecialties": "Toutes les spécialités",
         "limitedSpecialties": "La liste des spécialités ne montre que celles trouvées parmi ces horaires.",
-        "specialtyHint": "Les soignants sans spécialité enregistrée apparaissent sous « Toutes les spécialités »."
+        "specialtyHint": "Les soignants sans spécialité enregistrée apparaissent sous « Toutes les spécialités ».",
+        "view": "Afficher les horaires libres",
+        "views": {
+          "times": "Par horaire",
+          "clinicians": "Par soignant"
+        },
+        "cards": {
+          "count": "{n, plural, =0 {Aucun soignant} one {# soignant avec des horaires libres} other {# soignants avec des horaires libres}}",
+          "channels": "Types de consultation",
+          "next": "Prochain horaire libre : {when}",
+          "see": "Voir les horaires libres",
+          "seeFor": "Voir les horaires libres de {name}",
+          "only": "Horaires libres avec {name}",
+          "all": "Afficher tous les soignants"
+        }
       }
     },
     "schedule": {

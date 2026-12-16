@@ -18,6 +18,7 @@ export interface SlotRow {
   ends_at: string;
   channel: Channel;
   connectivity: 'video_call' | 'phone_call' | 'messages' | 'none';
+  practitioner_id: string;
   practitioner_name: string | null;
   organization_name: string;
   location_name: string | null;
