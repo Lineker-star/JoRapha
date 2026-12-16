@@ -26,11 +26,7 @@ select lives_ok($$select api.register_push_token('00000000-0000-4000-8000-d4d000
 reset role;
 
 -- ── Denied ──────────────────────────────────────────────────────────────────────────────────────
-select set_config('request.jwt.claims', '', true);
-set local role anon;
-select throws_ok($$select api.revoke_push_token('00000000-0000-4000-8000-d4d000000001')$$, '42501', null,
-  'a visitor cannot call it');
-reset role;
+select ok(not has_function_privilege('anon', 'api.revoke_push_token(uuid)', 'execute'), 'a visitor cannot call it');
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok($$select api.revoke_push_token('00000000-0000-4000-8000-d4d000000001')$$, '42501', 'NOT_ALLOWED',
