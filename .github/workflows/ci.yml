@@ -154,6 +154,11 @@ jobs:
       - name: Build web
         run: pnpm --filter web build
 
+      # The runner image ships a packages.microsoft.com apt source that Playwright does not need. When that
+      # mirror answers 403, apt-get update fails and the Chromium install with it, so drop that one source first.
+      - name: Drop the unused Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
       - name: Install Chromium for Playwright
         run: pnpm --filter web exec playwright install --with-deps chromium
 
