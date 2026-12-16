@@ -166,7 +166,10 @@ export function SlotSearch({
           </h2>
           <button
             type="button"
-            onClick={() => setPicked(null)}
+            onClick={() => {
+              setPicked(null);
+              setView('clinicians');
+            }}
             className={buttonClass('secondary')}
           >
             {t('book.search.cards.all')}

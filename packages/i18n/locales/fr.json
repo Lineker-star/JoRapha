@@ -1894,7 +1894,8 @@
           "seeFor": "Voir les horaires libres de {name}",
           "only": "Horaires libres avec {name}",
           "all": "Afficher tous les soignants"
-        }
+        },
+        "limitedClinicians": "La liste des soignants ne montre que ceux trouvés parmi ces horaires, et leur nombre d’horaires libres peut être plus élevé."
       }
     },
     "schedule": {

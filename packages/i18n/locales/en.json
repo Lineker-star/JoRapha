@@ -1894,7 +1894,8 @@
           "seeFor": "See the free times of {name}",
           "only": "Free times with {name}",
           "all": "Show all clinicians"
-        }
+        },
+        "limitedClinicians": "The clinician list shows only the clinicians found among these times, and their number of free times may be higher."
       }
     },
     "schedule": {

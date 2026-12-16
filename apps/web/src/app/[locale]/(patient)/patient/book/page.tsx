@@ -234,6 +234,7 @@ export default async function BookPage({ params, searchParams }: Props) {
               {t('book.search.limited', { n: SLOT_LIMIT })}
               {search.org ? null : ` ${t('book.search.limitedFacilities')}`}
               {` ${t('book.search.limitedSpecialties')}`}
+              {` ${t('book.search.limitedClinicians')}`}
               {search.sort === 'price' ? ` ${t('book.search.limitedPrice')}` : null}
             </p>
           ) : null}
