@@ -4,12 +4,10 @@ import { getTranslations } from 'next-intl/server';
 import { InstallApp } from '@/components/pwa/InstallApp';
 import { InstallButton } from '@/components/pwa/Pwa';
 import { HeroScene } from '@/components/site/HeroScene';
-import { ServiceTabs } from '@/components/site/ServiceTabs';
 import { buttonClass } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Link } from '@/i18n/navigation';
+import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
-import { areaHref, areas } from '@/lib/areas';
 import { getAuthState } from '@/lib/auth/session';
 import { androidApkUrl } from '@/lib/downloads';
 
@@ -53,6 +51,25 @@ const FEATURES: {
   { key: 'community', icon: 'heart' },
 ];
 
+const QUICK: {
+  key: 'find' | 'book' | 'results' | 'medicines' | 'advice' | 'register';
+  icon: IconName;
+  href: string;
+  tone: string;
+}[] = [
+  { key: 'find', icon: 'mapPin', href: '/directory', tone: 'bg-brand-200 text-brand-900' },
+  { key: 'book', icon: 'calendar', href: '/patient/book', tone: 'bg-gold-100 text-gold-700' },
+  { key: 'results', icon: 'flask', href: '/patient/health', tone: 'bg-brand-100 text-brand-800' },
+  { key: 'medicines', icon: 'pill', href: '/patient/health', tone: 'bg-brand-200 text-brand-900' },
+  { key: 'advice', icon: 'book', href: '/patient/content', tone: 'bg-gold-100 text-gold-700' },
+  {
+    key: 'register',
+    icon: 'building',
+    href: '/register-facility',
+    tone: 'bg-brand-100 text-brand-800',
+  },
+];
+
 const WAYS: { key: 'visit' | 'remote' | 'record'; image: string; href: string }[] = [
   { key: 'visit', image: '/images/photos/visit.webp', href: '/patient/book' },
   { key: 'remote', image: '/images/photos/video-patient.webp', href: '/patient/book' },
@@ -60,20 +77,21 @@ const WAYS: { key: 'visit' | 'remote' | 'record'; image: string; href: string }[
 ];
 
 export default async function HomePage({ params }: LocaleParams) {
-  await resolveLocaleParam(params);
+  const locale = await resolveLocaleParam(params);
   const t = await getTranslations();
   const apk = androidApkUrl();
   let signedIn = false;
   try {
     signedIn = (await getAuthState()).signedIn;
   } catch {
-    // Supabase not configured: show the signed-out buttons.
+    // Supabase not configured: the page for visitors.
   }
+  if (signedIn) redirect({ href: '/start', locale });
 
   return (
     <>
       {/* Hero: a light sky with clouds and a wave, a photo, the app to install and two facts. */}
-      <section className="relative isolate overflow-hidden bg-gradient-to-b from-brand-200 via-brand-100 to-white text-brand-950">
+      <section className="relative isolate mx-auto max-w-6xl overflow-hidden text-brand-950 sm:mt-4 sm:w-[calc(100%-2rem)] sm:rounded-[2rem] sm:border sm:border-brand-100 sm:bg-gradient-to-b sm:from-brand-200 sm:via-brand-100 sm:to-white sm:shadow-card">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(38rem_26rem_at_88%_0%,#fff,transparent_70%),radial-gradient(40rem_28rem_at_0%_20%,#fff,transparent_70%),radial-gradient(34rem_24rem_at_60%_90%,var(--color-brand-200),transparent_70%)]"
@@ -98,7 +116,7 @@ export default async function HomePage({ params }: LocaleParams) {
         <svg
           aria-hidden="true"
           viewBox="0 0 400 120"
-          className="drift pointer-events-none absolute top-10 left-[38%] -z-10 hidden w-72 text-white lg:block"
+          className="drift pointer-events-none absolute top-2 left-[52%] -z-10 hidden w-72 text-white xl:block"
         >
           <path
             fill="currentColor"
@@ -106,13 +124,13 @@ export default async function HomePage({ params }: LocaleParams) {
             d="M60 70a30 30 0 0 1 56-15 24 24 0 0 1 40 18 18 18 0 0 1-4 36H66a20 20 0 0 1-6-39Z"
           />
         </svg>
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-10 pb-28 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pt-16 lg:pb-36">
+        <div className="grid items-center gap-8 px-4 pt-4 pb-8 sm:px-8 sm:py-10 xl:grid-cols-[1.15fr_1fr] xl:gap-12">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-lg bg-white/80 px-3 py-1.5 text-xs font-semibold text-brand-900 shadow-sm ring-1 ring-brand-200 sm:text-sm">
               <span className="h-2 w-2 rounded-full bg-gold-500" aria-hidden="true" />
               {t('landing.hero.eyebrow')}
             </p>
-            <h1 className="mt-6 text-[2.3rem] leading-[1.1] font-semibold sm:text-6xl">
+            <h1 className="mt-5 text-[2.1rem] leading-[1.1] font-semibold sm:text-5xl">
               {t.rich('landing.hero.title', {
                 g: (chunks) => <span className="text-brand-600">{chunks}</span>,
                 u: (chunks) => (
@@ -124,27 +142,18 @@ export default async function HomePage({ params }: LocaleParams) {
             </h1>
             <p className="mt-6 max-w-xl text-base text-ink-700 sm:text-lg">{t('landing.lead')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              {signedIn ? (
-                <Link href="/start" className={buttonClass('gold')}>
-                  {t('landing.openApp')}
-                  <Icon name="arrowRight" />
-                </Link>
-              ) : (
-                <>
-                  <Link href="/sign-up" className={buttonClass('gold')}>
-                    {t('auth.signUp.title')}
-                    <Icon name="arrowRight" />
-                  </Link>
-                  <Link href="/sign-in" className={buttonClass('light')}>
-                    {t('auth.header.signIn')}
-                  </Link>
-                </>
-              )}
+              <Link href="/sign-up" className={buttonClass('gold')}>
+                {t('auth.signUp.title')}
+                <Icon name="arrowRight" />
+              </Link>
+              <Link href="/sign-in" className={buttonClass('light')}>
+                {t('auth.header.signIn')}
+              </Link>
             </div>
             <div className="mt-7">
               <InstallApp apk={apk} />
             </div>
-            <ul className="mt-8 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
+            <ul className="mt-8 hidden gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
               {TRUST.map(({ key, icon }) => (
                 <li
                   key={key}
@@ -176,7 +185,7 @@ export default async function HomePage({ params }: LocaleParams) {
                 className="relative aspect-[5/4] w-full rounded-[2.25rem] border-4 border-white object-cover object-[30%_center] shadow-lift"
               />
             </div>
-            <div className="relative -mt-3 grid gap-3 sm:-mt-6 sm:grid-cols-2">
+            <div className="relative -mt-6 hidden gap-3 sm:grid sm:grid-cols-2">
               <div className="flex items-start gap-3 rounded-xl bg-white/95 p-3 shadow-lift ring-1 ring-brand-100">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-200 text-brand-900">
                   <Icon name="badgeCheck" />
@@ -204,26 +213,40 @@ export default async function HomePage({ params }: LocaleParams) {
         </div>
       </section>
 
-      {/* The services, in a white panel that overlaps the hero. */}
-      <div className="relative z-10 mx-auto -mt-16 max-w-6xl px-4 lg:-mt-20">
-        <div className="rounded-2xl border-t-4 border-gold-400 bg-white p-4 shadow-lift sm:p-6">
-          <ServiceTabs />
-        </div>
-      </div>
-
-      {/* Ways to get care, in pictures. */}
-      <section className="mx-auto max-w-6xl px-4 pt-16 sm:pt-24" aria-labelledby="ways">
-        <h2 id="ways" className="max-w-2xl text-3xl font-semibold text-brand-950 sm:text-5xl">
-          {t('landing.ways.title')}
-        </h2>
-        <ul className="mt-8 grid gap-5 md:grid-cols-3">
-          {WAYS.map(({ key, image, href }) => (
-            <li key={key}>
+      {/* Shortcuts, as on the home screen of a phone app. */}
+      <nav aria-label={t('landing.quick.label')} className="mx-auto max-w-6xl px-4 pt-6 sm:pt-8">
+        <ul className="grid grid-cols-3 gap-3 rounded-3xl border border-brand-100 bg-white p-4 shadow-card lg:grid-cols-6">
+          {QUICK.map(({ key, icon, href, tone }) => (
+            <li key={key} className="min-w-0">
               <Link
                 href={href}
-                className="group flex h-full flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-card transition hover:-translate-y-1 hover:shadow-lift sm:max-md:flex-row"
+                className="flex flex-col items-center gap-2 rounded-2xl py-2 text-center transition active:scale-95 lg:hover:bg-brand-50"
               >
-                <span className="relative block aspect-[16/10] overflow-hidden sm:max-md:aspect-auto sm:max-md:w-2/5 sm:max-md:shrink-0">
+                <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${tone}`}>
+                  <Icon name={icon} className="h-7 w-7" />
+                </span>
+                <span className="max-w-full text-xs leading-tight font-semibold text-ink-700 sm:text-sm">
+                  {t(`landing.quick.${key}`)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {/* Ways to get care, in pictures. */}
+      <section className="mx-auto max-w-6xl px-4 pt-8 sm:pt-12" aria-labelledby="ways">
+        <h2 id="ways" className="text-2xl font-semibold text-brand-950 sm:text-3xl">
+          {t('landing.ways.title')}
+        </h2>
+        <ul className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
+          {WAYS.map(({ key, image, href }) => (
+            <li key={key} className="w-[80%] shrink-0 snap-start sm:w-auto">
+              <Link
+                href={href}
+                className="group flex h-full flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-card transition hover:-translate-y-1 hover:shadow-lift"
+              >
+                <span className="relative block aspect-[16/10] overflow-hidden">
                   <Image
                     src={image}
                     alt=""
@@ -251,13 +274,13 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* Trust: facts about how the platform works, never invented numbers. */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="trust">
+      <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14" aria-labelledby="trust">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
           <div>
             <span className="block h-1 w-14 bg-gold-400" aria-hidden="true" />
             <h2
               id="trust"
-              className="mt-6 text-3xl leading-tight font-semibold text-brand-950 sm:text-5xl"
+              className="mt-6 text-3xl leading-tight font-semibold text-brand-950 sm:text-4xl"
             >
               {t('landing.trust.title')}
               <span className="block text-brand-700 italic">{t('landing.trust.titleAccent')}</span>
@@ -301,13 +324,13 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* The care journey: a numbered timeline. */}
-      <section className="bg-surface-muted py-16 sm:py-24" aria-labelledby="journey">
+      <section className="hidden py-6 md:block" aria-labelledby="journey">
         <div className="mx-auto max-w-6xl px-4">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-bold tracking-[0.2em] text-gold-700 uppercase">
               {t('landing.journey.eyebrow')}
             </p>
-            <h2 id="journey" className="mt-3 text-3xl font-semibold text-brand-950 sm:text-5xl">
+            <h2 id="journey" className="mt-3 text-3xl font-semibold text-brand-950 sm:text-4xl">
               {t('landing.journey.title')}
             </h2>
             <p className="mt-4 text-ink-600 sm:text-lg">{t('landing.journey.intro')}</p>
@@ -358,9 +381,9 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* Why choose: the features in a ruled grid. */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="features">
+      <section className="mx-auto hidden max-w-6xl px-4 py-12 md:block" aria-labelledby="features">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <h2 id="features" className="max-w-xl text-3xl font-semibold text-brand-950 sm:text-5xl">
+          <h2 id="features" className="max-w-xl text-3xl font-semibold text-brand-950 sm:text-4xl">
             {t('landing.why.title')}
           </h2>
           <p className="max-w-md text-ink-600">{t('landing.why.intro')}</p>
@@ -423,7 +446,7 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* For professionals */}
-      <section className="mx-auto max-w-6xl px-4 pt-16 sm:pt-24" aria-labelledby="pros">
+      <section className="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:pt-14" aria-labelledby="pros">
         <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
           <div className="relative">
             <div
@@ -459,54 +482,6 @@ export default async function HomePage({ params }: LocaleParams) {
           </div>
         </div>
       </section>
-
-      {/* Areas */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="areas">
-        <h2 id="areas" className="text-2xl font-semibold text-brand-950 sm:text-3xl">
-          {t('landing.areas')}
-        </h2>
-        <ul className="no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {areas.map(({ id, icon, image }) => (
-            <li key={id} className="w-64 shrink-0 snap-start sm:w-auto">
-              <Link
-                href={areaHref(id)}
-                className="group block h-full overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-gold-400 hover:shadow-lift"
-              >
-                <span className="relative block h-36">
-                  <Image
-                    src={image}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 18rem, (min-width: 640px) 50vw, 16rem"
-                    className="object-cover"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -bottom-5 left-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-700 shadow-card"
-                  >
-                    <Icon name={icon} className="h-6 w-6" />
-                  </span>
-                </span>
-                <div className="border-t-2 border-gold-400 p-4 pt-7">
-                  <h3 className="flex items-center justify-between font-semibold text-brand-950 group-hover:text-brand-700">
-                    {t(`areas.${id}.title`)}
-                    <Icon name="chevronRight" className="h-4 w-4 text-gold-600" />
-                  </h3>
-                  <p className="mt-1 text-sm text-ink-600">{t(`areas.${id}.description`)}</p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {/* Floating help: opens the help page. */}
-      <Link
-        href="/help"
-        className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-xl border-2 border-white bg-gold-400 px-3 font-semibold text-brand-950 shadow-lift transition hover:-translate-y-0.5 sm:px-5 print:hidden"
-      >
-        <Icon name="message" className="h-5 w-5" />
-        <span className="sr-only sm:not-sr-only">{t('landing.help')}</span>
-      </Link>
     </>
   );
 }

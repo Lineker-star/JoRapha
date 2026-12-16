@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { buttonClass } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { LogoMark } from '@/components/ui/Logo';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
@@ -20,6 +21,7 @@ import {
   type NavItem,
   navFor,
   tabsOf,
+  VISITOR_NAV,
 } from '@/lib/nav';
 
 /** A short tick under the finger where the phone allows it, as in an installed app. */
@@ -105,16 +107,23 @@ function SignOutForm({ className }: { className: string }) {
   );
 }
 
-/** The frame of the signed-in app: a side menu on computers; a top bar, tabs and a slide-up menu on phones. */
+/**
+ * The frame of the whole app, for visitors and signed-in people: a side menu on computers; a top bar, tabs and a
+ * slide-up menu on phones and tablets.
+ */
 function AppFrame({
   path,
+  signedIn,
   roles,
   unread,
+  footer,
   children,
 }: {
   path: string;
+  signedIn: boolean;
   roles: readonly Role[];
   unread: number | null;
+  footer: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations();
@@ -123,14 +132,19 @@ function AppFrame({
   const [scrolled, setScrolled] = useState(false);
 
   const area = areaOf(path, roles);
-  const items = navFor(area, roles);
+  const items = signedIn ? navFor(area, roles) : VISITOR_NAV;
   const tabs = tabsOf(items);
   const active = activeItem(path, items);
-  const areas = areasFor(roles);
-  const home = path === areaHref(area);
+  const areas = signedIn ? areasFor(roles) : [];
+  const homeHref = signedIn ? areaHref(area) : '/';
+  const home = path === homeHref;
   const isTab = tabs.some((i) => i.href === path);
   const full = fullScreen(path);
-  const title = active ? t(`app.nav.${active.key}`) : t(`areas.${area}.title`);
+  const title = active
+    ? t(`app.nav.${active.key}`)
+    : signedIn
+      ? t(`areas.${area}.title`)
+      : t('common.appName');
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 56);
@@ -195,6 +209,7 @@ function AppFrame({
           </ul>
         </div>
       ))}
+      {signedIn ? <p className="mt-5 px-3 text-xs text-ink-600">{t('site.footer.pilot')}</p> : null}
     </nav>
   );
 
@@ -209,7 +224,7 @@ function AppFrame({
 
       {/* Computer: side menu */}
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-brand-100 bg-gradient-to-b from-brand-100 via-brand-50 to-white lg:flex print:hidden">
-        <Link href="/" className="flex h-16 shrink-0 items-center gap-2 px-5">
+        <Link href={homeHref} className="flex h-16 shrink-0 items-center gap-2 px-5">
           <LogoMark />
           <span className="font-display text-xl font-semibold text-brand-950">
             {t('common.appName')}
@@ -226,7 +241,13 @@ function AppFrame({
               {areaLinks}
             </details>
           ) : null}
-          <SignOutForm className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-white/70" />
+          {signedIn ? (
+            <SignOutForm className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-700 hover:bg-white/70" />
+          ) : (
+            <Link href="/sign-up" className={buttonClass('primary', 'w-full')}>
+              {t('auth.signUp.title')}
+            </Link>
+          )}
         </div>
       </aside>
 
@@ -239,7 +260,7 @@ function AppFrame({
           <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4 lg:h-16">
             <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden">
               {home ? (
-                <Link href="/" className="flex items-center gap-2 px-2 py-1">
+                <Link href={homeHref} className="flex items-center gap-2 px-2 py-1">
                   <LogoMark className="h-8 w-8" />
                   <span className="font-display text-xl font-semibold text-brand-950">
                     {t('common.appName')}
@@ -256,7 +277,7 @@ function AppFrame({
                       onClick={() => {
                         tick();
                         if (window.history.length > 1) router.back();
-                        else router.push(areaHref(area));
+                        else router.push(homeHref);
                       }}
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-700 transition active:scale-95 active:bg-brand-100"
                     >
@@ -276,19 +297,28 @@ function AppFrame({
               )}
             </div>
             <p className="hidden flex-1 truncate text-sm font-semibold text-brand-800 lg:block">
-              {t(`areas.${area}.title`)}
+              {signedIn ? t(`areas.${area}.title`) : t('common.tagline')}
             </p>
             <div className="hidden lg:block">
               <LocaleSwitcher />
             </div>
-            <Bell unread={unread} />
-            <Link
-              href="/account"
-              aria-label={t('auth.header.account')}
-              className="hidden h-11 w-11 items-center justify-center rounded-full bg-white text-brand-800 shadow-sm ring-1 ring-brand-100 hover:bg-brand-100 sm:flex"
-            >
-              <Icon name="user" className="h-5 w-5" />
-            </Link>
+            {signedIn ? <Bell unread={unread} /> : null}
+            {signedIn ? (
+              <Link
+                href="/account"
+                aria-label={t('auth.header.account')}
+                className="hidden h-11 w-11 items-center justify-center rounded-full bg-white text-brand-800 shadow-sm ring-1 ring-brand-100 hover:bg-brand-100 sm:flex"
+              >
+                <Icon name="user" className="h-5 w-5" />
+              </Link>
+            ) : (
+              <Link
+                href="/sign-in"
+                className="inline-flex min-h-10 items-center rounded-xl bg-brand-400 px-4 text-sm font-semibold whitespace-nowrap text-brand-950 hover:bg-brand-300"
+              >
+                {t('auth.header.signIn')}
+              </Link>
+            )}
           </div>
         </header>
         <OfflineBar pinned={!full} />
@@ -296,7 +326,7 @@ function AppFrame({
         <main
           id="content"
           tabIndex={-1}
-          className={`flex-1 outline-none ${full ? '' : 'pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-12'}`}
+          className={`flex-1 outline-none ${full ? '' : signedIn ? 'pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-12' : 'pb-8'}`}
         >
           {children}
           {full ? null : (
@@ -306,6 +336,7 @@ function AppFrame({
             </p>
           )}
         </main>
+        {full || signedIn ? null : footer}
       </div>
 
       {/* Phone and tablet: tabs */}
@@ -314,7 +345,7 @@ function AppFrame({
           aria-label={t('nav.label')}
           className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border border-brand-100 bg-white/90 shadow-lift backdrop-blur-md lg:hidden print:hidden"
         >
-          <ul className="mx-auto flex max-w-lg">
+          <ul className="mx-auto flex max-w-lg md:max-w-3xl">
             {tabs.map((i) => {
               const on = active?.href === i.href;
               return (
@@ -392,42 +423,71 @@ function AppFrame({
               {areaLinks}
             </div>
           ) : null}
-          <SignOutForm className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 font-semibold text-ink-900 active:bg-slate-100" />
+          {signedIn ? (
+            <SignOutForm className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 font-semibold text-ink-900 active:bg-slate-100" />
+          ) : (
+            <Link href="/sign-up" className={buttonClass('primary', 'mt-5 w-full')}>
+              {t('auth.signUp.title')}
+            </Link>
+          )}
         </div>
       </dialog>
     </div>
   );
 }
 
-/** Website frame (header and footer) or app frame, by page and by whether somebody is signed in. */
+/** People also read printed pages on a phone, and an installed app has no browser Back button. Never on paper. */
+function PrintedPageBar({ home }: { home: string }) {
+  const t = useTranslations('app');
+  const router = useRouter();
+  return (
+    <div className="sticky top-0 z-30 border-b border-brand-100 bg-white/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
+      <button
+        type="button"
+        onClick={() => {
+          if (window.history.length > 1) router.back();
+          else router.push(home);
+        }}
+        className="inline-flex min-h-12 items-center gap-1 rounded-xl px-2 font-semibold text-brand-700"
+      >
+        <Icon name="chevronLeft" className="h-6 w-6" />
+        {t('back')}
+      </button>
+    </div>
+  );
+}
+
+/** The app frame, or a bare page for the ones made to be printed. */
 export function AppChrome({
   signedIn,
   roles,
   unread,
-  header,
   footer,
   children,
 }: {
   signedIn: boolean;
   roles: readonly Role[];
   unread: number | null;
-  header: ReactNode;
   footer: ReactNode;
   children: ReactNode;
 }) {
   const path = usePathname();
-  if (signedIn && inApp(path))
+  const t = useTranslations('app');
+  if (inApp(path))
     return (
-      <AppFrame path={path} roles={roles} unread={unread}>
+      <AppFrame path={path} signedIn={signedIn} roles={roles} unread={unread} footer={footer}>
         {children}
       </AppFrame>
     );
   return (
     <div className="flex min-h-dvh flex-col">
-      {header}
+      <PrintedPageBar home={signedIn ? areaHref(areaOf(path, roles)) : '/'} />
       <OfflineBar />
       <main className="flex-1">{children}</main>
-      {footer}
+      <p className="mx-auto flex max-w-6xl items-start gap-2 px-4 py-6 text-sm font-medium text-accent-700 print:hidden">
+        <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+        {t('emergency')}
+      </p>
     </div>
   );
 }

@@ -4,7 +4,16 @@ import { describe, expect, it } from 'vitest';
 
 import { ROLES } from './access';
 import { areas } from './areas';
-import { activeItem, areaOf, areasFor, fullScreen, inApp, navFor, tabsOf } from './nav';
+import {
+  activeItem,
+  areaOf,
+  areasFor,
+  fullScreen,
+  inApp,
+  navFor,
+  tabsOf,
+  VISITOR_NAV,
+} from './nav';
 
 const GROUP = {
   patient: '(patient)/',
@@ -63,10 +72,17 @@ describe('menus', () => {
     expect(activeItem('/patient/records/x', items)).toBeUndefined();
   });
 
-  it('keep the website frame for public and printed pages', () => {
-    for (const p of ['/', '/sign-in', '/prescriptions/x', '/receipt/x', '/patients'])
+  it('give visitors pages that exist, four tabs and the menu', () => {
+    for (const i of VISITOR_NAV) expect(existsSync(page(i.href)), i.href).toBe(true);
+    expect(tabsOf(VISITOR_NAV).map((i) => i.key)).toEqual(['home', 'findCare', 'book', 'signIn']);
+    expect(activeItem('/', VISITOR_NAV)?.key).toBe('home');
+    expect(activeItem('/directory', VISITOR_NAV)?.key).toBe('findCare');
+  });
+
+  it('keep the app frame everywhere but on printed pages', () => {
+    for (const p of ['/prescriptions/x', '/receipt/x', '/lab-label/x'])
       expect(inApp(p), p).toBe(false);
-    expect(inApp('/patient/health')).toBe(true);
+    for (const p of ['/', '/sign-in', '/help', '/patient/health']) expect(inApp(p), p).toBe(true);
     expect(fullScreen('/patient/appointments/x/call')).toBe(true);
     expect(fullScreen('/patient/appointments')).toBe(false);
   });

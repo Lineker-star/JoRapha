@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 import { ServiceWorkerRegistration } from '@/components/pwa/Pwa';
 import { AppChrome } from '@/components/shell/AppChrome';
 import { SiteFooter } from '@/components/site/SiteFooter';
-import { SiteHeader } from '@/components/site/SiteHeader';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { routing } from '@/i18n/routing';
 import type { Role } from '@/lib/access';
@@ -89,7 +88,7 @@ export default async function LocaleLayout({
       <body className="font-sans antialiased">
         <NextIntlClientProvider>
           <ServiceWorkerRegistration />
-          <AppChrome {...state} header={<SiteHeader />} footer={<SiteFooter />}>
+          <AppChrome {...state} footer={<SiteFooter />}>
             {children}
           </AppChrome>
         </NextIntlClientProvider>

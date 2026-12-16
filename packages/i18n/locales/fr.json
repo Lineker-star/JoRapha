@@ -1417,26 +1417,13 @@
     }
   },
   "site": {
-    "nav": {
-      "facilities": "Trouver des soins",
-      "professionals": "Professionnels de santé",
-      "openMenu": "Ouvrir le menu",
-      "closeMenu": "Fermer le menu"
-    },
     "footer": {
-      "patients": "Patients",
-      "professionals": "Professionnels de santé",
-      "about": "À propos de JoRapha",
-      "createAccount": "Créer un compte",
       "findFacility": "Trouver un établissement de santé",
       "privacy": "Avis de confidentialité",
-      "apply": "Demander à rejoindre",
-      "staffSignIn": "Connexion du personnel",
       "pilot": "Projet pilote à Bertoua, région de l’Est du Cameroun. Données de test uniquement.",
       "rights": "© {year} JoRapha. Tous droits réservés.",
-      "help": "Aide",
       "terms": "Conditions d’utilisation",
-      "platform": "JoRapha"
+      "positions": "Positions des villes © les contributeurs d’OpenStreetMap"
     }
   },
   "landing": {
@@ -1542,37 +1529,6 @@
       "confirmText": "Le soignant confirme votre horaire",
       "imageAlt": "Un soignant souriant en blouse blanche écoute un patient à son bureau"
     },
-    "tabs": {
-      "label": "De quoi avez-vous besoin ?",
-      "consult": {
-        "tab": "Consulter",
-        "title": "Voir un soignant vérifié",
-        "badge": "Sur place ou à distance",
-        "text": "Réservez une visite dans un établissement, ou une consultation en vidéo, par téléphone ou par messages, avec le prix et sa source affichés d’abord.",
-        "cta": "Réserver une consultation"
-      },
-      "facilities": {
-        "tab": "Établissements",
-        "title": "Trouver des soins près de chez vous",
-        "badge": "Hôpitaux, labos, pharmacies",
-        "text": "Centres de santé, hôpitaux, laboratoires et pharmacies, avec la date de la dernière vérification.",
-        "cta": "Trouver un établissement"
-      },
-      "results": {
-        "tab": "Résultats",
-        "title": "Résultats et ordonnances",
-        "badge": "Dans votre dossier",
-        "text": "Les résultats de laboratoire, une fois revus avec vous par votre soignant, et les ordonnances de votre soignant, dans un dossier que vous contrôlez.",
-        "cta": "Ouvrir mon dossier de santé"
-      },
-      "learn": {
-        "tab": "Infos santé",
-        "title": "Des informations de santé fiables",
-        "badge": "Relues par des soignants",
-        "text": "Des articles courts approuvés par des relecteurs cliniques, en français et en anglais.",
-        "cta": "Lire les informations santé"
-      }
-    },
     "journey": {
       "eyebrow": "Tout dans une seule application",
       "title": "Quatre étapes. Un seul parcours de soins.",
@@ -1630,6 +1586,15 @@
         "text": "Suivez vos visites, vos ordonnances et vos résultats revus par votre soignant. Vous choisissez qui voit votre dossier ; les accès d’urgence sont enregistrés et contrôlés.",
         "cta": "Ouvrir mon dossier"
       }
+    },
+    "quick": {
+      "label": "Raccourcis",
+      "find": "Trouver une structure",
+      "book": "Prendre rendez-vous",
+      "results": "Mes résultats",
+      "medicines": "Mes médicaments",
+      "advice": "Infos santé",
+      "register": "Inscrire un établissement"
     }
   },
   "dashboard": {
@@ -3228,7 +3193,7 @@
       "appointments": "Rendez-vous",
       "book": "Réserver",
       "health": "Santé",
-      "learn": "Conseils santé",
+      "learn": "Infos santé",
       "findCare": "Trouver un soin",
       "profile": "Mon profil",
       "family": "Famille et partage",
@@ -3268,7 +3233,14 @@
       "audit": "Journal d’audit",
       "reports": "Rapport d’activité",
       "help": "Aide",
-      "facilities": "Établissements à vérifier"
+      "facilities": "Établissements à vérifier",
+      "signIn": "Se connecter",
+      "joinClinician": "Rejoindre comme soignant",
+      "registerFacility": "Inscrire un établissement",
+      "checkPrescription": "Vérifier une ordonnance",
+      "about": "À propos de JoRapha",
+      "privacy": "Notice de confidentialité",
+      "terms": "Conditions d’utilisation"
     },
     "group": {
       "care": "Mes soins",
@@ -3279,7 +3251,9 @@
       "team": "Organisation",
       "reviews": "Revues",
       "platform": "Plateforme",
-      "account": "Compte"
+      "account": "Compte",
+      "discover": "Découvrir",
+      "about": "JoRapha"
     },
     "back": "Retour",
     "menu": "Menu",
@@ -3306,7 +3280,7 @@
     "card": "Ma carte JoRapha",
     "cardHint": "Montrez ce numéro à la formation sanitaire.",
     "people": "Les personnes que j’aide",
-    "learnTitle": "Conseils santé",
+    "learnTitle": "Infos santé",
     "learnText": "Des textes courts vérifiés par des soignants. Téléchargez-les pour les lire sans réseau.",
     "book": "Prendre rendez-vous",
     "find": "Trouver un centre",

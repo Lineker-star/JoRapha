@@ -254,6 +254,21 @@ const AREA_NAV: Record<AreaId, NavItem[]> = {
   ],
 };
 
+/** Visitors use the same frame as everybody: one app, not a website in front of an app. */
+export const VISITOR_NAV: NavItem[] = [
+  { href: '/', key: 'home', icon: 'home', group: 'discover', tab: true },
+  { href: '/directory', key: 'findCare', icon: 'mapPin', group: 'discover', tab: true },
+  { href: '/patient/book', key: 'book', icon: 'plus', group: 'discover', tab: true, main: true },
+  { href: '/sign-in', key: 'signIn', icon: 'user', group: 'discover', tab: true },
+  { href: '/apply', key: 'joinClinician', icon: 'stethoscope', group: 'professional' },
+  { href: '/register-facility', key: 'registerFacility', icon: 'building', group: 'professional' },
+  { href: '/verify', key: 'checkPrescription', icon: 'pill', group: 'professional' },
+  { href: '/help', key: 'help', icon: 'book', group: 'about' },
+  { href: '/about', key: 'about', icon: 'heart', group: 'about' },
+  { href: '/privacy', key: 'privacy', icon: 'shield', group: 'about' },
+  { href: '/terms', key: 'terms', icon: 'file', group: 'about' },
+];
+
 const STAFF_AREAS = ['admin', 'facility', 'clinician'] as const;
 
 /** The areas this person may open, the patient area first (it needs a sign-in only). */
@@ -288,18 +303,9 @@ export function activeItem(path: string, items: NavItem[]): NavItem | undefined 
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
-/** Pages shown inside the app frame for a signed-in person. Public and printed pages keep the website frame. */
+/** Everything is shown inside the app frame, except the pages made to be printed. */
 export const inApp = (path: string) =>
-  [
-    '/patient',
-    '/clinician',
-    '/facility',
-    '/admin',
-    '/account',
-    '/directory',
-    '/apply',
-    '/register-facility',
-  ].some((p) => inside(path, p));
+  !['/prescriptions', '/lab-label', '/receipt'].some((p) => inside(path, p));
 
 /** Calls and conversations use the whole phone screen, like in any messaging app. */
 export const fullScreen = (path: string) => /\/(?:call|messages)$/.test(path);

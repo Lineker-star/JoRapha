@@ -1417,26 +1417,13 @@
     }
   },
   "site": {
-    "nav": {
-      "facilities": "Find care",
-      "professionals": "For professionals",
-      "openMenu": "Open the menu",
-      "closeMenu": "Close the menu"
-    },
     "footer": {
-      "patients": "Patients",
-      "professionals": "Health professionals",
-      "about": "About JoRapha",
-      "createAccount": "Create an account",
       "findFacility": "Find a health facility",
       "privacy": "Privacy notice",
-      "apply": "Apply to join",
-      "staffSignIn": "Staff sign-in",
       "pilot": "Pilot in Bertoua, East region of Cameroon. Test data only.",
       "rights": "© {year} JoRapha. All rights reserved.",
-      "help": "Help",
       "terms": "Terms of use",
-      "platform": "JoRapha"
+      "positions": "Town positions © OpenStreetMap contributors"
     }
   },
   "landing": {
@@ -1542,37 +1529,6 @@
       "confirmText": "The clinician confirms your time",
       "imageAlt": "A smiling clinician in a white coat listens to a patient at his desk"
     },
-    "tabs": {
-      "label": "What do you need?",
-      "consult": {
-        "tab": "Consult",
-        "title": "See a verified clinician",
-        "badge": "In person or remote",
-        "text": "Book a visit at a facility, or a video, phone or chat consultation, with the price and its source shown first.",
-        "cta": "Book a consultation"
-      },
-      "facilities": {
-        "tab": "Facilities",
-        "title": "Find care near you",
-        "badge": "Hospitals, labs, pharmacies",
-        "text": "Health centres, hospitals, laboratories and pharmacies, with when each one was last checked.",
-        "cta": "Find a health facility"
-      },
-      "results": {
-        "tab": "Results",
-        "title": "Results and prescriptions",
-        "badge": "In your record",
-        "text": "Lab results, once your clinician has reviewed them with you, and prescriptions from your clinician, in one record you control.",
-        "cta": "Open my health record"
-      },
-      "learn": {
-        "tab": "Health information",
-        "title": "Reliable health information",
-        "badge": "Reviewed by clinicians",
-        "text": "Short articles approved by clinical reviewers, in French and English.",
-        "cta": "Read health information"
-      }
-    },
     "journey": {
       "eyebrow": "Everything in one app",
       "title": "Four steps. One care journey.",
@@ -1630,6 +1586,15 @@
         "text": "Follow visits, prescriptions and reviewed results. You choose who sees your record; emergency access is recorded and reviewed.",
         "cta": "Open my record"
       }
+    },
+    "quick": {
+      "label": "Shortcuts",
+      "find": "Find care",
+      "book": "Book a visit",
+      "results": "My results",
+      "medicines": "My medicines",
+      "advice": "Health information",
+      "register": "Register a facility"
     }
   },
   "dashboard": {
@@ -3228,7 +3193,7 @@
       "appointments": "Appointments",
       "book": "Book",
       "health": "Health",
-      "learn": "Health advice",
+      "learn": "Health information",
       "findCare": "Find care",
       "profile": "My profile",
       "family": "Family and sharing",
@@ -3268,7 +3233,14 @@
       "audit": "Audit trail",
       "reports": "Activity report",
       "help": "Help",
-      "facilities": "Facilities asking to join"
+      "facilities": "Facilities asking to join",
+      "signIn": "Sign in",
+      "joinClinician": "Join as a clinician",
+      "registerFacility": "Register a facility",
+      "checkPrescription": "Check a prescription",
+      "about": "About JoRapha",
+      "privacy": "Privacy notice",
+      "terms": "Terms of use"
     },
     "group": {
       "care": "My care",
@@ -3279,7 +3251,9 @@
       "team": "Organisation",
       "reviews": "Reviews",
       "platform": "Platform",
-      "account": "Account"
+      "account": "Account",
+      "discover": "Discover",
+      "about": "JoRapha"
     },
     "back": "Back",
     "menu": "Menu",
@@ -3306,7 +3280,7 @@
     "card": "My JoRapha card",
     "cardHint": "Show this number at the health facility.",
     "people": "People I care for",
-    "learnTitle": "Health advice",
+    "learnTitle": "Health information",
     "learnText": "Short texts checked by clinicians. Download them to read without a network.",
     "book": "Book a visit",
     "find": "Find a facility",
