@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { PayPanel } from '@/components/billing/PayPanel';
+import { AddToCalendar } from '@/components/scheduling/AddToCalendar';
 import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
 import { CancelForm } from '@/components/scheduling/CancelForm';
 import { RemoteLinks } from '@/components/teleconsult/RemoteLinks';
@@ -178,6 +179,18 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         >
           {t('move.action')}
         </Link>
+      ) : null}
+      {/* Not while another time is asked for: the entry would soon be out of date. */}
+      {r.status === 'confirmed' &&
+      new Date(r.starts_at).getTime() > now &&
+      !movesFailed &&
+      !asked.has(r.appointment_id) ? (
+        <AddToCalendar
+          appointmentId={r.appointment_id}
+          startsAt={r.starts_at}
+          endsAt={r.ends_at}
+          when={short(r.starts_at)}
+        />
       ) : null}
       {r.can_cancel ? <CancelForm appointmentId={r.appointment_id} /> : null}
     </AppointmentCard>
