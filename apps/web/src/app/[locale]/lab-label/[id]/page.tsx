@@ -6,6 +6,7 @@ import { QrCode } from '@/components/orders/QrCode';
 import { EmptyState } from '@/components/ui/Card';
 import { resolveLocaleParam } from '@/i18n/params';
 import { loadLabel } from '@/lib/lab/load';
+import { birthLabel } from '@/lib/registration/birth';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
 export const metadata = {
@@ -26,6 +27,7 @@ export default async function LabLabelPage({
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const t = await getTranslations('lab');
+  const tr = await getTranslations('registration');
   const locale = (await getLocale()) === 'en' ? 'en' : 'fr';
   const format = await getFormatter();
   const label = await loadLabel(id);
@@ -40,6 +42,10 @@ export default async function LabLabelPage({
   const name = [r.patient?.family_name?.toUpperCase(), r.patient?.given_names]
     .filter(Boolean)
     .join(' ');
+  // As precisely as it is known: "1 January" for a person whose year alone is known would match the wrong tube.
+  const born = birthLabel(r.patient?.birth_date, r.patient?.birth_date_precision, (d, o) =>
+    format.dateTime(d, o),
+  );
   return (
     <div className="mx-auto max-w-sm space-y-4 px-4 py-8">
       <div className="rounded-xl border-2 border-ink-900 p-4 print:border-black">
@@ -52,9 +58,7 @@ export default async function LabLabelPage({
           <div className="min-w-0 space-y-1 text-sm">
             <p className="font-mono text-lg font-bold tracking-widest">{r.label_code}</p>
             <p className="font-bold">{name}</p>
-            {r.patient?.birth_date ? (
-              <p>{t('label.born', { date: r.patient.birth_date })}</p>
-            ) : null}
+            <p>{tr(born.key, born.values)}</p>
             {r.patient?.jorapha_id ? <p>{r.patient.jorapha_id}</p> : null}
             <p>{locale === 'fr' ? r.test.name_fr : r.test.name_en}</p>
             <p>

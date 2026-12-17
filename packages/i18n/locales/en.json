@@ -2758,7 +2758,6 @@
     "label": {
       "notAllowed": "You cannot print this label.",
       "qr": "Specimen label {code}",
-      "born": "Born {date}",
       "print": "Print"
     },
     "consult": {

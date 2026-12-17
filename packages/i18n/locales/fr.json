@@ -2758,7 +2758,6 @@
     "label": {
       "notAllowed": "Vous ne pouvez pas imprimer cette étiquette.",
       "qr": "Étiquette de prélèvement {code}",
-      "born": "Né(e) le {date}",
       "print": "Imprimer"
     },
     "consult": {
