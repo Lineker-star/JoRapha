@@ -213,6 +213,9 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
         }
       />
       <div className="mx-auto max-w-4xl space-y-10 px-4 py-8">
+        <p className="text-sm text-ink-600">
+          {t('appointments.updated', { time: short(new Date(now).toISOString()) })}
+        </p>
         {movesFailed ? (
           <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 font-medium text-amber-900">
             {t('move.unknown')}

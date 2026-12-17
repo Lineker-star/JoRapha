@@ -29,7 +29,7 @@ export function AppointmentsTab({
       refreshing={visits.loading && visits.data !== null}
       onRefresh={visits.reload}
     >
-      <PrimaryButton label={t('mobile.app.book')} onPress={onBook} />
+      <PrimaryButton icon="plus" label={t('mobile.app.book')} onPress={onBook} />
       <Text className="text-sm text-ink-600">{t('mobile.app.onWeb')}</Text>
       {visits.failed ? (
         <>
@@ -41,7 +41,7 @@ export function AppointmentsTab({
       ) : (
         <>
           <VisitsStatus visits={data} at={visits.at} />
-          <Text accessibilityRole="header" className="text-xl font-bold text-brand-900">
+          <Text accessibilityRole="header" className="text-xl font-extrabold text-brand-950">
             {t('scheduling.appointments.upcoming')}
           </Text>
           {split.upcoming.length === 0 ? (
@@ -56,7 +56,7 @@ export function AppointmentsTab({
           )}
           {split.past.length > 0 ? (
             <View className="gap-3">
-              <Text accessibilityRole="header" className="text-xl font-bold text-brand-900">
+              <Text accessibilityRole="header" className="text-xl font-extrabold text-brand-950">
                 {t('scheduling.appointments.past')}
               </Text>
               {split.past.map((a) => (

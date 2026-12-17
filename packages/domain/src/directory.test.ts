@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cameroonDay,
   applyRemovals,
   applySnapshot,
   applySnapshotRemovals,
@@ -410,10 +411,11 @@ describe('offline search', () => {
     expect(ids('maternity')).toEqual([near.id]);
   });
 
-  it('gives the distance and leaves the position out of the list', () => {
+  it('gives the distance and the public position of the facility, for directions', () => {
     const [first] = nearestFacilities([facility(1, { lat: 4.59 })], TOWNS[0], null);
     expect(first?.distance_km).toBe(1.1);
-    expect(first).not.toHaveProperty('lat');
+    // Where the place is (0027: public reference data), never where the person is.
+    expect(first?.lat).toBe(4.59);
   });
 });
 
@@ -436,5 +438,13 @@ describe('towns', () => {
     // Two places called Mfou in the same division, 42 km apart: this is the town.
     expect(at('mfou')).toMatchObject({ region: 'Centre', lat: 3.72, lng: 11.64 });
     expect(at('mokolo')).toMatchObject({ region: 'Extrême-Nord', lat: 10.74, lng: 13.8 });
+  });
+});
+
+describe('for the facility card', () => {
+  it('takes the day in Cameroon, one hour ahead of UTC', () => {
+    expect(cameroonDay(Date.parse('2026-12-16T22:59:00Z'))).toBe('wed');
+    expect(cameroonDay(Date.parse('2026-12-16T23:01:00Z'))).toBe('thu');
+    expect(cameroonDay(Date.parse('2026-12-20T12:00:00Z'))).toBe('sun');
   });
 });

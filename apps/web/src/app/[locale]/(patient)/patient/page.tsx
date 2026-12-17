@@ -147,6 +147,15 @@ export default async function PatientHomePage({ params }: LocaleParams) {
           {h('helloName', { name: me.person.given_names })}
         </h1>
         <p className="mt-1 text-ink-700">{h('subtitle')}</p>
+        <p className="mt-1 text-xs text-ink-700">
+          {ts('appointments.updated', {
+            time: format.dateTime(new Date(now), {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+              timeZone: TIME_ZONE,
+            }),
+          })}
+        </p>
         <Link
           href="/patient/book"
           className="mt-5 flex min-h-16 max-w-xl items-center gap-3 rounded-2xl bg-white px-4 shadow-card transition active:scale-[0.99]"

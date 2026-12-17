@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BRAND, Icon, type IconName } from './Icon';
+import { DEEP, Icon, type IconName } from './Icon';
 
 export interface TabItem<T extends string> {
   id: T;
@@ -27,7 +27,7 @@ export function TabBar<T extends string>({
     <View
       accessibilityRole="tablist"
       style={{ paddingBottom: Math.max(insets.bottom, 6), elevation: 12 }}
-      className="flex-row justify-center border-t border-brand-100 bg-white pt-1.5"
+      className="flex-row justify-center rounded-t-3xl border-t border-brand-100 bg-white pt-2"
     >
       {items.map((item) => {
         const on = item.id === active;
@@ -43,9 +43,9 @@ export function TabBar<T extends string>({
             className="min-h-12 max-w-[160px] flex-1 items-center justify-center gap-0.5"
           >
             <View
-              className={`h-8 w-14 items-center justify-center rounded-full ${on ? 'bg-brand-100' : ''}`}
+              className={`h-8 w-14 items-center justify-center rounded-full ${on ? 'bg-brand-200' : ''}`}
             >
-              <Icon name={item.icon} color={on ? BRAND : '#475569'} />
+              <Icon name={item.icon} color={on ? DEEP : '#475569'} />
               {shown ? (
                 <View className="absolute -top-0.5 right-1.5 h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1">
                   <Text className="text-[10px] font-bold text-white">{shown}</Text>
@@ -54,7 +54,7 @@ export function TabBar<T extends string>({
             </View>
             <Text
               numberOfLines={1}
-              className={`text-[11px] font-semibold ${on ? 'text-brand-700' : 'text-ink-600'}`}
+              className={`text-[11px] font-bold ${on ? 'text-brand-800' : 'text-ink-600'}`}
             >
               {item.label}
             </Text>

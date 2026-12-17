@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DEEP, Icon } from '../components/Icon';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import { mustSignInAgain, unlockWithBiometrics, usesBiometrics, verifyPin } from '../lib/appLock';
 
@@ -88,9 +89,15 @@ export function LockScreen({
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <View className="gap-4 px-6 pt-16">
-        <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
+    <SafeAreaView className="flex-1 bg-brand-100">
+      <View className="w-full max-w-md gap-4 self-center px-6 pt-16">
+        <View className="h-20 w-20 items-center justify-center self-center rounded-3xl bg-white">
+          <Icon name="lock" size={36} color={DEEP} />
+        </View>
+        <Text
+          accessibilityRole="header"
+          className="text-center text-2xl font-extrabold text-brand-950"
+        >
           {t('mobile.auth.lock.title')}
         </Text>
         <Field

@@ -64,7 +64,7 @@ export function NoticesTab({ onChanged }: { onChanged: () => void }) {
             return (
               <View
                 key={n.id}
-                className={`flex-row gap-3 rounded-2xl border p-4 ${isNew ? 'border-brand-500 bg-white' : 'border-brand-100 bg-brand-50'}`}
+                className={`flex-row gap-3 rounded-3xl p-4 ${isNew ? 'border-2 border-brand-400 bg-white' : 'bg-white/70'}`}
               >
                 <Icon name="bell" size={22} color={isNew ? BRAND : '#94a3b8'} />
                 <View className="flex-1 gap-1">

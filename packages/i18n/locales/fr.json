@@ -2023,7 +2023,8 @@
         "note": "Ouvrez JoRapha pour les détails. Cette entrée ne change pas toute seule : si le rendez-vous est déplacé ou annulé, supprimez-la.",
         "hint": "Enregistre l’heure, le titre « Rendez-vous JoRapha » et une référence de réservation : aucun nom, aucun lieu. Votre agenda peut en faire une copie sur d’autres services. Si le rendez-vous est déplacé ou annulé, supprimez l’entrée : elle ne change pas toute seule.",
         "addFor": "Ajouter à mon agenda : {when}"
-      }
+      },
+      "updated": "Rendez-vous mis à jour le {time}, heure du Cameroun."
     },
     "move": {
       "action": "Changer l’heure",

@@ -16,7 +16,8 @@ export function RefreshOnReturn() {
     let left = Date.now();
     const onChange = () => {
       if (document.visibilityState === 'hidden') left = Date.now();
-      else if (Date.now() - left >= AFTER_MS) router.refresh();
+      // Without a connection the page would be replaced by the offline page: better to keep it, with its time.
+      else if (navigator.onLine && Date.now() - left >= AFTER_MS) router.refresh();
     };
     document.addEventListener('visibilitychange', onChange);
     return () => document.removeEventListener('visibilitychange', onChange);
