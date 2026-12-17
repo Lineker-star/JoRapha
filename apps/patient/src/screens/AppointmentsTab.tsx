@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
@@ -5,21 +6,25 @@ import { AppointmentCard } from '../components/AppointmentCard';
 import { BRAND } from '../components/Icon';
 import { TabScreen, useLoaded, useNow } from '../components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
+import { VisitActions } from '../components/VisitActions';
 import { VisitsStatus } from '../components/VisitsStatus';
-import { splitAppointments } from '../lib/appointments';
+import { type Appointment, joinable, splitAppointments } from '../lib/appointments';
 import { loadAppointments } from '../lib/inbox';
 
-/** The person's visits and those of the people they help. To ask, move, cancel or join one: the website, for now. */
+/** The person's visits and those of the people they help. A remote visit is joined on the website, for now. */
 export function AppointmentsTab({
   onBook,
-  onManage,
+  onMove,
+  onJoin,
 }: {
   onBook: () => void;
-  onManage: () => void;
+  onMove: (a: Appointment) => void;
+  onJoin: () => void;
 }) {
   const { t } = useTranslation();
   const visits = useLoaded(loadAppointments);
   const now = useNow();
+  const [cancelled, setCancelled] = useState<string | null>(null);
   const data = visits.data;
   const split = data ? splitAppointments(data.rows, now) : null;
   return (
@@ -30,7 +35,9 @@ export function AppointmentsTab({
       onRefresh={visits.reload}
     >
       <PrimaryButton icon="plus" label={t('mobile.app.book')} onPress={onBook} />
-      <Text className="text-sm text-ink-600">{t('mobile.app.onWeb')}</Text>
+      {cancelled ? (
+        <Message tone="info">{t('mobile.app.booking.cancelled', { what: cancelled })}</Message>
+      ) : null}
       {visits.failed ? (
         <>
           <Message tone="error">{t('mobile.app.visitsFailed')}</Message>
@@ -49,9 +56,24 @@ export function AppointmentsTab({
           ) : (
             <View className="gap-3">
               {split.upcoming.map((a) => (
-                <AppointmentCard key={a.appointment_id} a={a} visits={data} now={now} />
+                <View key={a.appointment_id} className="gap-2">
+                  <AppointmentCard a={a} visits={data} now={now} />
+                  <VisitActions
+                    a={a}
+                    visits={data}
+                    now={now}
+                    onMove={onMove}
+                    onJoin={onJoin}
+                    onCancelled={(what) => {
+                      setCancelled(what);
+                      visits.reload();
+                    }}
+                  />
+                </View>
               ))}
-              <SecondaryButton label={t('mobile.app.manage')} onPress={onManage} />
+              {split.upcoming.some(joinable) ? (
+                <Text className="text-sm text-ink-600">{t('mobile.app.booking.joinOnWeb')}</Text>
+              ) : null}
             </View>
           )}
           {split.past.length > 0 ? (

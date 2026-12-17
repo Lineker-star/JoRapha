@@ -156,8 +156,6 @@
       "noNotices": "Aucune notification pour l’instant.",
       "markRead": "Marquer comme lu",
       "unread": "Notifications, {{count}} non lues",
-      "onWeb": "Réserver, déplacer, annuler et rejoindre un rendez-vous s’ouvrent sur le site JoRapha, où vous vous connectez avec le même compte.",
-      "manage": "Gérer ou rejoindre un rendez-vous sur le site",
       "website": "Ouvrir le site JoRapha",
       "push": {
         "title": "Notifications sur ce téléphone",
@@ -175,7 +173,22 @@
       "signingOut": "Déconnexion…",
       "signOutFailed": "Vous êtes toujours connecté(e) : la déconnexion n’a pas fonctionné. Réessayez avant de donner ce téléphone à quelqu’un d’autre.",
       "staySignedIn": "Rester connecté(e)",
-      "stayHint": "Si vous restez : ouvrez « Mon dossier » avec une connexion pour l’enregistrer à nouveau sur ce téléphone, et réactivez les notifications si vous les utilisez."
+      "stayHint": "Si vous restez : ouvrez « Mon dossier » avec une connexion pour l’enregistrer à nouveau sur ce téléphone, et réactivez les notifications si vous les utilisez.",
+      "booking": {
+        "cameroonTime": "Heure du Cameroun",
+        "someone": "Une personne que vous aidez",
+        "unconfirmed": "Aucune réponse n’est arrivée : nous ne pouvons pas dire si votre demande a été reçue. Vérifiez votre connexion et envoyez-la à nouveau : elle ne sera pas enregistrée deux fois. Regardez dans « Mes rendez-vous » avant de choisir un autre horaire.",
+        "sendAgain": "Envoyer à nouveau",
+        "timesFailed": "Les horaires libres n’ont pas pu être chargés. Cela ne veut pas dire qu’il n’y en a pas. Vérifiez votre connexion et réessayez.",
+        "limited": "Seuls les {{n}} premiers horaires libres sont affichés. Il peut y en avoir d’autres, aussi avec d’autres soignants, sur le site JoRapha.",
+        "none": "Aucun horaire libre dans les {{days}} prochains jours.",
+        "cancelUnconfirmed": "Aucune réponse n’est arrivée : nous ne pouvons pas dire si le rendez-vous a été annulé. Vérifiez votre connexion et réessayez.",
+        "keep": "Garder le rendez-vous",
+        "join": "Rejoindre",
+        "joinOnWeb": "Rejoindre un rendez-vous par vidéo, téléphone ou messages ouvre le site JoRapha, où vous vous connectez avec le même compte.",
+        "someHidden": "Vous aidez une personne pour qui vous ne pouvez pas prendre rendez-vous ici : l’application ne peut pas la nommer, car vous n’avez pas accès à son dossier. Demandez-lui de prendre rendez-vous ou de vous laisser voir son dossier.",
+        "cancelled": "Annulé. {{what}}"
+      }
     }
   },
   "sync": {
@@ -927,7 +940,7 @@
       "callName": "Appeler {name}",
       "directions": "Itinéraire",
       "directionsName": "Itinéraire vers {name} (ouvre Google Maps)",
-      "directionsNote": "« Itinéraire » ouvre Google Maps, qui reçoit alors la position de la structure choisie et peut utiliser votre position.",
+      "directionsNote": "Avec une connexion, « Itinéraire » ouvre Google Maps, qui reçoit alors la position de la structure choisie et peut utiliser votre position.",
       "todayListed": "Aujourd’hui, selon la fiche : {hours}",
       "found": "{n, plural, one {# structure} other {# structures}}"
     },

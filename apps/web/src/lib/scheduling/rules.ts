@@ -1,10 +1,19 @@
+import { type Channel } from '@jorapha/domain';
 import { z } from 'zod';
+
+// Shared with the phone app.
+export {
+  bookingResult,
+  type Channel,
+  CHANNELS,
+  refusalKey,
+  type SchedulingError,
+  schedulingErrorKey,
+} from '@jorapha/domain';
 
 /** Booking times are always shown in Cameroon time, whatever the device clock says (decision in #42). */
 export const TIME_ZONE = 'Africa/Douala';
 
-export const CHANNELS = ['in_person', 'video', 'audio', 'chat'] as const;
-export type Channel = (typeof CHANNELS)[number];
 /** ISO weekdays, 1 = Monday, as stored in scheduling.availability_rule. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const SLOT_MINUTES = [10, 15, 20, 30, 45, 60, 90, 120] as const;
@@ -28,61 +37,6 @@ export type ReasonCode =
   | 'place_unavailable'
   | 'patient_left'
   | 'rescheduled';
-
-const CODES = {
-  NOT_ALLOWED: 'notAllowed',
-  ROLE_NOT_BOOKABLE: 'roleNotBookable',
-  LOCATION_INVALID: 'locationInvalid',
-  DATES_INVALID: 'datesInvalid',
-  RULE_INVALID: 'ruleInvalid',
-  SELF_APPROVAL: 'selfApproval',
-  REASON_REQUIRED: 'reasonRequired',
-  ALREADY_DECIDED: 'alreadyDecided',
-  NOT_PENDING: 'notPending',
-  NOT_NOW: 'notNow',
-  NOT_STARTED: 'notStarted',
-  TOO_LATE_TO_CANCEL: 'tooLateToCancel',
-  USE_DECLINE: 'useDecline',
-  SELF_BOOKING: 'selfBooking',
-  IDEMPOTENCY_KEY_REUSED: 'tryAgain',
-  ID_EXISTS: 'tryAgain',
-  SLOT_UNAVAILABLE: 'slotUnavailable',
-  SLOT_TAKEN: 'slotTaken',
-  PATIENT_BUSY: 'patientBusy',
-  TOO_LATE: 'tooLate',
-  TOO_MANY_REQUESTS: 'tooManyRequests',
-  PRICE_CHANGED: 'priceChanged',
-  TOO_LATE_TO_MOVE: 'tooLateToMove',
-  OTHER_CLINICIAN: 'slotUnavailable',
-  ALREADY_ASKED: 'alreadyAsked',
-  PAID: 'paidAhead',
-} as const;
-
-export type SchedulingError = (typeof CODES)[keyof typeof CODES] | 'invalid' | 'rateLimited';
-
-function isCode(value: string): value is keyof typeof CODES {
-  return Object.hasOwn(CODES, value);
-}
-
-/** Database error or refusal code -> translation key under scheduling.errors. */
-export function schedulingErrorKey(error: { code?: string; message?: string }): SchedulingError {
-  if (error.message && isCode(error.message)) return CODES[error.message];
-  if (error.code === '42501') return 'notAllowed';
-  if (error.code === 'PT429') return 'rateLimited';
-  return 'tryAgain';
-}
-
-export function refusalKey(code: string): SchedulingError {
-  return isCode(code) ? CODES[code] : 'tryAgain';
-}
-
-/** What request_appointment answers. */
-export const bookingResult = z.object({
-  outcome: z.enum(['created', 'refused']),
-  appointment_id: z.string().optional(),
-  status: z.string().optional(),
-  code: z.string().optional(),
-});
 
 export const timeInput = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

@@ -25,6 +25,8 @@ export interface Appointment {
   practitioner_name: string | null;
   organization_name: string;
   location_name: string | null;
+  /** The server's answer: asked for or confirmed, not started, and this person may book for them. */
+  can_cancel: boolean;
   /** The signed-in person's own visit. */
   mine: boolean;
 }
@@ -103,6 +105,22 @@ export function moveOf(
   );
   return a.status === 'confirmed' && asked ? { kind: 'pending' } : null;
 }
+
+/**
+ * Whether another time may be asked for. Not while one is asked already, nor when those requests could not be read:
+ * a second request would be refused, and the person would not know why.
+ */
+export const canMove = (a: Appointment, visits: Visits, now: number): boolean =>
+  a.can_cancel &&
+  a.status === 'confirmed' &&
+  Date.parse(a.starts_at) > now &&
+  !visits.movesFailed &&
+  moveOf(a, visits, now) === null;
+
+/** A remote visit that the clinician has accepted. When the room opens is decided by the website and the server. */
+export const joinable = (a: Appointment): boolean =>
+  a.channel !== 'in_person' &&
+  (a.status === 'confirmed' || a.status === 'checked_in' || a.status === 'in_progress');
 
 export function splitAppointments(
   rows: readonly Appointment[],

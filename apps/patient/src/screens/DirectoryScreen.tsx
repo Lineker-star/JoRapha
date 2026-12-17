@@ -499,6 +499,7 @@ export function DirectoryScreen({
             errorKm={place?.errorKm ?? ROUNDING_ERROR_KM}
             day={day}
             now={directory ? referenceTime(directory, now) : now}
+            dayKnown={directory !== null && now >= directory.receivedAt}
           />
         )}
         ListHeaderComponent={header}
