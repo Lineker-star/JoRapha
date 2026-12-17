@@ -39,16 +39,21 @@ export function BookingPanel({
   slots,
   bookFor,
   moves,
+  initial = null,
 }: {
   slots: SlotRow[];
   bookFor: BookFor[];
   /** The appointment this request would take the place of, and its start. */
   moves?: { appointmentId: string; startsAt: string };
+  /** A time already chosen on the clinician's card. */
+  initial?: string | null;
 }) {
   const t = useTranslations('scheduling');
   const tc = useTranslations('credentialing');
   const format = useFormatter();
-  const [chosen, setChosen] = useState<SlotRow | null>(null);
+  const [chosen, setChosen] = useState<SlotRow | null>(
+    () => slots.find((s) => s.slot_id === initial) ?? null,
+  );
   const chosenSpecialty = SPECIALTIES.find((code) => code === chosen?.specialty_code);
   const details = useRef<HTMLElement>(null);
   // On a phone the details are below the list: bring them into view when a time is chosen.
@@ -56,6 +61,9 @@ export function BookingPanel({
     if (chosen && window.matchMedia('(max-width: 1023px)').matches)
       details.current?.scrollIntoView({ block: 'start' });
   }, [chosen]);
+  useEffect(() => {
+    if (initial) details.current?.focus({ preventScroll: true });
+  }, [initial]);
   const [sent, setSent] = useState<string | null>(null);
   // With several people, nobody is chosen in advance: the person must pick (wrong-patient risk).
   const [patientId, setPatientId] = useState(bookFor.length === 1 ? bookFor[0]!.patientId : '');
@@ -90,7 +98,7 @@ export function BookingPanel({
       <div className="space-y-6">
         {groupByDay(slots).map(([key, rows]) => (
           <section key={key} aria-label={day(rows[0]!.starts_at)}>
-            <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            <h3 className="text-base font-extrabold text-brand-950 first-letter:uppercase">
               {day(rows[0]!.starts_at)}
             </h3>
             <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -102,18 +110,18 @@ export function BookingPanel({
                       type="button"
                       onClick={() => setChosen(s)}
                       aria-pressed={active}
-                      className={`flex min-h-14 w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                      className={`flex min-h-16 w-full flex-col items-start justify-center rounded-2xl border px-3.5 py-2 text-left transition ${
                         active
-                          ? 'border-brand-600 bg-brand-400 text-brand-950 shadow-sm'
-                          : 'border-slate-200 bg-white hover:border-brand-400 hover:bg-brand-50'
+                          ? 'border-brand-700 bg-brand-300 text-brand-950'
+                          : 'border-brand-100 bg-white hover:border-brand-400 hover:bg-brand-50'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5 font-semibold">
+                      <span className="flex items-center gap-1.5 font-extrabold tabular-nums">
                         <Icon name={CHANNEL_ICON[s.channel]} className="h-4 w-4" />
                         {time(s.starts_at)}
                       </span>
                       <span
-                        className={`truncate text-xs ${active ? 'text-brand-950' : 'text-ink-600'}`}
+                        className={`truncate max-w-full text-xs ${active ? 'text-brand-950' : 'text-ink-600'}`}
                       >
                         {s.practitioner_name ?? t('book.clinician')}
                       </span>
@@ -126,8 +134,12 @@ export function BookingPanel({
         ))}
       </div>
 
-      <aside ref={details} className="scroll-mt-20 lg:sticky lg:top-24 lg:self-start">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+      <aside
+        ref={details}
+        tabIndex={-1}
+        className="scroll-mt-20 outline-none lg:sticky lg:top-24 lg:self-start"
+      >
+        <div className="rounded-3xl bg-white p-5 shadow-lift ring-1 ring-brand-100/70">
           {chosen ? (
             <div className="space-y-4">
               {moves ? (
@@ -137,7 +149,7 @@ export function BookingPanel({
               ) : null}
               <div>
                 <p className="text-sm text-ink-600">{day(chosen.starts_at)}</p>
-                <p className="text-2xl font-bold">
+                <p className="text-3xl font-extrabold tracking-tight text-brand-950 tabular-nums">
                   {t('book.range', { from: time(chosen.starts_at), to: time(chosen.ends_at) })}
                 </p>
               </div>

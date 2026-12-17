@@ -922,7 +922,14 @@
       "hoursUpdated": "Horaires mis à jour le {date}. Source : {source}.",
       "lastVerified": "Dernière vérification de la fiche le {date}. Source : {source}.",
       "near": "Moins de {km} km à vol d’oiseau (départ : {from})",
-      "more": "Seules les {count} structures les plus proches sont affichées. Il y en a d’autres."
+      "more": "Seules les {count} structures les plus proches sont affichées. Il y en a d’autres.",
+      "call": "Appeler",
+      "callName": "Appeler {name}",
+      "directions": "Itinéraire",
+      "directionsName": "Itinéraire vers {name} (ouvre Google Maps)",
+      "directionsNote": "« Itinéraire » ouvre Google Maps, qui reçoit alors la position de la structure choisie et peut utiliser votre position.",
+      "todayListed": "Aujourd’hui, selon la fiche : {hours}",
+      "found": "{n, plural, one {# structure} other {# structures}}"
     },
     "mobile": {
       "back": "Retour",
@@ -1916,7 +1923,10 @@
           "see": "Voir les horaires libres",
           "seeFor": "Voir les horaires libres de {name}",
           "only": "Horaires libres avec {name}",
-          "all": "Afficher tous les soignants"
+          "all": "Afficher tous les soignants",
+          "soon": "Prochains horaires libres",
+          "pick": "Choisir {when}, {channel}, avec {name}",
+          "order": "Soignants classés par premier horaire libre. Les prix sont dans « Par horaire »."
         },
         "limitedClinicians": "La liste des soignants ne montre que ceux trouvés parmi ces horaires, et leur nombre d’horaires libres peut être plus élevé."
       }
@@ -3297,7 +3307,12 @@
     "skip": "Aller au contenu",
     "loading": "Chargement",
     "emergency": "Urgence ? Allez tout de suite à la formation sanitaire la plus proche. JoRapha n’est pas un service d’urgence.",
-    "unreadUnknown": "Notifications, nombre inconnu"
+    "unreadUnknown": "Notifications, nombre inconnu",
+    "tab": {
+      "findCare": "Trouver",
+      "signIn": "Connexion",
+      "community": "Communauté"
+    }
   },
   "home2": {
     "hello": "Bonjour",
@@ -3324,7 +3339,9 @@
     "profile": "Mon profil",
     "forMe": "Pour moi",
     "forWho": "Pour {name}",
-    "accessRequests": "{count, plural, one {# personne demande à voir votre dossier} other {# personnes demandent à voir votre dossier}}"
+    "accessRequests": "{count, plural, one {# personne demande à voir votre dossier} other {# personnes demandent à voir votre dossier}}",
+    "searchTitle": "Trouver un soignant",
+    "searchText": "Nom, structure ou lieu"
   },
   "profilePage": {
     "title": "Mon profil",

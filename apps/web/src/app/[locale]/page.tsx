@@ -90,51 +90,19 @@ export default async function HomePage({ params }: LocaleParams) {
 
   return (
     <>
-      {/* Hero: a light sky with clouds and a wave, a photo, the app to install and two facts. */}
-      <section className="relative isolate mx-auto max-w-6xl overflow-hidden text-brand-950 sm:mt-4 sm:w-[calc(100%-2rem)] sm:rounded-[2rem] sm:border sm:border-brand-100 sm:bg-gradient-to-b sm:from-brand-200 sm:via-brand-100 sm:to-white sm:shadow-card">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(38rem_26rem_at_88%_0%,#fff,transparent_70%),radial-gradient(40rem_28rem_at_0%_20%,#fff,transparent_70%),radial-gradient(34rem_24rem_at_60%_90%,var(--color-brand-200),transparent_70%)]"
-        />
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1440 420"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[60%] w-full"
-        >
-          <path
-            d="M0 190C220 90 420 260 700 200S1180 40 1440 150V420H0Z"
-            fill="#fff"
-            opacity="0.45"
-          />
-          <path
-            d="M0 280C260 200 460 340 760 280S1220 170 1440 250V420H0Z"
-            fill="#fff"
-            opacity="0.7"
-          />
-        </svg>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 400 120"
-          className="drift pointer-events-none absolute top-2 left-[52%] -z-10 hidden w-72 text-white xl:block"
-        >
-          <path
-            fill="currentColor"
-            opacity="0.8"
-            d="M60 70a30 30 0 0 1 56-15 24 24 0 0 1 40 18 18 18 0 0 1-4 36H66a20 20 0 0 1-6-39Z"
-          />
-        </svg>
-        <div className="grid items-center gap-8 px-4 pt-4 pb-8 sm:px-8 sm:py-10 xl:grid-cols-[1.15fr_1fr] xl:gap-12">
+      {/* Hero: what the app does, a photo, the app to install and two facts. */}
+      <section className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 text-brand-950 lg:mt-6 lg:w-[calc(100%-2rem)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100">
+        <div className="grid items-center gap-8 px-5 pt-3 pb-8 sm:px-8 sm:py-10 xl:grid-cols-[1.15fr_1fr] xl:gap-12">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-lg bg-white/80 px-3 py-1.5 text-xs font-semibold text-brand-900 shadow-sm ring-1 ring-brand-200 sm:text-sm">
+            <p className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-brand-900 sm:text-sm">
               <span className="h-2 w-2 rounded-full bg-gold-500" aria-hidden="true" />
               {t('landing.hero.eyebrow')}
             </p>
-            <h1 className="mt-5 text-[2.1rem] leading-[1.1] font-semibold sm:text-5xl">
+            <h1 className="mt-5 text-[2.35rem] leading-[1.05] font-extrabold sm:text-[3.4rem]">
               {t.rich('landing.hero.title', {
-                g: (chunks) => <span className="text-brand-600">{chunks}</span>,
+                g: (chunks) => <span className="text-brand-700">{chunks}</span>,
                 u: (chunks) => (
-                  <span className="mt-3 block text-2xl leading-snug font-normal text-brand-800 italic sm:text-3xl">
+                  <span className="mt-3 block text-xl leading-snug font-semibold tracking-normal text-brand-800 sm:text-2xl">
                     {chunks}
                   </span>
                 ),
@@ -150,7 +118,7 @@ export default async function HomePage({ params }: LocaleParams) {
                 {t('auth.header.signIn')}
               </Link>
             </div>
-            <div className="mt-7">
+            <div className="browser-only mt-7">
               <InstallApp apk={apk} />
             </div>
             <ul className="mt-8 hidden gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
@@ -167,14 +135,6 @@ export default async function HomePage({ params }: LocaleParams) {
           </div>
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
             <div className="relative mx-auto max-w-[34rem]">
-              <span
-                aria-hidden="true"
-                className="absolute -top-4 -right-3 h-2/3 w-2/3 rounded-[2.5rem] bg-gold-300 sm:-right-5"
-              />
-              <span
-                aria-hidden="true"
-                className="absolute -bottom-4 -left-3 h-2/3 w-2/3 rounded-[2.5rem] bg-brand-400 sm:-left-5"
-              />
               <Image
                 src="/images/photos/consultation.webp"
                 alt={t('landing.hero.imageAlt')}
@@ -182,11 +142,11 @@ export default async function HomePage({ params }: LocaleParams) {
                 height={486}
                 priority
                 sizes="(min-width: 1024px) 34rem, 92vw"
-                className="relative aspect-[5/4] w-full rounded-[2.25rem] border-4 border-white object-cover object-[30%_center] shadow-lift"
+                className="relative aspect-[5/4] w-full rounded-[2rem] object-cover object-[30%_center] shadow-lift"
               />
             </div>
             <div className="relative -mt-6 hidden gap-3 sm:grid sm:grid-cols-2">
-              <div className="flex items-start gap-3 rounded-xl bg-white/95 p-3 shadow-lift ring-1 ring-brand-100">
+              <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-200 text-brand-900">
                   <Icon name="badgeCheck" />
                 </span>
@@ -197,7 +157,7 @@ export default async function HomePage({ params }: LocaleParams) {
                   </span>
                 </span>
               </div>
-              <div className="flex items-start gap-3 rounded-xl bg-white/95 p-3 shadow-lift ring-1 ring-brand-100">
+              <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gold-100 text-gold-700">
                   <Icon name="calendar" />
                 </span>
@@ -215,7 +175,7 @@ export default async function HomePage({ params }: LocaleParams) {
 
       {/* Shortcuts, as on the home screen of a phone app. */}
       <nav aria-label={t('landing.quick.label')} className="mx-auto max-w-6xl px-4 pt-6 sm:pt-8">
-        <ul className="grid grid-cols-3 gap-3 rounded-3xl border border-brand-100 bg-white p-4 shadow-card lg:grid-cols-6">
+        <ul className="grid grid-cols-3 gap-3 rounded-3xl bg-white p-4 shadow-card ring-1 ring-brand-100/70 lg:grid-cols-6">
           {QUICK.map(({ key, icon, href, tone }) => (
             <li key={key} className="min-w-0">
               <Link
@@ -236,7 +196,7 @@ export default async function HomePage({ params }: LocaleParams) {
 
       {/* Ways to get care, in pictures. */}
       <section className="mx-auto max-w-6xl px-4 pt-8 sm:pt-12" aria-labelledby="ways">
-        <h2 id="ways" className="text-2xl font-semibold text-brand-950 sm:text-3xl">
+        <h2 id="ways" className="text-2xl font-extrabold text-brand-950 sm:text-3xl">
           {t('landing.ways.title')}
         </h2>
         <ul className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
@@ -244,7 +204,7 @@ export default async function HomePage({ params }: LocaleParams) {
             <li key={key} className="w-[80%] shrink-0 snap-start sm:w-auto">
               <Link
                 href={href}
-                className="group flex h-full flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-card transition hover:-translate-y-1 hover:shadow-lift"
+                className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-brand-100/70 transition hover:-translate-y-1 hover:shadow-lift"
               >
                 <span className="relative block aspect-[16/10] overflow-hidden">
                   <Image
@@ -277,19 +237,16 @@ export default async function HomePage({ params }: LocaleParams) {
       <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14" aria-labelledby="trust">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
           <div>
-            <span className="block h-1 w-14 bg-gold-400" aria-hidden="true" />
             <h2
               id="trust"
-              className="mt-6 text-3xl leading-tight font-semibold text-brand-950 sm:text-4xl"
+              className="text-3xl leading-tight font-extrabold text-brand-950 sm:text-4xl"
             >
               {t('landing.trust.title')}
-              <span className="block text-brand-700 italic">{t('landing.trust.titleAccent')}</span>
+              <span className="block text-brand-700">{t('landing.trust.titleAccent')}</span>
             </h2>
             <p className="mt-5 text-ink-600 sm:text-lg">{t('landing.trust.intro')}</p>
-            <div className="mt-8 rounded-2xl bg-gradient-to-br from-brand-100 to-brand-200 p-6 text-brand-950">
-              <p className="text-sm font-semibold tracking-wide text-brand-800 uppercase">
-                {t('landing.trust.protectTitle')}
-              </p>
+            <div className="mt-8 rounded-3xl bg-brand-200 p-6 text-brand-950">
+              <p className="font-extrabold">{t('landing.trust.protectTitle')}</p>
               <ul className="mt-4 space-y-4">
                 {PROTECT.map(({ key, icon }) => (
                   <li key={key} className="flex items-start gap-3">
@@ -302,16 +259,16 @@ export default async function HomePage({ params }: LocaleParams) {
               </ul>
             </div>
           </div>
-          <ul className="grid gap-px self-start overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 sm:grid-cols-2">
-            {TRUST_CARDS.map(({ key, icon }, i) => (
-              <li key={key} className="bg-white p-6 sm:p-8">
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-4xl font-semibold text-gold-600">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <Icon name={icon} className="h-6 w-6 text-brand-700" />
-                </div>
-                <h3 className="mt-6 text-lg font-bold text-brand-950">
+          <ul className="grid gap-4 self-start sm:grid-cols-2">
+            {TRUST_CARDS.map(({ key, icon }) => (
+              <li
+                key={key}
+                className="rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70"
+              >
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gold-100 text-gold-700">
+                  <Icon name={icon} className="h-6 w-6" />
+                </span>
+                <h3 className="mt-4 text-lg font-extrabold text-brand-950">
                   {t(`landing.trust.cards.${key}.title`)}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-600">
@@ -327,29 +284,22 @@ export default async function HomePage({ params }: LocaleParams) {
       <section className="hidden py-6 md:block" aria-labelledby="journey">
         <div className="mx-auto max-w-6xl px-4">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold tracking-[0.2em] text-gold-700 uppercase">
-              {t('landing.journey.eyebrow')}
-            </p>
-            <h2 id="journey" className="mt-3 text-3xl font-semibold text-brand-950 sm:text-4xl">
+            <h2 id="journey" className="text-3xl font-extrabold text-brand-950 sm:text-4xl">
               {t('landing.journey.title')}
             </h2>
             <p className="mt-4 text-ink-600 sm:text-lg">{t('landing.journey.intro')}</p>
           </div>
           <div className="relative mt-14">
-            <span
-              aria-hidden="true"
-              className="absolute top-6 right-[12.5%] left-[12.5%] hidden h-px bg-gradient-to-r from-gold-400 via-brand-300 to-gold-400 lg:block"
-            />
             <ol className="relative grid gap-8 lg:grid-cols-4 lg:gap-6">
               {JOURNEY.map(({ key, icon, href }, i) => (
                 <li
                   key={key}
                   className="relative flex gap-4 lg:flex-col lg:items-center lg:text-center"
                 >
-                  <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-gold-400 bg-brand-200 font-display text-lg font-semibold text-brand-950">
+                  <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-200 text-lg font-extrabold text-brand-950">
                     {i + 1}
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-col rounded-2xl bg-white p-6 shadow-card lg:w-full">
+                  <div className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70 lg:w-full">
                     <Icon name={icon} className="h-6 w-6 text-brand-700 lg:mx-auto" />
                     <h3 className="mt-3 text-xl font-bold text-brand-950">
                       {t(`landing.journey.steps.${key}.title`)}
@@ -383,16 +333,16 @@ export default async function HomePage({ params }: LocaleParams) {
       {/* Why choose: the features in a ruled grid. */}
       <section className="mx-auto hidden max-w-6xl px-4 py-12 md:block" aria-labelledby="features">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <h2 id="features" className="max-w-xl text-3xl font-semibold text-brand-950 sm:text-4xl">
+          <h2 id="features" className="max-w-xl text-3xl font-extrabold text-brand-950 sm:text-4xl">
             {t('landing.why.title')}
           </h2>
           <p className="max-w-md text-ink-600">{t('landing.why.intro')}</p>
         </div>
-        <ul className="mt-12 grid border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map(({ key, icon }) => (
             <li
               key={key}
-              className="group border-b border-slate-200 py-8 sm:px-6 sm:odd:border-r lg:border-r lg:odd:border-r lg:[&:nth-child(3n)]:border-r-0"
+              className="group rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70"
             >
               <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 transition group-hover:bg-brand-300 group-hover:text-brand-950">
                 <Icon name={icon} className="h-6 w-6" />
@@ -409,15 +359,14 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* App download / install */}
-      <section className="mx-auto max-w-6xl px-4" aria-labelledby="android-download">
-        <div className="relative isolate grid items-center gap-8 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-200 to-brand-300 p-6 text-brand-950 sm:p-12 md:grid-cols-[1.4fr_1fr]">
+      <section className="browser-only mx-auto max-w-6xl px-4" aria-labelledby="android-download">
+        <div className="relative isolate grid items-center gap-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-200 to-brand-300 p-6 text-brand-950 sm:p-12 md:grid-cols-[1.4fr_1fr]">
           <div
             aria-hidden="true"
             className="absolute inset-0 -z-10 bg-[radial-gradient(30rem_20rem_at_100%_0%,#fff,transparent_70%)]"
           />
           <div>
-            <span className="block h-1 w-12 bg-gold-400" aria-hidden="true" />
-            <h2 id="android-download" className="mt-5 text-3xl font-semibold sm:text-4xl">
+            <h2 id="android-download" className="text-3xl font-extrabold sm:text-4xl">
               {apk ? t('home.download.title') : t('landing.app.title')}
             </h2>
             <p className="mt-3 text-brand-950">
@@ -449,20 +398,16 @@ export default async function HomePage({ params }: LocaleParams) {
       <section className="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:pt-14" aria-labelledby="pros">
         <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
           <div className="relative">
-            <div
-              aria-hidden="true"
-              className="absolute -right-3 -bottom-3 h-full w-full rounded-2xl border-2 border-gold-400"
-            />
             <Image
               src="/images/photos/video-clinician.webp"
               alt={t('areas.clinician.imageAlt')}
               width={686}
               height={447}
-              className="relative h-64 w-full rounded-2xl object-cover md:h-80"
+              className="relative h-64 w-full rounded-[2rem] object-cover md:h-80"
             />
           </div>
           <div>
-            <h2 id="pros" className="text-3xl font-semibold text-brand-950 sm:text-4xl">
+            <h2 id="pros" className="text-3xl font-extrabold text-brand-950 sm:text-4xl">
               {t('landing.pros.title')}
             </h2>
             <p className="mt-4 text-ink-600 sm:text-lg">{t('landing.pros.text')}</p>

@@ -33,13 +33,13 @@
   --color-ink-600: #475569;
   --color-ink-400: #94a3b8;
   --color-surface-muted: #eef8fe;
-  --color-surface-subtle: #f7fcff;
+  --color-surface-subtle: #f5fafe;
   --font-sans:
     var(--font-jakarta), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;
-  --font-display: var(--font-fraunces), ui-serif, Georgia, 'Times New Roman', serif;
-  --shadow-card: 0 1px 2px rgb(12 74 110 / 0.05), 0 6px 20px rgb(14 165 233 / 0.08);
-  --shadow-lift: 0 2px 6px rgb(12 74 110 / 0.06), 0 16px 40px rgb(14 165 233 / 0.16);
+  --font-display: var(--font-sans);
+  --shadow-card: 0 1px 2px rgb(8 47 73 / 0.04), 0 8px 24px -8px rgb(8 47 73 / 0.1);
+  --shadow-lift: 0 2px 6px rgb(8 47 73 / 0.06), 0 20px 44px -16px rgb(2 119 181 / 0.35);
   --shadow-glow: 0 10px 30px -10px rgb(14 165 233 / 0.45);
 }
 
@@ -49,10 +49,7 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(60rem 30rem at 100% -10%, var(--color-brand-100), transparent 70%),
-    var(--color-surface-subtle);
-  background-attachment: fixed;
+  background: var(--color-surface-subtle);
   color: var(--color-ink-900);
 }
 
@@ -122,12 +119,26 @@ html:has(dialog.sheet[open]) {
   overflow: hidden;
 }
 
-/* Page titles in the serif display face; everything else stays in the sans. */
+/* Large, tight titles, as in a phone app. */
 h1,
 h2 {
-  font-family: var(--font-display);
-  font-optical-sizing: auto;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* Opened from the home screen of a phone or tablet: it behaves like an app, not like a page in a browser. */
+@media (display-mode: standalone) {
+  header,
+  nav,
+  button,
+  summary {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  .browser-only {
+    display: none !important;
+  }
 }
 
 /* Hero clouds drift slowly; still when the person asks for less motion (the rule above). */

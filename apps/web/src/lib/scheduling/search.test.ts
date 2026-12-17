@@ -7,6 +7,7 @@ import {
   dayPartOf,
   filterSlots,
   fold,
+  initials,
   matchesName,
   matchesSpecialty,
   readSearch,
@@ -154,6 +155,7 @@ describe('clinicians', () => {
   const P = '00000000-0000-4000-8000-0000000000a1';
   const Q = '00000000-0000-4000-8000-0000000000a2';
   const row = (over: Partial<Parameters<typeof cliniciansOf>[0][number]>) => ({
+    slot_id: 's1',
     practitioner_id: P,
     practitioner_name: 'Dr Test Mballa',
     organization_name: 'CSI Test Bétaré-Oya',
@@ -185,8 +187,29 @@ describe('clinicians', () => {
       facilities: ['CSI Test Bétaré-Oya', 'Hôpital Test Bertoua'],
       channels: ['in_person', 'video'],
       next: '2026-12-16T10:00:00.000Z',
+      soon: [
+        {
+          slot_id: 's1',
+          starts_at: '2026-12-16T10:00:00.000Z',
+          channel: 'video',
+          organization_name: 'Hôpital Test Bertoua',
+        },
+        {
+          slot_id: 's1',
+          starts_at: '2026-12-17T08:00:00.000Z',
+          channel: 'in_person',
+          organization_name: 'CSI Test Bétaré-Oya',
+        },
+      ],
       count: 2,
     });
+  });
+
+  it('makes initials without the title, and nothing from a missing name', () => {
+    expect(initials('Dr Test Mballa')).toBe('TM');
+    expect(initials('Pr. Élise Ngo-Bell')).toBe('ÉB');
+    expect(initials('Fadimatou')).toBe('F');
+    expect(initials(null)).toBe('');
   });
 
   it('keeps only known declared specialties and copes with a missing name', () => {

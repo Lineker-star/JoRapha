@@ -8,7 +8,7 @@ const fr = JSON.parse(
 ) as {
   directory: {
     town: string;
-    service: string;
+    services: { pharmacy: string };
     search: string;
     useLocation: string;
     consent: { title: string; accept: string; refuse: string };
@@ -30,7 +30,8 @@ test('a visitor finds facilities by town, filtered by service, without an accoun
     page.getByRole('heading', { name: 'Test Health Centre Batouri (synthetic)' }),
   ).toHaveCount(0);
 
-  await page.getByLabel(d.service).selectOption('pharmacy');
+  // The input is hidden behind its label, which is what a person taps.
+  await page.getByRole('radio', { name: d.services.pharmacy }).check({ force: true });
   await page.getByRole('button', { name: d.search, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Test Pharmacy Bertoua (synthetic)' }),
@@ -132,4 +133,17 @@ test('the facilities found can be seen on a map, opened on demand', async ({ pag
   await expect(page.getByTestId('map-marker').first()).toBeAttached();
   // No position in the address bar.
   expect(page.url()).not.toMatch(/\d+\.\d{2,}/);
+});
+
+test('the chosen service never reaches the page address, even without JavaScript', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/fr/directory');
+  await page.getByRole('radio', { name: d.services.pharmacy }).check({ force: true });
+  await page.getByLabel(d.town).selectOption('bertoua');
+  await page.getByRole('button', { name: d.search, exact: true }).click();
+  expect(page.url()).not.toContain('pharmacy');
+  await context.close();
 });

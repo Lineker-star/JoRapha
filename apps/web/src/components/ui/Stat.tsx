@@ -30,16 +30,16 @@ export function Stat({
       <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${tones[tone]}`}>
         <Icon name={icon} />
       </span>
-      <span className="mt-3 block font-display text-3xl leading-none font-semibold text-brand-950 tabular-nums">
+      <span className="mt-3 block text-3xl leading-none font-extrabold tracking-tight text-brand-950 tabular-nums">
         {value ?? <span className="text-sm font-medium text-ink-600">{unavailable}</span>}
       </span>
       <span className="mt-1 block text-sm text-ink-600">{label}</span>
     </>
   );
   const cls =
-    'block h-full rounded-3xl border border-brand-100 bg-gradient-to-b from-white to-brand-50/60 p-4 shadow-card transition';
+    'block h-full rounded-3xl bg-white p-4 ring-1 ring-brand-100/70 shadow-card transition';
   return href ? (
-    <Link href={href} className={`${cls} active:scale-[0.98] lg:hover:border-brand-300`}>
+    <Link href={href} className={`${cls} active:scale-[0.98] lg:hover:ring-brand-300`}>
       {body}
     </Link>
   ) : (

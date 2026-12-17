@@ -24,6 +24,11 @@ import {
   VISITOR_NAV,
 } from '@/lib/nav';
 
+/** Menu names too long for a button at the bottom of a phone. */
+const SHORT = ['findCare', 'signIn', 'community'] as const;
+const isShort = (key: string): key is (typeof SHORT)[number] =>
+  (SHORT as readonly string[]).includes(key);
+
 /** A short tick under the finger where the phone allows it, as in an installed app. */
 const tick = () => {
   if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) navigator.vibrate?.(8);
@@ -52,7 +57,7 @@ function OfflineBar({ pinned = false }: { pinned?: boolean }) {
       aria-live="polite"
       className={`print:hidden ${
         pinned
-          ? 'fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:bottom-0 lg:left-[17rem]'
+          ? 'fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 lg:bottom-0 lg:left-[17rem]'
           : ''
       }`}
     >
@@ -178,9 +183,7 @@ function AppFrame({
     <nav aria-label={t('app.menu')}>
       {grouped(items).map(([group, list]) => (
         <div key={group} className="mt-5 first:mt-0">
-          <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-brand-800 uppercase">
-            {t(`app.group.${group}`)}
-          </p>
+          <p className="px-3 pb-1 text-xs font-bold text-ink-600">{t(`app.group.${group}`)}</p>
           <ul className="space-y-0.5">
             {list.map((i) => {
               const on = active?.href === i.href;
@@ -191,8 +194,8 @@ function AppFrame({
                     aria-current={on ? 'page' : undefined}
                     className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
                       on
-                        ? 'bg-white font-semibold text-brand-950 shadow-card ring-1 ring-brand-100 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-gold-400'
-                        : 'text-ink-700 hover:bg-white/70 hover:text-brand-800'
+                        ? 'bg-brand-200 font-bold text-brand-950'
+                        : 'text-ink-700 hover:bg-brand-50 hover:text-brand-800'
                     }`}
                   >
                     <Icon name={i.icon} className="h-5 w-5 shrink-0" />
@@ -223,10 +226,10 @@ function AppFrame({
       </a>
 
       {/* Computer: side menu */}
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-brand-100 bg-gradient-to-b from-brand-100 via-brand-50 to-white lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-brand-100 bg-white lg:flex print:hidden">
         <Link href={homeHref} className="flex h-16 shrink-0 items-center gap-2 px-5">
           <LogoMark />
-          <span className="font-display text-xl font-semibold text-brand-950">
+          <span className="text-xl font-extrabold tracking-tight text-brand-950">
             {t('common.appName')}
           </span>
         </Link>
@@ -253,8 +256,8 @@ function AppFrame({
 
       <div className="flex min-h-dvh min-w-0 flex-col">
         <header
-          className={`sticky top-0 z-30 border-t-[3px] border-b border-t-gold-400 bg-white/75 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[border-color,box-shadow] print:hidden ${
-            scrolled ? 'border-b-brand-100 shadow-sm' : 'border-b-transparent'
+          className={`sticky top-0 z-30 border-b bg-brand-100 pt-[env(safe-area-inset-top)] lg:bg-white/85 lg:backdrop-blur-md transition-[border-color,box-shadow] print:hidden ${
+            scrolled ? 'border-b-brand-200 shadow-sm' : 'border-b-transparent'
           }`}
         >
           <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4 lg:h-16">
@@ -262,7 +265,7 @@ function AppFrame({
               {home ? (
                 <Link href={homeHref} className="flex items-center gap-2 px-2 py-1">
                   <LogoMark className="h-8 w-8" />
-                  <span className="font-display text-xl font-semibold text-brand-950">
+                  <span className="text-xl font-extrabold tracking-tight text-brand-950">
                     {t('common.appName')}
                   </span>
                 </Link>
@@ -287,7 +290,7 @@ function AppFrame({
                   {/* Appears when the large title of the page has scrolled away. */}
                   <span
                     aria-hidden="true"
-                    className={`truncate font-semibold transition-opacity duration-200 ${
+                    className={`truncate font-bold transition-opacity duration-200 ${
                       scrolled || full ? 'opacity-100' : 'opacity-0'
                     }`}
                   >
@@ -314,7 +317,7 @@ function AppFrame({
             ) : (
               <Link
                 href="/sign-in"
-                className="inline-flex min-h-10 items-center rounded-xl bg-brand-400 px-4 text-sm font-semibold whitespace-nowrap text-brand-950 hover:bg-brand-300"
+                className="inline-flex min-h-10 items-center rounded-full bg-white px-5 text-sm font-bold whitespace-nowrap text-brand-800 shadow-sm ring-1 ring-brand-200 hover:bg-brand-50"
               >
                 {t('auth.header.signIn')}
               </Link>
@@ -343,9 +346,9 @@ function AppFrame({
       {full ? null : (
         <nav
           aria-label={t('nav.label')}
-          className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border border-brand-100 bg-white/90 shadow-lift backdrop-blur-md lg:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t border-brand-100 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(8_47_73/0.18)] lg:hidden print:hidden"
         >
-          <ul className="mx-auto flex max-w-lg md:max-w-3xl">
+          <ul className="mx-auto flex max-w-lg px-1 md:max-w-3xl">
             {tabs.map((i) => {
               const on = active?.href === i.href;
               return (
@@ -354,20 +357,22 @@ function AppFrame({
                     href={i.href}
                     onClick={tick}
                     aria-current={on ? 'page' : undefined}
-                    className={`flex h-16 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold transition active:scale-95 ${
+                    className={`flex h-[4.25rem] flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-bold transition active:scale-95 ${
                       on ? 'text-brand-700' : 'text-ink-600'
                     }`}
                   >
                     <span
                       className={
                         i.main
-                          ? 'flex h-9 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-300 to-brand-400 text-brand-950 shadow-md'
+                          ? 'flex h-9 w-14 items-center justify-center rounded-2xl bg-gold-400 text-brand-950'
                           : `flex h-8 w-14 items-center justify-center rounded-full transition-colors ${on ? 'bg-brand-200 text-brand-950' : ''}`
                       }
                     >
                       <Icon name={i.icon} className="h-6 w-6" />
                     </span>
-                    <span className="max-w-full truncate">{t(`app.nav.${i.key}`)}</span>
+                    <span className="max-w-full truncate">
+                      {isShort(i.key) ? t(`app.tab.${i.key}`) : t(`app.nav.${i.key}`)}
+                    </span>
                   </Link>
                 </li>
               );
@@ -380,7 +385,7 @@ function AppFrame({
                   tick();
                   sheet.current?.showModal();
                 }}
-                className="flex h-16 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-ink-600 transition active:scale-95"
+                className="flex h-[4.25rem] w-full flex-col items-center justify-center gap-1 text-[11px] font-bold text-ink-600 transition active:scale-95"
               >
                 <span className="flex h-8 w-14 items-center justify-center">
                   <Icon name="grid" className="h-6 w-6" />

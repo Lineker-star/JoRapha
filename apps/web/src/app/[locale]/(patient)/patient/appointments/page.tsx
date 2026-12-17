@@ -5,6 +5,7 @@ import { AddToCalendar } from '@/components/scheduling/AddToCalendar';
 import { AppointmentCard } from '@/components/scheduling/AppointmentCard';
 import { CancelForm } from '@/components/scheduling/CancelForm';
 import { RemoteLinks } from '@/components/teleconsult/RemoteLinks';
+import { RefreshOnReturn } from '@/components/shell/RefreshOnReturn';
 import { buttonClass } from '@/components/ui/Button';
 import { EmptyState, PageHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -198,6 +199,7 @@ export default async function MyAppointmentsPage({ params }: LocaleParams) {
 
   return (
     <>
+      <RefreshOnReturn />
       <PageHeader
         image="/images/photos/video-patient.webp"
         title={t('appointments.title')}

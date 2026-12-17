@@ -922,7 +922,14 @@
       "hoursUpdated": "Hours last updated on {date}. Source: {source}.",
       "lastVerified": "Details last checked on {date}. Source: {source}.",
       "near": "Less than {km} km in a straight line from {from}",
-      "more": "Only the nearest {count} places are shown. There are more."
+      "more": "Only the nearest {count} places are shown. There are more.",
+      "call": "Call",
+      "callName": "Call {name}",
+      "directions": "Directions",
+      "directionsName": "Directions to {name} (opens Google Maps)",
+      "directionsNote": "“Directions” opens Google Maps, which then receives the position of the facility you chose and may use your location.",
+      "todayListed": "Today, as listed: {hours}",
+      "found": "{n, plural, one {# facility} other {# facilities}}"
     },
     "mobile": {
       "back": "Back",
@@ -1916,7 +1923,10 @@
           "see": "See free times",
           "seeFor": "See the free times of {name}",
           "only": "Free times with {name}",
-          "all": "Show all clinicians"
+          "all": "Show all clinicians",
+          "soon": "Next free times",
+          "pick": "Choose {when}, {channel}, with {name}",
+          "order": "Clinicians are listed by their first free time. Prices are under “By time”."
         },
         "limitedClinicians": "The clinician list shows only the clinicians found among these times, and their number of free times may be higher."
       }
@@ -3297,7 +3307,12 @@
     "skip": "Skip to the content",
     "loading": "Loading",
     "emergency": "Emergency? Go to the nearest health facility now. JoRapha is not an emergency service.",
-    "unreadUnknown": "Notifications, number unknown"
+    "unreadUnknown": "Notifications, number unknown",
+    "tab": {
+      "findCare": "Find",
+      "signIn": "Sign in",
+      "community": "Community"
+    }
   },
   "home2": {
     "hello": "Hello",
@@ -3324,7 +3339,9 @@
     "profile": "My profile",
     "forMe": "For me",
     "forWho": "For {name}",
-    "accessRequests": "{count, plural, one {# person asks to see your record} other {# people ask to see your record}}"
+    "accessRequests": "{count, plural, one {# person asks to see your record} other {# people ask to see your record}}",
+    "searchTitle": "Find a clinician",
+    "searchText": "Name, facility or place"
   },
   "profilePage": {
     "title": "My profile",
