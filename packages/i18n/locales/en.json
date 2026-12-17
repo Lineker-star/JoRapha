@@ -927,7 +927,7 @@
       "callName": "Call {name}",
       "directions": "Directions",
       "directionsName": "Directions to {name} (opens Google Maps)",
-      "directionsNote": "“Directions” opens Google Maps, which then receives the position of the facility you chose.",
+      "directionsNote": "“Directions” opens Google Maps, which then receives the position of the facility you chose and may use your location.",
       "todayListed": "Today, as listed: {hours}",
       "found": "{n, plural, one {# facility} other {# facilities}}"
     },
@@ -1925,7 +1925,8 @@
           "only": "Free times with {name}",
           "all": "Show all clinicians",
           "soon": "Next free times",
-          "pick": "Choose {when}, {channel}, with {name}"
+          "pick": "Choose {when}, {channel}, with {name}",
+          "order": "Clinicians are listed by their first free time. Prices are under “By time”."
         },
         "limitedClinicians": "The clinician list shows only the clinicians found among these times, and their number of free times may be higher."
       }
@@ -3340,7 +3341,7 @@
     "forWho": "For {name}",
     "accessRequests": "{count, plural, one {# person asks to see your record} other {# people ask to see your record}}",
     "searchTitle": "Find a clinician",
-    "searchText": "Name, specialty or facility"
+    "searchText": "Name, facility or place"
   },
   "profilePage": {
     "title": "My profile",

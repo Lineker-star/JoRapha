@@ -188,8 +188,18 @@ describe('clinicians', () => {
       channels: ['in_person', 'video'],
       next: '2026-12-16T10:00:00.000Z',
       soon: [
-        { slot_id: 's1', starts_at: '2026-12-16T10:00:00.000Z', channel: 'video' },
-        { slot_id: 's1', starts_at: '2026-12-17T08:00:00.000Z', channel: 'in_person' },
+        {
+          slot_id: 's1',
+          starts_at: '2026-12-16T10:00:00.000Z',
+          channel: 'video',
+          organization_name: 'Hôpital Test Bertoua',
+        },
+        {
+          slot_id: 's1',
+          starts_at: '2026-12-17T08:00:00.000Z',
+          channel: 'in_person',
+          organization_name: 'CSI Test Bétaré-Oya',
+        },
       ],
       count: 2,
     });

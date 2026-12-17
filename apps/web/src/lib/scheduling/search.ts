@@ -190,7 +190,7 @@ export interface ClinicianCard {
   /** Start of their soonest free time. */
   next: string;
   /** Their first free times, to choose directly. */
-  soon: { slot_id: string; starts_at: string; channel: Channel }[];
+  soon: { slot_id: string; starts_at: string; channel: Channel; organization_name: string }[];
   count: number;
 }
 
@@ -224,7 +224,12 @@ export function cliniciansOf(slots: ByClinician[]): ClinicianCard[] {
       soon: [...own]
         .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
         .slice(0, 3)
-        .map(({ slot_id, starts_at, channel }) => ({ slot_id, starts_at, channel })),
+        .map(({ slot_id, starts_at, channel, organization_name }) => ({
+          slot_id,
+          starts_at,
+          channel,
+          organization_name,
+        })),
       count: own.length,
     }))
     .sort((a, b) => a.next.localeCompare(b.next) || a.id.localeCompare(b.id));

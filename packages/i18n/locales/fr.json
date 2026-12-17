@@ -927,7 +927,7 @@
       "callName": "Appeler {name}",
       "directions": "Itinéraire",
       "directionsName": "Itinéraire vers {name} (ouvre Google Maps)",
-      "directionsNote": "« Itinéraire » ouvre Google Maps, qui reçoit alors la position de la structure choisie.",
+      "directionsNote": "« Itinéraire » ouvre Google Maps, qui reçoit alors la position de la structure choisie et peut utiliser votre position.",
       "todayListed": "Aujourd’hui, selon la fiche : {hours}",
       "found": "{n, plural, one {# structure} other {# structures}}"
     },
@@ -1925,7 +1925,8 @@
           "only": "Horaires libres avec {name}",
           "all": "Afficher tous les soignants",
           "soon": "Prochains horaires libres",
-          "pick": "Choisir {when}, {channel}, avec {name}"
+          "pick": "Choisir {when}, {channel}, avec {name}",
+          "order": "Soignants classés par premier horaire libre. Les prix sont dans « Par horaire »."
         },
         "limitedClinicians": "La liste des soignants ne montre que ceux trouvés parmi ces horaires, et leur nombre d’horaires libres peut être plus élevé."
       }
@@ -3340,7 +3341,7 @@
     "forWho": "Pour {name}",
     "accessRequests": "{count, plural, one {# personne demande à voir votre dossier} other {# personnes demandent à voir votre dossier}}",
     "searchTitle": "Trouver un soignant",
-    "searchText": "Nom, spécialité ou structure"
+    "searchText": "Nom, structure ou lieu"
   },
   "profilePage": {
     "title": "Mon profil",

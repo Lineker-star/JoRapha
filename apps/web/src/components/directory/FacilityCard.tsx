@@ -123,6 +123,13 @@ export function FacilityCard({
                 {old ? (
                   <span className="block font-normal text-amber-900">{t('hoursOld')}</span>
                 ) : null}
+                {/* Always in view with the hours themselves (RULE-08). */}
+                <span className="mt-0.5 block text-xs font-normal text-ink-600">
+                  {t('web.hoursUpdated', {
+                    date: day(facility.hours_updated_at),
+                    source: t(`sources.${facility.hours_source}`),
+                  })}
+                </span>
               </span>
               <Icon
                 name="chevronRight"
@@ -137,12 +144,6 @@ export function FacilityCard({
                 </div>
               ))}
             </dl>
-            <p className="pb-3 text-xs text-ink-600">
-              {t('web.hoursUpdated', {
-                date: day(facility.hours_updated_at),
-                source: t(`sources.${facility.hours_source}`),
-              })}
-            </p>
           </details>
         ) : (
           <p className="text-ink-600">{t('noHours')}</p>

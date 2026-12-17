@@ -128,10 +128,6 @@ h2 {
 
 /* Opened from the home screen of a phone or tablet: it behaves like an app, not like a page in a browser. */
 @media (display-mode: standalone) {
-  html {
-    overscroll-behavior-y: none;
-  }
-
   header,
   nav,
   button,

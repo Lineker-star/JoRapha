@@ -4,6 +4,7 @@ import { Notices } from '@/components/credentialing/Notices';
 import { InstallButton } from '@/components/pwa/Pwa';
 import { RegisterForm } from '@/components/registration/PatientForms';
 import { CHANNEL_ICON } from '@/components/scheduling/channelIcon';
+import { RefreshOnReturn } from '@/components/shell/RefreshOnReturn';
 import { buttonClass } from '@/components/ui/Button';
 import { Badge, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -135,6 +136,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-7 px-4 pb-6 lg:pt-6">
+      <RefreshOnReturn />
       {/* One surface with the top bar on a phone; a banner on a computer. */}
       <header className="relative isolate -mx-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:mx-0 lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9">
         <span

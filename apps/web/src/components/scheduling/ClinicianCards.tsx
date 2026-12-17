@@ -88,7 +88,10 @@ export function ClinicianCards({
                         type="button"
                         onClick={() => onChoose(c.id, s.slot_id)}
                         aria-label={t('book.search.cards.pick', {
-                          when: `${day}, ${time}`,
+                          when:
+                            c.facilities.length > 1
+                              ? `${day}, ${time}, ${s.organization_name}`
+                              : `${day}, ${time}`,
                           channel: t(`channel.${s.channel}`),
                           name,
                         })}
@@ -102,6 +105,12 @@ export function ClinicianCards({
                           />
                           {time}
                         </span>
+                        {/* Works in several places: say which one before the tap. */}
+                        {c.facilities.length > 1 ? (
+                          <span className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-ink-700">
+                            {s.organization_name}
+                          </span>
+                        ) : null}
                       </button>
                     </li>
                   );

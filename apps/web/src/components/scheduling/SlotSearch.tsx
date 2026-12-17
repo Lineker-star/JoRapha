@@ -33,6 +33,7 @@ export function SlotSearch({
   limited,
   limit,
   days,
+  byPrice,
 }: {
   slots: SlotRow[];
   bookFor: BookFor[];
@@ -42,6 +43,8 @@ export function SlotSearch({
   limited: boolean;
   limit: number;
   days: number;
+  /** Lowest price first: only the times carry a price, so they are shown first. */
+  byPrice: boolean;
 }) {
   const t = useTranslations('scheduling');
   const tc = useTranslations('credentialing');
@@ -57,7 +60,7 @@ export function SlotSearch({
   );
   const cards = useMemo(() => cliniciansOf(matched), [matched]);
   // The clinician chosen from a card, also browser-only. Ignored once no card shows them, so it is never hidden.
-  const [view, setView] = useState<'times' | 'clinicians'>('clinicians');
+  const [view, setView] = useState<'times' | 'clinicians'>(byPrice ? 'times' : 'clinicians');
   const [picked, setPicked] = useState<string | null>(null);
   // A time chosen on a clinician's card: already chosen when their times open.
   const [slot, setSlot] = useState<string | null>(null);
@@ -195,16 +198,23 @@ export function SlotSearch({
       </p>
 
       {view === 'clinicians' && cards.length > 0 ? (
-        <ClinicianCards
-          cards={cards}
-          onChoose={(id, slotId) => {
-            setPicked(id);
-            setSlot(slotId ?? null);
-            setView('times');
-            // With a time chosen, its details take the focus instead (BookingPanel).
-            setMoveFocus(slotId === undefined);
-          }}
-        />
+        <>
+          <p className="flex gap-2 rounded-2xl bg-accent-50 p-4 text-sm font-medium text-accent-700">
+            <Icon name="alert" className="h-5 w-5 shrink-0" />
+            {t('book.emergency')}
+          </p>
+          {byPrice ? <p className="text-sm text-ink-600">{t('book.search.cards.order')}</p> : null}
+          <ClinicianCards
+            cards={cards}
+            onChoose={(id, slotId) => {
+              setPicked(id);
+              setSlot(slotId ?? null);
+              setView('times');
+              // With a time chosen, its details take the focus instead (BookingPanel).
+              setMoveFocus(slotId === undefined);
+            }}
+          />
+        </>
       ) : shown.length === 0 ? (
         searching ? (
           <EmptyState

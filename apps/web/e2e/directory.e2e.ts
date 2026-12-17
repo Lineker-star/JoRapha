@@ -134,3 +134,16 @@ test('the facilities found can be seen on a map, opened on demand', async ({ pag
   // No position in the address bar.
   expect(page.url()).not.toMatch(/\d+\.\d{2,}/);
 });
+
+test('the chosen service never reaches the page address, even without JavaScript', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/fr/directory');
+  await page.getByRole('radio', { name: d.services.pharmacy }).check({ force: true });
+  await page.getByLabel(d.town).selectOption('bertoua');
+  await page.getByRole('button', { name: d.search, exact: true }).click();
+  expect(page.url()).not.toContain('pharmacy');
+  await context.close();
+});

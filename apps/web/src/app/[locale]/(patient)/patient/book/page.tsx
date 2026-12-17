@@ -256,6 +256,7 @@ export default async function BookPage({ params, searchParams }: Props) {
           limited={limited}
           limit={SLOT_LIMIT}
           days={search.days}
+          byPrice={search.sort === 'price'}
         />
       </div>
     </>
