@@ -81,7 +81,17 @@ export default function HomeScreen() {
     return () => subscription.remove();
   }, [ready, tab, showRecord, closeRecord, goHome]);
 
-  if (session.signingOut)
+  if (session.signOutState === 'failed')
+    return (
+      <SafeAreaView className="flex-1 bg-white">
+        <View className="gap-4 px-6 pt-16">
+          <Message tone="error">{t('mobile.app.signOutFailed')}</Message>
+          <PrimaryButton label={t('mobile.auth.settings.signOut')} onPress={signOut} />
+          <SecondaryButton label={t('mobile.app.staySignedIn')} onPress={session.dismissSignOut} />
+        </View>
+      </SafeAreaView>
+    );
+  if (session.signOutState === 'running')
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-white">
         <ActivityIndicator />

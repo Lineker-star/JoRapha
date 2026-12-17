@@ -172,7 +172,9 @@
       "updated": "Updated {{time}}, Cameroon time.",
       "someHidden": "You help somebody whose appointments cannot be shown here. Ask them about their appointments.",
       "movesFailed": "Requests for another time could not be read. An appointment below may be about to change: refresh before you travel.",
-      "signingOut": "Signing out…"
+      "signingOut": "Signing out…",
+      "signOutFailed": "You are still signed in: signing out did not work. Try again before you give this phone to somebody else.",
+      "staySignedIn": "Stay signed in"
     }
   },
   "sync": {

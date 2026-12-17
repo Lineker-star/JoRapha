@@ -172,7 +172,9 @@
       "updated": "Mis à jour le {{time}}, heure du Cameroun.",
       "someHidden": "Vous aidez une personne dont les rendez-vous ne peuvent pas être affichés ici. Demandez-lui ses rendez-vous.",
       "movesFailed": "Les demandes de changement d’horaire n’ont pas pu être lues. Un rendez-vous ci-dessous peut être sur le point de changer : actualisez avant de vous déplacer.",
-      "signingOut": "Déconnexion…"
+      "signingOut": "Déconnexion…",
+      "signOutFailed": "Vous êtes toujours connecté(e) : la déconnexion n’a pas fonctionné. Réessayez avant de donner ce téléphone à quelqu’un d’autre.",
+      "staySignedIn": "Rester connecté(e)"
     }
   },
   "sync": {
