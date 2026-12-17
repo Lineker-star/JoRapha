@@ -137,7 +137,9 @@ export function turnOffPush(userId: string): Promise<void> {
  */
 export async function endPushBeforeSignOut(userId: string): Promise<void> {
   const work = inTurn(async () => {
-    if ((await secureStorage.getItem(KEY_OWNER)) !== userId) return;
+    // Also after a registration whose answer was lost: the server may hold the token although this phone says "off".
+    const open = (await secureStorage.getItem(KEY_CANCEL)) !== null;
+    if (!open && (await secureStorage.getItem(KEY_OWNER)) !== userId) return;
     await giveUp();
     await withLimit(forgetOnServer(userId), SERVER_LIMIT);
   });
