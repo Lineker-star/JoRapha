@@ -67,7 +67,7 @@ function PushSettings({
           disabled={busy}
           onPress={() =>
             void change(async () => {
-              await turnOffPush();
+              await turnOffPush(userId);
               return 'off';
             })
           }
