@@ -218,12 +218,14 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     const id = state.snapshot().userId ?? null;
     signingOut.current = id;
+    const left = state.snapshot().account;
     const ended = state.startSignOut();
     update();
     // The offline copy of the record is personal data: erased at sign-out (Step 4.2 retention).
     const done = deleteRecordCopies()
       .then(() => (id ? endPushBeforeSignOut(id) : undefined))
-      .then(() => supabase.auth.signOut({ scope: 'local' }))
+      // It removes whichever session is stored when it runs: a late one must not end the next person's.
+      .then(() => (state.isAccount(left) ? supabase.auth.signOut({ scope: 'local' }) : undefined))
       .then(
         () => undefined,
         () => undefined,
@@ -234,7 +236,10 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       });
     // Still the same account, or no end in sight: the person is told that they are still signed in.
     const finish = () => {
-      if (ended()) update();
+      if (!ended()) return;
+      // The phone may be in other hands by now: staying signed in needs the PIN, if there is one.
+      if (lockEnabled.current) state.relock();
+      update();
     };
     void withLimit(done, SIGN_OUT_LIMIT).then(finish, finish);
     signOutDone.current = Promise.all([signOutDone.current, done]).then(() => undefined);

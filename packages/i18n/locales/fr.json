@@ -174,7 +174,8 @@
       "movesFailed": "Les demandes de changement d’horaire n’ont pas pu être lues. Un rendez-vous ci-dessous peut être sur le point de changer : actualisez avant de vous déplacer.",
       "signingOut": "Déconnexion…",
       "signOutFailed": "Vous êtes toujours connecté(e) : la déconnexion n’a pas fonctionné. Réessayez avant de donner ce téléphone à quelqu’un d’autre.",
-      "staySignedIn": "Rester connecté(e)"
+      "staySignedIn": "Rester connecté(e)",
+      "stayHint": "Si vous restez : ouvrez « Mon dossier » avec une connexion pour l’enregistrer à nouveau sur ce téléphone, et réactivez les notifications si vous les utilisez."
     }
   },
   "sync": {

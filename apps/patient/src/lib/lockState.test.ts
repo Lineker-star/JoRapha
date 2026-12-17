@@ -122,6 +122,14 @@ describe('location requests', () => {
     expect(state.snapshot()).toMatchObject({ locked: true, signOut: null });
   });
 
+  it('asks for the PIN again when the app locks after a failure', () => {
+    const state = signedIn(false);
+    state.startSignOut()();
+    state.relock();
+    state.dismissSignOut();
+    expect(state.snapshot()).toMatchObject({ userId: 'a', locked: true, signOut: null });
+  });
+
   it('ignores the end of an earlier attempt, and a dismissal while one is running', () => {
     const state = signedIn(false);
     const first = state.startSignOut();

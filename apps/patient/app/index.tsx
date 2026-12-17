@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, AppState, BackHandler, Linking, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EmergencyLine } from '../src/components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../src/components/ui';
 import { TabBar, type TabItem } from '../src/components/TabBar';
 import { SITE_URL } from '../src/config';
@@ -88,16 +89,19 @@ export default function HomeScreen() {
           <Message tone="error">{t('mobile.app.signOutFailed')}</Message>
           <PrimaryButton label={t('mobile.auth.settings.signOut')} onPress={signOut} />
           <SecondaryButton label={t('mobile.app.staySignedIn')} onPress={session.dismissSignOut} />
+          <Text className="text-sm text-ink-600">{t('mobile.app.stayHint')}</Text>
+          <EmergencyLine />
         </View>
       </SafeAreaView>
     );
   if (session.signOutState === 'running')
     return (
-      <View className="flex-1 items-center justify-center gap-4 bg-white">
+      <View className="flex-1 items-center justify-center gap-4 bg-white px-6">
         <ActivityIndicator />
         <Text accessibilityLiveRegion="polite" className="text-base text-ink-900">
           {t('mobile.app.signingOut')}
         </Text>
+        <EmergencyLine />
       </View>
     );
   if (userId && locked === null && session.lockUnreadable) {
