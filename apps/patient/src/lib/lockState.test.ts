@@ -102,4 +102,41 @@ describe('location requests', () => {
     state.decide(false);
     expect(allowed()).toBe(false);
   });
+
+  it('hides the account while it signs out, and shows nothing of that to the next one', () => {
+    const state = signedIn(false);
+    const ended = state.startSignOut();
+    expect(state.snapshot().signOut).toBe('running');
+    state.changeUser(null);
+    expect(state.snapshot().signOut).toBeNull();
+    state.changeUser('b');
+    expect(ended()).toBe(false);
+    expect(state.snapshot().signOut).toBeNull();
+  });
+
+  it('says when a sign-out failed, and does not unlock anything by that', () => {
+    const state = signedIn(true);
+    expect(state.startSignOut()()).toBe(true);
+    expect(state.snapshot()).toMatchObject({ userId: 'a', locked: true, signOut: 'failed' });
+    state.dismissSignOut();
+    expect(state.snapshot()).toMatchObject({ locked: true, signOut: null });
+  });
+
+  it('asks for the PIN again when the app locks after a failure', () => {
+    const state = signedIn(false);
+    state.startSignOut()();
+    state.relock();
+    state.dismissSignOut();
+    expect(state.snapshot()).toMatchObject({ userId: 'a', locked: true, signOut: null });
+  });
+
+  it('ignores the end of an earlier attempt, and a dismissal while one is running', () => {
+    const state = signedIn(false);
+    const first = state.startSignOut();
+    const second = state.startSignOut();
+    expect(first()).toBe(false);
+    state.dismissSignOut();
+    expect(state.snapshot().signOut).toBe('running');
+    expect(second()).toBe(true);
+  });
 });
