@@ -1,10 +1,6 @@
 'use client';
 
 import {
-  DAYS,
-  distanceLabel,
-  hoursAreOld,
-  type ListedFacility,
   MAX_RESULTS,
   REGIONS,
   ROUNDING_ERROR_KM,
@@ -15,7 +11,7 @@ import {
   TOWNS,
   usablePosition,
 } from '@jorapha/domain';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
 import { FormMessage } from '@/components/auth/FormParts';
@@ -23,6 +19,9 @@ import { buttonClass } from '@/components/credentialing/buttonClass';
 import { SelectField } from '@/components/credentialing/parts';
 import { type DirectoryResult, searchFacilities } from '@/lib/directory/actions';
 
+import { Icon } from '@/components/ui/Icon';
+
+import { FacilityCard, SERVICE_ICON } from './FacilityCard';
 import { FacilityMap } from './FacilityMap';
 
 /**
@@ -59,87 +58,6 @@ function approximatePosition(): Promise<Start | null> {
 const townName = (id: TownId) => TOWNS.find((x) => x.id === id)?.name ?? '';
 const fromLabel = (t: ReturnType<typeof useTranslations<'directory'>>, origin: Origin) =>
   origin.id === 'here' ? t('fromHere') : t('fromTown', { town: townName(origin.id) });
-
-function FacilityCard({
-  facility,
-  origin,
-  now,
-}: {
-  facility: ListedFacility;
-  origin: Origin;
-  now: number;
-}) {
-  const t = useTranslations('directory');
-  const format = useFormatter();
-  const day = (value: string) => format.dateTime(new Date(value), { dateStyle: 'medium' });
-  const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
-  const { hours } = facility;
-  const distance = distanceLabel(facility.distance_km, origin.errorKm);
-  const from = fromLabel(t, origin);
-  return (
-    <li className="space-y-2 rounded-2xl border border-slate-200/80 bg-white shadow-card p-4">
-      <div className="flex flex-wrap justify-between gap-2">
-        <h2 className="text-lg font-semibold">{facility.name}</h2>
-        <p className="text-ink-600">
-          {distance.kind === 'under'
-            ? t('web.near', { km: distance.km, from })
-            : t('web.distance', { km: distance.km, error: distance.error, from })}
-        </p>
-      </div>
-      <p>{t(`types.${facility.facility_type}`)}</p>
-      <p className="text-ink-600">
-        {[facility.address, facility.town, facility.region].filter(Boolean).join(', ')}
-      </p>
-      <p>
-        {services.length > 0 ? services.map((s) => t(`services.${s}`)).join(', ') : t('noServices')}
-      </p>
-      {facility.phone ? (
-        <a
-          href={`tel:${facility.phone}`}
-          className="inline-flex min-h-12 items-center font-medium text-brand-700 underline"
-        >
-          {facility.phone}
-        </a>
-      ) : (
-        <p className="text-ink-600">{t('noPhone')}</p>
-      )}
-      {hours === 'unavailable' ? (
-        <p className="text-ink-600">{t('hoursUnavailable')}</p>
-      ) : hours && facility.hours_updated_at && facility.hours_source ? (
-        <details>
-          <summary className="min-h-12 cursor-pointer py-3 font-medium">
-            {t('hours')}
-            {hoursAreOld(facility.hours_updated_at, now) ? (
-              <span className="block text-sm font-normal text-amber-900">{t('hoursOld')}</span>
-            ) : null}
-          </summary>
-          <dl className="grid grid-cols-2 gap-1 text-sm">
-            {DAYS.map((d) => (
-              <div key={d} className="contents">
-                <dt>{t(`days.${d}`)}</dt>
-                <dd>{hours[d] === undefined ? t('notGiven') : (hours[d] ?? t('closed'))}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-2 text-sm text-ink-600">
-            {t('web.hoursUpdated', {
-              date: day(facility.hours_updated_at),
-              source: t(`sources.${facility.hours_source}`),
-            })}
-          </p>
-        </details>
-      ) : (
-        <p className="text-ink-600">{t('noHours')}</p>
-      )}
-      <p className="text-sm text-ink-600">
-        {t('web.lastVerified', {
-          date: day(facility.last_verified_at),
-          source: t(`sources.${facility.last_verified_source}`),
-        })}
-      </p>
-    </li>
-  );
-}
 
 /**
  * Facility search: choose a town, or share an approximate position after reading what happens to it. The browser
@@ -229,9 +147,9 @@ export function DirectorySearch() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <form
-        className="space-y-4"
+        className="space-y-4 rounded-3xl bg-white p-5 shadow-card ring-1 ring-brand-100/70 sm:p-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (chosen) {
@@ -239,21 +157,6 @@ export function DirectorySearch() {
           }
         }}
       >
-        <SelectField
-          label={t('service')}
-          value={service}
-          onChange={(event) => {
-            setService(event.target.value);
-            reset();
-          }}
-        >
-          <option value="">{t('allServices')}</option>
-          {SERVICE_TYPES.map((s) => (
-            <option key={s} value={s}>
-              {t(`services.${s}`)}
-            </option>
-          ))}
-        </SelectField>
         <SelectField
           label={t('town')}
           value={town}
@@ -277,23 +180,55 @@ export function DirectorySearch() {
           ))}
         </SelectField>
         <p className="text-sm text-ink-600">{t('otherTown')}</p>
+        <fieldset className="min-w-0">
+          <legend className="text-sm font-bold text-ink-900">{t('service')}</legend>
+          <div className="no-scrollbar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            {(['', ...SERVICE_TYPES] as const).map((x) => (
+              <label
+                key={x}
+                className="relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-surface-subtle px-4 text-sm font-semibold text-ink-700 ring-1 ring-brand-100 transition has-checked:bg-brand-400 has-checked:text-brand-950 has-checked:ring-brand-400 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-700"
+              >
+                <input
+                  type="radio"
+                  name="service"
+                  value={x}
+                  checked={service === x}
+                  onChange={() => {
+                    setService(x);
+                    reset();
+                  }}
+                  className="sr-only"
+                />
+                <Icon name={x === '' ? 'grid' : SERVICE_ICON[x]} className="h-4 w-4" />
+                {x === '' ? t('allServices') : t(`services.${x}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass()}>
+          <button
+            type="submit"
+            disabled={busy}
+            aria-busy={busy}
+            className={`${buttonClass()} w-full gap-2 sm:w-auto`}
+          >
+            <Icon name="search" className="h-5 w-5" />
             {t('search')}
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => setAsking(true)}
-            className={buttonClass('secondary')}
+            className={`${buttonClass('secondary')} w-full gap-2 sm:w-auto`}
           >
+            <Icon name="mapPin" className="h-5 w-5" />
             {t('useLocation')}
           </button>
         </div>
       </form>
 
       {asking ? (
-        <section className="space-y-3 rounded-2xl border border-brand-600 p-4">
+        <section className="space-y-3 rounded-3xl bg-brand-100 p-5">
           <h2 className="text-lg font-semibold">{t('consent.title')}</h2>
           <p>{t('consent.web')}</p>
           <div className="flex flex-wrap gap-3">
@@ -341,12 +276,21 @@ export function DirectorySearch() {
               })}
             </p>
           ) : (
-            <ul className="space-y-4">
+            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {result.facilities.slice(0, MAX_RESULTS).map((f) => (
-                <FacilityCard key={f.id} facility={f} origin={origin} now={result.now} />
+                <FacilityCard
+                  key={f.id}
+                  facility={f}
+                  from={fromLabel(t, origin)}
+                  errorKm={origin.errorKm}
+                  now={result.now}
+                />
               ))}
             </ul>
           )}
+          {result.facilities.some((f) => f.lat !== undefined) ? (
+            <p className="text-sm text-ink-600">{t('web.directionsNote')}</p>
+          ) : null}
           <FacilityMap facilities={result.facilities.slice(0, MAX_RESULTS)} />
           {result.facilities.length > MAX_RESULTS ? (
             <p>{t('web.more', { count: MAX_RESULTS })}</p>

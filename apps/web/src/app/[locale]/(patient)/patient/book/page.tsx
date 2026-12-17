@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { type SlotRow } from '@/components/scheduling/BookingPanel';
+import { CHANNEL_ICON } from '@/components/scheduling/channelIcon';
 import { SlotSearch } from '@/components/scheduling/SlotSearch';
 import { buttonClass } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/Card';
@@ -75,10 +76,10 @@ export default async function BookPage({ params, searchParams }: Props) {
   const filters = activeFilters(search);
 
   const chip = (active: boolean) =>
-    `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ring-1 ring-inset ${
+    `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-inset ${
       active
         ? 'bg-brand-400 text-brand-950 ring-brand-400'
-        : 'bg-white text-ink-700 ring-slate-300 hover:bg-brand-50'
+        : 'bg-white text-ink-700 ring-brand-100 hover:bg-brand-50'
     }`;
 
   return (
@@ -89,20 +90,43 @@ export default async function BookPage({ params, searchParams }: Props) {
         intro={t('book.intro')}
         icon="calendar"
         actions={
-          <Link href="/patient/appointments" className={buttonClass('secondary')}>
+          <Link href="/patient/appointments" className={buttonClass('secondary', 'max-sm:hidden')}>
             {t('appointments.title')}
           </Link>
         }
       />
       <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 lg:py-8">
+        {/* Quick choice of the type of consultation; keeps the rest of the search. */}
+        <nav aria-label={t('book.channel')} className="no-scrollbar -mx-4 overflow-x-auto px-4">
+          <div className="flex gap-2 pb-1">
+            <Link href={searchHref({ ...search, channel: null })} className={chip(!search.channel)}>
+              {t('book.allChannels')}
+            </Link>
+            {CHANNELS.map((c) => (
+              <Link
+                key={c}
+                href={searchHref({ ...search, channel: c })}
+                className={chip(search.channel === c)}
+              >
+                <Icon name={CHANNEL_ICON[c]} className="h-4 w-4" />
+                {t(`channel.${c}`)}
+              </Link>
+            ))}
+          </div>
+        </nav>
+
         <form method="get" className="space-y-3">
           <details
             open={filters > 0}
-            className="rounded-2xl border border-slate-200/80 bg-white shadow-card"
+            className="group rounded-2xl bg-white shadow-card ring-1 ring-brand-100/70"
           >
-            <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 font-semibold text-brand-800">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-bold text-brand-900 [&::-webkit-details-marker]:hidden">
               <Icon name="settings" className="h-4 w-4" />
               {filters > 0 ? t('book.search.filtersCount', { n: filters }) : t('book.filters')}
+              <Icon
+                name="chevronRight"
+                className="ml-auto h-4 w-4 transition group-open:rotate-90"
+              />
             </summary>
             <div className="grid gap-4 border-t border-slate-200/70 p-4 sm:grid-cols-2 lg:grid-cols-3">
               <label className="block">
@@ -201,24 +225,6 @@ export default async function BookPage({ params, searchParams }: Props) {
             </div>
           </details>
         </form>
-
-        {/* Quick choice of the type of consultation; keeps the rest of the search. */}
-        <nav aria-label={t('book.channel')} className="-mx-4 overflow-x-auto px-4">
-          <div className="flex gap-2 pb-1">
-            <Link href={searchHref({ ...search, channel: null })} className={chip(!search.channel)}>
-              {t('book.allChannels')}
-            </Link>
-            {CHANNELS.map((c) => (
-              <Link
-                key={c}
-                href={searchHref({ ...search, channel: c })}
-                className={chip(search.channel === c)}
-              >
-                {t(`channel.${c}`)}
-              </Link>
-            ))}
-          </div>
-        </nav>
 
         <div className="space-y-1 text-sm text-ink-600">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">

@@ -170,6 +170,15 @@ export function matchesSpecialty(
   return specialty === null || slot.specialty_code === specialty;
 }
 
+/** Up to two initials, without a title: "Dr Test Mballa" gives TM. Empty when there is no name. */
+export function initials(name: string | null): string {
+  const words = (name ?? '')
+    .split(/[\s-]+/)
+    .filter((w) => /^\p{L}/u.test(w) && !/^(dr|pr|prof|mme|mr|m|mlle|mrs|ms)\.?$/i.test(w));
+  const [first, last] = [words[0], words.length > 1 ? words[words.length - 1] : undefined];
+  return [first, last].map((w) => (w ? [...w][0]!.toUpperCase() : '')).join('');
+}
+
 /** One clinician among the free times, for the "by clinician" view. */
 export interface ClinicianCard {
   id: string;
@@ -180,10 +189,13 @@ export interface ClinicianCard {
   channels: Channel[];
   /** Start of their soonest free time. */
   next: string;
+  /** Their first free times, to choose directly. */
+  soon: { slot_id: string; starts_at: string; channel: Channel }[];
   count: number;
 }
 
 type ByClinician = {
+  slot_id: string;
   practitioner_id: string;
   practitioner_name: string | null;
   organization_name: string;
@@ -209,6 +221,10 @@ export function cliniciansOf(slots: ByClinician[]): ClinicianCard[] {
       ),
       channels: CHANNELS.filter((c) => own.some((s) => s.channel === c)),
       next: own.map((s) => s.starts_at).reduce((a, b) => (b < a ? b : a)),
+      soon: [...own]
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+        .slice(0, 3)
+        .map(({ slot_id, starts_at, channel }) => ({ slot_id, starts_at, channel })),
       count: own.length,
     }))
     .sort((a, b) => a.next.localeCompare(b.next) || a.id.localeCompare(b.id));

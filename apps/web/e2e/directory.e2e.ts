@@ -8,7 +8,7 @@ const fr = JSON.parse(
 ) as {
   directory: {
     town: string;
-    service: string;
+    services: { pharmacy: string };
     search: string;
     useLocation: string;
     consent: { title: string; accept: string; refuse: string };
@@ -30,7 +30,8 @@ test('a visitor finds facilities by town, filtered by service, without an accoun
     page.getByRole('heading', { name: 'Test Health Centre Batouri (synthetic)' }),
   ).toHaveCount(0);
 
-  await page.getByLabel(d.service).selectOption('pharmacy');
+  // The input is hidden behind its label, which is what a person taps.
+  await page.getByRole('radio', { name: d.services.pharmacy }).check({ force: true });
   await page.getByRole('button', { name: d.search, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Test Pharmacy Bertoua (synthetic)' }),

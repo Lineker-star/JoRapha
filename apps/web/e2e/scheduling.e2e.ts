@@ -50,7 +50,10 @@ test('a signed-in person sees the booking page and their appointments, on a phon
   ).toBeVisible();
   // Either open times or the honest empty state, never a blank page.
   await expect(
-    page.getByText(tx('scheduling.book.empty')).or(page.getByText(tx('scheduling.book.pick'))),
+    page
+      .getByText(tx('scheduling.book.empty'))
+      .or(page.getByText(tx('scheduling.book.search.cards.soon')))
+      .first(),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 

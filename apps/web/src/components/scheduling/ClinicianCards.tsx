@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 import type { ClinicianCard } from '@/lib/scheduling/search';
 
+import { Avatar } from './Avatar';
 import { CHANNEL_ICON } from './channelIcon';
 
 /**
@@ -18,30 +19,28 @@ export function ClinicianCards({
   onChoose,
 }: {
   cards: ClinicianCard[];
-  onChoose: (id: string) => void;
+  /** With a time: that time is chosen too. */
+  onChoose: (id: string, slotId?: string) => void;
 }) {
   const t = useTranslations('scheduling');
   const tc = useTranslations('credentialing');
   const format = useFormatter();
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {cards.map((c) => {
         const name = c.name ?? t('book.clinician');
         return (
           <li
             key={c.id}
-            className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
+            className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-card ring-1 ring-brand-100/70"
           >
             <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"
-              >
-                <Icon name="stethoscope" className="h-6 w-6" />
-              </span>
+              <Avatar name={c.name} />
               <div className="min-w-0">
-                <h3 className="font-semibold break-words text-ink-900">{name}</h3>
+                <h3 className="text-lg leading-snug font-extrabold break-words text-brand-950">
+                  {name}
+                </h3>
                 {c.specialties.length > 0 ? (
                   <p className="text-sm text-ink-600">
                     {t('book.search.declared', {
@@ -55,34 +54,68 @@ export function ClinicianCards({
                 </p>
               </div>
             </div>
-            <ul className="flex flex-wrap gap-2" aria-label={t('book.search.cards.channels')}>
+            <ul
+              className="flex flex-wrap gap-x-4 gap-y-1.5"
+              aria-label={t('book.search.cards.channels')}
+            >
               {c.channels.map((ch) => (
                 <li
                   key={ch}
-                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-ink-700"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-700"
                 >
-                  <Icon name={CHANNEL_ICON[ch]} className="h-4 w-4" />
+                  <Icon name={CHANNEL_ICON[ch]} className="h-4 w-4 text-brand-700" />
                   {t(`channel.${ch}`)}
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-ink-700">
-              {t('book.search.cards.next', {
-                when: format.dateTime(new Date(c.next), {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                  timeZone: TIME_ZONE,
-                }),
-              })}
-              <span className="block text-ink-600">{t('book.search.results', { n: c.count })}</span>
-            </p>
+            <div>
+              <p className="text-sm font-bold text-ink-900">{t('book.search.cards.soon')}</p>
+              <ul className="mt-2 grid grid-cols-3 gap-2">
+                {c.soon.map((s) => {
+                  const day = format.dateTime(new Date(s.starts_at), {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    timeZone: TIME_ZONE,
+                  });
+                  const time = format.dateTime(new Date(s.starts_at), {
+                    timeStyle: 'short',
+                    timeZone: TIME_ZONE,
+                  });
+                  return (
+                    <li key={s.slot_id}>
+                      <button
+                        type="button"
+                        onClick={() => onChoose(c.id, s.slot_id)}
+                        aria-label={t('book.search.cards.pick', {
+                          when: `${day}, ${time}`,
+                          channel: t(`channel.${s.channel}`),
+                          name,
+                        })}
+                        className="flex min-h-16 w-full flex-col items-center justify-center rounded-2xl bg-brand-50 px-1 text-center ring-1 ring-brand-200 transition hover:bg-brand-100 active:scale-[0.97]"
+                      >
+                        <span className="text-xs text-ink-700">{day}</span>
+                        <span className="flex items-center gap-1 font-extrabold text-brand-950 tabular-nums">
+                          <Icon
+                            name={CHANNEL_ICON[s.channel]}
+                            className="h-3.5 w-3.5 text-brand-700"
+                          />
+                          {time}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             <button
               type="button"
               onClick={() => onChoose(c.id)}
               aria-label={t('book.search.cards.seeFor', { name })}
-              className={buttonClass('primary', 'mt-auto w-full')}
+              className={buttonClass('ghost', 'mt-auto w-full')}
             >
-              {t('book.search.cards.see')}
+              {`${t('book.search.cards.see')} (${c.count})`}
+              <Icon name="chevronRight" className="h-4 w-4" />
             </button>
           </li>
         );

@@ -12,9 +12,10 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/start',
     scope: '/',
     display: 'standalone',
-    orientation: 'portrait',
-    background_color: '#ffffff',
-    theme_color: '#bae6fd',
+    // Tablets are often held sideways.
+    orientation: 'any',
+    background_color: '#e0f2fe',
+    theme_color: '#e0f2fe',
     lang: 'fr',
     categories: ['health', 'medical'],
     shortcuts: [

@@ -17,9 +17,10 @@ import {
 
 import { type BookFor, BookingPanel, type SlotRow } from './BookingPanel';
 import { ClinicianCards } from './ClinicianCards';
+import { Avatar } from './Avatar';
 
 const control =
-  'block min-h-12 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-10 text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none';
+  'block min-h-14 w-full rounded-2xl border border-brand-200 bg-white pr-4 pl-12 text-base shadow-card focus:border-brand-600 focus:ring-2 focus:ring-brand-200 focus:outline-none';
 
 /**
  * The name search and the results. What the patient types is matched here, in the browser, over the free times
@@ -56,8 +57,10 @@ export function SlotSearch({
   );
   const cards = useMemo(() => cliniciansOf(matched), [matched]);
   // The clinician chosen from a card, also browser-only. Ignored once no card shows them, so it is never hidden.
-  const [view, setView] = useState<'times' | 'clinicians'>('times');
+  const [view, setView] = useState<'times' | 'clinicians'>('clinicians');
   const [picked, setPicked] = useState<string | null>(null);
+  // A time chosen on a clinician's card: already chosen when their times open.
+  const [slot, setSlot] = useState<string | null>(null);
   const clinician = cards.find((c) => c.id === picked) ?? null;
   const shown = useMemo(
     () => (clinician ? matched.filter((s) => s.practitioner_id === clinician.id) : matched),
@@ -74,10 +77,10 @@ export function SlotSearch({
     }
   }, [moveFocus]);
   const chip = (on: boolean) =>
-    `inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${
+    `inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${
       on
-        ? 'bg-brand-400 text-brand-950 shadow-sm'
-        : 'bg-white text-ink-700 ring-1 ring-slate-200 hover:bg-brand-50 hover:ring-brand-300'
+        ? 'bg-brand-400 text-brand-950'
+        : 'bg-white text-ink-700 ring-1 ring-brand-100 hover:bg-brand-50 hover:ring-brand-300'
     }`;
 
   return (
@@ -87,7 +90,7 @@ export function SlotSearch({
           <span className="sr-only">{t('book.search.label')}</span>
           <Icon
             name="search"
-            className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-ink-600"
+            className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 text-brand-700 -translate-y-1/2"
           />
           <input
             type="search"
@@ -140,18 +143,18 @@ export function SlotSearch({
         <div
           role="group"
           aria-label={t('book.search.view')}
-          className="inline-flex rounded-full bg-white p-1 ring-1 ring-slate-200"
+          className="grid grid-cols-2 rounded-2xl bg-brand-100 p-1 sm:inline-grid"
         >
-          {(['times', 'clinicians'] as const).map((v) => (
+          {(['clinicians', 'times'] as const).map((v) => (
             <button
               key={v}
               type="button"
               aria-pressed={view === v}
               onClick={() => setView(v)}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition ${
                 view === v
-                  ? 'bg-brand-400 text-brand-950 shadow-sm'
-                  : 'text-ink-700 hover:bg-brand-50'
+                  ? 'bg-white text-brand-950 shadow-sm'
+                  : 'text-brand-900 hover:bg-brand-50/60'
               }`}
             >
               <Icon name={v === 'times' ? 'calendar' : 'users'} className="h-4 w-4" />
@@ -162,14 +165,20 @@ export function SlotSearch({
       ) : null}
 
       {view === 'times' && clinician ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-brand-50 p-3 ring-1 ring-brand-100">
-          <h2 ref={banner} tabIndex={-1} className="text-sm font-semibold text-ink-900">
+        <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-white p-4 shadow-card ring-1 ring-brand-100/70">
+          <Avatar name={clinician.name} className="h-12 w-12 text-base" />
+          <h2
+            ref={banner}
+            tabIndex={-1}
+            className="min-w-0 flex-1 font-extrabold break-words text-brand-950"
+          >
             {t('book.search.cards.only', { name: clinician.name ?? t('book.clinician') })}
           </h2>
           <button
             type="button"
             onClick={() => {
               setPicked(null);
+              setSlot(null);
               setView('clinicians');
             }}
             className={buttonClass('secondary')}
@@ -188,10 +197,12 @@ export function SlotSearch({
       {view === 'clinicians' && cards.length > 0 ? (
         <ClinicianCards
           cards={cards}
-          onChoose={(id) => {
+          onChoose={(id, slotId) => {
             setPicked(id);
+            setSlot(slotId ?? null);
             setView('times');
-            setMoveFocus(true);
+            // With a time chosen, its details take the focus instead (BookingPanel).
+            setMoveFocus(slotId === undefined);
           }}
         />
       ) : shown.length === 0 ? (
@@ -229,7 +240,13 @@ export function SlotSearch({
           />
         )
       ) : (
-        <BookingPanel slots={shown} bookFor={bookFor} />
+        <BookingPanel
+          // Another clinician or another time from a card starts a new choice.
+          key={`${clinician?.id ?? ''}:${slot ?? ''}`}
+          slots={shown}
+          bookFor={bookFor}
+          initial={clinician ? slot : null}
+        />
       )}
     </div>
   );

@@ -18,7 +18,7 @@ export default async function DirectoryPage({ params }: LocaleParams) {
         intro={t('intro')}
         icon="mapPin"
       />
-      <section className="mx-auto max-w-2xl space-y-6 px-4 py-5">
+      <section className="mx-auto max-w-6xl space-y-6 px-4 py-5">
         {/* Approved text only, exactly as written (packages/i18n/content/README.md). */}
         {notice ? (
           <p

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
-import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { ServiceWorkerRegistration } from '@/components/pwa/Pwa';
@@ -20,11 +20,6 @@ const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-jakarta',
-});
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-fraunces',
 });
 
 export const dynamicParams = false;
@@ -71,7 +66,8 @@ async function frameState(): Promise<{ signedIn: boolean; roles: Role[]; unread:
 }
 
 export const viewport: Viewport = {
-  themeColor: '#bae6fd',
+  // The same blue as the top bar, so the phone's status bar and the app are one surface.
+  themeColor: '#e0f2fe',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -84,7 +80,7 @@ export default async function LocaleLayout({
   const locale = await resolveLocaleParam(params);
   const state = await frameState();
   return (
-    <html lang={locale} className={`${jakarta.variable} ${fraunces.variable}`}>
+    <html lang={locale} className={jakarta.variable}>
       <body className="font-sans antialiased">
         <NextIntlClientProvider>
           <ServiceWorkerRegistration />

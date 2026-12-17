@@ -53,7 +53,7 @@ const QUICK: {
     href: '/patient/health#medicines',
     key: 'medicines',
     icon: 'pill',
-    tone: 'bg-sky-100 text-sky-900',
+    tone: 'bg-brand-100 text-brand-800',
   },
   {
     href: '/patient/appointments',
@@ -63,7 +63,7 @@ const QUICK: {
   },
   { href: '/patient/family', key: 'family', icon: 'users', tone: 'bg-gold-100 text-gold-700' },
   { href: '/patient/content', key: 'learn', icon: 'book', tone: 'bg-brand-200 text-brand-900' },
-  { href: '/patient/profile', key: 'profile', icon: 'user', tone: 'bg-slate-200 text-ink-700' },
+  { href: '/patient/profile', key: 'profile', icon: 'user', tone: 'bg-brand-200 text-brand-900' },
 ];
 
 /** Patient home: the next appointment first, then one tap to everything else. Before registration: the form. */
@@ -134,13 +134,29 @@ export default async function PatientHomePage({ params }: LocaleParams) {
   const people = links.as_caregiver.filter((l) => l.effective && l.patient_id);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-7 px-4 pt-4 pb-6 lg:pt-8">
-      <div>
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight lg:text-3xl">
+    <div className="mx-auto max-w-6xl space-y-7 px-4 pb-6 lg:pt-6">
+      {/* One surface with the top bar on a phone; a banner on a computer. */}
+      <header className="relative isolate -mx-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:mx-0 lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9">
+        <span
+          aria-hidden="true"
+          className="absolute -top-20 -right-14 -z-10 h-56 w-56 rounded-full bg-white/40"
+        />
+        <h1 className="text-[1.9rem] leading-tight font-extrabold text-brand-950 lg:text-4xl">
           {h('helloName', { name: me.person.given_names })}
         </h1>
-        <p className="mt-1 text-ink-600">{h('subtitle')}</p>
-      </div>
+        <p className="mt-1 text-ink-700">{h('subtitle')}</p>
+        <Link
+          href="/patient/book"
+          className="mt-5 flex min-h-16 max-w-xl items-center gap-3 rounded-2xl bg-white px-4 shadow-card transition active:scale-[0.99]"
+        >
+          <Icon name="search" className="h-6 w-6 shrink-0 text-brand-700" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-brand-950">{h('searchTitle')}</span>
+            <span className="block truncate text-sm text-ink-600">{h('searchText')}</span>
+          </span>
+          <Icon name="chevronRight" className="h-5 w-5 shrink-0 text-ink-600" />
+        </Link>
+      </header>
       {testNotice}
       {requests > 0 ? (
         <Link
@@ -152,8 +168,6 @@ export default async function PatientHomePage({ params }: LocaleParams) {
           <Icon name="chevronRight" className="h-5 w-5 shrink-0" />
         </Link>
       ) : null}
-      <Notices compact />
-
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-labelledby="next" className="min-w-0">
           <SectionTitle
@@ -165,19 +179,19 @@ export default async function PatientHomePage({ params }: LocaleParams) {
           {next ? (
             <Link
               href="/patient/appointments"
-              className={`mt-3 flex items-center gap-4 rounded-3xl p-5 transition active:scale-[0.99] ${
+              className={`mt-3 flex items-center gap-4 rounded-3xl p-5 shadow-card transition active:scale-[0.99] ${
                 // A request is not an appointment yet: it must not look like one.
                 pending
                   ? 'border-2 border-dashed border-amber-400 bg-white text-ink-900'
-                  : 'bg-gradient-to-br from-brand-200 to-brand-400 text-brand-950 shadow-lift'
+                  : 'bg-gradient-to-br from-brand-300 to-brand-400 text-brand-950'
               }`}
             >
               <span
                 className={`flex w-16 shrink-0 flex-col items-center rounded-2xl py-2 ring-1 ${
-                  pending ? 'bg-amber-50 ring-amber-200' : 'bg-white/60 ring-white/70'
+                  pending ? 'bg-amber-50 ring-amber-200' : 'bg-white text-brand-950 ring-white'
                 }`}
               >
-                <span className="text-2xl leading-none font-bold">
+                <span className="text-2xl leading-none font-extrabold">
                   {format.dateTime(new Date(next.starts_at), {
                     day: 'numeric',
                     timeZone: TIME_ZONE,
@@ -191,7 +205,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                 </span>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-lg font-semibold">
+                <span className="block text-lg leading-snug font-extrabold break-words">
                   {next.practitioner_name ?? ts('book.clinician')}
                 </span>
                 <span
@@ -251,16 +265,16 @@ export default async function PatientHomePage({ params }: LocaleParams) {
         {/* The number to show at the desk */}
         <section aria-labelledby="card" className="min-w-0">
           <SectionTitle id="card" title={h('card')} />
-          <div className="relative mt-3 overflow-hidden rounded-3xl border border-brand-200 bg-gradient-to-br from-white via-brand-50 to-brand-200 p-5 text-brand-950 shadow-lift">
+          <div className="relative mt-3 overflow-hidden rounded-3xl bg-gradient-to-br from-white to-brand-100 p-5 ring-1 ring-brand-200 text-brand-950 shadow-card">
             <span
               aria-hidden="true"
-              className="absolute -top-16 -right-12 h-44 w-44 rounded-full bg-white/60"
+              className="absolute -top-16 -right-12 h-44 w-44 rounded-full bg-gold-100"
             />
             <div className="flex items-center justify-between">
               <LogoMark className="h-9 w-9" />
               <Icon name="shield" className="h-5 w-5 text-brand-700" />
             </div>
-            <p className="mt-5 truncate font-medium">
+            <p className="mt-5 truncate text-lg font-extrabold">
               {`${me.person.given_names} ${me.person.family_name}`}
             </p>
             <p
@@ -277,7 +291,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
 
       <section aria-labelledby="quick">
         <SectionTitle id="quick" title={h('quick')} />
-        <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-4 rounded-3xl border border-slate-200/70 bg-white p-4 shadow-card lg:grid-cols-8">
+        <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-4 rounded-3xl bg-white p-4 shadow-card ring-1 ring-brand-100/70 lg:grid-cols-8">
           {QUICK.map((q) => (
             <li key={q.key} className="min-w-0">
               <Link
@@ -289,7 +303,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
                 >
                   <Icon name={q.icon} className="h-6 w-6" />
                 </span>
-                <span className="max-w-full text-[11px] leading-tight font-medium text-ink-700 sm:text-xs">
+                <span className="max-w-full text-xs leading-tight font-semibold text-ink-700">
                   {h(q.key)}
                 </span>
               </Link>
@@ -297,6 +311,8 @@ export default async function PatientHomePage({ params }: LocaleParams) {
           ))}
         </ul>
       </section>
+
+      <Notices compact />
 
       {people.length > 0 ? (
         <section aria-labelledby="people">
@@ -306,9 +322,9 @@ export default async function PatientHomePage({ params }: LocaleParams) {
               <li key={p.id} className="shrink-0 snap-start">
                 <Link
                   href={`/patient/records/${p.patient_id}`}
-                  className="flex w-44 items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 shadow-card active:scale-[0.98]"
+                  className="flex w-44 items-center gap-3 rounded-2xl bg-white p-3 shadow-card ring-1 ring-brand-100/70 active:scale-[0.98]"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-900">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-100 text-gold-700">
                     <Icon name="user" />
                   </span>
                   <span className="min-w-0 truncate text-sm font-semibold">
@@ -324,7 +340,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
       <div className="grid gap-4 md:grid-cols-2">
         <Link
           href="/patient/content"
-          className="flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100 transition active:scale-[0.99]"
+          className="flex items-center gap-4 rounded-3xl bg-white p-5 shadow-card ring-1 ring-brand-100/70 transition active:scale-[0.99]"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-300 text-brand-950">
             <Icon name="book" className="h-6 w-6" />
@@ -337,7 +353,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
         {assistant.success && assistant.data.available ? (
           <Link
             href="/patient/assistant"
-            className="flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100"
+            className="flex items-center gap-4 rounded-3xl bg-white p-5 shadow-card ring-1 ring-brand-100/70"
           >
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-300 text-brand-950">
               <Icon name="message" className="h-6 w-6" />

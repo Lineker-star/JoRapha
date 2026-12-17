@@ -47,11 +47,11 @@ export function DashboardTile({
     </>
   );
   const cls =
-    'group relative flex h-full items-center gap-4 overflow-hidden rounded-3xl border border-brand-100 bg-white p-4 shadow-card transition active:scale-[0.99] sm:flex-col sm:items-stretch sm:gap-0 sm:p-5';
+    'group relative flex h-full items-center gap-4 overflow-hidden rounded-3xl bg-white p-4 ring-1 ring-brand-100/70 shadow-card transition active:scale-[0.99] sm:flex-col sm:items-stretch sm:gap-0 sm:p-5';
   return href && !soon ? (
     <Link
       href={href}
-      className={`${cls} hover:-translate-y-1 hover:border-brand-300 hover:shadow-lift`}
+      className={`${cls} hover:-translate-y-1 hover:ring-brand-300 hover:shadow-lift`}
     >
       {body}
     </Link>
