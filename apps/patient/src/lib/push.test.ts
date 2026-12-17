@@ -162,6 +162,13 @@ describe('push on this phone', () => {
     expect(unregister).toHaveBeenCalledTimes(1);
   });
 
+  it('also asks the server when the answer to the registration was lost', async () => {
+    rpc.mockRejectedValueOnce(new Error('timeout'));
+    await expect(turnOnPush('ama', same)).rejects.toThrow('timeout');
+    await endPushBeforeSignOut('ama');
+    expect(rpc).toHaveBeenLastCalledWith('revoke_push_token', { p_device_id: 'device' });
+  });
+
   it('does not hold a sign-out up when the server does not answer', async () => {
     await turnOnPush('ama', same);
     vi.useFakeTimers();

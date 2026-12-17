@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, AppState, BackHandler, Linking, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Message, PrimaryButton, SecondaryButton } from '../src/components/ui';
@@ -81,6 +81,15 @@ export default function HomeScreen() {
     return () => subscription.remove();
   }, [ready, tab, showRecord, closeRecord, goHome]);
 
+  if (session.signingOut)
+    return (
+      <View className="flex-1 items-center justify-center gap-4 bg-white">
+        <ActivityIndicator />
+        <Text accessibilityLiveRegion="polite" className="text-base text-ink-900">
+          {t('mobile.app.signingOut')}
+        </Text>
+      </View>
+    );
   if (userId && locked === null && session.lockUnreadable) {
     return (
       <SafeAreaView className="flex-1 bg-white">

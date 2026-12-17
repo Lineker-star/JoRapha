@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(10);
+select plan(12);
 
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
@@ -51,6 +51,17 @@ select lives_ok($$select api.register_push_token('00000000-0000-4000-8000-d4d000
   'ExponentPushToken[revoke0000000001]')$$, 'and the same phone can be turned on again');
 reset role;
 select is(pg_temp.active('1'), 1, 'with one active token');
+
+-- ── Stopping notices is always allowed ──────────────────────────────────────────────────────────
+select set_config('request.jwt.claims', '', true);
+update identity.user_account set status = 'suspended', suspended_reason = 'test'
+where id = '00000000-0000-4000-8000-d4a000000001';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d4a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select lives_ok($$select api.revoke_push_token('00000000-0000-4000-8000-d4d000000001')$$,
+  'a suspended account can still turn notices off');
+reset role;
+select is(pg_temp.active('1'), 0, 'and the server forgets the token');
 
 select * from finish();
 rollback;

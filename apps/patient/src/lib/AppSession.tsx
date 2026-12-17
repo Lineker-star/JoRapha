@@ -40,6 +40,8 @@ interface AppSession {
   startSignOut: () => () => void;
   applyLockSetting: (enabled: boolean) => void;
   signOut: () => void;
+  /** "Sign out" was chosen and is not finished: nothing of this person may stay on screen meanwhile. */
+  signingOut: boolean;
   /** Wait for this before a new sign-in: a slow sign-out removes whichever session is stored when it runs. */
   waitForSignOut: () => Promise<void>;
   /** An e-mail sign-in link did not work. Cleared when the person acts or signs in. */
@@ -73,6 +75,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const [link, setLink] = useState({ failed: false, failures: 0 });
   const [lockReads, setLockReads] = useState(0);
   const [covered, setCovered] = useState(false);
+  // The account that is being signed out.
+  const [leaving, setLeaving] = useState<number | null>(null);
   const authEventSeen = useRef(false);
   /**
    * The account whose sign-out this app asked for. A sign-out by the server keeps that account's lock: it is asked
@@ -210,6 +214,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     const id = state.snapshot().userId ?? null;
     signingOut.current = id;
+    const left = state.snapshot().account;
+    setLeaving(left);
     // The offline copy of the record is personal data: erased at sign-out (Step 4.2 retention).
     const done = deleteRecordCopies()
       .then(() => (id ? endPushBeforeSignOut(id) : undefined))
@@ -221,6 +227,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       .then(() => {
         // A later sign-out of another account is not this one's to clear.
         if (signingOut.current === id) signingOut.current = null;
+        // Also when it failed: the person is then still signed in and must be able to try again.
+        setLeaving((l) => (l === left ? null : l));
       });
     signOutDone.current = Promise.all([signOutDone.current, done]).then(() => undefined);
   }, [state]);
@@ -273,6 +281,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       startSignOut,
       applyLockSetting,
       signOut,
+      signingOut: Boolean(shown.userId) && leaving === shown.account,
       waitForSignOut,
       linkFailed: link.failed,
       linkFailures: link.failures,
@@ -281,6 +290,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     }),
     [
       shown,
+      leaving,
       unreadableFor,
       link,
       covered,

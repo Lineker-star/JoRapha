@@ -171,7 +171,8 @@
       },
       "updated": "Updated {{time}}, Cameroon time.",
       "someHidden": "You help somebody whose appointments cannot be shown here. Ask them about their appointments.",
-      "movesFailed": "Requests for another time could not be read. An appointment below may be about to change: refresh before you travel."
+      "movesFailed": "Requests for another time could not be read. An appointment below may be about to change: refresh before you travel.",
+      "signingOut": "Signing out…"
     }
   },
   "sync": {
