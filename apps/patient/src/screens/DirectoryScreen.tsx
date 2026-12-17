@@ -1,11 +1,7 @@
 import {
-  DAYS,
-  distanceLabel,
   HIDE_AFTER_DAYS,
-  hoursAreOld,
   isStale,
   isTooOld,
-  type ListedFacility,
   MAX_RESULTS,
   nearestFacilities,
   referenceTime,
@@ -33,13 +29,15 @@ import {
   AppState,
   BackHandler,
   FlatList,
-  Linking,
   Pressable,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FacilityCard, SERVICE_ICON } from '../components/FacilityCard';
+import { DEEP, Icon, type IconName } from '../components/Icon';
 import { EmergencyLine } from '../components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { ReadResult, RefreshFailure } from '../lib/directoryCache';
@@ -88,115 +86,25 @@ function Choice({
   label,
   selected,
   onPress,
+  icon,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  icon?: IconName;
 }) {
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       onPress={onPress}
-      className={`min-h-12 justify-center rounded-xl border px-4 ${selected ? 'border-brand-600 bg-brand-600' : 'border-ink-200'}`}
+      className={`min-h-12 flex-row items-center gap-2 rounded-full border px-4 ${selected ? 'border-brand-400 bg-brand-400' : 'border-brand-200 bg-white'}`}
     >
-      <Text className={`text-base ${selected ? 'font-semibold text-white' : 'text-ink-900'}`}>
+      {icon ? <Icon name={icon} size={18} color={DEEP} /> : null}
+      <Text className={`text-base ${selected ? 'font-bold text-brand-950' : 'text-ink-900'}`}>
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-function FacilityRow({
-  facility,
-  from,
-  errorKm,
-  day,
-  now,
-}: {
-  facility: ListedFacility;
-  from: string;
-  errorKm: number;
-  day: (value: string) => string;
-  now: number;
-}) {
-  const { t } = useTranslation();
-  const [showHours, setShowHours] = useState(false);
-  const { hours, hours_updated_at: hoursUpdatedAt, hours_source: hoursSource, phone } = facility;
-  const distance = distanceLabel(facility.distance_km, errorKm);
-  const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
-  return (
-    <View className="mb-4 gap-2 rounded-2xl border border-ink-200 p-4">
-      <Text accessibilityRole="header" className="text-lg font-semibold text-ink-900">
-        {facility.name}
-      </Text>
-      <Text className="text-base text-ink-900">
-        {t(`directory.types.${facility.facility_type}`)}
-      </Text>
-      <Text className="text-base text-ink-600">
-        {distance.kind === 'under'
-          ? t('directory.mobile.near', { km: distance.km, from })
-          : t('directory.mobile.distance', { km: distance.km, error: distance.error, from })}
-      </Text>
-      <Text className="text-base text-ink-600">
-        {[facility.address, facility.town, facility.region].filter(Boolean).join(', ')}
-      </Text>
-      <Text className="text-base text-ink-900">
-        {services.length > 0
-          ? services.map((s) => t(`directory.services.${s}`)).join(', ')
-          : t('directory.noServices')}
-      </Text>
-      {phone ? (
-        <SecondaryButton
-          label={phone}
-          onPress={() => void Linking.openURL(`tel:${phone}`).catch(() => undefined)}
-        />
-      ) : (
-        <Text className="text-base text-ink-600">{t('directory.noPhone')}</Text>
-      )}
-      {hours === 'unavailable' ? (
-        <Text className="text-base text-ink-600">{t('directory.hoursUnavailable')}</Text>
-      ) : hours && hoursUpdatedAt && hoursSource ? (
-        <>
-          <SecondaryButton
-            label={t('directory.hours')}
-            onPress={() => setShowHours((open) => !open)}
-          />
-          {hoursAreOld(hoursUpdatedAt, now) ? (
-            <Text className="text-sm text-amber-900">{t('directory.hoursOld')}</Text>
-          ) : null}
-          {showHours ? (
-            <View className="gap-1">
-              {DAYS.map((d) => (
-                <Text key={d} className="text-base text-ink-900">
-                  {t('directory.mobile.hoursLine', {
-                    day: t(`directory.days.${d}`),
-                    hours:
-                      hours[d] === undefined
-                        ? t('directory.notGiven')
-                        : (hours[d] ?? t('directory.closed')),
-                  })}
-                </Text>
-              ))}
-              <Text className="text-sm text-ink-600">
-                {t('directory.mobile.hoursUpdated', {
-                  date: day(hoursUpdatedAt),
-                  source: t(`directory.sources.${hoursSource}`),
-                })}
-              </Text>
-            </View>
-          ) : null}
-        </>
-      ) : (
-        <Text className="text-base text-ink-600">{t('directory.noHours')}</Text>
-      )}
-      <Text className="text-sm text-ink-600">
-        {t('directory.mobile.lastVerified', {
-          date: day(facility.last_verified_at),
-          source: t(`directory.sources.${facility.last_verified_source}`),
-        })}
-      </Text>
-    </View>
   );
 }
 
@@ -401,6 +309,7 @@ export function DirectoryScreen({
       : t('directory.mobile.fromTown', {
           town: TOWNS.find((town) => town.id === place.id)?.name ?? '',
         });
+  const columns = useWindowDimensions().width >= 700 ? 2 : 1;
   const hasPlaces = facilities.length > 0;
   const tooOld = directory !== null && isTooOld(directory, now);
   const paused = directory?.updatesPaused ?? false;
@@ -415,7 +324,7 @@ export function DirectoryScreen({
         label={t('mobile.switchLanguage')}
         onPress={() => void i18n.changeLanguage(i18n.language === 'fr' ? 'en' : 'fr')}
       />
-      <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
+      <Text accessibilityRole="header" className="text-3xl font-extrabold text-brand-950">
         {t('directory.title')}
       </Text>
 
@@ -500,9 +409,10 @@ export function DirectoryScreen({
       ) : null}
       {hasPlaces ? (
         <>
-          <Text className="text-base font-semibold text-ink-900">{t('directory.service')}</Text>
+          <Text className="text-base font-extrabold text-brand-950">{t('directory.service')}</Text>
           <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
             <Choice
+              icon="grid"
               label={t('directory.allServices')}
               selected={service === null}
               onPress={() => setService(null)}
@@ -510,13 +420,16 @@ export function DirectoryScreen({
             {SERVICE_TYPES.map((s) => (
               <Choice
                 key={s}
+                icon={SERVICE_ICON[s]}
                 label={t(`directory.services.${s}`)}
                 selected={service === s}
                 onPress={() => setService(s)}
               />
             ))}
           </View>
-          <Text className="text-base font-semibold text-ink-900">{t('register.form.region')}</Text>
+          <Text className="text-base font-extrabold text-brand-950">
+            {t('register.form.region')}
+          </Text>
           <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
             {REGIONS.map((r) => (
               <Choice
@@ -527,7 +440,7 @@ export function DirectoryScreen({
               />
             ))}
           </View>
-          <Text className="text-base font-semibold text-ink-900">{t('directory.town')}</Text>
+          <Text className="text-base font-extrabold text-brand-950">{t('directory.town')}</Text>
           <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
             {TOWNS.filter((town) => town.region === region).map((town) => (
               <Choice
@@ -538,6 +451,7 @@ export function DirectoryScreen({
               />
             ))}
             <Choice
+              icon="mapPin"
               label={t('directory.useLocation')}
               selected={place?.id === 'here'}
               onPress={() => setAsking(true)}
@@ -545,7 +459,7 @@ export function DirectoryScreen({
           </View>
           <Text className="text-sm text-ink-600">{t('directory.otherTown')}</Text>
           {asking ? (
-            <View className="gap-3 rounded-2xl border border-brand-600 p-4">
+            <View className="gap-3 rounded-3xl bg-white p-5">
               <Text className="text-lg font-semibold text-ink-900">
                 {t('directory.consent.title')}
               </Text>
@@ -560,6 +474,9 @@ export function DirectoryScreen({
           {locating ? <Message tone="info">{t('directory.locating')}</Message> : null}
           {locationFailed ? <Message tone="error">{t('directory.locationFailed')}</Message> : null}
           {place ? <Message tone="info">{t('directory.callFirst')}</Message> : null}
+          {place ? (
+            <Text className="text-sm text-ink-600">{t('directory.web.directionsNote')}</Text>
+          ) : null}
           {place && service ? <Message tone="info">{t('directory.filterNotice')}</Message> : null}
         </>
       ) : null}
@@ -567,12 +484,16 @@ export function DirectoryScreen({
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-brand-50">
       <FlatList
+        // Two columns on a tablet. A list cannot change its columns: another key makes another list.
+        key={columns}
+        numColumns={columns}
+        {...(columns > 1 ? { columnWrapperStyle: { gap: 16 } } : {})}
         data={results.slice(0, MAX_RESULTS)}
         keyExtractor={(f) => f.id}
         renderItem={({ item }) => (
-          <FacilityRow
+          <FacilityCard
             facility={item}
             from={from}
             errorKm={place?.errorKm ?? ROUNDING_ERROR_KM}
@@ -595,7 +516,7 @@ export function DirectoryScreen({
             </Text>
           ) : undefined
         }
-        contentContainerClassName="px-6 pb-10 pt-4"
+        contentContainerClassName="w-full max-w-5xl self-center px-5 pb-10 pt-4"
       />
     </SafeAreaView>
   );

@@ -133,6 +133,10 @@ export const MAX_RESULTS = 50;
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Day = (typeof DAYS)[number];
 
+/** The day of the week in Cameroon (UTC+1 all year), whatever the device is set to. */
+export const cameroonDay = (now: number): Day =>
+  DAYS[(new Date(now + 3_600_000).getUTCDay() + 6) % 7] as Day;
+
 const timestamp = z.iso.datetime({ offset: true });
 const hoursSchema = z.partialRecord(z.enum(DAYS), z.string().min(1).max(50).nullable());
 export type Hours = z.infer<typeof hoursSchema>;
@@ -457,7 +461,7 @@ export function nearestFacilities(
   const here = coarse(position);
   return facilities
     .filter((f) => service === null || f.services.includes(service))
-    .map(({ lat, lng, ...facility }) => ({ ...facility, km: distanceKm(here, { lat, lng }) }))
+    .map((facility) => ({ ...facility, km: distanceKm(here, facility) }))
     .filter((f) => f.km <= radiusKm)
     .sort((a, b) => a.km - b.km || a.name.localeCompare(b.name))
     .slice(0, MAX_RESULTS + 1)

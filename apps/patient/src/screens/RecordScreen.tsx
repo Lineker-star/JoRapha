@@ -260,7 +260,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
   const header = (
     <View className="gap-3">
       <SecondaryButton label={t('mobile.record.back')} onPress={onBack} />
-      <Text accessibilityRole="header" className="text-3xl font-bold text-ink-900">
+      <Text accessibilityRole="header" className="text-3xl font-extrabold text-brand-950">
         {t('registration.title')}
       </Text>
       {loadState ? (
@@ -298,7 +298,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
 
   if (!data) {
     return (
-      <SafeAreaView className="flex-1 bg-white">
+      <SafeAreaView className="flex-1 bg-brand-50">
         <View className="gap-4 px-6 pt-6">
           {header}
           {loadState ? null : <ActivityIndicator />}
@@ -313,9 +313,9 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
 
   const version = data.policy?.privacy_notice_version ?? null;
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-brand-50">
       <ScrollView
-        contentContainerClassName="gap-5 px-6 pb-10 pt-6"
+        contentContainerClassName="w-full max-w-3xl gap-5 self-center px-5 pb-10 pt-4"
         keyboardShouldPersistTaps="handled"
       >
         {header}

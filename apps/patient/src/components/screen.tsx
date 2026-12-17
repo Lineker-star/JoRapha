@@ -18,6 +18,20 @@ export function EmergencyLine() {
   );
 }
 
+/** The large title of a screen, on the same light blue as the phone's status bar. */
+export function ScreenTitle({ title, intro }: { title: string; intro?: string | undefined }) {
+  return (
+    <View className="rounded-b-[32px] bg-brand-200 pb-6 pt-3">
+      <View className="w-full max-w-3xl gap-1 self-center px-6">
+        <Text accessibilityRole="header" className="text-3xl font-extrabold text-brand-950">
+          {title}
+        </Text>
+        {intro ? <Text className="text-base text-brand-900">{intro}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
 /** One tab: a large title, pull to refresh, and a readable width on tablets. The emergency line ends every one. */
 export function TabScreen({
   title,
@@ -33,24 +47,22 @@ export function TabScreen({
   children: ReactNode;
 }) {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-brand-50">
+    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-brand-200">
       <ScrollView
+        className="bg-brand-50"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="w-full max-w-2xl gap-5 self-center px-5 pb-10 pt-4"
+        contentContainerClassName="pb-10"
         refreshControl={
           onRefresh ? (
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BRAND} />
           ) : undefined
         }
       >
-        <View className="gap-1">
-          <Text accessibilityRole="header" className="text-3xl font-bold text-brand-900">
-            {title}
-          </Text>
-          {intro ? <Text className="text-base text-ink-600">{intro}</Text> : null}
+        <ScreenTitle title={title} intro={intro} />
+        <View className="w-full max-w-3xl gap-5 self-center px-5 pt-5">
+          {children}
+          <EmergencyLine />
         </View>
-        {children}
-        <EmergencyLine />
       </ScrollView>
     </SafeAreaView>
   );
@@ -58,10 +70,7 @@ export function TabScreen({
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <View
-      style={{ elevation: 2 }}
-      className="gap-2 rounded-3xl border border-brand-100 bg-white p-5"
-    >
+    <View style={{ elevation: 2 }} className="gap-3 rounded-3xl bg-white p-5">
       {children}
     </View>
   );

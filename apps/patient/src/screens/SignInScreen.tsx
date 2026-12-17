@@ -1,12 +1,15 @@
 import { normalizeCameroonPhone } from '@jorapha/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EmergencyLine } from '../components/screen';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import { AUTH_CALLBACK_URL } from '../config';
 import { supabase } from '../lib/supabase';
+
+const logo = require('../../assets/images/icon.png');
 
 type ErrorKey = 'invalidPhone' | 'invalidEmail' | 'invalidCode' | 'tryAgain' | 'linkInvalid';
 
@@ -87,98 +90,121 @@ export function SignInScreen({
         setMode(value);
         setError(null);
       }}
-      className={`min-h-12 flex-1 items-center justify-center rounded-xl ${mode === value ? 'bg-brand-600' : 'bg-ink-100'}`}
+      className={`min-h-12 flex-1 items-center justify-center rounded-xl ${mode === value ? 'bg-white' : ''}`}
     >
-      <Text className={mode === value ? 'font-semibold text-white' : 'text-ink-900'}>{label}</Text>
+      <Text
+        className={mode === value ? 'font-bold text-brand-950' : 'font-semibold text-brand-900'}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <ScrollView contentContainerClassName="gap-4 px-6 pb-10 pt-10">
-        <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
-          {t('mobile.auth.signIn.title')}
-        </Text>
-        <Text className="text-ink-600">{t('mobile.auth.signIn.intro')}</Text>
-        <Text className="text-sm text-ink-600">{t('mobile.auth.signIn.needsNetwork')}</Text>
-        <View className="flex-row gap-2">
-          {tab('phone', t('mobile.auth.signIn.byPhone'))}
-          {tab('email', t('mobile.auth.signIn.byEmail'))}
+    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-brand-200">
+      <ScrollView
+        className="bg-brand-50"
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="pb-10"
+      >
+        <View className="items-center gap-3 rounded-b-[40px] bg-brand-200 px-6 pb-8 pt-8">
+          <Image
+            source={logo as number}
+            accessible={false}
+            style={{ width: 88, height: 88, borderRadius: 24 }}
+          />
+          <Text
+            accessibilityRole="header"
+            className="text-center text-3xl font-extrabold text-brand-950"
+          >
+            {t('mobile.auth.signIn.title')}
+          </Text>
+          <Text className="max-w-md text-center text-base text-brand-900">
+            {t('mobile.auth.signIn.intro')}
+          </Text>
         </View>
+        <View className="w-full max-w-lg gap-4 self-center px-6 pt-6">
+          <Text className="text-sm text-ink-600">{t('mobile.auth.signIn.needsNetwork')}</Text>
+          <View accessibilityRole="tablist" className="flex-row rounded-2xl bg-brand-100 p-1">
+            {tab('phone', t('mobile.auth.signIn.byPhone'))}
+            {tab('email', t('mobile.auth.signIn.byEmail'))}
+          </View>
 
-        {mode === 'phone' && !phone ? (
-          <>
-            <Field
-              label={t('mobile.auth.signIn.phone')}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              value={phoneInput}
-              onChangeText={setPhoneInput}
-            />
-            <Text className="text-sm text-ink-600">{t('mobile.auth.signIn.phoneHint')}</Text>
-            <PrimaryButton
-              label={t('mobile.auth.signIn.sendCode')}
-              onPress={() => void sendCode()}
-              disabled={busy}
-            />
-          </>
-        ) : null}
+          {mode === 'phone' && !phone ? (
+            <>
+              <Field
+                label={t('mobile.auth.signIn.phone')}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                value={phoneInput}
+                onChangeText={setPhoneInput}
+              />
+              <Text className="text-sm text-ink-600">{t('mobile.auth.signIn.phoneHint')}</Text>
+              <PrimaryButton
+                label={t('mobile.auth.signIn.sendCode')}
+                onPress={() => void sendCode()}
+                disabled={busy}
+              />
+            </>
+          ) : null}
 
-        {mode === 'phone' && phone ? (
-          <>
-            <Message tone="info">{t('mobile.auth.signIn.codeSent')}</Message>
-            <Field
-              label={t('mobile.auth.signIn.code')}
-              keyboardType="number-pad"
-              autoComplete="sms-otp"
-              textContentType="oneTimeCode"
-              maxLength={6}
-              value={code}
-              onChangeText={setCode}
-            />
-            <PrimaryButton
-              label={t('mobile.auth.signIn.verify')}
-              onPress={() => void verifyCode()}
-              disabled={busy}
-            />
-            <SecondaryButton
-              label={t('mobile.auth.signIn.changeNumber')}
-              onPress={() => {
-                setPhone(null);
-                setCode('');
-              }}
-            />
-          </>
-        ) : null}
+          {mode === 'phone' && phone ? (
+            <>
+              <Message tone="info">{t('mobile.auth.signIn.codeSent')}</Message>
+              <Field
+                label={t('mobile.auth.signIn.code')}
+                keyboardType="number-pad"
+                autoComplete="sms-otp"
+                textContentType="oneTimeCode"
+                maxLength={6}
+                value={code}
+                onChangeText={setCode}
+              />
+              <PrimaryButton
+                label={t('mobile.auth.signIn.verify')}
+                onPress={() => void verifyCode()}
+                disabled={busy}
+              />
+              <SecondaryButton
+                label={t('mobile.auth.signIn.changeNumber')}
+                onPress={() => {
+                  setPhone(null);
+                  setCode('');
+                }}
+              />
+            </>
+          ) : null}
 
-        {mode === 'email' && !linkSent ? (
-          <>
-            <Field
-              label={t('mobile.auth.signIn.email')}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <PrimaryButton
-              label={t('mobile.auth.signIn.sendLink')}
-              onPress={() => void sendLink()}
-              disabled={busy}
-            />
-          </>
-        ) : null}
-        {mode === 'email' && linkSent ? (
-          <Message tone="info">{t('mobile.auth.signIn.linkSent')}</Message>
-        ) : null}
+          {mode === 'email' && !linkSent ? (
+            <>
+              <Field
+                label={t('mobile.auth.signIn.email')}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                value={email}
+                onChangeText={setEmail}
+              />
+              <PrimaryButton
+                label={t('mobile.auth.signIn.sendLink')}
+                onPress={() => void sendLink()}
+                disabled={busy}
+              />
+            </>
+          ) : null}
+          {mode === 'email' && linkSent ? (
+            <Message tone="info">{t('mobile.auth.signIn.linkSent')}</Message>
+          ) : null}
 
-        {error ? <Message tone="error">{t(`mobile.auth.errors.${error}`)}</Message> : null}
+          {error ? <Message tone="error">{t(`mobile.auth.errors.${error}`)}</Message> : null}
 
-        <SecondaryButton label={t('directory.title')} onPress={onOpenDirectory} />
-        <SecondaryButton
-          label={t('mobile.switchLanguage')}
-          onPress={() => void i18n.changeLanguage(i18n.language === 'fr' ? 'en' : 'fr')}
-        />
+          <SecondaryButton icon="mapPin" label={t('directory.title')} onPress={onOpenDirectory} />
+          <SecondaryButton
+            label={t('mobile.switchLanguage')}
+            onPress={() => void i18n.changeLanguage(i18n.language === 'fr' ? 'en' : 'fr')}
+          />
+          <EmergencyLine />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
