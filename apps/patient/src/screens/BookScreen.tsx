@@ -1,0 +1,376 @@
+import {
+  cameroonDate,
+  cliniciansOf,
+  matchesName,
+  matchesSpecialty,
+  type Slot,
+  specialtiesOf,
+  type Specialty,
+} from '@jorapha/domain';
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
+
+import { inCameroon } from '../components/AppointmentCard';
+import { Chip, ClinicianCard, SlotDetails, TimeButton } from '../components/booking';
+import { BRAND, Icon } from '../components/Icon';
+import { Card, TabScreen, useLoaded, useNow } from '../components/screen';
+import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
+import type { Appointment } from '../lib/appointments';
+import {
+  type Answer,
+  createRequestIds,
+  DAYS_AHEAD,
+  loadFreeTimes,
+  loadMoveTimes,
+  loadPeople,
+  requestMove,
+  requestVisit,
+  SLOT_LIMIT,
+} from '../lib/booking';
+
+/**
+ * Asking for a visit, or for another time for a confirmed one: clinician, time, details, then the request. The
+ * clinician still has to answer, and the screen says so. Nothing is kept on the phone.
+ */
+export function BookScreen({
+  userId,
+  move,
+  onClose,
+  onSent,
+}: {
+  userId: string;
+  /** The confirmed visit to move. Its person, clinician and facility stay the same. */
+  move: Appointment | null;
+  onClose: () => void;
+  onSent: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const moveId = move?.appointment_id ?? null;
+  const read = useCallback(
+    async () => ({
+      slots: await (moveId ? loadMoveTimes(moveId) : loadFreeTimes()),
+      people: moveId ? [] : await loadPeople(userId),
+    }),
+    [moveId, userId],
+  );
+  const loaded = useLoaded(read);
+  const now = useNow();
+  const [requests] = useState(() => createRequestIds());
+  const [query, setQuery] = useState('');
+  const [specialty, setSpecialty] = useState<Specialty | null>(null);
+  const [clinician, setClinician] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<Slot | null>(null);
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+
+  const all = (loaded.data?.slots ?? []).filter((s) => Date.parse(s.starts_at) > now);
+  const people = loaded.data?.people ?? [];
+  // With several people nobody is chosen in advance: the person must pick (wrong-patient risk).
+  const person =
+    people.find((p) => p.patientId === patientId) ?? (people.length === 1 ? people[0] : undefined);
+  const sent = answer?.done === true;
+  const unconfirmed = answer !== null && !answer.done && answer.error === 'unconfirmed';
+
+  const choose = (slot: Slot) => {
+    setChosen(slot);
+    setAnswer(null);
+  };
+  const back = useCallback(() => {
+    if (busy) return;
+    if (sent) onSent();
+    else if (chosen) {
+      setChosen(null);
+      setAnswer(null);
+    } else if (clinician) setClinician(null);
+    else onClose();
+  }, [busy, chosen, sent, clinician, onSent, onClose]);
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [back]);
+
+  async function send(slot: Slot) {
+    const target = move ? move.appointment_id : person?.patientId;
+    if (busy || !target) return;
+    const what = `${slot.slot_id}:${target}`;
+    setBusy(true);
+    setAnswer(null);
+    const ids = requests.of(what);
+    const result = await (move ? requestMove : requestVisit)(slot, target, ids);
+    requests.settle(what, result);
+    setBusy(false);
+    setAnswer(result);
+    // Taken, or another price: what was shown is out of date.
+    if (!result.done && result.error !== 'unconfirmed') loaded.reload();
+  }
+
+  const title = t(move ? 'scheduling.move.title' : 'scheduling.book.title');
+  const when = (iso: string, options: Intl.DateTimeFormatOptions) =>
+    inCameroon(iso, i18n.language, options);
+  const emergency = (
+    <View className="flex-row gap-2 rounded-2xl bg-orange-50 p-4">
+      <Icon name="alert" size={20} color="#c2410c" />
+      <Text className="flex-1 text-sm font-semibold text-orange-700">
+        {t('scheduling.book.emergency')}
+      </Text>
+    </View>
+  );
+
+  if (sent)
+    return (
+      <TabScreen key="sent" title={title}>
+        <Card>
+          <Text accessibilityLiveRegion="polite" className="text-xl font-extrabold text-brand-950">
+            {move || !person
+              ? t('scheduling.book.sent')
+              : t('scheduling.book.sentFor').replace(
+                  '{name}',
+                  person.isSelf
+                    ? t('scheduling.book.myself')
+                    : (person.name ?? t('mobile.app.booking.someone')),
+                )}
+          </Text>
+          {/* Not confirmed yet, and it says so. */}
+          <Text className="text-base text-ink-900">
+            {t(move ? 'scheduling.move.sentText' : 'scheduling.book.sentText')}
+          </Text>
+          <PrimaryButton
+            icon="calendar"
+            label={t('scheduling.appointments.title')}
+            onPress={onSent}
+          />
+        </Card>
+      </TabScreen>
+    );
+
+  if (chosen) {
+    const started = Date.parse(chosen.starts_at) <= now;
+    return (
+      <TabScreen key="details" title={title}>
+        <SecondaryButton label={t('mobile.record.back')} onPress={back} disabled={busy} />
+        <Card>
+          {move ? (
+            <Text className="text-sm text-ink-600">
+              {t('scheduling.move.instead').replace(
+                '{when}',
+                when(move.starts_at, { dateStyle: 'full', timeStyle: 'short' }),
+              )}
+            </Text>
+          ) : null}
+          <SlotDetails slot={chosen} />
+          {move ? (
+            <Text className="text-base font-bold text-ink-900">
+              {move.mine
+                ? t('mobile.app.forMe')
+                : t('mobile.app.forWho', { name: move.patient_name ?? '' })}
+            </Text>
+          ) : people.length === 0 ? (
+            <Message tone="error">
+              {t(loaded.failed ? 'mobile.app.booking.timesFailed' : 'scheduling.book.noPatient')}
+            </Message>
+          ) : (
+            <View accessibilityRole="radiogroup" className="gap-2">
+              <Text className="text-base font-bold text-ink-900">
+                {t('scheduling.book.forWhom')}
+              </Text>
+              {people.map((p) => (
+                <Chip
+                  key={p.patientId}
+                  label={
+                    p.isSelf
+                      ? t('scheduling.book.myself')
+                      : (p.name ?? t('mobile.app.booking.someone'))
+                  }
+                  selected={person?.patientId === p.patientId}
+                  onPress={() => {
+                    // Not while a request is on its way: its answer would be read as another person's.
+                    if (busy) return;
+                    setPatientId(p.patientId);
+                    setAnswer(null);
+                  }}
+                />
+              ))}
+            </View>
+          )}
+          <Text className="text-sm text-ink-600">
+            {t(move ? 'scheduling.move.note' : 'scheduling.book.confirmNote')}
+          </Text>
+          {started ? (
+            <Message tone="error">{t('scheduling.errors.slotUnavailable')}</Message>
+          ) : null}
+          {answer && !answer.done ? (
+            <Message tone="error">
+              {answer.error === 'unconfirmed'
+                ? t('mobile.app.booking.unconfirmed')
+                : t(`scheduling.errors.${answer.error}`)}
+            </Message>
+          ) : null}
+          <PrimaryButton
+            label={t(
+              unconfirmed
+                ? 'mobile.app.booking.sendAgain'
+                : move
+                  ? 'scheduling.move.submit'
+                  : 'scheduling.book.submit',
+            )}
+            disabled={busy || started || (!move && !person)}
+            onPress={() => void send(chosen)}
+          />
+          {busy ? <ActivityIndicator color={BRAND} /> : null}
+        </Card>
+        {emergency}
+      </TabScreen>
+    );
+  }
+
+  const asOf =
+    loaded.at !== null ? (
+      <Text className="text-xs text-ink-600">
+        {t('scheduling.book.asOf').replace(
+          '{time}',
+          when(new Date(loaded.at).toISOString(), { dateStyle: 'medium', timeStyle: 'short' }),
+        )}
+      </Text>
+    ) : null;
+
+  // A move has one clinician: straight to their times.
+  const only = move ? (all[0]?.practitioner_id ?? null) : clinician;
+  const times = () => {
+    const theirs = all.filter((s) => s.practitioner_id === only);
+    const days = [...new Set(theirs.map((s) => cameroonDate(Date.parse(s.starts_at))))];
+    const severalPlaces = new Set(theirs.map((s) => s.organization_name)).size > 1;
+    return (
+      <>
+        <Text accessibilityRole="header" className="text-xl font-extrabold text-brand-950">
+          {theirs[0]?.practitioner_name ?? t('scheduling.book.clinician')}
+        </Text>
+        {asOf}
+        {theirs.length === 0 ? (
+          <Text className="text-base text-ink-900">{t('scheduling.book.search.noMatch')}</Text>
+        ) : null}
+        {days.map((d) => {
+          const rows = theirs.filter((s) => cameroonDate(Date.parse(s.starts_at)) === d);
+          return (
+            <View key={d} className="gap-2">
+              <Text accessibilityRole="header" className="text-base font-bold text-ink-900">
+                {when(rows[0]?.starts_at ?? d, { dateStyle: 'full' })}
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {rows.map((s) => (
+                  <TimeButton
+                    key={s.slot_id}
+                    slot={s}
+                    withDay={false}
+                    withPlace={severalPlaces}
+                    onPress={() => choose(s)}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </>
+    );
+  };
+
+  const search = () => {
+    const specialties = specialtiesOf(all);
+    // Never filter by a specialty that has no button on screen.
+    const filter = specialty !== null && specialties.includes(specialty) ? specialty : null;
+    const cards = cliniciansOf(
+      all.filter((s) => matchesName(s, query) && matchesSpecialty(s, filter)),
+    );
+    return (
+      <>
+        {/* Matched on the phone, over the times already loaded: what is typed is never sent. */}
+        <Field
+          label={t('scheduling.book.search.placeholder')}
+          value={query}
+          onChangeText={setQuery}
+          maxLength={80}
+          autoCorrect={false}
+        />
+        {specialties.length > 0 ? (
+          <View className="gap-2">
+            <Text className="text-base font-bold text-ink-900">
+              {t('scheduling.book.search.specialty')}
+            </Text>
+            <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
+              <Chip
+                label={t('scheduling.book.search.allSpecialties')}
+                selected={filter === null}
+                onPress={() => setSpecialty(null)}
+              />
+              {specialties.map((code) => (
+                <Chip
+                  key={code}
+                  label={t(`credentialing.specialties.${code}`)}
+                  selected={filter === code}
+                  onPress={() => setSpecialty(code)}
+                />
+              ))}
+            </View>
+            <Text className="text-xs text-ink-600">{t('scheduling.book.search.declaredNote')}</Text>
+          </View>
+        ) : null}
+        {asOf}
+        {(loaded.data?.slots.length ?? 0) >= SLOT_LIMIT ? (
+          <Message tone="info">{t('mobile.app.booking.limited', { n: SLOT_LIMIT })}</Message>
+        ) : null}
+        {cards.length === 0 ? (
+          <Text className="text-base text-ink-900">{t('scheduling.book.search.noMatch')}</Text>
+        ) : null}
+        {cards.map((c) => (
+          <ClinicianCard
+            key={c.id}
+            clinician={c}
+            onTime={(id) => {
+              const slot = all.find((s) => s.slot_id === id);
+              if (slot) choose(slot);
+            }}
+            onAll={() => setClinician(c.id)}
+          />
+        ))}
+      </>
+    );
+  };
+
+  return (
+    <TabScreen
+      key={only ?? 'search'}
+      title={title}
+      intro={t(move ? 'scheduling.move.intro' : 'scheduling.book.intro')}
+      refreshing={loaded.loading && loaded.data !== null}
+      onRefresh={loaded.reload}
+    >
+      <SecondaryButton label={t('mobile.record.back')} onPress={back} />
+      {emergency}
+      {loaded.failed ? (
+        <>
+          <Message tone="error">{t('mobile.app.booking.timesFailed')}</Message>
+          <SecondaryButton label={t('mobile.record.retry')} onPress={loaded.reload} />
+        </>
+      ) : loaded.data === null ? (
+        <ActivityIndicator color={BRAND} />
+      ) : all.length === 0 ? (
+        <>
+          <Text className="text-base text-ink-900">
+            {move
+              ? t('scheduling.move.noTimesText')
+              : t('mobile.app.booking.none', { days: DAYS_AHEAD })}
+          </Text>
+          {asOf}
+        </>
+      ) : only !== null ? (
+        times()
+      ) : (
+        search()
+      )}
+    </TabScreen>
+  );
+}

@@ -156,8 +156,6 @@
       "noNotices": "No notifications yet.",
       "markRead": "Mark as read",
       "unread": "Notifications, {{count}} unread",
-      "onWeb": "Booking, moving, cancelling and joining a visit open the JoRapha website, where you sign in with the same account.",
-      "manage": "Manage or join a visit on the website",
       "website": "Open the JoRapha website",
       "push": {
         "title": "Notifications on this phone",
@@ -175,7 +173,20 @@
       "signingOut": "Signing out…",
       "signOutFailed": "You are still signed in: signing out did not work. Try again before you give this phone to somebody else.",
       "staySignedIn": "Stay signed in",
-      "stayHint": "If you stay: open “My record” with a connection to save it on this phone again, and turn notifications on again if you use them."
+      "stayHint": "If you stay: open “My record” with a connection to save it on this phone again, and turn notifications on again if you use them.",
+      "booking": {
+        "cameroonTime": "Cameroon time",
+        "someone": "Somebody you help",
+        "unconfirmed": "No answer arrived, so we cannot say whether your request was received. Check your connection and send it again: it will not be booked twice.",
+        "sendAgain": "Send again",
+        "timesFailed": "The free times could not be loaded. This does not mean that there are none. Check your connection and try again.",
+        "limited": "Only the first {{n}} free times are shown. There may be others, also with other clinicians, on the JoRapha website.",
+        "none": "No free time in the next {{days}} days.",
+        "cancelUnconfirmed": "No answer arrived, so we cannot say whether the appointment was cancelled. Check your connection and try again.",
+        "keep": "Keep the appointment",
+        "join": "Join",
+        "joinOnWeb": "Joining a video, phone or message visit opens the JoRapha website, where you sign in with the same account."
+      }
     }
   },
   "sync": {
@@ -927,7 +938,7 @@
       "callName": "Call {name}",
       "directions": "Directions",
       "directionsName": "Directions to {name} (opens Google Maps)",
-      "directionsNote": "“Directions” opens Google Maps, which then receives the position of the facility you chose and may use your location.",
+      "directionsNote": "With a connection, “Directions” opens Google Maps, which then receives the position of the facility you chose and may use your location.",
       "todayListed": "Today, as listed: {hours}",
       "found": "{n, plural, one {# facility} other {# facilities}}"
     },

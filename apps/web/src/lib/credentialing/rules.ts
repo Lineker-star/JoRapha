@@ -1,3 +1,5 @@
+import { SPECIALTIES } from '@jorapha/domain';
+export { SPECIALTIES } from '@jorapha/domain';
 import { z } from 'zod';
 
 /**
@@ -21,17 +23,6 @@ export const DOCUMENT_EXTENSIONS = {
 export type DocumentType = keyof typeof DOCUMENT_EXTENSIONS;
 
 export const MAX_QUALIFICATIONS = 5;
-
-export const SPECIALTIES = [
-  'general_practice',
-  'paediatrics',
-  'obstetrics_gynaecology',
-  'internal_medicine',
-  'surgery',
-  'nursing',
-  'midwifery',
-  'other',
-] as const;
 
 export const STAFF_ROLES = ['doctor', 'nurse', 'midwife', 'consultant'] as const;
 

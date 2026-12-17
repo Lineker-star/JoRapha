@@ -10,7 +10,9 @@ import { SITE_URL } from '../src/config';
 import { useAppSession } from '../src/lib/AppSession';
 import { unreadCount } from '../src/lib/inbox';
 import { onNoticeOpened, onNoticeReceived, refreshPush } from '../src/lib/push';
+import type { Appointment } from '../src/lib/appointments';
 import { AppointmentsTab } from '../src/screens/AppointmentsTab';
+import { BookScreen } from '../src/screens/BookScreen';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { HomeTab } from '../src/screens/HomeTab';
 import { LockScreen } from '../src/screens/LockScreen';
@@ -20,6 +22,8 @@ import { RecordScreen } from '../src/screens/RecordScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
 type Tab = 'home' | 'appointments' | 'care' | 'notices' | 'profile';
+/** Opened over a tab. `book` with a visit: another time for it. */
+type Panel = { kind: 'record' } | { kind: 'book'; move: Appointment | null };
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
@@ -28,18 +32,19 @@ export default function HomeScreen() {
   // What is open belongs to one account: a sign-in, a sign-out or another account starts again at the first tab. So
   // does a failed e-mail link, so that its message is seen.
   const accountKey = `${account}:${session.linkFailures}`;
-  const [open, setOpen] = useState<{ key: string; tab: Tab; record: boolean } | null>(null);
+  const [open, setOpen] = useState<{ key: string; tab: Tab; panel: Panel | null } | null>(null);
   const here = open?.key === accountKey ? open : null;
   const tab = here?.tab ?? 'home';
-  const showRecord = here?.record ?? false;
+  const panel = here?.panel ?? null;
   const go = useCallback(
-    (next: Tab) => setOpen({ key: accountKey, tab: next, record: false }),
+    (next: Tab) => setOpen({ key: accountKey, tab: next, panel: null }),
     [accountKey],
   );
   const goHome = useCallback(() => go('home'), [go]);
-  const openRecord = () => setOpen({ key: accountKey, tab, record: true });
-  const closeRecord = useCallback(
-    () => setOpen({ key: accountKey, tab, record: false }),
+  const show = (next: Panel) => setOpen({ key: accountKey, tab, panel: next });
+  const openRecord = () => show({ kind: 'record' });
+  const closePanel = useCallback(
+    () => setOpen({ key: accountKey, tab, panel: null }),
     [accountKey, tab],
   );
 
@@ -73,14 +78,15 @@ export default function HomeScreen() {
 
   // Android's Back: from the record to its tab, from a tab to the first one, then out of the app.
   useEffect(() => {
-    if (!ready || (tab === 'home' && !showRecord) || tab === 'care') return;
+    // The booking screen goes back through its own steps first.
+    if (!ready || panel?.kind === 'book' || (tab === 'home' && !panel) || tab === 'care') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (showRecord) closeRecord();
+      if (panel) closePanel();
       else goHome();
       return true;
     });
     return () => subscription.remove();
-  }, [ready, tab, showRecord, closeRecord, goHome]);
+  }, [ready, tab, panel, closePanel, goHome]);
 
   if (session.signOutState === 'failed')
     return (
@@ -158,7 +164,7 @@ export default function HomeScreen() {
     );
   const website = (path: string) =>
     void Linking.openURL(`${SITE_URL}/${i18n.language === 'en' ? 'en' : 'fr'}${path}`);
-  const book = () => website('/patient/book');
+  const book = () => show({ kind: 'book', move: null });
   const count = unread?.key === accountKey ? unread.count : 0;
   const tabs: TabItem<Tab>[] = [
     { id: 'home', label: t('app.nav.home'), icon: 'home' },
@@ -178,39 +184,49 @@ export default function HomeScreen() {
     },
     { id: 'profile', label: t('mobile.app.me'), icon: 'user' },
   ];
-  const screen = showRecord ? (
-    <RecordScreen key={account} userId={userId} onBack={closeRecord} />
-  ) : tab === 'appointments' ? (
-    <AppointmentsTab
-      key={account}
-      onBook={book}
-      onManage={() => website('/patient/appointments')}
-    />
-  ) : tab === 'care' ? (
-    <DirectoryScreen onBack={goHome} startRequest={startRequest} />
-  ) : tab === 'notices' ? (
-    <NoticesTab key={account} onChanged={refreshUnread} />
-  ) : tab === 'profile' ? (
-    <ProfileTab
-      key={account}
-      userId={userId}
-      onRecord={openRecord}
-      onWebsite={() => website('/patient')}
-      onSignOut={signOut}
-      onLockChanged={session.applyLockSetting}
-      startAccountCheck={startAccountCheck}
-    />
-  ) : (
-    <HomeTab
-      key={account}
-      onAppointments={() => go('appointments')}
-      onFindCare={() => go('care')}
-      onNotices={() => go('notices')}
-      onProfile={() => go('profile')}
-      onRecord={openRecord}
-      onBook={book}
-    />
-  );
+  const screen =
+    panel?.kind === 'record' ? (
+      <RecordScreen key={account} userId={userId} onBack={closePanel} />
+    ) : panel?.kind === 'book' ? (
+      <BookScreen
+        key={`${account}:${panel.move?.appointment_id ?? ''}`}
+        userId={userId}
+        move={panel.move}
+        onClose={closePanel}
+        onSent={() => go('appointments')}
+      />
+    ) : tab === 'appointments' ? (
+      <AppointmentsTab
+        key={account}
+        onBook={book}
+        onMove={(a) => show({ kind: 'book', move: a })}
+        onJoin={() => website('/patient/appointments')}
+      />
+    ) : tab === 'care' ? (
+      <DirectoryScreen onBack={goHome} startRequest={startRequest} />
+    ) : tab === 'notices' ? (
+      <NoticesTab key={account} onChanged={refreshUnread} />
+    ) : tab === 'profile' ? (
+      <ProfileTab
+        key={account}
+        userId={userId}
+        onRecord={openRecord}
+        onWebsite={() => website('/patient')}
+        onSignOut={signOut}
+        onLockChanged={session.applyLockSetting}
+        startAccountCheck={startAccountCheck}
+      />
+    ) : (
+      <HomeTab
+        key={account}
+        onAppointments={() => go('appointments')}
+        onFindCare={() => go('care')}
+        onNotices={() => go('notices')}
+        onProfile={() => go('profile')}
+        onRecord={openRecord}
+        onBook={book}
+      />
+    );
   const content = (
     <View className="flex-1">
       <View className="flex-1">{screen}</View>

@@ -46,12 +46,15 @@ export function FacilityCard({
   errorKm,
   day,
   now,
+  dayKnown,
 }: {
   facility: ListedFacility;
   from: string;
   errorKm: number;
   day: (value: string) => string;
   now: number;
+  /** False when the phone's clock went back: which day it is cannot be said, so no hours are called today's. */
+  dayKnown: boolean;
 }) {
   const { t } = useTranslation();
   const [showHours, setShowHours] = useState(false);
@@ -59,7 +62,7 @@ export function FacilityCard({
   const distance = distanceLabel(facility.distance_km, errorKm);
   const services = SERVICE_TYPES.filter((s) => facility.services.includes(s));
   const type = TYPE[facility.facility_type];
-  const today = cameroonDay(now);
+  const today = dayKnown ? cameroonDay(now) : null;
   const old = hoursUpdatedAt !== null && hoursAreOld(hoursUpdatedAt, now);
   const hoursOf = (d: Day) =>
     hours === null || hours === 'unavailable' || hours[d] === undefined
@@ -126,7 +129,7 @@ export function FacilityCard({
             <View className="flex-1">
               {/* Shared with the website, whose placeholders are written {hours}. */}
               <Text className="text-sm font-semibold text-ink-900">
-                {old
+                {old || today === null
                   ? t('directory.hours')
                   : t('directory.web.todayListed').replace('{hours}', hoursOf(today))}
               </Text>

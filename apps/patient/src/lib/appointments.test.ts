@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Appointment,
+  canMove,
   holdExpired,
+  joinable,
   moveOf,
   peopleHelped,
   someHidden,
@@ -22,6 +24,7 @@ const visit = (id: string, over: Partial<Appointment> = {}): Appointment => ({
   practitioner_name: 'Dr Test',
   organization_name: 'Test Hospital',
   location_name: null,
+  can_cancel: true,
   mine: true,
   ...over,
 });
@@ -92,5 +95,30 @@ describe('appointments', () => {
     const late = Date.parse('2026-12-17T07:00:00Z');
     expect(moveOf(asked, visits, late)).toBeNull();
     expect(moveOf(old, visits, late)).toBeNull();
+  });
+
+  it('offers another time only for a confirmed visit that is not being moved already', () => {
+    const none = { rows: [], moves: [], movesFailed: false, someHidden: false };
+    expect(canMove(visit('a'), none, now)).toBe(true);
+    expect(canMove(visit('a', { status: 'requested' }), none, now)).toBe(false);
+    expect(canMove(visit('a', { can_cancel: false }), none, now)).toBe(false);
+    expect(canMove(visit('a'), { ...none, movesFailed: true }, now)).toBe(false);
+    expect(canMove(visit('a'), none, Date.parse('2026-12-17T08:00:00Z'))).toBe(false);
+    const asked = visit('new', { status: 'requested' });
+    const moves = [
+      {
+        appointment_id: 'new',
+        replaced_appointment_id: 'a',
+        replaced_starts_at: '2026-12-17T08:00:00Z',
+        replaced_status: 'confirmed' as const,
+      },
+    ];
+    expect(canMove(visit('a'), { ...none, rows: [asked], moves }, now)).toBe(false);
+  });
+
+  it('offers to join only accepted remote visits', () => {
+    expect(joinable(visit('a', { channel: 'video' }))).toBe(true);
+    expect(joinable(visit('a', { channel: 'video', status: 'requested' }))).toBe(false);
+    expect(joinable(visit('a'))).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { type Appointment, holdExpired, moveOf, type Visits } from '../lib/appointments';
 import { BRAND, Icon, type IconName } from './Icon';
 
-const CHANNEL: Record<Appointment['channel'], IconName> = {
+export const CHANNEL: Record<Appointment['channel'], IconName> = {
   in_person: 'building',
   video: 'video',
   audio: 'phone',
@@ -44,6 +44,8 @@ export function AppointmentCard({
     : a.status === 'confirmed' || a.status === 'checked_in' || a.status === 'in_progress'
       ? 'bg-brand-100 text-brand-900'
       : 'bg-slate-100 text-slate-700';
+  const ended = expired || ['declined', 'completed', 'no_show', 'cancelled'].includes(a.status);
+  const tile = ended ? 'bg-slate-200' : waiting ? 'bg-amber-100' : 'bg-brand-200';
   return (
     <View accessible className={`gap-3 rounded-3xl p-5 ${tone}`}>
       {/* First: the next visit may be a child's. */}
@@ -51,9 +53,7 @@ export function AppointmentCard({
         {a.mine ? t('mobile.app.forMe') : t('mobile.app.forWho', { name: a.patient_name ?? '' })}
       </Text>
       <View className="flex-row gap-4">
-        <View
-          className={`w-16 items-center self-start rounded-2xl py-2 ${waiting && !expired ? 'bg-amber-100' : 'bg-brand-200'}`}
-        >
+        <View className={`w-16 items-center self-start rounded-2xl py-2 ${tile}`}>
           <Text className="text-2xl font-extrabold text-brand-950">
             {inCameroon(a.starts_at, i18n.language, { day: 'numeric' })}
           </Text>
