@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { keepPushFor, pushState, refreshPush, turnOffPush, turnOnPush } from './push';
+import {
+  endPushBeforeSignOut,
+  keepPushFor,
+  pushState,
+  refreshPush,
+  turnOffPush,
+  turnOnPush,
+} from './push';
 
 const { stored, unregister, autoRegister, registerDevice, rpc } = vi.hoisted(() => ({
   stored: new Map<string, string>(),
   unregister: vi.fn<() => Promise<void>>(),
   autoRegister: vi.fn<(on: boolean) => Promise<void>>(),
   registerDevice: vi.fn<(userId: string) => Promise<void>>(),
-  rpc: vi.fn<() => Promise<{ error: Error | null }>>(),
+  rpc: vi.fn<(name: string, args: unknown) => Promise<{ error: Error | null }>>(),
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
@@ -84,7 +91,7 @@ describe('push on this phone', () => {
   it('cancels again later when there was no connection at sign-out', async () => {
     await turnOnPush('ama', same);
     unregister.mockRejectedValueOnce(new Error('offline'));
-    await expect(turnOffPush()).rejects.toThrow('offline');
+    await expect(turnOffPush('ama')).rejects.toThrow('offline');
     expect(await pushState('ama')).toBe('off');
     await keepPushFor('ama');
     expect(unregister).toHaveBeenCalledTimes(2);
@@ -101,7 +108,7 @@ describe('push on this phone', () => {
     );
     const on = turnOnPush('ama', same);
     await vi.waitFor(() => expect(rpc).toHaveBeenCalled());
-    const off = turnOffPush();
+    const off = turnOffPush('ama');
     answer({ error: null });
     await Promise.all([on, off]);
     expect(await pushState('ama')).toBe('off');
@@ -111,7 +118,7 @@ describe('push on this phone', () => {
   it('stops the library from connecting this phone again by itself, also without a connection', async () => {
     await turnOnPush('ama', same);
     unregister.mockRejectedValueOnce(new Error('offline'));
-    await expect(turnOffPush()).rejects.toThrow('offline');
+    await expect(turnOffPush('ama')).rejects.toThrow('offline');
     expect(autoRegister).toHaveBeenCalledWith(false);
     expect(autoRegister.mock.invocationCallOrder[0]).toBeLessThan(
       unregister.mock.invocationCallOrder[0] ?? 0,
@@ -143,5 +150,36 @@ describe('push on this phone', () => {
     expect(await pushState('bih')).toBe('off');
     await keepPushFor('bih');
     expect(unregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the server to forget this phone before a sign-out, only when notices were on', async () => {
+    await endPushBeforeSignOut('ama');
+    expect(rpc).not.toHaveBeenCalled();
+    await turnOnPush('ama', same);
+    await endPushBeforeSignOut('ama');
+    expect(rpc).toHaveBeenLastCalledWith('revoke_push_token', { p_device_id: 'device' });
+    await keepPushFor(null);
+    expect(unregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not hold a sign-out up when the server does not answer', async () => {
+    await turnOnPush('ama', same);
+    vi.useFakeTimers();
+    try {
+      rpc.mockReturnValueOnce(new Promise(() => undefined));
+      const ended = endPushBeforeSignOut('ama');
+      await vi.advanceTimersByTimeAsync(3_000);
+      await ended;
+      await keepPushFor(null);
+      expect(unregister).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('contacts nobody when another person is signed in by the time permission is given', async () => {
+    expect(await turnOnPush('ama', () => false)).toBe('off');
+    expect(registerDevice).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

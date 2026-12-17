@@ -15,7 +15,7 @@ import { AppState, Platform } from 'react-native';
 import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
-import { keepPushFor } from './push';
+import { endPushBeforeSignOut, keepPushFor } from './push';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 
@@ -212,6 +212,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     signingOut.current = id;
     // The offline copy of the record is personal data: erased at sign-out (Step 4.2 retention).
     const done = deleteRecordCopies()
+      .then(() => (id ? endPushBeforeSignOut(id) : undefined))
       .then(() => supabase.auth.signOut({ scope: 'local' }))
       .then(
         () => undefined,
