@@ -191,6 +191,8 @@ export function DirectorySearch() {
                 <input
                   type="radio"
                   name="service"
+                  // Belongs to no form: without JavaScript a submit must not put a health hint in the address.
+                  form=""
                   value={x}
                   checked={service === x}
                   onChange={() => {
