@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cancelVisit, createRequestIds, loadFreeTimes, requestMove, requestVisit } from './booking';
+import {
+  ANSWER_LIMIT,
+  cancelVisit,
+  createRequestIds,
+  firstChoice,
+  loadFreeTimes,
+  requestMove,
+  requestVisit,
+} from './booking';
 
 const rpc = vi.hoisted(() => vi.fn<(name: string, args: unknown) => Promise<unknown>>());
 vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
@@ -58,6 +66,30 @@ describe('booking from the phone', () => {
     expect(await requestVisit(slot, 'p', ids)).toEqual(unconfirmed);
     rpc.mockResolvedValueOnce({ data: { surprise: true }, error: null });
     expect(await requestVisit(slot, 'p', ids)).toEqual(unconfirmed);
+  });
+
+  it('stops waiting for an answer that never comes, also for a cancellation', async () => {
+    vi.useFakeTimers();
+    try {
+      rpc.mockReturnValue(new Promise(() => undefined));
+      const asked = [requestVisit(slot, 'p', ids), requestMove(slot, 'old', ids), cancelVisit('a')];
+      await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+      expect(await Promise.all(asked)).toEqual(
+        asked.map(() => ({ done: false, error: 'unconfirmed' })),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never chooses among several people, and never replaces a choice', () => {
+    const ama = { patientId: 'ama', name: null, isSelf: true };
+    const bih = { patientId: 'bih', name: 'Bih', isSelf: false };
+    expect(firstChoice([ama], null)).toBe('ama');
+    expect(firstChoice([ama, bih], null)).toBeNull();
+    expect(firstChoice([], null)).toBeNull();
+    // Bih was chosen and is no longer on the list: Ama must not take her place.
+    expect(firstChoice([ama], 'bih')).toBe('bih');
   });
 
   it('keeps the ids until a final answer, and never shares them between requests', () => {

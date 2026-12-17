@@ -14,16 +14,18 @@ import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 import { inCameroon } from '../components/AppointmentCard';
 import { Chip, ClinicianCard, SlotDetails, TimeButton } from '../components/booking';
 import { BRAND, Icon } from '../components/Icon';
-import { Card, TabScreen, useLoaded, useNow } from '../components/screen';
+import { Card, TabScreen, useLoaded } from '../components/screen';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { Appointment } from '../lib/appointments';
 import {
   type Answer,
   createRequestIds,
+  firstChoice,
   DAYS_AHEAD,
   loadFreeTimes,
   loadMoveTimes,
   loadPeople,
+  type People,
   requestMove,
   requestVisit,
   SLOT_LIMIT,
@@ -38,24 +40,27 @@ export function BookScreen({
   move,
   onClose,
   onSent,
+  onBusy,
 }: {
   userId: string;
   /** The confirmed visit to move. Its person, clinician and facility stay the same. */
   move: Appointment | null;
   onClose: () => void;
   onSent: () => void;
+  /** A request is on its way: leaving now would hide its answer. */
+  onBusy: (busy: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const moveId = move?.appointment_id ?? null;
-  const read = useCallback(
-    async () => ({
-      slots: await (moveId ? loadMoveTimes(moveId) : loadFreeTimes()),
-      people: moveId ? [] : await loadPeople(userId),
-    }),
-    [moveId, userId],
-  );
+  // Kept when a later reading fails: after a lost answer the same request must still be possible for the same person.
+  const [known, setKnown] = useState<People>({ people: [], hidden: false });
+  const read = useCallback(async () => {
+    if (moveId) return loadMoveTimes(moveId);
+    const [slots, people] = await Promise.all([loadFreeTimes(), loadPeople(userId)]);
+    setKnown(people);
+    return slots;
+  }, [moveId, userId]);
   const loaded = useLoaded(read);
-  const now = useNow();
   const [requests] = useState(() => createRequestIds());
   const [query, setQuery] = useState('');
   const [specialty, setSpecialty] = useState<Specialty | null>(null);
@@ -64,18 +69,25 @@ export function BookScreen({
   const [patientId, setPatientId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  // Who the request was sent for, in words, as it was when it was sent.
+  const [sentFor, setSentFor] = useState('');
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
 
-  const all = (loaded.data?.slots ?? []).filter((s) => Date.parse(s.starts_at) > now);
-  const people = loaded.data?.people ?? [];
-  // With several people nobody is chosen in advance: the person must pick (wrong-patient risk).
-  const person =
-    people.find((p) => p.patientId === patientId) ?? (people.length === 1 ? people[0] : undefined);
+  // Which times are still free is the server's answer: the phone's clock may be wrong.
+  const all = loaded.data ?? [];
+  const { people, hidden } = known;
+  // Never replaced by somebody else when the list is read again (wrong-patient risk).
+  const person = people.find((p) => p.patientId === patientId);
   const sent = answer?.done === true;
   const unconfirmed = answer !== null && !answer.done && answer.error === 'unconfirmed';
 
   const choose = (slot: Slot) => {
     setChosen(slot);
     setAnswer(null);
+    setPatientId(firstChoice(people, patientId));
   };
   const back = useCallback(() => {
     if (busy) return;
@@ -100,6 +112,13 @@ export function BookScreen({
     const what = `${slot.slot_id}:${target}`;
     setBusy(true);
     setAnswer(null);
+    setSentFor(
+      (move ? move.mine : person?.isSelf)
+        ? t('mobile.app.forMe')
+        : t('mobile.app.forWho', {
+            name: (move ? move.patient_name : person?.name) ?? t('mobile.app.booking.someone'),
+          }),
+    );
     const ids = requests.of(what);
     const result = await (move ? requestMove : requestVisit)(slot, target, ids);
     requests.settle(what, result);
@@ -126,15 +145,9 @@ export function BookScreen({
       <TabScreen key="sent" title={title}>
         <Card>
           <Text accessibilityLiveRegion="polite" className="text-xl font-extrabold text-brand-950">
-            {move || !person
-              ? t('scheduling.book.sent')
-              : t('scheduling.book.sentFor').replace(
-                  '{name}',
-                  person.isSelf
-                    ? t('scheduling.book.myself')
-                    : (person.name ?? t('mobile.app.booking.someone')),
-                )}
+            {t('scheduling.book.sent')}
           </Text>
+          <Text className="text-base font-bold text-ink-900">{sentFor}</Text>
           {/* Not confirmed yet, and it says so. */}
           <Text className="text-base text-ink-900">
             {t(move ? 'scheduling.move.sentText' : 'scheduling.book.sentText')}
@@ -149,7 +162,8 @@ export function BookScreen({
     );
 
   if (chosen) {
-    const started = Date.parse(chosen.starts_at) <= now;
+    // As last read: after "the price has changed" the new price is the one shown, and the one sent (RULE-08).
+    const slot = all.find((x) => x.slot_id === chosen.slot_id) ?? chosen;
     return (
       <TabScreen key="details" title={title}>
         <SecondaryButton label={t('mobile.record.back')} onPress={back} disabled={busy} />
@@ -162,7 +176,7 @@ export function BookScreen({
               )}
             </Text>
           ) : null}
-          <SlotDetails slot={chosen} />
+          <SlotDetails slot={slot} />
           {move ? (
             <Text className="text-base font-bold text-ink-900">
               {move.mine
@@ -197,12 +211,12 @@ export function BookScreen({
               ))}
             </View>
           )}
+          {hidden && !move ? (
+            <Message tone="info">{t('mobile.app.booking.someHidden')}</Message>
+          ) : null}
           <Text className="text-sm text-ink-600">
             {t(move ? 'scheduling.move.note' : 'scheduling.book.confirmNote')}
           </Text>
-          {started ? (
-            <Message tone="error">{t('scheduling.errors.slotUnavailable')}</Message>
-          ) : null}
           {answer && !answer.done ? (
             <Message tone="error">
               {answer.error === 'unconfirmed'
@@ -218,8 +232,8 @@ export function BookScreen({
                   ? 'scheduling.move.submit'
                   : 'scheduling.book.submit',
             )}
-            disabled={busy || started || (!move && !person)}
-            onPress={() => void send(chosen)}
+            disabled={busy || (!move && !person)}
+            onPress={() => void send(slot)}
           />
           {busy ? <ActivityIndicator color={BRAND} /> : null}
         </Card>
@@ -319,7 +333,7 @@ export function BookScreen({
           </View>
         ) : null}
         {asOf}
-        {(loaded.data?.slots.length ?? 0) >= SLOT_LIMIT ? (
+        {(loaded.data?.length ?? 0) >= SLOT_LIMIT ? (
           <Message tone="info">{t('mobile.app.booking.limited', { n: SLOT_LIMIT })}</Message>
         ) : null}
         {cards.length === 0 ? (

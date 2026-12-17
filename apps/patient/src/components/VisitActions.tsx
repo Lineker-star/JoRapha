@@ -24,8 +24,8 @@ export function VisitActions({
   now: number;
   onMove: (a: Appointment) => void;
   onJoin: () => void;
-  /** The list must be read again: what is shown is out of date. */
-  onCancelled: () => void;
+  /** Says so and reads the list again: what is shown is out of date. */
+  onCancelled: (what: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -44,7 +44,7 @@ export function VisitActions({
     setBusy(false);
     if (result.done) {
       setAsking(false);
-      onCancelled();
+      onCancelled(`${who} · ${when}`);
     } else
       setError(
         result.error === 'unconfirmed'

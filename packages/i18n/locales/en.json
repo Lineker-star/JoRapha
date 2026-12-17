@@ -177,7 +177,7 @@
       "booking": {
         "cameroonTime": "Cameroon time",
         "someone": "Somebody you help",
-        "unconfirmed": "No answer arrived, so we cannot say whether your request was received. Check your connection and send it again: it will not be booked twice.",
+        "unconfirmed": "No answer arrived, so we cannot say whether your request was received. Check your connection and send it again: it will not be booked twice. Look in My appointments before you choose another time.",
         "sendAgain": "Send again",
         "timesFailed": "The free times could not be loaded. This does not mean that there are none. Check your connection and try again.",
         "limited": "Only the first {{n}} free times are shown. There may be others, also with other clinicians, on the JoRapha website.",
@@ -185,7 +185,9 @@
         "cancelUnconfirmed": "No answer arrived, so we cannot say whether the appointment was cancelled. Check your connection and try again.",
         "keep": "Keep the appointment",
         "join": "Join",
-        "joinOnWeb": "Joining a video, phone or message visit opens the JoRapha website, where you sign in with the same account."
+        "joinOnWeb": "Joining a video, phone or message visit opens the JoRapha website, where you sign in with the same account.",
+        "someHidden": "You help somebody you cannot book for here: the app may not name them, because you may not see their record. Ask them to book, or to let you see their record.",
+        "cancelled": "Cancelled. {{what}}"
       }
     }
   },

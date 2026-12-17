@@ -17,10 +17,13 @@ export function TabBar<T extends string>({
   items,
   active,
   onChange,
+  disabled = false,
 }: {
   items: TabItem<T>[];
   active: T;
   onChange: (id: T) => void;
+  /** While an answer is awaited that must be seen. */
+  disabled?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -36,7 +39,8 @@ export function TabBar<T extends string>({
           <Pressable
             key={item.id}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ selected: on, disabled }}
+            disabled={disabled}
             accessibilityLabel={item.badgeLabel ?? item.label}
             onPress={() => onChange(item.id)}
             android_ripple={{ color: '#bae6fd', borderless: true }}

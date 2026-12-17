@@ -48,6 +48,8 @@ export default function HomeScreen() {
     [accountKey, tab],
   );
 
+  const [sending, setSending] = useState(false);
+
   // Notices: the number on the tab, and what a tapped notice opens. The lock still comes first.
   const [unread, setUnread] = useState<{ key: string; count: number | null } | null>(null);
   const refreshUnread = useCallback(() => {
@@ -194,6 +196,7 @@ export default function HomeScreen() {
         move={panel.move}
         onClose={closePanel}
         onSent={() => go('appointments')}
+        onBusy={setSending}
       />
     ) : tab === 'appointments' ? (
       <AppointmentsTab
@@ -230,7 +233,7 @@ export default function HomeScreen() {
   const content = (
     <View className="flex-1">
       <View className="flex-1">{screen}</View>
-      <TabBar items={tabs} active={tab} onChange={go} />
+      <TabBar items={tabs} active={tab} onChange={go} disabled={sending} />
     </View>
   );
 

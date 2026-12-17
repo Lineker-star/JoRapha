@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
@@ -23,6 +24,7 @@ export function AppointmentsTab({
   const { t } = useTranslation();
   const visits = useLoaded(loadAppointments);
   const now = useNow();
+  const [cancelled, setCancelled] = useState<string | null>(null);
   const data = visits.data;
   const split = data ? splitAppointments(data.rows, now) : null;
   return (
@@ -33,6 +35,9 @@ export function AppointmentsTab({
       onRefresh={visits.reload}
     >
       <PrimaryButton icon="plus" label={t('mobile.app.book')} onPress={onBook} />
+      {cancelled ? (
+        <Message tone="info">{t('mobile.app.booking.cancelled', { what: cancelled })}</Message>
+      ) : null}
       {visits.failed ? (
         <>
           <Message tone="error">{t('mobile.app.visitsFailed')}</Message>
@@ -59,7 +64,10 @@ export function AppointmentsTab({
                     now={now}
                     onMove={onMove}
                     onJoin={onJoin}
-                    onCancelled={visits.reload}
+                    onCancelled={(what) => {
+                      setCancelled(what);
+                      visits.reload();
+                    }}
                   />
                 </View>
               ))}
