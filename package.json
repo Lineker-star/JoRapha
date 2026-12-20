@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "release:check": "node scripts/check-release-content.mjs --strict",
+    "rtm:check": "node scripts/check-rtm.mjs",
     "i18n:check": "node packages/i18n/scripts/translations.mjs check",
     "i18n:export": "node packages/i18n/scripts/translations.mjs export",
     "i18n:import": "node packages/i18n/scripts/translations.mjs import",
