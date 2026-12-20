@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 
 import { InstallApp } from '@/components/pwa/InstallApp';
@@ -6,6 +5,7 @@ import { InstallButton } from '@/components/pwa/Pwa';
 import { HeroPreview } from '@/components/site/HeroPreview';
 import { HeroScene } from '@/components/site/HeroScene';
 import { buttonClass } from '@/components/ui/Button';
+import { HeaderArt } from '@/components/ui/HeaderArt';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -71,10 +71,10 @@ const QUICK: {
   },
 ];
 
-const WAYS: { key: 'visit' | 'remote' | 'record'; image: string; href: string }[] = [
-  { key: 'visit', image: '/images/photos/visit.webp', href: '/patient/book' },
-  { key: 'remote', image: '/images/photos/video-patient.webp', href: '/patient/book' },
-  { key: 'record', image: '/images/photos/records.webp', href: '/patient/health' },
+const WAYS: { key: 'visit' | 'remote' | 'record'; icon: IconName; tint: string; href: string }[] = [
+  { key: 'visit', icon: 'stethoscope', tint: 'from-brand-100 to-brand-200', href: '/patient/book' },
+  { key: 'remote', icon: 'video', tint: 'from-gold-50 to-gold-100', href: '/patient/book' },
+  { key: 'record', icon: 'file', tint: 'from-brand-50 to-brand-100', href: '/patient/health' },
 ];
 
 export default async function HomePage({ params }: LocaleParams) {
@@ -191,19 +191,18 @@ export default async function HomePage({ params }: LocaleParams) {
           {t('landing.ways.title')}
         </h2>
         <ul className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-          {WAYS.map(({ key, image, href }) => (
+          {WAYS.map(({ key, icon, tint, href }) => (
             <li key={key} className="w-[80%] shrink-0 snap-start sm:w-auto">
               <Link
                 href={href}
                 className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-brand-100/70 transition hover:-translate-y-1 hover:shadow-lift"
               >
-                <span className="relative block aspect-[16/10] overflow-hidden">
-                  <Image
-                    src={image}
-                    alt=""
-                    fill
-                    sizes="(min-width: 768px) 24rem, 92vw"
-                    className="object-cover transition duration-500 group-hover:scale-105"
+                <span
+                  className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-gradient-to-br ${tint}`}
+                >
+                  <HeaderArt
+                    icon={icon}
+                    className="relative scale-90 transition duration-500 group-hover:scale-95"
                   />
                 </span>
                 <span className="flex flex-1 flex-col p-5 sm:p-6">
@@ -395,14 +394,8 @@ export default async function HomePage({ params }: LocaleParams) {
       {/* For professionals */}
       <section className="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:pt-14" aria-labelledby="pros">
         <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
-          <div className="relative">
-            <Image
-              src="/images/photos/video-clinician.webp"
-              alt={t('areas.clinician.imageAlt')}
-              width={686}
-              height={447}
-              className="relative h-64 w-full rounded-[2rem] object-cover md:h-80"
-            />
+          <div className="flex h-64 items-center justify-center overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-200 to-brand-100 md:h-80">
+            <HeaderArt icon="stethoscope" className="relative md:scale-125" />
           </div>
           <div>
             <h2 id="pros" className="text-3xl font-extrabold text-brand-950 sm:text-4xl">
