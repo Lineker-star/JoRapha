@@ -1,7 +1,7 @@
 import { type ContentItem, matchesChecksum } from '@jorapha/domain';
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { createEraseGuard, filesToDelete, mediaFileName } from './healthMedia';
+import { createEraseGuard, filesToDelete, mediaFileName, staleIncoming } from './healthMedia';
 import { supabase } from './supabase';
 
 /** Kept files, in the app's own storage (not shared with other apps, not in the photo library). */
@@ -87,6 +87,22 @@ export function pruneMedia(shown: readonly ContentItem[]): void {
     }
   } catch {
     // Nothing kept is played without its checksum file name matching a shown item, so a leftover is harmless.
+  }
+  // Downloads cut off by the app closing leave a part-file behind: removed once clearly abandoned.
+  try {
+    const dir = incoming();
+    if (dir.exists) {
+      const files = dir.list().filter((e): e is File => e instanceof File);
+      const remove = new Set(
+        staleIncoming(
+          files.map((f) => f.name),
+          Date.now(),
+        ),
+      );
+      for (const f of files) if (remove.has(f.name)) f.delete();
+    }
+  } catch {
+    // best effort; sign-out erases the folder anyway
   }
 }
 

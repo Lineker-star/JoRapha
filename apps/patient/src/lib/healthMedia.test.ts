@@ -1,7 +1,13 @@
 import type { ContentItem } from '@jorapha/domain';
 import { describe, expect, it } from 'vitest';
 
-import { createEraseGuard, filesToDelete, mediaFileName, megabytes } from './healthMedia';
+import {
+  createEraseGuard,
+  filesToDelete,
+  mediaFileName,
+  megabytes,
+  staleIncoming,
+} from './healthMedia';
 
 const sha = 'a'.repeat(64);
 const item = (over: Partial<ContentItem>): ContentItem => ({
@@ -49,6 +55,14 @@ describe('health recordings on the phone', () => {
     guard.erased();
     expect(guard.stillValid(before)).toBe(false);
     expect(guard.stillValid(guard.stamp())).toBe(true);
+  });
+
+  it('removes abandoned downloads, never one in progress', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z');
+    const fresh = `a.mp3.${now - 60_000}`;
+    const old = `b.mp3.${now - 2 * 60 * 60_000}`;
+    const future = `c.mp3.${now + 60 * 60_000}`;
+    expect(staleIncoming([fresh, old, future, 'd.mp3'], now)).toEqual([old, future, 'd.mp3']);
   });
 
   it('shows the size before downloading', () => {
