@@ -17,7 +17,10 @@ import { BRAND, Icon } from '../components/Icon';
 import { Card, TabScreen, useLoaded } from '../components/screen';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { Appointment } from '../lib/appointments';
+import { freeTimesCopyId, usableFreeTimes } from '../lib/freeTimesCopy';
 import { keepRequest } from '../lib/outboxStore';
+import { readRecordCopy, saveRecordCopy } from '../lib/recordCopyStore';
+import { withLimit } from '../lib/withLimit';
 import {
   type Answer,
   createRequestIds,
@@ -55,13 +58,40 @@ export function BookScreen({
   const moveId = move?.appointment_id ?? null;
   // Kept when a later reading fails: after a lost answer the same request must still be possible for the same person.
   const [known, setKnown] = useState<People>({ people: [], hidden: false });
-  const read = useCallback(async () => {
-    if (moveId) return loadMoveTimes(moveId);
-    const [slots, people] = await Promise.all([loadFreeTimes(), loadPeople(userId)]);
-    setKnown(people);
-    return slots;
+  /**
+   * One answer: the times, the people read with them, and when the times are the copy saved on this phone, the date
+   * they were read. Taken together from the answer on screen, so an older read that is dropped leaves nothing behind
+   * (saved times are never shown without their label).
+   */
+  const read = useCallback(async (): Promise<{
+    slots: Slot[];
+    people: People | null;
+    savedAt: Date | null;
+  }> => {
+    if (moveId) return { slots: await loadMoveTimes(moveId), people: null, savedAt: null };
+    try {
+      const [slots, people] = await withLimit(
+        Promise.all([loadFreeTimes(), loadPeople(userId)]),
+        15_000,
+      );
+      // Kept for when there is no connection (decision 10): encrypted, for this account, erased at sign-out.
+      void saveRecordCopy(freeTimesCopyId(userId), { slots, people });
+      return { slots, people, savedAt: null };
+    } catch (error) {
+      const copy = await readRecordCopy<unknown>(freeTimesCopyId(userId));
+      const usable = copy ? usableFreeTimes(copy.data, copy.savedAt, new Date()) : null;
+      if (!copy || !usable) throw error;
+      return { slots: usable.slots, people: usable.people, savedAt: copy.savedAt };
+    }
   }, [moveId, userId]);
   const loaded = useLoaded(read);
+  const savedAt = loaded.data?.savedAt ?? null;
+  // The people of the answer on screen; kept when a later reading fails.
+  const [seen, setSeen] = useState(loaded.data);
+  if (loaded.data !== seen) {
+    setSeen(loaded.data);
+    if (loaded.data?.people) setKnown(loaded.data.people);
+  }
   const [requests] = useState(() => createRequestIds());
   const [query, setQuery] = useState('');
   const [specialty, setSpecialty] = useState<Specialty | null>(null);
@@ -80,7 +110,7 @@ export function BookScreen({
   }, [busy, onBusy]);
 
   // Which times are still free is the server's answer: the phone's clock may be wrong.
-  const all = loaded.data ?? [];
+  const all = loaded.data?.slots ?? [];
   const { people, hidden } = known;
   // Never replaced by somebody else when the list is read again (wrong-patient risk).
   const person = people.find((p) => p.patientId === patientId);
@@ -143,6 +173,17 @@ export function BookScreen({
     if (!result.done && result.error !== 'unconfirmed') loaded.reload();
   }
 
+  // Saved times are dated and said to be possibly taken since: never shown as current (RULE-08).
+  const savedNotice = savedAt ? (
+    <Message tone="info">
+      {t('mobile.app.booking.savedTimes', {
+        date: inCameroon(savedAt.toISOString(), i18n.language, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      })}
+    </Message>
+  ) : null;
   const title = t(move ? 'scheduling.move.title' : 'scheduling.book.title');
   const when = (iso: string, options: Intl.DateTimeFormatOptions) =>
     inCameroon(iso, i18n.language, options);
@@ -232,6 +273,7 @@ export function BookScreen({
           <Text className="text-sm text-ink-600">
             {t(move ? 'scheduling.move.note' : 'scheduling.book.confirmNote')}
           </Text>
+          {savedNotice}
           {answer && !answer.done ? (
             <Message tone="error">
               {answer.error === 'unconfirmed'
@@ -264,14 +306,15 @@ export function BookScreen({
   }
 
   const asOf =
-    loaded.at !== null ? (
+    savedNotice ??
+    (loaded.at !== null ? (
       <Text className="text-xs text-ink-600">
         {t('scheduling.book.asOf').replace(
           '{time}',
           when(new Date(loaded.at).toISOString(), { dateStyle: 'medium', timeStyle: 'short' }),
         )}
       </Text>
-    ) : null;
+    ) : null);
 
   // A move has one clinician: straight to their times.
   const only = move ? (all[0]?.practitioner_id ?? null) : clinician;
@@ -354,7 +397,7 @@ export function BookScreen({
           </View>
         ) : null}
         {asOf}
-        {(loaded.data?.length ?? 0) >= SLOT_LIMIT ? (
+        {(loaded.data?.slots.length ?? 0) >= SLOT_LIMIT ? (
           <Message tone="info">{t('mobile.app.booking.limited', { n: SLOT_LIMIT })}</Message>
         ) : null}
         {cards.length === 0 ? (
