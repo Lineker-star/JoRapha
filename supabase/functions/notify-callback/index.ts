@@ -8,6 +8,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 import { verifySigned } from '../_shared/signature.ts';
 
@@ -28,8 +29,9 @@ Deno.serve(
     if (!secret || secret.length < 32) return new Response(null, { status: 401 });
     if (Number(req.headers.get('content-length') ?? '0') > 4096)
       return new Response(null, { status: 413 });
-    const text = await req.text();
-    if (text.length > 4096) return new Response(null, { status: 413 });
+    // Stops reading past 4 KB, also for a chunked body without Content-Length.
+    const text = await readLimited(req, 4096);
+    if (text === null) return new Response(null, { status: 413 });
     if (!(await verifySigned(secret, req.headers, text))) {
       log.warn('bad_signature');
       return new Response(null, { status: 401 });
