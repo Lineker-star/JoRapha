@@ -12,6 +12,7 @@ import { markListVisible } from '../metrics';
 import { setStatus } from '../powersync/connector';
 import { getCipherVersion } from '../powersync/database';
 import { parseReference } from '../lib/reference';
+import { KeptVisits } from './KeptVisits';
 import type { VisitHousehold } from './VisitScreen';
 
 type Row = {
@@ -357,6 +358,7 @@ export function HouseholdsScreen({
                 {t('chw.metrics.encryption', { version: getCipherVersion() ?? '?' })}
               </Text>
             </View>
+            <KeptVisits reference={parseReference(referenceRow[0]?.json)} />
             {recentVisits.length > 0 ? (
               <View className="gap-2">
                 <Text accessibilityRole="header" className="text-xl font-semibold text-ink-900">

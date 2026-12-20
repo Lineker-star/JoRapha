@@ -323,7 +323,7 @@
       "signOut": "Sign out",
       "invalid": "Enter at least the name and the number of members (0 to 100).",
       "memberCountValue": "Members: {{count}}",
-      "pendingSignOut": "{{count}} record(s) not sent yet. Connect to the network and wait for sync before signing out.",
+      "pendingSignOut": "{{count}} record(s) not sent yet, or kept on this phone because the server did not accept them. Connect and wait for sync; remove kept visits only after your supervisor has seen them. Then sign out.",
       "catchmentNotSynced": "Your catchment has not downloaded yet. Connect to the network and wait for the first sync before adding households.",
       "saveFailed": "Not saved: the record could not be stored on this phone. Your entries are kept; try again."
     },
@@ -406,6 +406,19 @@
       "national": "National emergency numbers will appear here once approved.",
       "continue": "I understand – save the visit",
       "change": "Change an answer"
+    },
+    "kept": {
+      "title": "Visits not accepted – answers kept on this phone",
+      "intro": "The server did not accept these visits. Their answers stay on this phone for 30 days so that you can show them to your supervisor or record the visit again. You cannot sign out while they are here.",
+      "visitedAt": "Visit of {{date}}",
+      "referral": "A referral to the health facility was asked.",
+      "show": "Show the answers",
+      "hide": "Hide the answers",
+      "remove": "Remove from this phone",
+      "removeQuestion": "Remove these answers from this phone? They cannot be brought back. Do it only after your supervisor has seen them or you have recorded the visit again.",
+      "removeConfirm": "Yes, remove them",
+      "keep": "Keep them",
+      "removeFailed": "They could not be removed. Try again."
     }
   },
   "auth": {
