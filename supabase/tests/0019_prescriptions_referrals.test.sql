@@ -128,7 +128,7 @@ update provider.practitioner set status = 'suspended' where id = '00000000-0000-
 set local role authenticated;
 select throws_ok($$select api.prescribe('00000000-0000-4000-8000-800000000017', '00000000-0000-4000-8000-8f0000000001',
   '{"code":"paracetamol-500-tab","dose":"1 g","route":"oral","frequency":"every 6 hours if needed",
-    "duration_days":3,"quantity":12,"quantity_unit":"tablets"}')$$, '42501', 'ROLE_NOT_BOOKABLE',
+    "duration_days":3,"quantity":12,"quantity_unit":"tablets"}')$$, '42501', 'NOT_ALLOWED',
   'a clinician suspended after the encounter opened cannot prescribe in it');
 reset role;
 rollback to savepoint suspended_prescriber;
