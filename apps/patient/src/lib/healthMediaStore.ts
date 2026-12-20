@@ -1,7 +1,7 @@
 import { type ContentItem, matchesChecksum } from '@jorapha/domain';
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { createEraseGuard, filesToDelete, mediaFileName } from './healthMedia';
+import { createEraseGuard, filesToDelete, mediaFileName, staleIncoming } from './healthMedia';
 import { supabase } from './supabase';
 
 /** Kept files, in the app's own storage (not shared with other apps, not in the photo library). */
@@ -16,6 +16,8 @@ const SIGNED_SECONDS = 120;
 export type MediaFailure = 'failed' | 'damaged';
 
 const guard = createEraseGuard();
+/** Names of the incoming files being downloaded now (see staleIncoming). */
+const downloading = new Set<string>();
 
 function ensure(dir: Directory) {
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
@@ -42,9 +44,26 @@ export async function downloadMedia(item: ContentItem): Promise<File> {
     .createSignedUrl(item.path, SIGNED_SECONDS);
   if (error || !data?.signedUrl) throw new Error('failed' satisfies MediaFailure);
   ensure(incoming());
-  const temp = new File(incoming(), `${name}.${Date.now()}`);
+  const tempName = `${name}.${Date.now()}`;
+  const temp = new File(incoming(), tempName);
+  // Read once: after the move the File object points at the kept file.
+  downloading.add(tempName);
   try {
-    await File.downloadFileAsync(data.signedUrl, temp, { idempotent: true });
+    return await finishDownload(item, name, temp, data.signedUrl, stamp);
+  } finally {
+    downloading.delete(tempName);
+  }
+}
+
+async function finishDownload(
+  item: ContentItem,
+  name: string,
+  temp: File,
+  url: string,
+  stamp: number,
+): Promise<File> {
+  try {
+    await File.downloadFileAsync(url, temp, { idempotent: true });
   } catch {
     if (temp.exists) temp.delete();
     throw new Error('failed' satisfies MediaFailure);
@@ -87,6 +106,22 @@ export function pruneMedia(shown: readonly ContentItem[]): void {
     }
   } catch {
     // Nothing kept is played without its checksum file name matching a shown item, so a leftover is harmless.
+  }
+  // Downloads cut off by the app closing leave a part-file behind: anything not being downloaded now goes.
+  try {
+    const dir = incoming();
+    if (dir.exists) {
+      const files = dir.list().filter((e): e is File => e instanceof File);
+      const remove = new Set(
+        staleIncoming(
+          files.map((f) => f.name),
+          downloading,
+        ),
+      );
+      for (const f of files) if (remove.has(f.name)) f.delete();
+    }
+  } catch {
+    // best effort; sign-out erases the folder anyway
   }
 }
 
