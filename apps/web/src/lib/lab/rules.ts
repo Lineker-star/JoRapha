@@ -139,6 +139,7 @@ export const LAB_ERRORS = [
   'invalid',
   'identityNotConfirmed',
   'encounterClosed',
+  'nothingChanged',
   'tryAgain',
 ] as const;
 export type LabError = (typeof LAB_ERRORS)[number];
@@ -160,6 +161,8 @@ export function labErrorKey(error: { code?: string; message?: string }): LabErro
       return 'identityNotConfirmed';
     case 'ENCOUNTER_CLOSED':
       return 'encounterClosed';
+    case 'NOTHING_CHANGED':
+      return 'nothingChanged';
     case 'NOT_ALLOWED':
     case 'ROLE_NOT_BOOKABLE':
       return 'notAllowed';

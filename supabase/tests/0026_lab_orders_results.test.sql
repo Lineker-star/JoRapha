@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(71);
+select plan(72);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -297,6 +297,9 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a0000
 set local role authenticated;
 select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'no')$$, '22023', 'REASON_REQUIRED',
   'a correction needs a reason');
+select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001',
+  '[{"code":"HB","label":"Hemoglobin","value":"9.1","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Nothing really')$$,
+  '22023', 'NOTHING_CHANGED', 'a "correction" that changes nothing is refused, so no value is marked corrected for nothing');
 select lives_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Typo in the value: 9.1 instead of 11.4')$$,
   'lab staff correct a released result with a reason');
 select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Again, by mistake')$$, '22023', 'NOT_NOW',

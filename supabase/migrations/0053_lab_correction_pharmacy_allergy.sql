@@ -54,6 +54,7 @@ declare
   v_prev uuid;
   v_reason text := nullif(trim(p_reason), '');
   v_patient_saw boolean;
+  v_changed integer := 0;
 begin
   select * into v_r from clinical.service_request as s where s.id = p_request_id for update;
   if v_r.id is null or not private.is_lab_staff(v_r.lab_organization_id) then
@@ -77,6 +78,13 @@ begin
       where o.service_request_id = v_r.id and o.code = trim(v_item ->> 'code')
         and not exists (select 1 from lab.result_observation as n where n.replaces_id = o.id)
       order by o.created_at desc limit 1;
+      -- The same as the current row: nothing to correct there.
+      continue when exists (select 1 from lab.result_observation as o where o.id = v_prev
+        and o.label = trim(v_item ->> 'label') and o.value = trim(v_item ->> 'value')
+        and o.unit is not distinct from nullif(trim(v_item ->> 'unit'), '')
+        and o.reference_range is not distinct from nullif(trim(v_item ->> 'reference_range'), '')
+        and o.flag is not distinct from nullif(v_item ->> 'flag', ''));
+      v_changed := v_changed + 1;
       insert into lab.result_observation (service_request_id, code, label, value, unit, reference_range, flag,
         entered_by, replaces_id)
       values (v_r.id, trim(v_item ->> 'code'), trim(v_item ->> 'label'), trim(v_item ->> 'value'),
@@ -86,6 +94,9 @@ begin
   exception when check_violation or not_null_violation then
     raise exception 'INVALID' using errcode = '22023';
   end;
+  if v_changed = 0 then
+    raise exception 'NOTHING_CHANGED' using errcode = '22023';
+  end if;
   -- Withdrawn from the clinician and the patient side until a validator releases it again.
   v_patient_saw := not v_r.sensitive or v_r.status = 'reviewed';
   update clinical.service_request
@@ -146,7 +157,7 @@ returns text[]
 language sql
 immutable
 set search_path = ''
-as $
+as $$
   select array[
       'a new version was approved', 'accepted', 'access_ended', 'activated', 'ai explanation', 'allergy_override',
       'applicant identity viewed', 'approve', 'assisted enrolment', 'audit_review', 'cancel', 'cancelled',
@@ -164,7 +175,7 @@ as $
       'start', 'subject hidden', 'supervisor_overview', 'supervisor_review', 'suspended', 'taken',
       'teleconsultation_join', 'test environment: first platform administrator', 'test registration closed',
       'test registration opened', 'upload_limit_reset', 'withdraw', 'withdrawn'];
-$;
+$$;
 revoke execute on function private.audit_reason_codes() from public, anon, authenticated;
 
 -- ── 2. The allergy override, shown to the pharmacy ─────────────────────────────────────────────

@@ -764,7 +764,7 @@
         "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}.",
         "facility_application_submitted": "Un établissement demande à rejoindre JoRapha. Avis du {date}.",
         "facility_application_decided": "Votre demande d’inscription d’un établissement a été traitée. Avis du {date}.",
-        "lab_result_corrected": "Un résultat d’analyse a été corrigé le {date}. Consultez-le à nouveau avant de vous y fier."
+        "lab_result_corrected": "Un résultat d’analyse a été corrigé le {date}. Consultez-le à nouveau une fois publié de nouveau, avant de vous y fier."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -2834,7 +2834,8 @@
       "invalid": "Vérifiez ce que vous avez saisi.",
       "identityNotConfirmed": "Confirmez d’abord l’identité du patient.",
       "encounterClosed": "Cette consultation est close.",
-      "tryAgain": "Une erreur est survenue. Réessayez."
+      "tryAgain": "Une erreur est survenue. Réessayez.",
+      "nothingChanged": "Rien n’a été modifié : changez au moins une valeur, une unité, un intervalle ou un signalement."
     },
     "correct": {
       "open": "Corriger un résultat publié",

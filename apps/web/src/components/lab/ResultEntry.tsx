@@ -32,7 +32,20 @@ export async function ResultEntry({
       </summary>
       <LabForm
         action={correct ? correctResults : enterResults}
-        hidden={{ requestId }}
+        hidden={{
+          requestId,
+          // To send only what changed (actions.ts).
+          current: JSON.stringify(
+            (current ?? []).map(({ code, label, value, unit, reference_range, flag }) => ({
+              code,
+              label,
+              value,
+              unit,
+              reference_range,
+              flag,
+            })),
+          ),
+        }}
         tone={correct ? 'danger' : 'primary'}
         submitLabel={correct ? t('correct.save') : t('entry.save')}
         doneMessage={correct ? t('correct.saved') : t('entry.saved')}

@@ -58,6 +58,18 @@ export async function labStep(_prev: LabState, form: FormData): Promise<LabState
   });
 }
 
+const currentSchema = z.array(
+  z.object({
+    code: z.string(),
+    label: z.string(),
+    value: z.string(),
+    unit: z.string().nullable(),
+    reference_range: z.string().nullable(),
+    flag: z.string().nullable(),
+  }),
+);
+
+/** The rows typed, without those equal to a current row: an unchanged value is never marked "corrected". */
 function resultRows(form: FormData) {
   const rows = [0, 1, 2, 3, 4, 5].map((i) => ({
     code: String(form.get(`code${i}`) ?? ''),
@@ -67,14 +79,31 @@ function resultRows(form: FormData) {
     range: String(form.get(`range${i}`) ?? ''),
     flag: String(form.get(`flag${i}`) ?? ''),
   }));
-  return parseResultRows(rows);
+  let current: z.infer<typeof currentSchema> = [];
+  try {
+    current = currentSchema.parse(JSON.parse(String(form.get('current') ?? '[]')));
+  } catch {
+    current = [];
+  }
+  return parseResultRows(rows).filter(
+    (row) =>
+      !current.some(
+        (c) =>
+          c.code === row.code &&
+          c.label === row.label &&
+          c.value === row.value &&
+          (c.unit ?? undefined) === row.unit &&
+          (c.reference_range ?? undefined) === row.reference_range &&
+          (c.flag ?? undefined) === row.flag,
+      ),
+  );
 }
 
 export async function enterResults(_prev: LabState, form: FormData): Promise<LabState> {
   const requestId = id.safeParse(form.get('requestId'));
   if (!requestId.success) return { error: 'invalid' };
   const results = resultRows(form);
-  if (results.length === 0) return { error: 'invalid' };
+  if (results.length === 0) return { error: form.get('current') ? 'nothingChanged' : 'invalid' };
   return rpc('enter_lab_results', { p_request_id: requestId.data, p_results: results });
 }
 
@@ -85,7 +114,7 @@ export async function correctResults(_prev: LabState, form: FormData): Promise<L
   if (!requestId.success) return { error: 'invalid' };
   if (!reason.success) return { error: 'reasonRequired' };
   const results = resultRows(form);
-  if (results.length === 0) return { error: 'invalid' };
+  if (results.length === 0) return { error: form.get('current') ? 'nothingChanged' : 'invalid' };
   return rpc('correct_lab_result', {
     p_request_id: requestId.data,
     p_results: results,

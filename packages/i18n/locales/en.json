@@ -764,7 +764,7 @@
         "place_closed": "A facility marked one of its places as closed. Notice of {date}.",
         "facility_application_submitted": "A facility asks to join JoRapha. Notice of {date}.",
         "facility_application_decided": "Your application to register a facility was decided. Notice of {date}.",
-        "lab_result_corrected": "A laboratory result was corrected on {date}. Look at it again before you rely on it."
+        "lab_result_corrected": "A laboratory result was corrected on {date}. Look at it again once it is released again, before you rely on it."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -2834,7 +2834,8 @@
       "invalid": "Check what you entered.",
       "identityNotConfirmed": "Confirm the patient's identity first.",
       "encounterClosed": "This consultation is closed.",
-      "tryAgain": "Something went wrong. Try again."
+      "tryAgain": "Something went wrong. Try again.",
+      "nothingChanged": "Nothing was changed: change at least one value, unit, range or flag."
     },
     "correct": {
       "open": "Correct a released result",
