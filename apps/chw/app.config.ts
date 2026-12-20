@@ -25,6 +25,7 @@ const config: ExpoConfig = {
     permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
   },
   plugins: [
+    './plugins/withNoDataExtraction.js',
     'expo-router',
     'expo-localization',
     'expo-secure-store',

@@ -47,6 +47,7 @@ const config: ExpoConfig = {
     ],
   },
   plugins: [
+    './plugins/withNoDataExtraction.js',
     'expo-router',
     'expo-localization',
     'expo-secure-store',
