@@ -118,7 +118,7 @@ export default async function FamilyPage({ params }: LocaleParams) {
                         ? t('caregiver.blocked', { name: l.name ?? '' })
                         : t('caregiver.ended')}
                 </span>
-                {l.patient_id && l.effective ? (
+                {l.patient_id && l.effective && l.can_view_record ? (
                   <Link
                     href={`/patient/records/${l.patient_id}`}
                     className="font-medium text-brand-700 hover:underline"

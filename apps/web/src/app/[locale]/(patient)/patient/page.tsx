@@ -332,7 +332,10 @@ export default async function PatientHomePage({ params }: LocaleParams) {
             {people.map((p) => (
               <li key={p.id} className="shrink-0 snap-start">
                 <Link
-                  href={`/patient/records/${p.patient_id}`}
+                  // A helper who may only book sees the visits, never the record (0055).
+                  href={
+                    p.can_view_record ? `/patient/records/${p.patient_id}` : '/patient/appointments'
+                  }
                   className="flex w-44 items-center gap-3 rounded-2xl bg-white p-3 shadow-card ring-1 ring-brand-100/70 active:scale-[0.98]"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-100 text-gold-700">

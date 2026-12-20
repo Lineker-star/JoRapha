@@ -17,6 +17,8 @@ const linksSchema = z.object({
       valid_to: z.string().nullable(),
       scopes: z.array(z.string()),
       name: z.string().nullable(),
+      // Since 0055 a helper who may only book also gets the id and name; this says whether the record opens.
+      can_view_record: z.boolean().optional().default(false),
     }),
   ),
   // Requests to an adult: only their date, whether or not they matched anyone.
