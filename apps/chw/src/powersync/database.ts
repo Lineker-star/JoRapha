@@ -4,6 +4,8 @@ import { NativeModules } from 'react-native';
 
 import { type KeyFormat, rekeyToRawStatement, sqlcipherKey } from '../lib/dbKey';
 import {
+  forgetDeviceId,
+  forgetLegacyDeviceId,
   getDatabaseKey,
   getDatabaseOwner,
   markDatabaseCreated,
@@ -15,6 +17,8 @@ import { AppSchema } from './schema';
 const DB_FILENAME = 'jorapha-chw.sqlite';
 
 let instance: PowerSyncDatabase | null = null;
+/** The purge in progress, if any (see purgeDatabase); never rejects. */
+let purging: Promise<void> = Promise.resolve();
 let cipherVersion: string | null = null;
 
 export class EncryptionInactiveError extends Error {}
@@ -144,6 +148,15 @@ export async function expireConflictCopies(
     'DELETE FROM visit_sync_status WHERE id NOT IN (SELECT id FROM visit_log) AND updated_at < ?',
     [cutoff],
   );
+  // Status rows of households no longer on this phone: a synced one is gone from the download set and is removed
+  // now; a rejected one stays listed for the same 30 days. Rows still in the upload queue are never touched.
+  await db.execute(
+    `DELETE FROM household_sync_status
+      WHERE id NOT IN (SELECT id FROM households)
+        AND id NOT IN (SELECT json_extract(data, '$.id') FROM ps_crud WHERE json_extract(data, '$.id') IS NOT NULL)
+        AND (state = 'synced' OR updated_at < ?)`,
+    [cutoff],
+  );
 }
 
 /**
@@ -152,16 +165,32 @@ export async function expireConflictCopies(
  * with the new CHW's token. Returns false when the phone must be handed back (unsent records of another CHW).
  */
 export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promise<boolean> {
+  // A purge still running (revocation, sign-out) finishes first: its device id must not be read and reused.
+  await purging;
   const decision = ownershipDecision(await getDatabaseOwner(), userId, await pendingUploads(db));
   if (decision === 'blocked') return false;
   await expireConflictCopies(db);
   if (decision === 'wipe-then-claim') await db.disconnectAndClear();
+  // A new owner (or the first one recorded on an older install) never adopts the phone-wide id of older installs.
+  if (decision !== 'use') await forgetLegacyDeviceId();
   if (decision !== 'use') await setDatabaseOwner(userId);
   return true;
 }
 
-/** Device revoked or sign-out with an empty queue: disconnect and erase every local row (OFF-007). */
-export async function purgeDatabase(): Promise<void> {
-  if (!instance) return;
-  await instance.disconnectAndClear();
+/**
+ * Device revoked, or sign-out with an empty queue: disconnect and erase every local row (OFF-007). After a
+ * revocation (once the session is gone) that CHW's device id is dropped too, since the server keeps it revoked.
+ * A plain sign-out keeps it: the same CHW signing in again reuses their registration.
+ */
+export function purgeDatabase({
+  forgetDeviceOf,
+}: {
+  forgetDeviceOf: string | null;
+}): Promise<void> {
+  const run = purging.then(async () => {
+    if (instance) await instance.disconnectAndClear();
+    if (forgetDeviceOf) await forgetDeviceId(forgetDeviceOf);
+  });
+  purging = run.catch(() => undefined);
+  return run;
 }
