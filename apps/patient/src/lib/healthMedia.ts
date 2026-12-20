@@ -51,3 +51,14 @@ export function megabytes(bytes: number | null): string | null {
   if (bytes === null || !(bytes > 0)) return null;
   return Math.max(0.1, Math.round(bytes / 100_000) / 10).toFixed(1);
 }
+
+/**
+ * Incoming files to delete: every one not being downloaded right now. Nothing in progress survives the app closing,
+ * so whatever else is in the incoming folder was cut off. Never judged by age: a long download on 2G, or a phone clock
+ * changed during it, must not be taken for a leftover.
+ */
+export function staleIncoming(names: readonly string[], inProgress: ReadonlySet<string>): string[] {
+  // By prefix too: a downloader may write through a sibling temp file (e.g. "<name>.tmp").
+  const running = [...inProgress];
+  return names.filter((name) => !running.some((r) => name === r || name.startsWith(`${r}.`)));
+}
