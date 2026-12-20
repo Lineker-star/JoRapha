@@ -159,9 +159,14 @@ Deno.serve(async (req) => {
       return json(503, { error: 'RETRY_LATER' });
     }
 
-    const serverResults = (data as { results: Result[] }).results;
+    const serverResults = (data as { results?: unknown } | null)?.results;
+    // An answer in another shape: no operation is answered, so the phone keeps its queue and retries.
+    if (!Array.isArray(serverResults)) {
+      console.error('sync-ingest: unexpected database answer; client will retry');
+      return json(503, { error: 'RETRY_LATER' });
+    }
     valid.forEach((v, i) => {
-      results[v.index] = serverResults[i] ?? null;
+      results[v.index] = (serverResults as Result[])[i] ?? null;
     });
   }
 
@@ -215,9 +220,14 @@ async function handleV2(
       p_ops: valid.map((v) => v.op),
     });
     if (error) return refusal(error);
-    const serverResults = (data as { results: ResultV2[] }).results;
+    const serverResults = (data as { results?: unknown } | null)?.results;
+    // An answer in another shape: no operation is answered, so the phone keeps its queue and retries.
+    if (!Array.isArray(serverResults)) {
+      console.error('sync-ingest: unexpected database answer; client will retry');
+      return json(503, { error: 'RETRY_LATER' });
+    }
     valid.forEach((v, i) => {
-      results[v.index] = serverResults[i] ?? null;
+      results[v.index] = (serverResults as ResultV2[])[i] ?? null;
     });
   }
   const final = results.filter((r): r is ResultV2 => r !== null);
