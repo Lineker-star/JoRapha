@@ -68,6 +68,14 @@ export const FACILITY_LAYER = 'facilities';
 /** Same tiles and attribution as the website's map. */
 export const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+/** Requests to this host carry the app's own User-Agent (MapLibre's default names only the library). */
+export const OSM_TILE_HOST = String.raw`^https://tile\.openstreetmap\.org/`;
+
+/** The app's name and version, and where to reach the project: nothing about the person or the phone. */
+export function tileUserAgent(version: string | undefined): string {
+  const v = version && /^[0-9A-Za-z.+-]{1,32}$/.test(version) ? version : 'unknown';
+  return `JoRapha-patient/${v} (cm.jorapha.patient; +https://jo-rapha.vercel.app)`;
+}
 
 /** A MapLibre style: OpenStreetMap tiles under one dot per facility (light blue with a white ring). */
 export function facilityMapStyle(places: readonly PlacedFacility[]) {

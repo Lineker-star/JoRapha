@@ -5,8 +5,11 @@ import {
   FACILITY_LAYER,
   facilityMapStyle,
   OSM_ATTRIBUTION,
+  OSM_TILE_HOST,
+  OSM_TILES,
   placedFacilities,
   tappedPlace,
+  tileUserAgent,
 } from './facilityMap';
 
 const list = [
@@ -47,5 +50,19 @@ describe('the facility map in the phone app', () => {
     const places = placedFacilities(list);
     expect(tappedPlace(places, [{ properties: { id: 'b' } }])?.name).toBe('Centre B');
     expect(tappedPlace(places, [{ properties: { id: 'zz' } }, { properties: null }])).toBeNull();
+  });
+});
+
+describe('tile requests', () => {
+  it('name the app and its version only, for the OpenStreetMap host only', () => {
+    expect(tileUserAgent('0.1.0')).toBe(
+      'JoRapha-patient/0.1.0 (cm.jorapha.patient; +https://jo-rapha.vercel.app)',
+    );
+    expect(tileUserAgent(undefined)).toContain('/unknown ');
+    expect(tileUserAgent('1 2; evil')).toContain('/unknown ');
+    const host = new RegExp(OSM_TILE_HOST);
+    expect(host.test(OSM_TILES)).toBe(true);
+    expect(host.test('https://tile.openstreetmap.org.example.com/1/2/3.png')).toBe(false);
+    expect(host.test('https://example.com/?u=https://tile.openstreetmap.org/')).toBe(false);
   });
 });

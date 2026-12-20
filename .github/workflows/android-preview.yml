@@ -82,12 +82,24 @@ jobs:
               (b.appVersion || '') + ' (' + (b.appBuildVersion || '') + ')');
           "
 
+      # The patient app promises approximate location only. A library manifest (MapLibre) asks for precise location;
+      # the block in app.config.ts must remove it from the built app, so check the .apk itself before publishing.
+      - name: Download and check the permissions
+        run: |
+          file="jorapha-$APP.apk"
+          curl -fsSL --retry 3 -o "$file" "$(cat "$RUNNER_TEMP/apk-url.txt")"
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          "$aapt2" dump permissions "$file" | tee "$RUNNER_TEMP/permissions.txt"
+          if [ "$APP" = patient ] && grep -q "android.permission.ACCESS_FINE_LOCATION" "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::The patient app must not ask for precise location (ACCESS_FINE_LOCATION)."
+            exit 1
+          fi
+
       - name: Publish on the android-preview release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           file="jorapha-$APP.apk"
-          curl -fsSL --retry 3 -o "$file" "$(cat "$RUNNER_TEMP/apk-url.txt")"
           sha256sum "$file" | tee "$file.sha256"
           notes="Test builds of the JoRapha apps for Android (patient: jorapha-patient.apk, community health worker: jorapha-chw.apk).
           Latest: $APP app, version $(cat "$RUNNER_TEMP/version.txt"), from commit ${GITHUB_SHA::7}.

@@ -1,11 +1,14 @@
 import type * as MapLibreModule from '@maplibre/maplibre-react-native';
-import { type ComponentType, type ReactNode, useRef, useState } from 'react';
+import { Component, type ComponentType, type ReactNode, useMemo, useRef, useState } from 'react';
+import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import {
   boundsOf,
   FACILITY_LAYER,
+  OSM_TILE_HOST,
+  tileUserAgent,
   facilityMapStyle,
   type MapPlace,
   placedFacilities,
@@ -19,11 +22,45 @@ type MapLibre = typeof MapLibreModule;
 /** Loaded once, when the person first opens a map: the list screen never pays for it. */
 let loading: Promise<MapLibre> | null = null;
 function loadMapLibre(): Promise<MapLibre> {
-  loading ??= import('@maplibre/maplibre-react-native').catch((error: unknown) => {
-    loading = null;
-    throw error;
-  });
+  loading ??= import('@maplibre/maplibre-react-native')
+    .then((m) => {
+      // OpenStreetMap's tile policy asks apps to name themselves; no person or device detail is in it.
+      m.TransformRequestManager.addHeader({
+        id: 'jorapha-user-agent',
+        name: 'User-Agent',
+        value: tileUserAgent(Constants.expoConfig?.version),
+        match: OSM_TILE_HOST,
+      });
+      return m;
+    })
+    .catch((error: unknown) => {
+      loading = null;
+      throw error;
+    });
   return loading;
+}
+
+/**
+ * A native map view that is missing or broken (a build without the plugin, a linking fault) throws while drawing:
+ * the map then says it failed, and the directory screen and its list stay usable.
+ */
+class MapBoundary extends Component<
+  { onFailed: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch() {
+    this.props.onFailed();
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 /**
@@ -38,8 +75,9 @@ export function FacilityMap({ facilities }: { facilities: readonly MapPlace[] })
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<PlacedFacility | null>(null);
   const places = placedFacilities(facilities);
-  // The places shown when the map was opened: a new search closes it (the parent gives it a new key).
-  const [shown, setShown] = useState<PlacedFacility[]>([]);
+  // The dots follow the list: a place removed by an update disappears from the map too. A new search closes the map
+  // (the parent gives it a new key); the view stays where the person left it.
+  const current = selected ? (places.find((p) => p.id === selected.id) ?? null) : null;
   if (places.length === 0) return null;
 
   function toggle() {
@@ -48,7 +86,6 @@ export function FacilityMap({ facilities }: { facilities: readonly MapPlace[] })
       setSelected(null);
       return;
     }
-    setShown(places);
     setFailed(false);
     setOpen(true);
     if (!lib)
@@ -67,23 +104,25 @@ export function FacilityMap({ facilities }: { facilities: readonly MapPlace[] })
       />
       {open && failed ? <Message tone="error">{t('directory.map.failed')}</Message> : null}
       {open && !failed && lib ? (
-        <MapView
-          lib={lib}
-          places={shown}
-          label={t('directory.map.label')}
-          onFailed={() => setFailed(true)}
-          onSelect={setSelected}
-        >
-          <Text className="text-sm text-ink-600">{t('directory.map.tap')}</Text>
-          {selected ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              className="text-base font-semibold text-brand-950"
-            >
-              {selected.name}
-            </Text>
-          ) : null}
-        </MapView>
+        <MapBoundary onFailed={() => setFailed(true)}>
+          <MapView
+            lib={lib}
+            places={places}
+            label={t('directory.map.label')}
+            onFailed={() => setFailed(true)}
+            onSelect={setSelected}
+          >
+            <Text className="text-sm text-ink-600">{t('directory.map.tap')}</Text>
+            {current ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                className="text-base font-semibold text-brand-950"
+              >
+                {current.name}
+              </Text>
+            ) : null}
+          </MapView>
+        </MapBoundary>
       ) : null}
     </View>
   );
@@ -106,7 +145,13 @@ function MapView({
 }) {
   const { Map, Camera } = lib;
   const ref = useRef<MapLibreModule.MapRef | null>(null);
-  const bounds = boundsOf(places);
+  // Built again only when the places change, not on every render (a new style reloads the map).
+  const placesKey = places.map((p) => `${p.id}:${p.lat}:${p.lng}`).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mapStyle = useMemo(() => facilityMapStyle(places), [placesKey]);
+  // The first view only: later changes to the places keep the view where the person left it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bounds = useMemo(() => boundsOf(places), []);
   const MapComponent = Map as ComponentType<MapLibreModule.MapProps>;
   return (
     <View className="gap-2">
@@ -118,7 +163,7 @@ function MapView({
         <MapComponent
           ref={ref}
           style={{ flex: 1 }}
-          mapStyle={facilityMapStyle(places)}
+          mapStyle={mapStyle}
           attribution
           attributionPosition={{ bottom: 8, right: 8 }}
           logo={false}
