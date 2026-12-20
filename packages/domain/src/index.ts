@@ -10,6 +10,7 @@ export * from './joraphaId';
 export * from './visitForm';
 export * from './notificationText';
 export * from './payments';
+export * from './appVersion';
 export * from './contentPack';
 export * from './scheduling';
 export * from './teleconsult';
