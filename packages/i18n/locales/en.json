@@ -198,6 +198,16 @@
         "unconfirmed": "Not confirmed as received: it may still arrive. Press Retry: the same message is never posted twice. If you change the text, it is sent as a new message.",
         "sent": "Sent.",
         "count": "{{n}} characters left"
+      },
+      "outbox": {
+        "title": "Requests waiting for an answer",
+        "intro": "These requests got no answer. They are kept on this phone and sent again by themselves while JoRapha is open. They are not appointments until the clinician confirms them.",
+        "savedAt": "Kept on this phone since {{date}}",
+        "refused": "Not accepted",
+        "remove": "Remove",
+        "removeLabel": "Remove the refused request, {{what}}",
+        "queued": "No answer yet, so nobody can say whether the request arrived. It is kept on this phone and sent again by itself while JoRapha is open, without being made twice: see Appointments.",
+        "notKept": "No answer yet, and the request could not be kept on this phone. Press Send again when you have a connection."
       }
     }
   },

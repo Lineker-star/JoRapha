@@ -198,6 +198,16 @@
         "unconfirmed": "Réception non confirmée : il peut encore arriver. Appuyez sur Réessayer : le même message n’est jamais publié deux fois. Si vous changez le texte, il est envoyé comme un nouveau message.",
         "sent": "Envoyé.",
         "count": "Encore {{n}} caractères"
+      },
+      "outbox": {
+        "title": "Demandes en attente de réponse",
+        "intro": "Ces demandes n’ont pas reçu de réponse. Elles sont gardées sur ce téléphone et renvoyées d’elles-mêmes tant que JoRapha est ouvert. Ce ne sont pas des rendez-vous tant que le clinicien ne les a pas confirmées.",
+        "savedAt": "Gardée sur ce téléphone depuis le {{date}}",
+        "refused": "Non acceptée",
+        "remove": "Retirer",
+        "removeLabel": "Retirer la demande refusée, {{what}}",
+        "queued": "Pas encore de réponse : personne ne peut dire si la demande est arrivée. Elle est gardée sur ce téléphone et renvoyée d’elle-même tant que JoRapha est ouvert, sans être faite deux fois : voir Rendez-vous.",
+        "notKept": "Pas encore de réponse, et la demande n’a pas pu être gardée sur ce téléphone. Appuyez sur Envoyer à nouveau quand vous avez une connexion."
       }
     }
   },

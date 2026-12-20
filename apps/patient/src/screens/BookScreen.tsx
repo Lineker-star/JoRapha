@@ -17,6 +17,7 @@ import { BRAND, Icon } from '../components/Icon';
 import { Card, TabScreen, useLoaded } from '../components/screen';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { Appointment } from '../lib/appointments';
+import { keepRequest } from '../lib/outboxStore';
 import {
   type Answer,
   createRequestIds,
@@ -69,6 +70,8 @@ export function BookScreen({
   const [patientId, setPatientId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  /** After a lost answer to a new request: kept on the phone to be sent again by itself, or not. */
+  const [kept, setKept] = useState<boolean | null>(null);
   // Who the request was sent for, in words, as it was when it was sent.
   const [sentFor, setSentFor] = useState('');
   useEffect(() => {
@@ -112,6 +115,7 @@ export function BookScreen({
     const what = `${slot.slot_id}:${target}`;
     setBusy(true);
     setAnswer(null);
+    setKept(null);
     setSentFor(
       (move ? move.mine : person?.isSelf)
         ? t('mobile.app.forMe')
@@ -122,6 +126,17 @@ export function BookScreen({
     const ids = requests.of(what);
     const result = await (move ? requestMove : requestVisit)(slot, target, ids);
     requests.settle(what, result);
+    // A new request without an answer is kept with the same ids and sent again by itself (decision 10). A move is
+    // not: it is asked again here.
+    if (!move && person && !result.done && result.error === 'unconfirmed')
+      setKept(
+        await keepRequest(userId, {
+          slot,
+          patientId: person.patientId,
+          ids,
+          forWho: person.isSelf ? null : (person.name ?? t('mobile.app.booking.someone')),
+        }),
+      );
     setBusy(false);
     setAnswer(result);
     // Taken, or another price: what was shown is out of date.
@@ -220,7 +235,13 @@ export function BookScreen({
           {answer && !answer.done ? (
             <Message tone="error">
               {answer.error === 'unconfirmed'
-                ? t('mobile.app.booking.unconfirmed')
+                ? t(
+                    kept === true
+                      ? 'mobile.app.outbox.queued'
+                      : kept === false
+                        ? 'mobile.app.outbox.notKept'
+                        : 'mobile.app.booking.unconfirmed',
+                  )
                 : t(`scheduling.errors.${answer.error}`)}
             </Message>
           ) : null}
