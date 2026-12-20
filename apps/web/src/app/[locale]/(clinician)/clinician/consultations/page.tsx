@@ -10,6 +10,7 @@ import {
   doualaToday,
   TIME_ZONE,
 } from '@/lib/scheduling/rules';
+import { byConsultationOrder } from '@/lib/clinical/rules';
 import { patientIdentityLine, type PatientIdentityRow } from '@/lib/scheduling/identity';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -35,17 +36,7 @@ export default async function ConsultationsPage({ params }: LocaleParams) {
     .schema('api')
     .rpc('clinician_appointments', { p_from: yesterday, p_days: 2 });
   if (error) throw new Error('could not read the consultations');
-  const rows = (data as Row[])
-    .filter((r) => r.encounter_id)
-    .sort((a, b) =>
-      a.status === b.status
-        ? b.starts_at.localeCompare(a.starts_at)
-        : a.status === 'in_progress'
-          ? -1
-          : b.status === 'in_progress'
-            ? 1
-            : 0,
-    );
+  const rows = (data as Row[]).filter((r) => r.encounter_id).sort(byConsultationOrder);
 
   const identities = new Map(
     await Promise.all(
