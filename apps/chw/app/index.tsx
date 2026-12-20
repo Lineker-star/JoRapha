@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getDeviceId } from '../src/lib/deviceIdentity';
 import { markStartup } from '../src/metrics';
-import { readStoredUserId, supabase } from '../src/lib/supabase';
+import { secureStorage } from '../src/lib/secureStorage';
+import { AUTH_STORAGE_KEY, readStoredUserId, supabase } from '../src/lib/supabase';
 import { shouldLockOnReturn } from '../src/lib/idleLock';
 import { resetBackoff, SupabaseConnector } from '../src/powersync/connector';
 import { ensureOwner, openDatabase, purgeDatabase } from '../src/powersync/database';
@@ -75,20 +76,36 @@ export default function ChwHome() {
   // Only a confirmed revocation from the server purges local data (never an unknown or unreachable device).
   // Sign out BEFORE purging: once the session is gone fetchCredentials returns null, so a connection still being
   // set up cannot download data again into the cleared database.
+  // The signed-in CHW, for callbacks that outlive a render (kept current by an effect below).
+  const userIdRef = useRef<string | null>(null);
   const onDeviceRevoked = useCallback(() => {
     console.warn('[auth] app sign-out: device revoked');
     // No reconnect may start on a database that is being erased.
     dbRef.current = null;
     connectorRef.current = null;
     setRevoked(true);
+    const revokedUser = userIdRef.current;
     void supabase.auth
       .signOut({ scope: 'local' })
-      .finally(() => purgeDatabase())
+      .catch(() => undefined)
+      // The revoked id is dropped only once the stored session is really gone (read directly: a failed read
+      // keeps the id): a session left behind could otherwise register a fresh id without the CHW's password.
+      // Kept, the revoked id keeps hitting the revocation.
+      .then(() =>
+        secureStorage.getItem(AUTH_STORAGE_KEY).then(
+          (stored) => stored === null,
+          () => false,
+        ),
+      )
+      .then((gone) => purgeDatabase({ forgetDeviceOf: gone ? revokedUser : null }))
       .catch(() => undefined);
   }, []);
 
   // Keyed on the user, not the session object: a routine token refresh must not reopen and reconnect.
   const userId = session?.user.id ?? storedUserId ?? null;
+  useEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
   // Another account (or none): nothing of the previous one is drawn while this one is checked, and the lock
   // applies again. The database is shown only after ensureOwner says it belongs to this account.
   const [shownFor, setShownFor] = useState(userId);
@@ -104,8 +121,6 @@ export default function ChwHome() {
     if (!userId) return;
     let cancelled = false;
     void (async () => {
-      const deviceId = await getDeviceId();
-      markStartup('device id read');
       let database: PowerSyncDatabase;
       try {
         database = await openDatabase();
@@ -117,11 +132,23 @@ export default function ChwHome() {
       markStartup('database opened');
       // Another account since this started: its own effect checks the owner, never this one.
       if (cancelled) return;
-      if (!(await ensureOwner(database, userId))) {
+      let owned: boolean;
+      let deviceId: string;
+      try {
+        owned = await ensureOwner(database, userId);
+        // Read after the owner check: a hand-over wipe drops the previous CHW's device id (bound to their account).
+        deviceId = await getDeviceId(userId);
+      } catch {
+        // Secure store or local database failure: stop on the error screen rather than spin forever.
+        if (!cancelled) setFatal(true);
+        return;
+      }
+      if (!owned) {
         // Another CHW's unsent records are on this phone: show nothing, sync nothing.
         if (!cancelled) setOtherUserPending(true);
         return;
       }
+      markStartup('device id read');
       if (cancelled) return;
       setOtherUserPending(false);
       // Offline-first: the local list is shown now, whatever the network does (a stalled 2G request kept the
@@ -188,7 +215,7 @@ export default function ChwHome() {
     connectorRef.current = null;
     setDb(null);
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-    await purgeDatabase();
+    await purgeDatabase({ forgetDeviceOf: null });
   }
 
   if (fatal) {

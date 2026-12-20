@@ -156,6 +156,15 @@ describe('sync protocol v2', () => {
     expect(states.get(b.op_id)?.state).toBe('pending');
   });
 
+  it('matches an answer whatever the case of the client op id', () => {
+    const upper = { ...op(9), op_id: 'ABCDEF00-0000-4000-8000-000000000009' };
+    const states = applyResults(
+      [upper],
+      [{ op_id: upper.op_id.toLowerCase(), status: 'accepted', reason_code: null, remedy: null }],
+    );
+    expect(states.get(upper.op_id)?.state).toBe('synced');
+  });
+
   it('splits a profile edit into contact (with previous values) and identity operations', () => {
     const ops = splitProfileChange({
       patientId: 'p',

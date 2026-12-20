@@ -251,6 +251,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         this.hooks.onDeviceRevoked();
         throw new Error('DEVICE_REVOKED');
       case 'reregister':
+        backOff(); // a registration that keeps failing must not retry in a tight loop
         await backToPending();
         await this.hooks.registerDevice();
         throw new Error('DEVICE_UNKNOWN: registered again, retrying');

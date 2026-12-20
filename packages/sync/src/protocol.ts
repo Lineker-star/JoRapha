@@ -188,10 +188,11 @@ export function applyResults(
   sent: readonly SyncOperation[],
   results: readonly SyncResult[],
 ): Map<string, { state: LocalSyncState; result: SyncResult | null }> {
-  const byId = new Map(results.map((r) => [r.op_id, r]));
+  // Postgres answers uuids in lower case; a client id in upper case must still match its answer.
+  const byId = new Map(results.map((r) => [r.op_id.toLowerCase(), r]));
   return new Map(
     sent.map((op) => {
-      const r = byId.get(op.op_id) ?? null;
+      const r = byId.get(op.op_id.toLowerCase()) ?? null;
       return [op.op_id, { state: r ? localStateFor(r) : 'pending', result: r }];
     }),
   );
