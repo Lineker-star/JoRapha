@@ -3,7 +3,7 @@
 --   users …e5a00000000N  1 owner · 2 other user · 9 platform admin
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, instance_id, aud, role, email)
@@ -56,6 +56,13 @@ select is(api.device_status('00000000-0000-4000-8000-e5d000000001', 'wrong-secre
   'a wrong secret learns nothing');
 select is(api.device_status('00000000-0000-4000-8000-e5d000000002', 'tap-secret-0123456789-0123456789-01'), 'unknown',
   'a phone without a recorded check learns nothing');
+select is(api.device_status('00000000-0000-4000-8000-e5d000000001', 'tap-secret'), 'unknown',
+  'a secret shorter than 32 characters learns nothing');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e5a000000002","role":"authenticated","aal":"aal1","session_id":"00000000-0000-4000-8000-e5e000000003"}', true);
+set local role authenticated;
+select is(api.device_status('00000000-0000-4000-8000-e5d000000001', 'wrong-secret-0123456789-0123456789'), 'unknown',
+  'a signed-in user asking about another person''s phone with a wrong secret learns nothing');
 reset role;
 
 -- ── The owner revokes a lost phone ───────────────────────────────────────────────────────────────────────────────

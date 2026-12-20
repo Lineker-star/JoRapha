@@ -143,6 +143,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     void readStoredUserId().then((id) => {
       if (!authEventSeen.current) changeUser(id);
       if (id === null) void eraseIfRevoked().catch(() => undefined);
+      // Signed in: registering again also re-sends the revocation check, if an earlier attempt never got through.
+      else void registerDevice(id).catch(() => undefined);
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;

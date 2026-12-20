@@ -14,6 +14,10 @@ alter table identity.device_registration
   add column if not exists check_hash text check (check_hash ~ '^[0-9a-f]{64}$');
 comment on column identity.device_registration.check_hash is
   'SHA-256 (hex) of a random secret kept on the phone; lets a signed-out phone learn that it was revoked (0058).';
+-- The append-only guard (0014) lists the columns that may change: check_hash joins them. It is set once, by
+-- api.set_device_check only (no update grant on the table); the device's identity columns stay immutable.
+select private.add_row_triggers('identity.device_registration',
+  array['trust_status', 'revoked_at', 'revoked_by', 'revocation_reason', 'last_sync_at', 'app_version', 'check_hash']);
 
 -- The token's session still exists (a token without a session id, as in service calls, counts as alive).
 create or replace function private.session_alive()
@@ -23,8 +27,12 @@ stable
 security definer
 set search_path = ''
 as $$
-  select (auth.jwt() ->> 'session_id') is null
-      or exists (select 1 from auth.sessions as s where s.id::text = auth.jwt() ->> 'session_id');
+  -- Compared as uuid so the lookup uses the primary key; a claim that is not a uuid counts as no live session.
+  select case
+    when (auth.jwt() ->> 'session_id') is null then true
+    when (auth.jwt() ->> 'session_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then false
+    else exists (select 1 from auth.sessions as s where s.id = (auth.jwt() ->> 'session_id')::uuid)
+  end;
 $$;
 revoke execute on function private.session_alive() from public, anon, authenticated;
 

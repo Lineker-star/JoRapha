@@ -54,8 +54,9 @@ export async function getDeviceId(userId: string): Promise<string> {
 /** Drops a CHW's device id after a revocation: the server keeps that id revoked, so the next sign-in needs a new one. */
 export async function forgetDeviceId(userId: string): Promise<void> {
   const id = await secureStorage.getItem(deviceKey(userId));
-  if (id) await secureStorage.removeItem(checkKey(id));
+  // The id first: an id left without its secret could never learn of a revocation again; a stray secret is harmless.
   await secureStorage.removeItem(deviceKey(userId));
+  if (id) await secureStorage.removeItem(checkKey(id));
 }
 
 /** This CHW's device id on this phone, without creating one. */

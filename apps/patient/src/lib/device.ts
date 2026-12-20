@@ -62,6 +62,14 @@ export async function sendDeviceCheck(deviceId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** After a confirmed revocation: the server keeps that id revoked, so this account's next sign-in needs a new one. */
+export async function forgetDeviceId(userId: string): Promise<void> {
+  const key = `${KEY_DEVICE}.${userId}`;
+  const id = await secureStorage.getItem(key);
+  await secureStorage.removeItem(key);
+  if (id) await secureStorage.removeItem(checkKey(id));
+}
+
 export type DeviceStatus = 'revoked' | 'active' | 'unknown';
 
 /**
@@ -75,6 +83,7 @@ export async function askDeviceStatus(userId: string): Promise<DeviceStatus> {
     const secret = await secureStorage.getItem(checkKey(deviceId));
     if (!secret) return 'unknown';
     const { data, error } = await supabase
+      // POST (the default for rpc): the secret stays in the body. Never { get: true }, which puts it in the URL and logs.
       .schema('api')
       .rpc('device_status', { p_device_id: deviceId, p_check_secret: secret });
     if (error) return 'unknown';

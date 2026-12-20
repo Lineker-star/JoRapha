@@ -45,7 +45,13 @@ async function wipeIfRevoked(onWiped: () => void): Promise<void> {
   if (!owner || (await askDeviceStatus(owner)) !== 'revoked') return;
   console.warn('[auth] device revoked while signed out: erasing');
   onWiped();
-  await purgeDatabase({ forgetDeviceOf: owner, openIfClosed: true }).catch(() => undefined);
+  await purgeDatabase({
+    forgetDeviceOf: owner,
+    openIfClosed: true,
+    // Still nobody signed in, and the database still that CHW's: otherwise a later CHW's data is not touched.
+    stillApplies: async () =>
+      (await readStoredUserId()) === null && (await getDatabaseOwner()) === owner,
+  }).catch(() => undefined);
 }
 
 export default function ChwHome() {

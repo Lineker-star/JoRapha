@@ -1,4 +1,4 @@
-import { askDeviceStatus } from './device';
+import { askDeviceStatus, forgetDeviceId } from './device';
 import { eraseOutbox } from './outboxStore';
 import { secureStorage } from './secureStorage';
 
@@ -22,6 +22,8 @@ export async function eraseIfRevoked(): Promise<void> {
   const kept = await secureStorage.getItem(KEPT_FOR);
   if (!kept || (await askDeviceStatus(kept)) !== 'revoked') return;
   await eraseOutbox(kept);
+  // The revoked id stays refused by the server: the next sign-in of this account registers a new one.
+  await forgetDeviceId(kept);
   await secureStorage.removeItem(KEPT_FOR);
 }
 

@@ -9,7 +9,11 @@ vi.mock('./secureStorage', () => ({
   },
 }));
 const askDeviceStatus = vi.fn<(userId: string) => Promise<'revoked' | 'active' | 'unknown'>>();
-vi.mock('./device', () => ({ askDeviceStatus: (id: string) => askDeviceStatus(id) }));
+const forgetDeviceId = vi.fn<(userId: string) => Promise<void>>(() => Promise.resolve());
+vi.mock('./device', () => ({
+  askDeviceStatus: (id: string) => askDeviceStatus(id),
+  forgetDeviceId: (id: string) => forgetDeviceId(id),
+}));
 const eraseOutbox = vi.fn<(userId: string) => Promise<void>>(() => Promise.resolve());
 vi.mock('./outboxStore', () => ({ eraseOutbox: (id: string) => eraseOutbox(id) }));
 
@@ -19,6 +23,7 @@ beforeEach(() => {
   store.clear();
   askDeviceStatus.mockReset();
   eraseOutbox.mockClear();
+  forgetDeviceId.mockClear();
 });
 
 describe('requests kept after a sign-out the person did not ask for (0058)', () => {
@@ -42,10 +47,11 @@ describe('requests kept after a sign-out the person did not ask for (0058)', () 
     expect(store.size).toBe(0);
   });
 
-  it('erases them at once on a revoked (stolen) phone', async () => {
+  it('erases them at once on a revoked (stolen) phone, and forgets the revoked device id', async () => {
     askDeviceStatus.mockResolvedValue('revoked');
     await keepAfterServerSignOut('patient-a');
     expect(eraseOutbox).toHaveBeenCalledWith('patient-a');
+    expect(forgetDeviceId).toHaveBeenCalledWith('patient-a');
   });
 
   it('erases them when another account signs in on this phone', async () => {

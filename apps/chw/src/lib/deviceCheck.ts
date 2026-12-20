@@ -23,6 +23,7 @@ export async function askDeviceStatus(userId: string): Promise<DeviceStatus> {
     const secret = await peekCheckSecret(deviceId);
     if (!secret) return 'unknown';
     const { data, error } = await supabase
+      // POST (the default for rpc): the secret stays in the body. Never { get: true }, which puts it in the URL and logs.
       .schema('api')
       .rpc('device_status', { p_device_id: deviceId, p_check_secret: secret });
     if (error) return 'unknown';
