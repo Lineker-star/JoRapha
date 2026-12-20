@@ -53,6 +53,11 @@ export function contentSecurityPolicy({ supabaseUrl, dev = false }: HeaderOption
 export function securityHeaders(options: HeaderOptions): { key: string; value: string }[] {
   return [
     { key: 'Content-Security-Policy-Report-Only', value: contentSecurityPolicy(options) },
+    // HTTPS only for two years, subdomains included (threat model W5). Not in development (http://localhost). No
+    // "preload": joining the browsers' built-in list is a lasting decision for the owner's domain.
+    ...(options.dev
+      ? []
+      : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]),
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
