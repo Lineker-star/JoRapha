@@ -2835,7 +2835,8 @@
       "identityNotConfirmed": "Confirm the patient's identity first.",
       "encounterClosed": "This consultation is closed.",
       "tryAgain": "Something went wrong. Try again.",
-      "nothingChanged": "Nothing was changed: change at least one value, unit, range or flag."
+      "nothingChanged": "Nothing was changed: change at least one value, unit, range or flag.",
+      "alreadyCorrected": "This result is not released at the moment: it may already have been corrected. Reload the page to check before trying again."
     },
     "correct": {
       "open": "Correct a released result",

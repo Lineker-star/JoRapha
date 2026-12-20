@@ -140,6 +140,7 @@ export const LAB_ERRORS = [
   'identityNotConfirmed',
   'encounterClosed',
   'nothingChanged',
+  'alreadyCorrected',
   'tryAgain',
 ] as const;
 export type LabError = (typeof LAB_ERRORS)[number];

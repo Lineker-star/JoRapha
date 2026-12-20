@@ -8,6 +8,8 @@
 --      audit trail). The request goes back to "resulted", so the wrong value is withdrawn from the clinician and the
 --      patient at once, and it must be released again by a validator who did not enter it (four eyes, as 0037).
 --      The ordering clinician is told, and the patient side too when they may have seen the result.
+--      A PDF attached before the correction shows the wrong value too: it is withdrawn with the correction
+--      (lab.result_document_withdrawal, append-only) and no longer listed or readable outside the laboratory.
 --   2. The pharmacy did not see that a medicine was prescribed despite a recorded allergy. pharmacy_queue now says
 --      so (a yes/no flag). Neither the allergen nor the prescriber's reason is shown: the pharmacist checks with the
 --      prescriber. Showing more is a privacy decision for the owner.
@@ -41,6 +43,56 @@ alter table notification.outbox add constraint outbox_template_code_check check 
   'place_change_submitted', 'place_change_decided', 'place_check_due', 'place_closed',
   'facility_application_submitted', 'facility_application_decided',
   'lab_result_corrected'));
+
+-- PDFs withdrawn by a correction. Append-only (the documents themselves never change, 0037).
+create table if not exists lab.result_document_withdrawal (
+  id uuid primary key default gen_random_uuid(),
+  document_id uuid not null unique references lab.result_document (id),
+  withdrawn_by uuid not null references identity.user_account (id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid references identity.user_account (id),
+  client_created_at timestamptz,
+  row_version integer not null default 1
+);
+select private.add_row_triggers('lab.result_document_withdrawal', '{}');
+alter table lab.result_document_withdrawal enable row level security;
+alter table lab.result_document_withdrawal force row level security;
+revoke all on lab.result_document_withdrawal from public, anon, authenticated;
+grant select on lab.result_document_withdrawal to service_role;
+
+-- Who may read one result PDF: as 0037 for the request, and outside the laboratory only if not withdrawn.
+create or replace function private.can_read_lab_document(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.lab_document_request(p_name) is not null
+    and private.can_read_lab_result(private.lab_document_request(p_name))
+    and (
+      exists (select 1 from clinical.service_request as r
+              where r.id = private.lab_document_request(p_name) and private.is_lab_staff(r.lab_organization_id))
+      or not exists (select 1 from lab.result_document as d
+                     join lab.result_document_withdrawal as w on w.document_id = d.id
+                     where d.path = p_name));
+$$;
+revoke execute on function private.can_read_lab_document(text) from public, anon;
+grant execute on function private.can_read_lab_document(text) to authenticated;
+
+do $do$
+begin
+  if to_regclass('storage.objects') is null then
+    raise notice 'storage schema not present: lab-results read policy not changed';
+    return;
+  end if;
+  execute 'drop policy if exists lab_results_select on storage.objects';
+  execute $p$
+    create policy lab_results_select on storage.objects for select to authenticated
+    using (bucket_id = 'lab-results' and private.can_read_lab_document(name))$p$;
+end;
+$do$;
 
 create or replace function api.correct_lab_result(p_request_id uuid, p_results jsonb, p_reason text)
 returns void
@@ -97,6 +149,11 @@ begin
   if v_changed = 0 then
     raise exception 'NOTHING_CHANGED' using errcode = '22023';
   end if;
+  -- Earlier PDFs show the values being corrected.
+  insert into lab.result_document_withdrawal (document_id, withdrawn_by)
+  select d.id, auth.uid() from lab.result_document as d
+  where d.service_request_id = v_r.id
+    and not exists (select 1 from lab.result_document_withdrawal as w where w.document_id = d.id);
   -- Withdrawn from the clinician and the patient side until a validator releases it again.
   v_patient_saw := not v_r.sensitive or v_r.status = 'reviewed';
   update clinical.service_request
@@ -147,7 +204,9 @@ as $$
       from lab.result_observation as o where o.service_request_id = p_r.id
         and not exists (select 1 from lab.result_observation as n where n.replaces_id = o.id)), '[]'::jsonb) end,
     'documents', case when p_with_results then coalesce((select jsonb_agg(d.path order by d.created_at)
-      from lab.result_document as d where d.service_request_id = p_r.id), '[]'::jsonb) end);
+      from lab.result_document as d where d.service_request_id = p_r.id
+        and not exists (select 1 from lab.result_document_withdrawal as w where w.document_id = d.id)),
+      '[]'::jsonb) end);
 $$;
 revoke execute on function private.lab_request_json(clinical.service_request, boolean, text) from public, anon, authenticated;
 

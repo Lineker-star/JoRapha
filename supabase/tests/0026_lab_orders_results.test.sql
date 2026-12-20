@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(72);
+select plan(75);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -276,6 +276,11 @@ select is((select count(*)::int from audit.audit_event where reason = 'lab_label
   and entity_id = '00000000-0000-4000-8000-d19000000001'), 2, 'each reading of the label is recorded, and only those');
 
 -- ── Correcting a released result (0053) ──────────────────────────────────────────────────────────
+-- A PDF of the released result, as if attached before its release.
+insert into storage.objects (bucket_id, name, owner_id) values ('lab-results', '00000000-0000-4000-8000-d19000000001/aaaaaaaa-0000-4000-8000-0000000000d9.pdf',
+  '00000000-0000-4000-8000-d1a000000005');
+insert into lab.result_document (service_request_id, path, uploaded_by) values
+  ('00000000-0000-4000-8000-d19000000001', '00000000-0000-4000-8000-d19000000001/aaaaaaaa-0000-4000-8000-0000000000d9.pdf', '00000000-0000-4000-8000-d1a000000005');
 select ok(not has_function_privilege('anon', 'api.correct_lab_result(uuid, jsonb, text)', 'execute'),
   'a visitor cannot correct a result');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
@@ -307,6 +312,8 @@ select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000
 reset role;
 select is((select status from clinical.service_request where id = '00000000-0000-4000-8000-d19000000001'), 'resulted',
   'the corrected result must be released again');
+select is((select count(*)::int from lab.result_document_withdrawal as w join lab.result_document as d on d.id = w.document_id
+  where d.path = '00000000-0000-4000-8000-d19000000001/aaaaaaaa-0000-4000-8000-0000000000d9.pdf'), 1, 'the PDF showing the wrong value is withdrawn with it');
 select is((select count(*)::int from lab.result_observation where service_request_id = '00000000-0000-4000-8000-d19000000001' and code = 'HB'), 2,
   'the earlier value is kept, replaced but not deleted');
 select ok(exists (select 1 from notification.outbox where template_code = 'lab_result_corrected'
@@ -339,6 +346,10 @@ select is((select r ->> 'correction_reason' from jsonb_array_elements(
   api.clinician_lab_results('00000000-0000-4000-8000-d1d000000001') -> 'requests') as r
   where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'), 'Typo in the value: 9.1 instead of 11.4',
   'the clinician sees the corrected value''s reason');
+select is((select jsonb_array_length(r -> 'documents') from jsonb_array_elements(
+  api.clinician_lab_results('00000000-0000-4000-8000-d1d000000001') -> 'requests') as r
+  where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'), 0, 'the withdrawn PDF is no longer listed after release');
+select is((select count(*)::int from storage.objects where name = '00000000-0000-4000-8000-d19000000001/aaaaaaaa-0000-4000-8000-0000000000d9.pdf'), 0, 'nor can the clinician read it');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;

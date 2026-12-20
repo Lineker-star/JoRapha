@@ -2835,7 +2835,8 @@
       "identityNotConfirmed": "Confirmez d’abord l’identité du patient.",
       "encounterClosed": "Cette consultation est close.",
       "tryAgain": "Une erreur est survenue. Réessayez.",
-      "nothingChanged": "Rien n’a été modifié : changez au moins une valeur, une unité, un intervalle ou un signalement."
+      "nothingChanged": "Rien n’a été modifié : changez au moins une valeur, une unité, un intervalle ou un signalement.",
+      "alreadyCorrected": "Ce résultat n’est pas publié pour le moment : il a peut-être déjà été corrigé. Rechargez la page pour vérifier avant de réessayer."
     },
     "correct": {
       "open": "Corriger un résultat publié",

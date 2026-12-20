@@ -71,7 +71,9 @@ const currentSchema = z.array(
 
 /** The rows typed, without those equal to a current row: an unchanged value is never marked "corrected". */
 function resultRows(form: FormData) {
-  const rows = [0, 1, 2, 3, 4, 5].map((i) => ({
+  // As many rows as the form shows (more than 6 when a request has more current results).
+  const count = Array.from({ length: 50 }, (_, i) => i).findIndex((i) => !form.has(`code${i}`));
+  const rows = Array.from({ length: count < 0 ? 50 : count }, (_, i) => ({
     code: String(form.get(`code${i}`) ?? ''),
     label: String(form.get(`label${i}`) ?? ''),
     value: String(form.get(`value${i}`) ?? ''),
@@ -115,11 +117,13 @@ export async function correctResults(_prev: LabState, form: FormData): Promise<L
   if (!reason.success) return { error: 'reasonRequired' };
   const results = resultRows(form);
   if (results.length === 0) return { error: form.get('current') ? 'nothingChanged' : 'invalid' };
-  return rpc('correct_lab_result', {
+  const result = await rpc('correct_lab_result', {
     p_request_id: requestId.data,
     p_results: results,
     p_reason: reason.data,
   });
+  // Not released any more: usually because this correction already arrived and the answer was lost.
+  return result.error === 'notNow' ? { error: 'alreadyCorrected' } : result;
 }
 
 export async function releaseResult(_prev: LabState, form: FormData): Promise<LabState> {
