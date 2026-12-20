@@ -66,7 +66,9 @@ export default async function UnassignedFollowUpsPage({ params }: LocaleParams) 
                     className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-mono font-semibold text-ink-900">{row.jorapha_id}</p>
+                      <p className="font-mono font-semibold text-ink-900">
+                        {row.jorapha_id ?? t('noId')}
+                      </p>
                       <Badge tone={row.overdue ? 'warning' : 'brand'}>
                         {t(row.overdue ? 'status.overdue' : 'status.planned')}
                       </Badge>

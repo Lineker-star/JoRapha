@@ -1184,7 +1184,8 @@
       "approve": "Allow",
       "decline": "Refuse",
       "end": "End this access",
-      "endHint": "You can end it at any time."
+      "endHint": "You can end it at any time.",
+      "grantedOpen": "{name} can: {scopes}."
     },
     "caregiver": {
       "title": "People I help",
@@ -2005,7 +2006,8 @@
       "validFrom": "Starting on",
       "validTo": "Until (optional)",
       "validToHint": "Leave empty to keep these hours.",
-      "approvalNote": "Changing place, price or type later needs a new approval."
+      "approvalNote": "Changing place, price or type later needs a new approval.",
+      "until": "until {date}"
     },
     "approvals": {
       "title": "Availability to approve",
@@ -2791,7 +2793,11 @@
       "unnamed": "Unnamed",
       "makeValidator": "Make {name} a validator",
       "removeValidator": "Remove {name} as validator",
-      "noStaff": "No lab staff yet."
+      "noStaff": "No lab staff yet.",
+      "priceAsOf": "{amount} XAF · updated {date}",
+      "priceHelp": "Leave blank to keep the current price.",
+      "retire": "Retire {code}",
+      "restore": "Offer {code} again"
     },
     "label": {
       "notAllowed": "You cannot print this label.",
@@ -2837,7 +2843,8 @@
       "encounterClosed": "This consultation is closed.",
       "tryAgain": "Something went wrong. Try again.",
       "nothingChanged": "Nothing was changed: change at least one value, unit, range or flag.",
-      "alreadyCorrected": "This result is not released at the moment: it may already have been corrected. Reload the page to check before trying again."
+      "alreadyCorrected": "This result is not released at the moment: it may already have been corrected. Reload the page to check before trying again.",
+      "specimenFixed": "The specimen of an existing test cannot be changed. Retire the test and add it under a new code."
     },
     "correct": {
       "open": "Correct a released result",
@@ -3519,7 +3526,8 @@
       "to": "Give to",
       "assign": "Give",
       "nobody": "No clinician of this facility can take it over for now."
-    }
+    },
+    "noId": "Patient without a JoRapha ID yet"
   },
   "support": {
     "title": "Help and complaints",

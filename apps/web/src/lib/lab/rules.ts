@@ -141,6 +141,7 @@ export const LAB_ERRORS = [
   'encounterClosed',
   'nothingChanged',
   'alreadyCorrected',
+  'specimenFixed',
   'tryAgain',
 ] as const;
 export type LabError = (typeof LAB_ERRORS)[number];
@@ -164,6 +165,8 @@ export function labErrorKey(error: { code?: string; message?: string }): LabErro
       return 'encounterClosed';
     case 'NOTHING_CHANGED':
       return 'nothingChanged';
+    case 'SPECIMEN_FIXED':
+      return 'specimenFixed';
     case 'NOT_ALLOWED':
     case 'ROLE_NOT_BOOKABLE':
       return 'notAllowed';

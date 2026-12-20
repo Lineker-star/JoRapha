@@ -149,12 +149,18 @@ export async function upsertTest(_prev: LabState, form: FormData): Promise<LabSt
       nameEn: z.string().min(2).max(150),
       specimen: z.enum(['blood', 'urine', 'stool', 'sputum', 'swab', 'other']),
       sensitive: z.string().optional(),
-      price: z.string().optional(),
+      // Whole francs, digits only ("1e3", "0x10" or 12 digits are refused here, not by the database).
+      price: z
+        .string()
+        .trim()
+        .regex(/^\d{0,9}$/)
+        .optional(),
+      active: z.enum(['true', 'false']).optional(),
     })
     .safeParse(Object.fromEntries(form));
   if (!p.success) return { error: 'invalid' };
-  const price = p.data.price?.trim() ? Number(p.data.price) : null;
-  if (price !== null && (!Number.isInteger(price) || price < 0)) return { error: 'invalid' };
+  // Blank keeps the current price of an existing test (migration 0054).
+  const price = p.data.price ? Number(p.data.price) : null;
   return rpc('upsert_lab_test', {
     p_organization_id: p.data.labId,
     p_code: p.data.code,
@@ -163,7 +169,7 @@ export async function upsertTest(_prev: LabState, form: FormData): Promise<LabSt
     p_specimen_type: p.data.specimen,
     p_sensitive: p.data.sensitive === 'on',
     p_price_xaf: price,
-    p_active: true,
+    p_active: p.data.active !== 'false',
   });
 }
 

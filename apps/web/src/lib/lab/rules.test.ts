@@ -28,6 +28,7 @@ describe('lab rules', () => {
   it('maps refusals to message keys', () => {
     expect(labErrorKey({ message: 'FOUR_EYES' })).toBe('fourEyes');
     expect(labErrorKey({ message: 'REASON_REQUIRED' })).toBe('reasonRequired');
+    expect(labErrorKey({ code: '22023', message: 'SPECIMEN_FIXED' })).toBe('specimenFixed');
     expect(labErrorKey({ code: '42501', message: 'x' })).toBe('notAllowed');
     expect(labErrorKey({ message: 'boom' })).toBe('tryAgain');
   });

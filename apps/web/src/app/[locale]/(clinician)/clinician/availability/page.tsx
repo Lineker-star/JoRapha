@@ -141,6 +141,13 @@ export default async function ClinicianAvailabilityPage({ params }: LocaleParams
                         dateStyle: 'medium',
                       }),
                     })}
+                    {r.valid_to
+                      ? ` · ${t('availability.until', {
+                          date: format.dateTime(new Date(`${r.valid_to}T12:00:00Z`), {
+                            dateStyle: 'medium',
+                          }),
+                        })}`
+                      : ''}
                     {r.channel === 'in_person'
                       ? ` · ${
                           r.price_xaf === null

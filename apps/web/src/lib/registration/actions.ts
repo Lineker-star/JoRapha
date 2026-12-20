@@ -67,12 +67,21 @@ function refresh(locale: Locale, ...paths: string[]) {
   for (const path of all) revalidatePath(`/${locale}${path}`);
 }
 
+/** Names the field that failed: a birth-date problem is not reported as a missing name. */
+function personError(error: z.ZodError): RegistrationError {
+  const failed = error.issues[0]?.path[0];
+  return failed === 'familyName' || failed === 'givenNames' ? 'nameRequired' : 'birthDateInvalid';
+}
+
 function personOf(form: FormData) {
+  const birthDate = field(form, 'birthDate');
+  const precision = field(form, 'birthPrecision') ?? 'unknown';
   return personSchema.safeParse({
     familyName: field(form, 'familyName'),
     givenNames: field(form, 'givenNames'),
-    birthDate: field(form, 'birthDate'),
-    birthPrecision: field(form, 'birthPrecision') ?? 'unknown',
+    birthDate,
+    // A typed date with the precision left at "unknown" is an exact date, not a contradiction to refuse.
+    birthPrecision: birthDate && precision === 'unknown' ? 'exact' : precision,
     sex: field(form, 'sex') ?? 'unknown',
     village: field(form, 'village'),
   });
@@ -81,7 +90,7 @@ function personOf(form: FormData) {
 export async function registerPatient(_: RegActionState, form: FormData): Promise<RegActionState> {
   const locale = localeOf(form);
   const person = personOf(form);
-  if (!person.success) return { error: 'nameRequired' };
+  if (!person.success) return { error: personError(person.error) };
   const contact = contactSchema.safeParse({
     phone: field(form, 'phone'),
     language: field(form, 'language') ?? locale,
@@ -168,7 +177,15 @@ export async function requestCorrection(
       sex: field(form, 'sex'),
       reason: field(form, 'reason'),
     });
-  if (!parsed.success) return { error: 'reasonRequired' };
+  if (!parsed.success) {
+    const failed = parsed.error.issues[0]?.path[0];
+    return {
+      error:
+        failed === 'birthDate' || failed === 'birthPrecision'
+          ? 'birthDateInvalid'
+          : 'reasonRequired',
+    };
+  }
   const p = parsed.data;
   const result = await call('request_identity_correction', {
     p_request_id: p.requestId,
@@ -294,7 +311,7 @@ export async function registerDependant(
 ): Promise<RegActionState> {
   const locale = localeOf(form);
   const person = personOf(form);
-  if (!person.success) return { error: 'nameRequired' };
+  if (!person.success) return { error: personError(person.error) };
   if (!person.data.birthDate) return { error: 'birthDateRequired' };
   const parsed = z
     .object({
