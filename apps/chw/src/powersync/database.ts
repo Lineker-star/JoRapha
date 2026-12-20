@@ -184,10 +184,24 @@ export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promis
  */
 export function purgeDatabase({
   forgetDeviceOf,
+  openIfClosed = false,
+  stillApplies,
 }: {
   forgetDeviceOf: string | null;
+  /** Signed out when the revocation was learnt (0058): the database is not open, so open it to erase it. */
+  openIfClosed?: boolean;
+  /**
+   * Checked in the purge chain, right before erasing: an answer that arrived late (another CHW signed in meanwhile and
+   * owns the database now) must not erase their data. When false, only the revoked device id is forgotten.
+   */
+  stillApplies?: () => Promise<boolean>;
 }): Promise<void> {
   const run = purging.then(async () => {
+    if (stillApplies && !(await stillApplies().catch(() => false))) {
+      if (forgetDeviceOf) await forgetDeviceId(forgetDeviceOf);
+      return;
+    }
+    if (!instance && openIfClosed) await openDatabase().catch(() => undefined);
     if (instance) await instance.disconnectAndClear();
     if (forgetDeviceOf) await forgetDeviceId(forgetDeviceOf);
   });

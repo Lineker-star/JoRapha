@@ -70,8 +70,8 @@ select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc as p
    join pg_namespace as n on n.oid = p.pronamespace
    where n.nspname = 'api' and has_function_privilege('anon', p.oid, 'execute')),
-  array['app_version_policy', 'directory_removals', 'directory_snapshot', 'nearby_facilities', 'verify_prescription'],
-  'anon may execute the three public directory functions, the prescription check and the minimum app version (0056), nothing else in api');
+  array['app_version_policy', 'device_status', 'directory_removals', 'directory_snapshot', 'nearby_facilities', 'verify_prescription'],
+  'anon may execute the three public directory functions, the prescription check, the minimum app version (0056) and the secret-bound device status (0058), nothing else in api');
 select ok(not has_schema_privilege('anon', 'provider', 'usage'), 'anon cannot read the provider tables');
 select ok(not has_schema_privilege('anon', 'private', 'usage'), 'nor the private schema');
 select ok(not has_function_privilege('authenticated', 'private.directory_entries(uuid[])', 'execute'),

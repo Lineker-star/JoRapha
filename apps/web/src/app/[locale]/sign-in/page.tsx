@@ -7,12 +7,12 @@ import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { safeNextPath } from '@/lib/access';
 
 type Props = LocaleParams & {
-  searchParams: Promise<{ next?: string; tab?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; tab?: string; error?: string; notice?: string }>;
 };
 
 export default async function SignInPage({ params, searchParams }: Props) {
   const locale = await resolveLocaleParam(params);
-  const { next, tab, error } = await searchParams;
+  const { next, tab, error, notice } = await searchParams;
   const t = await getTranslations('auth');
   const nextPath = safeNextPath(next) ?? `/${locale}`;
   // Coming from a staff area (or ?tab=staff) opens the staff form; patients are the default.
@@ -21,6 +21,9 @@ export default async function SignInPage({ params, searchParams }: Props) {
   return (
     <AuthCard title={t('signIn.title')}>
       {error === 'link' ? <FormMessage tone="error">{t('errors.linkInvalid')}</FormMessage> : null}
+      {notice === 'deviceRevoked' ? (
+        <FormMessage tone="info">{t('notices.deviceRevoked')}</FormMessage>
+      ) : null}
       <SignInForms locale={locale} next={nextPath} initialTab={staff ? 'staff' : 'patient'} />
     </AuthCard>
   );

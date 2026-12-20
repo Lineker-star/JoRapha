@@ -512,7 +512,7 @@
     "account": {
       "title": "My account",
       "devices": "My devices",
-      "devicesIntro": "Phones and tablets registered with your account. Revoking one stops its sync and erases its local data at its next connection.",
+      "devicesIntro": "Phones and tablets registered with your account. Revoking one stops its sync and erases its local data at its next connection. It also ends every sign-in of your account, this one included: you sign in again on the devices you still use.",
       "noDevices": "No device registered yet.",
       "app": "App",
       "platform": "System",
@@ -560,6 +560,9 @@
       "staffNote": "Health workers: create your account here first, then apply to join JoRapha from the home page.",
       "haveAccount": "Already have an account?",
       "signInLink": "Sign in"
+    },
+    "notices": {
+      "deviceRevoked": "The device is revoked, and every sign-in of your account has ended, on every phone and computer. Sign in again on the devices you still use."
     }
   },
   "credentialing": {
