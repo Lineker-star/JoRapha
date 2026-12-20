@@ -147,7 +147,12 @@ select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinic
   'the clinician cannot upload into another patient''s folder');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/../x.pdf')$$,
   '42501', null, 'a malformed name is refused');
--- Clinical-document uploads need the malware-scanner gate (0057), closed by default.
+-- Clinical-document uploads need the malware-scanner gate (0057). Closed here explicitly: the local seed may open it.
+reset role;
+insert into provider.evidence_upload_gate (uploads_enabled) values (false)
+on conflict (singleton) do update set uploads_enabled = false;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf')$$,
   '42501', null, 'while the scanner gate is closed, even the clinician of the encounter cannot upload');
 reset role;
