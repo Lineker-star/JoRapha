@@ -16,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 
 import { paymentAdapter } from '../_shared/payments.ts';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 const request = z.discriminatedUnion('kind', [
@@ -60,8 +61,8 @@ Deno.serve(
     if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
     const authorization = req.headers.get('Authorization') ?? '';
     if (!authorization.startsWith('Bearer ')) return refuse(401, 'UNAUTHENTICATED');
-    const text = await req.text();
-    if (text.length > 2048) return refuse(413, 'TOO_LARGE');
+    const text = await readLimited(req, 2048);
+    if (text === null) return refuse(413, 'TOO_LARGE');
 
     let parsed;
     try {

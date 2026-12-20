@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -70,4 +70,23 @@ describe('readLimited', () => {
   it('gives an empty string for a request without a body', async () => {
     expect(await readLimited(new Request('http://localhost/fn', { method: 'POST' }), 10)).toBe('');
   });
+});
+
+describe('every function reads its request body through readLimited', () => {
+  const dir = fileURLToPath(FUNCTIONS);
+  const functions = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_'))
+    .map((entry) => entry.name);
+
+  it('finds the functions', () => {
+    expect(functions.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(functions)(
+    '%s has no unbounded req.text(), req.json(), req.arrayBuffer() or req.formData()',
+    (name) => {
+      const source = readFileSync(`${dir}/${name}/index.ts`, 'utf8');
+      expect(source).not.toMatch(/\breq\.(text|json|arrayBuffer|formData|blob)\s*\(/);
+    },
+  );
 });

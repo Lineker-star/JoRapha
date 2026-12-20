@@ -19,6 +19,7 @@ import { z } from 'npm:zod@4.6.7';
 
 import { detectType, isEvidencePath, isNotFound, maySkipScan } from './checks.ts';
 import { scanBytes, scannerConfig } from './scan.ts';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 const UPLOADS = 'credential-documents';
@@ -74,9 +75,11 @@ Deno.serve(
     if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
     const userId = userData.user.id;
 
+    const text = await readLimited(req, 2048);
+    if (text === null) return json(413, { error: 'TOO_LARGE' });
     let body: unknown;
     try {
-      body = await req.json();
+      body = JSON.parse(text);
     } catch {
       return json(400, { error: 'INVALID_REQUEST' });
     }
