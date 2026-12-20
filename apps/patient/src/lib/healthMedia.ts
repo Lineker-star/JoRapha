@@ -58,5 +58,7 @@ export function megabytes(bytes: number | null): string | null {
  * changed during it, must not be taken for a leftover.
  */
 export function staleIncoming(names: readonly string[], inProgress: ReadonlySet<string>): string[] {
-  return names.filter((name) => !inProgress.has(name));
+  // By prefix too: a downloader may write through a sibling temp file (e.g. "<name>.tmp").
+  const running = [...inProgress];
+  return names.filter((name) => !running.some((r) => name === r || name.startsWith(`${r}.`)));
 }

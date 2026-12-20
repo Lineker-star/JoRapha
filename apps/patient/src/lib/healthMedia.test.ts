@@ -62,6 +62,9 @@ describe('health recordings on the phone', () => {
     const left = 'b.mp3.1766232000000';
     expect(staleIncoming([running, left, 'c.mp3'], new Set([running]))).toEqual([left, 'c.mp3']);
     expect(staleIncoming([running], new Set([running]))).toEqual([]);
+    expect(staleIncoming([`${running}.tmp`, `${running}0`], new Set([running]))).toEqual([
+      `${running}0`,
+    ]);
   });
 
   it('shows the size before downloading', () => {
