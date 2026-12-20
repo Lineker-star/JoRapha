@@ -9,6 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 
 import { adapterFor } from './adapters.ts';
+import { log, serveLogged } from '../_shared/log.ts';
 
 interface Job {
   msg_id: number;
@@ -29,51 +30,53 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response(null, { status: 405 });
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  if (serviceKey.length < 20) return new Response(null, { status: 500 });
-  if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${serviceKey}`))
-    return new Response(null, { status: 401 });
+Deno.serve(
+  serveLogged('notify-worker', async (req) => {
+    if (req.method !== 'POST') return new Response(null, { status: 405 });
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    if (serviceKey.length < 20) return new Response(null, { status: 500 });
+    if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${serviceKey}`))
+      return new Response(null, { status: 401 });
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await db.schema('api').rpc('notify_claim_jobs', { p_limit: 50 });
-  if (error) {
-    console.error(`notify-worker: claim failed (${error.code ?? 'unknown'})`);
-    return new Response(JSON.stringify({ error: 'RETRY_LATER' }), { status: 503 });
-  }
-  const counts: Record<string, number> = {};
-  jobs: for (const job of (data ?? []) as Job[]) {
-    for (const [i, c] of job.channels.entries()) {
-      const adapter = adapterFor(c.channel, c.provider);
-      const result = adapter
-        ? await adapter
-            .send(c.to, c.body, c.subject)
-            .catch(() => ({ status: 'failed' as const, errorCode: 'EXCEPTION' }))
-        : { status: 'skipped' as const, errorCode: 'NO_PROVIDER' };
-      const key = `${c.channel}:${result.status}`;
-      counts[key] = (counts[key] ?? 0) + 1;
-      const recorded = await db.schema('api').rpc('notify_record_delivery', {
-        p_msg_id: job.msg_id,
-        p_outbox_id: job.outbox_id,
-        p_channel: c.channel,
-        p_provider: adapter?.provider ?? c.provider ?? 'none',
-        p_provider_ref: 'providerRef' in result ? (result.providerRef ?? null) : null,
-        p_status: result.status,
-        p_error_code: 'errorCode' in result ? (result.errorCode ?? null) : null,
-        p_done: i === job.channels.length - 1,
-      });
-      if (recorded.error) {
-        // Stop this job: it becomes visible again after the timeout; channels already recorded are not re-sent.
-        console.error(`notify-worker: record failed (${recorded.error.code ?? 'unknown'})`);
-        continue jobs;
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await db.schema('api').rpc('notify_claim_jobs', { p_limit: 50 });
+    if (error) {
+      log.error('claim_failed', { code: error.code ?? 'unknown' });
+      return new Response(JSON.stringify({ error: 'RETRY_LATER' }), { status: 503 });
+    }
+    const counts: Record<string, number> = {};
+    jobs: for (const job of (data ?? []) as Job[]) {
+      for (const [i, c] of job.channels.entries()) {
+        const adapter = adapterFor(c.channel, c.provider);
+        const result = adapter
+          ? await adapter
+              .send(c.to, c.body, c.subject)
+              .catch(() => ({ status: 'failed' as const, errorCode: 'EXCEPTION' }))
+          : { status: 'skipped' as const, errorCode: 'NO_PROVIDER' };
+        const key = `${c.channel}:${result.status}`;
+        counts[key] = (counts[key] ?? 0) + 1;
+        const recorded = await db.schema('api').rpc('notify_record_delivery', {
+          p_msg_id: job.msg_id,
+          p_outbox_id: job.outbox_id,
+          p_channel: c.channel,
+          p_provider: adapter?.provider ?? c.provider ?? 'none',
+          p_provider_ref: 'providerRef' in result ? (result.providerRef ?? null) : null,
+          p_status: result.status,
+          p_error_code: 'errorCode' in result ? (result.errorCode ?? null) : null,
+          p_done: i === job.channels.length - 1,
+        });
+        if (recorded.error) {
+          // Stop this job: it becomes visible again after the timeout; channels already recorded are not re-sent.
+          log.error('record_failed', { code: recorded.error.code ?? 'unknown' });
+          continue jobs;
+        }
       }
     }
-  }
-  console.log(`notify-worker: ${JSON.stringify(counts)}`);
-  return new Response(JSON.stringify({ ok: true, counts }), {
-    headers: { 'content-type': 'application/json' },
-  });
-});
+    log.info('run_done', counts);
+    return new Response(JSON.stringify({ ok: true, counts }), {
+      headers: { 'content-type': 'application/json' },
+    });
+  }),
+);
