@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(39);
+select plan(41);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_ph', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -50,10 +50,10 @@ insert into clinical.encounter (id, patient_id, practitioner_role_id, organizati
   ('00000000-0000-4000-8000-d2f000000001', '00000000-0000-4000-8000-d2d000000001',
    '00000000-0000-4000-8000-d2e000000002', '00000000-0000-4000-8000-d2b000000001');
 insert into clinical.medication_request (id, patient_id, encounter_id, code, dose, route, frequency, duration_days,
-  quantity, quantity_unit, authorized_by_role_id, verification_code) values
+  quantity, quantity_unit, authorized_by_role_id, verification_code, allergy_override_reason) values
   ('00000000-0000-4000-8000-d29000000001', '00000000-0000-4000-8000-d2d000000001', '00000000-0000-4000-8000-d2f000000001',
    'paracetamol-500-tab', '500 mg', 'oral', '3 times a day', 5, 20, 'tablets',
-   '00000000-0000-4000-8000-d2e000000002', 'TAPPHARMA234');
+   '00000000-0000-4000-8000-d2e000000002', 'TAPPHARMA234', 'Tolerated it before without reaction');
 
 -- ── Denied: a user who does not act for the patient ──────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a000000006","role":"authenticated","aal":"aal2"}', true);
@@ -106,6 +106,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d2a0000
 set local role authenticated;
 select is(api.pharmacy_queue('00000000-0000-4000-8000-d2b000000002') -> 'items' -> 0 -> 'prescription' ->> 'verification_code',
   'TAPPHARMA234', 'pharmacy A sees the prescription with its verification code');
+select is(api.pharmacy_queue('00000000-0000-4000-8000-d2b000000002') -> 'items' -> 0 -> 'prescription' ->> 'allergy_override',
+  'true', 'and that it was prescribed despite a recorded allergy (0053)');
+select ok(api.pharmacy_queue('00000000-0000-4000-8000-d2b000000002')::text not like '%Tolerated it before%',
+  'but not the prescriber''s reason');
 select throws_ok($$select api.dispense(gen_random_uuid(), '00000000-0000-4000-8000-d28000000001', 5)$$, '22023',
   'NOT_VALIDATED', 'nothing is dispensed before validation');
 select throws_ok($$select api.pharmacy_decide('00000000-0000-4000-8000-d28000000001', 'queried', '')$$, '22023',

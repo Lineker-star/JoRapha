@@ -58,10 +58,22 @@ export async function labStep(_prev: LabState, form: FormData): Promise<LabState
   });
 }
 
-export async function enterResults(_prev: LabState, form: FormData): Promise<LabState> {
-  const requestId = id.safeParse(form.get('requestId'));
-  if (!requestId.success) return { error: 'invalid' };
-  const rows = [0, 1, 2, 3, 4, 5].map((i) => ({
+const currentSchema = z.array(
+  z.object({
+    code: z.string(),
+    label: z.string(),
+    value: z.string(),
+    unit: z.string().nullable(),
+    reference_range: z.string().nullable(),
+    flag: z.string().nullable(),
+  }),
+);
+
+/** The rows typed, without those equal to a current row: an unchanged value is never marked "corrected". */
+function resultRows(form: FormData) {
+  // As many rows as the form shows (more than 6 when a request has more current results).
+  const count = Array.from({ length: 50 }, (_, i) => i).findIndex((i) => !form.has(`code${i}`));
+  const rows = Array.from({ length: count < 0 ? 50 : count }, (_, i) => ({
     code: String(form.get(`code${i}`) ?? ''),
     label: String(form.get(`label${i}`) ?? ''),
     value: String(form.get(`value${i}`) ?? ''),
@@ -69,9 +81,49 @@ export async function enterResults(_prev: LabState, form: FormData): Promise<Lab
     range: String(form.get(`range${i}`) ?? ''),
     flag: String(form.get(`flag${i}`) ?? ''),
   }));
-  const results = parseResultRows(rows);
-  if (results.length === 0) return { error: 'invalid' };
+  let current: z.infer<typeof currentSchema> = [];
+  try {
+    current = currentSchema.parse(JSON.parse(String(form.get('current') ?? '[]')));
+  } catch {
+    current = [];
+  }
+  return parseResultRows(rows).filter(
+    (row) =>
+      !current.some(
+        (c) =>
+          c.code === row.code &&
+          c.label === row.label &&
+          c.value === row.value &&
+          (c.unit ?? undefined) === row.unit &&
+          (c.reference_range ?? undefined) === row.reference_range &&
+          (c.flag ?? undefined) === row.flag,
+      ),
+  );
+}
+
+export async function enterResults(_prev: LabState, form: FormData): Promise<LabState> {
+  const requestId = id.safeParse(form.get('requestId'));
+  if (!requestId.success) return { error: 'invalid' };
+  const results = resultRows(form);
+  if (results.length === 0) return { error: form.get('current') ? 'nothingChanged' : 'invalid' };
   return rpc('enter_lab_results', { p_request_id: requestId.data, p_results: results });
+}
+
+/** Corrects a released result: it is withdrawn until a validator releases it again (0053). */
+export async function correctResults(_prev: LabState, form: FormData): Promise<LabState> {
+  const requestId = id.safeParse(form.get('requestId'));
+  const reason = z.string().trim().min(5).max(300).safeParse(form.get('reason'));
+  if (!requestId.success) return { error: 'invalid' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const results = resultRows(form);
+  if (results.length === 0) return { error: form.get('current') ? 'nothingChanged' : 'invalid' };
+  const result = await rpc('correct_lab_result', {
+    p_request_id: requestId.data,
+    p_results: results,
+    p_reason: reason.data,
+  });
+  // Not released any more: usually because this correction already arrived and the answer was lost.
+  return result.error === 'notNow' ? { error: 'alreadyCorrected' } : result;
 }
 
 export async function releaseResult(_prev: LabState, form: FormData): Promise<LabState> {

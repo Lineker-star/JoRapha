@@ -63,6 +63,15 @@ export function formAnswersProblem(
 }
 
 /** The danger signs present in the answers, sorted by key (same rule as the server). */
+/** The fields whose answer does not fit the form, so the CHW is told which ones. */
+export function fieldsWithProblems(fields: readonly FormField[], answers: Answers): string[] {
+  return fields
+    .filter((f) =>
+      formAnswersProblem([f], answers[f.key] === undefined ? {} : { [f.key]: answers[f.key] }),
+    )
+    .map((f) => f.key);
+}
+
 export function formDangerSigns(fields: readonly FormField[], answers: Answers): string[] {
   return fields
     .filter((f) => {

@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, AppState, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getDeviceId } from '../src/lib/deviceIdentity';
@@ -89,6 +89,17 @@ export default function ChwHome() {
 
   // Keyed on the user, not the session object: a routine token refresh must not reopen and reconnect.
   const userId = session?.user.id ?? storedUserId ?? null;
+  // Another account (or none): nothing of the previous one is drawn while this one is checked, and the lock
+  // applies again. The database is shown only after ensureOwner says it belongs to this account.
+  const [shownFor, setShownFor] = useState(userId);
+  if (shownFor !== userId) {
+    setShownFor(userId);
+    setDb(null);
+    setLocked(true);
+    setVisiting(null);
+    setEnrolling(false);
+    setOtherUserPending(false);
+  }
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -104,6 +115,8 @@ export default function ChwHome() {
         return;
       }
       markStartup('database opened');
+      // Another account since this started: its own effect checks the owner, never this one.
+      if (cancelled) return;
       if (!(await ensureOwner(database, userId))) {
         // Another CHW's unsent records are on this phone: show nothing, sync nothing.
         if (!cancelled) setOtherUserPending(true);
@@ -157,6 +170,16 @@ export default function ChwHome() {
     });
     return () => subscription.remove();
   }, [syncNow]);
+
+  // Android Back on the enrolment form goes back to the list (the visit screen handles its own).
+  useEffect(() => {
+    if (!enrolling) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEnrolling(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [enrolling]);
 
   // The households screen allows this only when the upload queue is empty. Sign out first (see onDeviceRevoked).
   async function signOut() {

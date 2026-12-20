@@ -350,7 +350,7 @@
       "unit": "en {{unit}}",
       "noteScope": "Notez seulement ce que vous avez vu ou entendu. Pas de diagnostic ni de médicament.",
       "referral": "Demander à la formation sanitaire de voir cette personne",
-      "invalid": "Vérifiez les réponses : certaines ne correspondent pas au formulaire.",
+      "invalid": "Vérifiez ces réponses : elles ne correspondent pas au formulaire.",
       "save": "Enregistrer la visite",
       "saved": "Visite enregistrée sur ce téléphone – pas encore envoyée.",
       "education": "Conseils de santé à partager",
@@ -379,7 +379,8 @@
       "phoneAsOf": "Numéro mis à jour le {{date}}",
       "noPhone": "Aucun numéro de la formation sanitaire sur ce téléphone. Allez-y directement ou demandez à votre superviseur.",
       "national": "Les numéros d’urgence nationaux apparaîtront ici une fois approuvés.",
-      "continue": "J’ai compris – enregistrer la visite"
+      "continue": "J’ai compris – enregistrer la visite",
+      "change": "Modifier une réponse"
     }
   },
   "auth": {
@@ -763,7 +764,8 @@
         "place_check_due": "Les informations de l’un de vos sites doivent être confirmées avant le {date}, sinon il quittera l’annuaire.",
         "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}.",
         "facility_application_submitted": "Un établissement demande à rejoindre JoRapha. Avis du {date}.",
-        "facility_application_decided": "Votre demande d’inscription d’un établissement a été traitée. Avis du {date}."
+        "facility_application_decided": "Votre demande d’inscription d’un établissement a été traitée. Avis du {date}.",
+        "lab_result_corrected": "Un résultat d’analyse a été corrigé le {date}. Consultez-le à nouveau une fois publié de nouveau, avant de vous y fier."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -2721,7 +2723,10 @@
       "range": "Référence",
       "corrected": "(corrigé)",
       "released": "Validé {time}",
-      "reviewNote": "Note du soignant : {note}"
+      "reviewNote": "Note du soignant : {note}",
+      "correcting": "Un résultat publié a été retiré pour correction le {time}.",
+      "correctedOn": "Corrigé le {time}.",
+      "correctionReason": "Motif : {reason}"
     },
     "worklist": {
       "title": "Laboratoire",
@@ -2830,7 +2835,16 @@
       "invalid": "Vérifiez ce que vous avez saisi.",
       "identityNotConfirmed": "Confirmez d’abord l’identité du patient.",
       "encounterClosed": "Cette consultation est close.",
-      "tryAgain": "Une erreur est survenue. Réessayez."
+      "tryAgain": "Une erreur est survenue. Réessayez.",
+      "nothingChanged": "Rien n’a été modifié : changez au moins une valeur, une unité, un intervalle ou un signalement.",
+      "alreadyCorrected": "Ce résultat n’est pas publié pour le moment : il a peut-être déjà été corrigé. Rechargez la page pour vérifier avant de réessayer."
+    },
+    "correct": {
+      "open": "Corriger un résultat publié",
+      "save": "Corriger et retirer le résultat",
+      "saved": "Corrigé. Le résultat est retiré jusqu’à ce qu’un validateur le publie à nouveau ; le clinicien est prévenu.",
+      "help": "Modifiez les lignes erronées. Une ligne garde son code, et sa valeur précédente reste dans le dossier. Le résultat est retiré pour le clinicien et le patient jusqu’à ce qu’un validateur qui ne l’a pas saisi le publie à nouveau.",
+      "reason": "Motif de la correction (pour le laboratoire et le clinicien)"
     }
   },
   "pharmacy": {
@@ -2908,7 +2922,8 @@
       "chooseMedicine": "Choisir un médicament",
       "band": "État",
       "price": "Prix en XAF (facultatif)",
-      "asOf": "File d’attente au {time}, heure du Cameroun. Rechargez la page pour voir les changements."
+      "asOf": "File d’attente au {time}, heure du Cameroun. Rechargez la page pour voir les changements.",
+      "allergyOverride": "Prescrit malgré une allergie enregistrée. Vérifiez auprès du prescripteur avant de valider ou de délivrer."
     },
     "load": {
       "notAllowed": "Vous ne pouvez pas voir ceci.",
