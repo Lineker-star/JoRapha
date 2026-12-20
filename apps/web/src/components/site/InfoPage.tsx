@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 
+import { HeaderArt } from '@/components/ui/HeaderArt';
 import { Icon, type IconName } from '@/components/ui/Icon';
 
 export interface InfoSection {
@@ -21,7 +21,6 @@ export function InfoPage({
   contentsLabel,
   sections,
   children,
-  image,
 }: {
   icon: IconName;
   title: string;
@@ -30,15 +29,11 @@ export function InfoPage({
   contentsLabel: string;
   sections: InfoSection[];
   children?: ReactNode;
-  /** Decorative photo beside the title; not on phones, where it would push the notices down. */
-  image?: string;
 }) {
   return (
     <div>
       <header className="bg-gradient-to-b from-brand-200 to-brand-50">
-        <div
-          className={`mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 sm:py-12 ${image ? 'sm:grid-cols-[1.3fr_1fr]' : ''}`}
-        >
+        <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 sm:grid-cols-[1.3fr_1fr] sm:py-12">
           <div>
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card">
               <Icon name={icon} className="h-6 w-6" />
@@ -46,17 +41,8 @@ export function InfoPage({
             <h1 className="mt-4 text-3xl font-semibold text-brand-950 sm:text-4xl">{title}</h1>
             {intro ? <p className="mt-2 max-w-2xl text-base text-ink-700">{intro}</p> : null}
           </div>
-          {image ? (
-            <div className="relative hidden aspect-[4/3] overflow-hidden rounded-3xl border-4 border-white shadow-lift sm:block">
-              <Image
-                src={image}
-                alt=""
-                fill
-                sizes="(min-width: 640px) 24rem, 92vw"
-                className="object-cover"
-              />
-            </div>
-          ) : null}
+          {/* Our own drawing beside the title; not on phones, where it would push the notices down. */}
+          <HeaderArt icon={icon} className="relative hidden justify-self-center sm:block" />
         </div>
       </header>
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-8 lg:grid-cols-[14rem_1fr]">
