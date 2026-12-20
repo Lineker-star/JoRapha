@@ -29,11 +29,20 @@ export function SecuritySettings({
   const [error, setError] = useState<'weakPin' | 'pinMismatch' | 'notChanged' | null>(null);
 
   const [busy, setBusy] = useState(false);
+  // A failed read of the lock state is said, with a retry, instead of leaving the section empty.
+  const [readFailed, setReadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    isLockEnabled(userId).then(setEnabled, () => undefined);
-    void biometricsAvailable().then(setCanBiometrics);
-  }, [userId]);
+    isLockEnabled(userId).then(
+      (on) => {
+        setReadFailed(false);
+        setEnabled(on);
+      },
+      () => setReadFailed(true),
+    );
+    biometricsAvailable().then(setCanBiometrics, () => setCanBiometrics(false));
+  }, [userId, attempt]);
 
   async function turnOn() {
     if (!isAcceptablePin(pin)) return setError('weakPin');
@@ -72,6 +81,15 @@ export function SecuritySettings({
       <Text accessibilityRole="header" className="text-lg font-semibold text-ink-900">
         {t('mobile.auth.settings.title')}
       </Text>
+      {readFailed && enabled === null ? (
+        <>
+          <Message tone="error">{t('mobile.auth.settings.readFailed')}</Message>
+          <SecondaryButton
+            label={t('common.error.retry')}
+            onPress={() => setAttempt((n) => n + 1)}
+          />
+        </>
+      ) : null}
       {enabled ? (
         <>
           <Text className="text-ink-600">{t('mobile.auth.settings.lockOn')}</Text>

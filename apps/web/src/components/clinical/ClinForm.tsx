@@ -45,6 +45,8 @@ export function ClinForm({
   const t = useTranslations('clinical');
   const locale = useLocale() as Locale;
   const current = useRef<Record<string, string> | null>(null);
+  // Set while the last attempt got no final answer: it may have been recorded, so its ids stay pinned.
+  const unsure = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(
     async (prev: ClinActionState, form: FormData): Promise<ClinActionState> => {
@@ -53,9 +55,15 @@ export function ClinForm({
         result = await action(prev, form);
       } catch {
         // No answer (network lost): keep the same ids so the retry is recognised.
+        unsure.current = true;
         return { error: 'tryAgain' };
       }
-      if (result.done || (result.error && !RETRYABLE.has(result.error))) current.current = null;
+      if (result.done || (result.error && !RETRYABLE.has(result.error))) {
+        current.current = null;
+        unsure.current = false;
+      } else if (result.error) {
+        unsure.current = true;
+      }
       if (result.done && resetOnDone) formRef.current?.reset();
       return result;
     },
@@ -67,8 +75,10 @@ export function ClinForm({
       ref={formRef}
       className={className}
       // Changing what was typed makes it a new write: it must not reuse the ids of an earlier attempt (OFF-004).
+      // Except after an attempt with no final answer: it may already be recorded, and new ids would record a second
+      // prescription, entry or referral. The retry then returns what was recorded (a receipt), never a duplicate.
       onChange={() => {
-        if (!pending) current.current = null;
+        if (!pending && !unsure.current) current.current = null;
       }}
       onSubmit={(event) => {
         event.preventDefault();
@@ -89,6 +99,9 @@ export function ClinForm({
       {renderState ? renderState(state) : null}
       <div aria-live="polite">
         {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
+        {state.error && RETRYABLE.has(state.error) && ids.length > 0 ? (
+          <FormMessage tone="info">{t('errors.maybeSaved')}</FormMessage>
+        ) : null}
         {state.conflicts?.length ? (
           <ul className="mt-2 space-y-1 rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
             {state.conflicts.map((c) => (

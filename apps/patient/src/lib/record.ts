@@ -23,6 +23,9 @@ export type RecordError =
   | 'alreadyDecided'
   | 'reasonRequired'
   | 'tooManyContacts'
+  | 'ageRulesMissing'
+  | 'hasAccount'
+  | 'notActive'
   | 'notAllowed'
   | 'tryAgain';
 
@@ -43,6 +46,10 @@ const CODES: Record<string, RecordError> = {
   ALREADY_DECIDED: 'alreadyDecided',
   REASON_REQUIRED: 'reasonRequired',
   TOO_MANY_CONTACTS: 'tooManyContacts',
+  // Approving a caregiver needs a known adult age; ending access needs a verified link (0023).
+  AGE_RULES_MISSING: 'ageRulesMissing',
+  HAS_ACCOUNT: 'hasAccount',
+  NOT_ACTIVE: 'notActive',
 };
 
 export function recordErrorKey(error: { code?: string; message?: string }): RecordError {

@@ -8,6 +8,8 @@ describe('record helpers', () => {
       'registrationClosed',
     );
     expect(recordErrorKey({ message: 'BIRTH_DATE_UNCERTAIN' })).toBe('birthDateUncertain');
+    expect(recordErrorKey({ message: 'AGE_RULES_MISSING', code: '22023' })).toBe('ageRulesMissing');
+    expect(recordErrorKey({ message: 'NOT_ACTIVE', code: '22023' })).toBe('notActive');
     expect(recordErrorKey({ message: 'permission denied', code: '42501' })).toBe('notAllowed');
     expect(recordErrorKey({ message: 'RATE_LIMITED', code: 'PT429' })).toBe('rateLimited');
     expect(recordErrorKey({ message: 'something internal' })).toBe('tryAgain');

@@ -114,7 +114,8 @@
         "enable": "Turn on app lock",
         "disable": "Turn off app lock",
         "signOut": "Sign out",
-        "notChanged": "The app lock could not be changed. Try again."
+        "notChanged": "The app lock could not be changed. Try again.",
+        "readFailed": "The app lock setting could not be read."
       }
     },
     "record": {
@@ -2274,7 +2275,8 @@
       "consentRequired": "The patient’s consent does not cover this facility. Nothing was sent; you can keep it as a draft.",
       "notNow": "This step is not possible at this stage. Reload the page.",
       "appointmentInvalid": "This appointment is not for this patient at this facility.",
-      "allergyConflictUnlisted": "This medicine matches a recorded allergy, but the allergy could not be shown. Nothing was prescribed. Try again."
+      "allergyConflictUnlisted": "This medicine matches a recorded allergy, but the allergy could not be shown. Nothing was prescribed. Try again.",
+      "maybeSaved": "It may already have been recorded. Check the list on this page first: sending again never records it twice, and it keeps what was first sent."
     },
     "orders": {
       "unknown": "Unknown",

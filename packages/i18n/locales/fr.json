@@ -114,7 +114,8 @@
         "enable": "Activer le verrouillage",
         "disable": "Désactiver le verrouillage",
         "signOut": "Se déconnecter",
-        "notChanged": "Le verrouillage n’a pas pu être modifié. Réessayez."
+        "notChanged": "Le verrouillage n’a pas pu être modifié. Réessayez.",
+        "readFailed": "Le réglage du verrouillage n’a pas pu être lu."
       }
     },
     "record": {
@@ -2274,7 +2275,8 @@
       "consentRequired": "Le consentement du patient ne couvre pas cet établissement. Rien n’a été envoyé ; vous pouvez la garder en brouillon.",
       "notNow": "Cette étape n’est pas possible à ce stade. Rechargez la page.",
       "appointmentInvalid": "Ce rendez-vous ne concerne pas ce patient dans cet établissement.",
-      "allergyConflictUnlisted": "Ce médicament correspond à une allergie enregistrée, mais l’allergie n’a pas pu être affichée. Rien n’a été prescrit. Réessayez."
+      "allergyConflictUnlisted": "Ce médicament correspond à une allergie enregistrée, mais l’allergie n’a pas pu être affichée. Rien n’a été prescrit. Réessayez.",
+      "maybeSaved": "Cela a peut-être déjà été enregistré. Vérifiez d’abord la liste sur cette page : un nouvel envoi ne l’enregistre jamais deux fois et garde ce qui a été envoyé la première fois."
     },
     "orders": {
       "unknown": "Inconnu",
