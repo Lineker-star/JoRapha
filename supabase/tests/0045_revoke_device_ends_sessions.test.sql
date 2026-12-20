@@ -49,6 +49,9 @@ select is((select count(*)::int from auth.sessions where user_id = '00000000-000
   'a refused revocation ends no session');
 
 -- ── A signed-out phone asks with its secret ──────────────────────────────────────────────────────────────────────
+-- Device 3 gets the hash of a secret that is too short: it matches, so only the length rule can refuse it.
+update identity.device_registration set check_hash = encode(extensions.digest('short-secret', 'sha256'), 'hex')
+  where id = '00000000-0000-4000-8000-e5d000000003';
 set local role anon;
 select is(api.device_status('00000000-0000-4000-8000-e5d000000001', 'tap-secret-0123456789-0123456789-01'), 'active',
   'with its secret, a phone learns it is still active, even without a session');
@@ -56,7 +59,7 @@ select is(api.device_status('00000000-0000-4000-8000-e5d000000001', 'wrong-secre
   'a wrong secret learns nothing');
 select is(api.device_status('00000000-0000-4000-8000-e5d000000002', 'tap-secret-0123456789-0123456789-01'), 'unknown',
   'a phone without a recorded check learns nothing');
-select is(api.device_status('00000000-0000-4000-8000-e5d000000001', 'tap-secret'), 'unknown',
+select is(api.device_status('00000000-0000-4000-8000-e5d000000003', 'short-secret'), 'unknown',
   'a secret shorter than 32 characters learns nothing');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-e5a000000002","role":"authenticated","aal":"aal1","session_id":"00000000-0000-4000-8000-e5e000000003"}', true);
