@@ -8,6 +8,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 import { log, serveLogged } from '../_shared/log.ts';
+import { verifySigned } from '../_shared/signature.ts';
 
 const body = z
   .object({
@@ -18,25 +19,6 @@ const body = z
   })
   .strict();
 
-async function hmacHex(secret: string, text: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
-  return [...sig].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 Deno.serve(
   serveLogged('notify-callback', async (req) => {
     if (req.method !== 'POST') return new Response(null, { status: 405 });
@@ -46,14 +28,7 @@ Deno.serve(
       return new Response(null, { status: 413 });
     const text = await req.text();
     if (text.length > 4096) return new Response(null, { status: 413 });
-    const stamp = req.headers.get('x-jorapha-timestamp') ?? '';
-    const age = Math.abs(Date.now() / 1000 - Number(stamp));
-    const signature = (req.headers.get('x-jorapha-signature') ?? '').toLowerCase();
-    if (
-      !/^\d{9,11}$/.test(stamp) ||
-      !(age <= 300) ||
-      !safeEqual(signature, await hmacHex(secret, `${stamp}.${text}`))
-    ) {
+    if (!(await verifySigned(secret, req.headers, text))) {
       log.warn('bad_signature');
       return new Response(null, { status: 401 });
     }
