@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
-// @ts-expect-error -- plain ES module script without type declarations
-import { findProblems, inspect, migrationNumber, signature } from '../scripts/migration-compat.mjs';
+import {
+  addDefinitions,
+  apiFunctionsDefined,
+  compatibleParameters,
+  findProblems,
+  inspect,
+  migrationNumber,
+  parameters,
+  signature,
+  // @ts-expect-error -- plain ES module script without type declarations
+} from '../scripts/migration-compat.mjs';
 
 type Problem = { line: number; reason: string };
 const problems = findProblems as (sql: string) => Problem[];
 const reasons = (sql: string) => problems(sql).map((p) => p.reason);
+type Earlier = Map<string, unknown[]>;
+const defined = (sql: string): Earlier => {
+  const earlier: Earlier = new Map();
+  (addDefinitions as (e: Earlier, d: Earlier) => void)(
+    earlier,
+    (apiFunctionsDefined as (s: string) => Earlier)(sql),
+  );
+  return earlier;
+};
+const inspectWith = inspect as (
+  sql: string,
+  earlier?: Earlier,
+) => { problems: Problem[]; marked: unknown[]; notices: unknown[] };
+const findWith = (sql: string, earlier: Earlier) => inspectWith(sql, earlier).problems;
 
 describe('migration compatibility check', () => {
   it('reads numbered and timestamped migration names', () => {
@@ -73,7 +96,7 @@ alter function api.f(uuid) rename to g;`),
 alter table x.t drop column note;
 alter table x.t drop column old; -- expand-contract: #141 replaced by new_col`),
     ).toEqual([]);
-    const { marked } = (inspect as (s: string) => { marked: { line: number }[] })(
+    const { marked } = inspectWith(
       '-- expand-contract: #140 unused\nalter table x.t drop column note;',
     );
     expect(marked).toEqual([{ line: 2, marker: '-- expand-contract: #140 unused' }]);
@@ -104,31 +127,75 @@ end $$;`),
     ]);
   });
 
-  it('accepts an API function dropped and created again with the same input types', () => {
-    expect(
-      problems(`drop function if exists api.my_visits(date, integer);
-create function api.my_visits(p_from date default null, p_days int default 14)
-returns table (a int) language sql as $$ select 1 $$;`),
-    ).toEqual([]);
+  it('accepts an API function dropped and created again so that older callers still work', () => {
+    const earlier = defined(
+      `create function api.my_visits(p_from date default null, p_days integer default 14) returns int language sql as $$ select 1 $$;`,
+    );
+    const { problems: found, notices } = inspectWith(
+      `drop function if exists api.my_visits(date, integer);
+create function api.my_visits(p_from date default null, p_days int default 14, p_all boolean default false)
+returns table (a int) language sql as $$ select 1 $$;`,
+      earlier,
+    );
+    expect(found).toEqual([]);
+    expect(notices).toHaveLength(1);
   });
 
-  it('refuses a drop whose function is not created again, or with other input types, or only in a string', () => {
+  it('refuses a re-created API function older callers cannot reach', () => {
+    const earlier =
+      defined(`create function api.foo(p_id uuid, p_note text default null) returns int
+language sql as $$ select 1 $$;
+create function api.a(p uuid) returns int language sql as $$ select 1 $$;
+create function api.b(p uuid) returns int language sql as $$ select 1 $$;`);
+    const drop = 'drop function api.foo(uuid, text);\n';
+    const body = ' returns int language sql as $$ select 1 $$;';
+    // A renamed parameter, a removed default, a new required parameter, another type.
+    for (const params of [
+      'p_patient uuid, p_note text default null',
+      'p_id uuid, p_note text',
+      'p_id uuid, p_note text default null, p_more int',
+      'p_id text, p_note text default null',
+    ])
+      expect(findWith(`${drop}create function api.foo(${params})${body}`, earlier)).toHaveLength(1);
+    // Only one of the dropped functions is created again; the create is only in a string, or comes first.
     expect(
-      problems(`drop function api.a(uuid), api.b(uuid);
-create function api.a(p uuid) returns int language sql as $$ select 1 $$;`),
+      findWith(
+        `drop function api.a(uuid), api.b(uuid);\ncreate function api.a(p uuid)${body}`,
+        earlier,
+      ),
     ).toHaveLength(1);
     expect(
-      problems(`drop function api.foo(uuid);
-create function api.foo(p_new text) returns int language sql as $$ select 1 $$;`),
+      findWith(
+        `${drop}select 'create function api.foo(p_id uuid, p_note text default null)';`,
+        earlier,
+      ),
     ).toHaveLength(1);
     expect(
-      problems(`drop function api.foo(uuid);
-select 'create function api.foo(p uuid)';`),
+      findWith(
+        `create function api.foo(p_id uuid, p_note text default null)${body}\n${drop}`,
+        earlier,
+      ),
     ).toHaveLength(1);
+    // Not defined by an earlier migration: nothing to compare with, the marker is needed.
     expect(
-      problems(`create function api.foo(p uuid) returns int language sql as $$ select 1 $$;
-drop function api.foo(uuid);`),
+      findWith(
+        `drop function api.new_one(uuid);\ncreate function api.new_one(p uuid)${body}`,
+        new Map(),
+      ),
     ).toHaveLength(1);
+  });
+
+  it('compares parameters by name, type and default', () => {
+    const params = parameters as (
+      s: string,
+    ) => { name: string | null; type: string; hasDefault: boolean }[];
+    const compatible = compatibleParameters as (a: unknown[], b: unknown[]) => boolean;
+    expect(params('p_at timestamp with time zone default now(), out total int, p_n int4')).toEqual([
+      { name: 'p_at', type: 'timestamptz', hasDefault: true },
+      { name: 'p_n', type: 'integer', hasDefault: false },
+    ]);
+    expect(compatible(params('p_a uuid'), params('p_a uuid, p_b int default 1'))).toBe(true);
+    expect(compatible(params('p_a uuid'), params('p_x uuid'))).toBe(false);
   });
 
   it('normalises signatures', () => {
@@ -140,7 +207,7 @@ drop function api.foo(uuid);`),
   });
 
   it('allows what this migration creates itself: constraints on a new table, revokes on a new function', () => {
-    const find = findProblems as (sql: string, earlier?: Set<string>) => Problem[];
+    const find = findProblems as (sql: string, earlier?: Earlier) => Problem[];
     expect(
       find(`create table x.n (id uuid, k text);
 alter table x.n add constraint k_known check (k in ('a', 'b'));
@@ -153,7 +220,7 @@ revoke execute on function api.job() from public, anon, authenticated;`),
       find(
         `create or replace function api.job() returns int language sql as $$ select 1 $$;
 revoke execute on function api.job() from authenticated;`,
-        new Set(['job']),
+        defined('create function api.job() returns int language sql as $ select 1 $;'),
       ),
     ).toHaveLength(1);
   });
@@ -163,6 +230,10 @@ revoke execute on function api.job() from authenticated;`,
       problems(`alter table x.o drop constraint o_code_check;
 alter table x.o add constraint o_code_check check (code in ('a', 'b', 'c'));`),
     ).toEqual([]);
+    expect(
+      inspectWith(`alter table x.o drop constraint o_code_check;
+alter table x.o add constraint o_code_check check (code in ('a'));`).notices,
+    ).toHaveLength(1);
     expect(problems(`alter table x.o add constraint o_new check (n > 0);`)).toHaveLength(1);
     // A CHECK mentioning "not null" is not a new required column.
     expect(

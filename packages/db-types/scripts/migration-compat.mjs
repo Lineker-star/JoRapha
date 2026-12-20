@@ -6,17 +6,19 @@
 // marked as the contract step of an earlier expand, with the pull request of that expand:
 //   -- expand-contract: #140 column unused since then
 // on the statement's own lines or on a comment line just before it. Every marked statement is listed in the CI log.
-// Migrations up to BASELINE were merged before this check existed and are never edited, so they are not checked.
+// The migrations merged before this check existed are listed in migration-baseline.json: they are not checked, and
+// the check fails if one is removed or a new file is numbered among them (edits to them are left to review).
 //
-// This catches mistakes; it is not a security control. SQL built at run time (execute format(...)) is not seen, and
-// every migration is still reviewed in the diff.
+// This catches mistakes; it is not a security control, and every migration is still reviewed in the diff. Not seen:
+// SQL built at run time (execute format(...)), functions created inside execute strings, quoted schema names
+// ("api".f), E'...' escape strings with \' inside, and changes of a function's result type (listed as a notice).
 
 export const BASELINE = 55;
 export const MARKER = /--\s*expand-contract:\s*#\d+/i;
 
 /** The number of a migration file (0056_x.sql or a Supabase CLI timestamp 20261220101500_x.sql), or null. */
 export function migrationNumber(fileName) {
-  const match = /^(\d+)_.+\.sql$/.exec(fileName);
+  const match = /^(\d+)_[\w.-]+\.sql$/.exec(fileName);
   return match ? Number(match[1]) : null;
 }
 
@@ -65,7 +67,7 @@ export function statements(sql) {
       i = j + 1;
       continue;
     }
-    const tag = c === '$' ? /^\$[A-Za-z_]*\$/.exec(sql.slice(i))?.[0] : undefined;
+    const tag = c === '$' ? /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i))?.[0] : undefined;
     if (tag) {
       const close = sql.indexOf(tag, i + tag.length);
       const stop = close === -1 ? sql.length : close + tag.length;
@@ -177,8 +179,11 @@ const SYNONYMS = [
 ];
 const TYPE_START = /^(?:double|character|timestamp|time|bit|interval|national)$/;
 
-/** The input types of a parameter list, normalised: "(p_from date default null, out x int)" -> "date". */
-export function signature(params) {
+/**
+ * The input parameters of a parameter list: [{ name, type, hasDefault }] (name null when not given), normalised.
+ * OUT parameters are not inputs and are left out.
+ */
+export function parameters(params) {
   const parts = [];
   let depth = 0;
   let part = '';
@@ -194,73 +199,127 @@ export function signature(params) {
   return parts
     .map((p) => p.trim().toLowerCase().replace(/\s+/g, ' '))
     .filter(Boolean)
-    .map((p) => p.replace(/\s*(?:\bdefault\b|=).*$/, ''))
-    .filter((p) => !/^(?:out)\s/.test(p))
-    .map((p) => p.replace(/^(?:in|inout|variadic)\s+/, ''))
+    .filter((p) => !/^out\s/.test(p))
     .map((p) => {
-      const words = p.split(' ');
+      const hasDefault = /\s*(?:\bdefault\b|=)/.test(p);
+      const words = p
+        .replace(/\s*(?:\bdefault\b|=).*$/, '')
+        .replace(/^(?:in|inout|variadic)\s+/, '')
+        .split(' ');
       // "p_from date": the first word is a parameter name when it is a plain identifier followed by a type.
       const named =
         words.length > 1 &&
         /^[a-z_][a-z0-9_]*$/.test(words[0] ?? '') &&
         /^[a-z_]/.test(words[1] ?? '') &&
         !TYPE_START.test(words[0] ?? '');
-      return named ? words.slice(1).join(' ') : p;
-    })
-    .map((p) =>
-      SYNONYMS.reduce((t, [from, to]) => t.replace(from, to), p).replace(
-        /^public\.|^extensions\./,
-        '',
-      ),
-    )
-    .join(',');
+      const type = SYNONYMS.reduce(
+        (t, [from, to]) => t.replace(from, to),
+        (named ? words.slice(1) : words).join(' '),
+      ).replace(/^public\.|^extensions\./, '');
+      return { name: named ? (words[0] ?? null) : null, type, hasDefault };
+    });
 }
 
-/** The api functions a DROP FUNCTION statement names: [{ name, args }]. */
+/** The input types of a parameter list, normalised: "(p_from date default null, out x int)" -> "date". */
+export const signature = (params) =>
+  parameters(params)
+    .map((p) => p.type)
+    .join(',');
+
+/**
+ * Older callers of `before` still work with `after`: Supabase RPC finds a function by its parameter NAMES, and leaves
+ * out those with a default. So every old parameter keeps its place, name and type; one that had a default keeps it;
+ * and only new parameters with a default may be added at the end.
+ */
+export function compatibleParameters(before, after) {
+  if (after.length < before.length) return false;
+  const kept = before.every((old, i) => {
+    const now = after[i];
+    return (
+      now !== undefined &&
+      now.name === old.name &&
+      now.type === old.type &&
+      (!old.hasDefault || now.hasDefault)
+    );
+  });
+  return kept && after.slice(before.length).every((p) => p.hasDefault);
+}
+
+/** The text between the first "(" of a statement and its matching ")". */
+function firstParenthesis(text) {
+  const open = text.indexOf('(');
+  if (open === -1) return null;
+  let depth = 0;
+  for (let k = open; k < text.length; k += 1) {
+    if (text[k] === '(') depth += 1;
+    if (text[k] === ')') depth -= 1;
+    if (depth === 0) return text.slice(open + 1, k);
+  }
+  return null;
+}
+
+const CREATE_API_FUNCTION = /^\s*create\s+(?:or\s+replace\s+)?function\s+api\.(\w+)\s*\(/i;
+
+/** The api functions a DROP FUNCTION statement names: [{ name, types }]. */
 function droppedFunctions(text) {
   const found = [];
   const pattern = /\bapi\.(\w+)\s*\(([^)]*)\)/gi;
   let match;
   while ((match = pattern.exec(text)))
-    found.push({ name: match[1].toLowerCase(), args: signature(match[2]) });
+    found.push({ name: match[1].toLowerCase(), types: signature(match[2]) });
   // A drop without an argument list cannot be matched to a create: it always needs the marker.
-  if (found.length === 0 && /\bapi\./i.test(text)) found.push({ name: null, args: null });
+  if (found.length === 0 && /\bapi\./i.test(text)) found.push({ name: null, types: null });
   return found;
 }
 
-/** Each dropped function is created again later in the same migration, under the same name and input types. */
-function recreated(statementIndex, all) {
-  const dropped = droppedFunctions(all[statementIndex].text);
-  return dropped.every(({ name, args }) => {
+/**
+ * Each dropped function is created again later in the same migration, so that its older callers still work: compared
+ * with its definition in an earlier migration (unknown there: not recreated, the marker is needed).
+ */
+function recreated(statementIndex, all, earlierApiFunctions) {
+  return droppedFunctions(all[statementIndex].text).every(({ name, types }) => {
     if (name === null) return false;
-    const create = new RegExp(
-      String.raw`^\s*create\s+(?:or\s+replace\s+)?function\s+api\.${name}\s*\(`,
-      'i',
-    );
+    const before = (earlierApiFunctions.get(name) ?? [])
+      .filter((params) => params.map((p) => p.type).join(',') === types)
+      .at(-1);
+    if (!before) return false;
     return all.slice(statementIndex + 1).some((st) => {
-      if (!create.test(st.text)) return false;
-      const open = st.text.indexOf('(');
-      let depth = 0;
-      for (let k = open; k < st.text.length; k += 1) {
-        if (st.text[k] === '(') depth += 1;
-        if (st.text[k] === ')') depth -= 1;
-        if (depth === 0) return signature(st.text.slice(open + 1, k)) === args;
-      }
-      return false;
+      if (CREATE_API_FUNCTION.exec(st.text)?.[1]?.toLowerCase() !== name) return false;
+      const inside = firstParenthesis(st.text);
+      return inside !== null && compatibleParameters(before, parameters(inside));
     });
   });
 }
 
+/** The api functions a migration defines, with their parameters: Map name -> [parameter lists]. */
+export function apiFunctionsDefined(sql) {
+  const defined = new Map();
+  for (const st of statements(sql)) {
+    const name = CREATE_API_FUNCTION.exec(st.text)?.[1]?.toLowerCase();
+    const inside = name ? firstParenthesis(st.text) : null;
+    if (!name || inside === null) continue;
+    defined.set(name, [...(defined.get(name) ?? []), parameters(inside)]);
+  }
+  return defined;
+}
+
+/** Adds the definitions of one migration to those of the earlier ones. */
+export function addDefinitions(earlier, defined) {
+  for (const [name, lists] of defined) earlier.set(name, [...(earlier.get(name) ?? []), ...lists]);
+}
+
 /**
  * Problems in one migration: { line, reason } (1-based) for each statement that may break an older client and is not
- * marked; and `marked`: { line, marker } for each marked one, to be listed in the CI log.
- * `earlierApiFunctions`: names of the api functions defined by earlier migrations (older clients may call them).
+ * marked; `marked`: { line, marker } for each marked one; `notices`: { line, message } for what is allowed but must be
+ * looked at in review. Both are listed in the CI log. `earlierApiFunctions`: what apiFunctionsDefined gave for the
+ * earlier migrations (older clients may call those functions).
  */
-export function inspect(sql, earlierApiFunctions = new Set()) {
+export function inspect(sql, earlierApiFunctions = new Map()) {
   const lines = sql.split('\n');
   const all = statements(sql);
   const problems = [];
   const marked = [];
+  const notices = [];
   // What this migration itself created or dropped before a statement: no older client can depend on it yet.
   const createdTables = new Set();
   const createdFunctions = new Set();
@@ -268,8 +327,14 @@ export function inspect(sql, earlierApiFunctions = new Set()) {
   all.forEach((st, index) => {
     const s = st.text.replace(/\s+/g, ' ');
     let reasons = reasonsOf(st.text);
-    if (reasons.includes('drops an API function') && recreated(index, all))
+    if (reasons.includes('drops an API function') && recreated(index, all, earlierApiFunctions)) {
       reasons = reasons.filter((r) => r !== 'drops an API function');
+      notices.push({
+        line: st.start + 1,
+        message:
+          'API function dropped and created again: check its result is still what older apps read',
+      });
+    }
     const table = /^\s*alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(\S+)/i
       .exec(s)?.[1]
       ?.toLowerCase();
@@ -279,10 +344,19 @@ export function inspect(sql, earlierApiFunctions = new Set()) {
           r !== 'adds a constraint older clients may not meet' &&
           r !== 'adds a required column without a default',
       );
-    // The same constraint dropped and added again (usually a longer list of allowed values): left to review.
+    // The same constraint dropped and added again (usually a longer list of allowed values): allowed, but listed.
     const added = /\badd\s+constraint\s+(\S+)/i.exec(s)?.[1]?.toLowerCase();
-    if (added && droppedConstraints.has(`${table}:${added}`))
+    if (
+      added &&
+      droppedConstraints.has(`${table}:${added}`) &&
+      reasons.includes('adds a constraint older clients may not meet')
+    ) {
       reasons = reasons.filter((r) => r !== 'adds a constraint older clients may not meet');
+      notices.push({
+        line: st.start + 1,
+        message: `constraint ${added} added again: check it only widens what is allowed`,
+      });
+    }
     const revoked = /\bon\s+function\s+api\.(\w+)/i.exec(s)?.[1]?.toLowerCase();
     if (revoked && createdFunctions.has(revoked))
       reasons = reasons.filter((r) => r !== 'takes an API function away from signed-in users');
@@ -290,10 +364,9 @@ export function inspect(sql, earlierApiFunctions = new Set()) {
     const newTable =
       /^\s*create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?(\S+?)\s*\(/i.exec(s)?.[1];
     if (newTable) createdTables.add(newTable.toLowerCase());
-    const newFunction = /^\s*create\s+(?:or\s+replace\s+)?function\s+api\.(\w+)/i.exec(s)?.[1];
+    const newFunction = CREATE_API_FUNCTION.exec(s)?.[1]?.toLowerCase();
     // New only if no earlier migration defined it: revoking a function older clients call is never exempt.
-    if (newFunction && !earlierApiFunctions.has(newFunction.toLowerCase()))
-      createdFunctions.add(newFunction.toLowerCase());
+    if (newFunction && !earlierApiFunctions.has(newFunction)) createdFunctions.add(newFunction);
     for (const m of s.matchAll(/\bdrop\s+constraint\s+(?:if\s+exists\s+)?(\S+)/gi))
       if (table) droppedConstraints.add(`${table}:${m[1].replace(/[;,]$/, '').toLowerCase()}`);
     if (reasons.length === 0) return;
@@ -303,19 +376,9 @@ export function inspect(sql, earlierApiFunctions = new Set()) {
     if (marker) marked.push({ line: st.start + 1, marker: marker.trim() });
     else for (const reason of reasons) problems.push({ line: st.start + 1, reason });
   });
-  return { problems, marked };
+  return { problems, marked, notices };
 }
 
 /** The problems only (see inspect). */
 export const findProblems = (sql, earlierApiFunctions) =>
   inspect(sql, earlierApiFunctions).problems;
-
-/** The api functions a migration defines (to build earlierApiFunctions for the next ones). */
-export function apiFunctionsDefined(sql) {
-  const names = new Set();
-  for (const st of statements(sql)) {
-    const name = /^\s*create\s+(?:or\s+replace\s+)?function\s+api\.(\w+)/i.exec(st.text)?.[1];
-    if (name) names.add(name.toLowerCase());
-  }
-  return names;
-}
