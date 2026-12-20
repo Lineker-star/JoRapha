@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(88);
+select plan(89);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -147,6 +147,14 @@ select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinic
   'the clinician cannot upload into another patient''s folder');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/../x.pdf')$$,
   '42501', null, 'a malformed name is refused');
+-- Clinical-document uploads need the malware-scanner gate (0057), closed by default.
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf')$$,
+  '42501', null, 'while the scanner gate is closed, even the clinician of the encounter cannot upload');
+reset role;
+insert into provider.evidence_upload_gate (uploads_enabled) values (true)
+on conflict (singleton) do update set uploads_enabled = true;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-7a0000000031","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('clinical-documents', '00000000-0000-4000-8000-7d0000000001/00000000-0000-4000-8000-700000000060.pdf')$$,
   'the clinician of the encounter uploads the file');
 select is((select count(*)::int from storage.objects where bucket_id = 'clinical-documents'), 0,
