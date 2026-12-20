@@ -2704,7 +2704,8 @@
       "dangerList": "Danger signs: {list}",
       "dangerMark": "danger sign",
       "history": "Review history",
-      "historyLine": "{decision} by {by}, {time}"
+      "historyLine": "{decision} by {by}, {time}",
+      "clockWrong": "The phone’s clock looks wrong for this visit time: ask the CHW to check the phone’s date and time. The time received is reliable."
     },
     "status": {
       "submitted": "Waiting for review",

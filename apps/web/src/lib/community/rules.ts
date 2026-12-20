@@ -89,6 +89,19 @@ export function shortRef(id: string): string {
   return id.replace(/-/g, '').slice(-6).toUpperCase();
 }
 
+/**
+ * The visit time comes from the phone's clock and is kept as sent. It cannot be right when it is after the server
+ * received the visit (beyond a small margin), or months before it: the reviewer is told to check the phone's clock
+ * rather than trust that date.
+ */
+export function phoneClockLooksWrong(visitedAt: string | null, receivedAt: string): boolean {
+  if (!visitedAt) return false;
+  const visited = Date.parse(visitedAt);
+  const received = Date.parse(receivedAt);
+  if (Number.isNaN(visited) || Number.isNaN(received)) return true;
+  return visited > received + 10 * 60_000 || visited < received - 90 * 86_400_000;
+}
+
 /** Sync health of a CHW from the last sync of their phones (thresholds DRAFT, for the programme). */
 export function syncHealth(
   lastSyncAt: string | null,
