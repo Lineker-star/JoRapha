@@ -11,6 +11,7 @@ export type PayError =
   | 'invalid'
   | 'amountTooHigh'
   | 'notRefundable'
+  | 'refundRefused'
   | 'unavailable'
   | 'tryAgain';
 

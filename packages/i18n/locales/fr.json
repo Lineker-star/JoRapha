@@ -455,7 +455,11 @@
       "setPassword": "Choisir ou changer mon mot de passe",
       "notifications": "Notifications",
       "notificationsIntro": "Choisissez comment et quand JoRapha vous prévient de nouveaux messages.",
-      "notificationsOpen": "Réglages des notifications"
+      "notificationsOpen": "Réglages des notifications",
+      "revokeFailed": "L’appareil n’a pas pu être révoqué. Il fonctionne toujours. Vérifiez votre connexion et réessayez.",
+      "revokeDone": "L’appareil est révoqué. Il arrête la synchronisation et efface ses données locales à sa prochaine connexion.",
+      "devicesFailed": "Vos appareils n’ont pas pu être chargés. Cela ne veut pas dire qu’aucun n’est enregistré. Rechargez la page.",
+      "everywhereFailed": "Vous n’avez pas pu être déconnecté(e) partout : vos sessions sont toujours ouvertes sur tous les appareils, y compris celui-ci. Vérifiez votre connexion et réessayez."
     },
     "noAccess": {
       "title": "Accès refusé",
@@ -2264,7 +2268,8 @@
       "destinationInvalid": "Cet établissement ne peut pas recevoir d’orientation (non vérifié ou inactif).",
       "consentRequired": "Le consentement du patient ne couvre pas cet établissement. Rien n’a été envoyé ; vous pouvez la garder en brouillon.",
       "notNow": "Cette étape n’est pas possible à ce stade. Rechargez la page.",
-      "appointmentInvalid": "Ce rendez-vous ne concerne pas ce patient dans cet établissement."
+      "appointmentInvalid": "Ce rendez-vous ne concerne pas ce patient dans cet établissement.",
+      "allergyConflictUnlisted": "Ce médicament correspond à une allergie enregistrée, mais l’allergie n’a pas pu être affichée. Rien n’a été prescrit. Réessayez."
     },
     "orders": {
       "unknown": "Inconnu",
@@ -2506,7 +2511,8 @@
         "child": "enfant",
         "sibling": "frère ou sœur",
         "other": "autre"
-      }
+      },
+      "openFailed": "Le fichier n’a pas pu être ouvert. Vérifiez votre connexion et réessayez."
     },
     "compose": {
       "label": "Votre message",
@@ -2901,7 +2907,8 @@
       "medicine": "Médicament",
       "chooseMedicine": "Choisir un médicament",
       "band": "État",
-      "price": "Prix en XAF (facultatif)"
+      "price": "Prix en XAF (facultatif)",
+      "asOf": "File d’attente au {time}, heure du Cameroun. Rechargez la page pour voir les changements."
     },
     "load": {
       "notAllowed": "Vous ne pouvez pas voir ceci.",
@@ -2990,7 +2997,8 @@
       "amountTooHigh": "Le montant dépasse ce qui reste à rembourser.",
       "notRefundable": "Cette facture ne peut pas être remboursée.",
       "tryAgain": "Une erreur est survenue. Réessayez.",
-      "unavailable": "Le paiement à l’avance n’est pas encore disponible."
+      "unavailable": "Le paiement à l’avance n’est pas encore disponible.",
+      "refundRefused": "Le prestataire de paiement a refusé le remboursement. Rien n’a été envoyé au patient. L’équipe de la plateforme le voit dans la liste de rapprochement."
     },
     "receipt": {
       "download": "Télécharger le reçu (PDF)",
