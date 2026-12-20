@@ -1,0 +1,180 @@
+# Monthly restore drill (playbook 13.4, docs/ops/restore-runbook.md): fetch the newest nightly backup, check its
+# checksum, decrypt it, restore it into a throwaway local Supabase database ON THIS RUNNER (never a hosted project),
+# run ops/backup/restore-checks.sql and report the time it took (RTO for the database part) and counts only.
+#
+# Off until the owner turns it on: repository variable RESTORE_DRILL_ENABLED = true, and the GitHub environment
+# "restore-drill" (main only, WITH required reviewers: the job holds the backup private key) holding the secrets
+#   BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET   same as the backup environment
+#   BACKUP_S3_READ_KEY_ID, BACKUP_S3_READ_SECRET   a READ-only key for that bucket
+#   BACKUP_AGE_KEY        the age private key (AGE-SECRET-KEY-1...) of a recipient listed in ops/backup/age-recipients.txt
+#   BACKUP_ALERT_WEBHOOK  optional: where a failure is announced (no data in the message)
+# The job refuses to start unless the environment requires a reviewer. The decrypted files hold personal health data:
+# they stay in a 0700 folder on the runner, are never artifacts or logs, and are deleted at the end.
+name: Restore drill
+
+on:
+  schedule:
+    - cron: '30 3 1 * *' # 1st of each month, 04:30 in Cameroon; waits for the reviewer's approval
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # the gate reads the environment's protection rules
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Drill gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: vars.RESTORE_DRILL_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    steps:
+      # GitHub creates a missing environment on first use, without protection: refuse to hand the private key to a
+      # job nobody approved.
+      - name: The restore-drill environment needs an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules="$(gh api "repos/$GITHUB_REPOSITORY/environments/restore-drill" \
+            --jq '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)"
+          case ",$rules," in
+            *,required_reviewers,*) echo "Protection rules: $rules" ;;
+            *) echo "::error::Set up the restore-drill environment with required reviewers first (docs/ops/restore-runbook.md)."; exit 1 ;;
+          esac
+
+  drill:
+    name: Restore the newest backup and check it
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: restore-drill
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the setup
+        env:
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_READ_KEY_ID: ${{ secrets.BACKUP_S3_READ_KEY_ID }}
+          BACKUP_S3_READ_SECRET: ${{ secrets.BACKUP_S3_READ_SECRET }}
+          BACKUP_AGE_KEY: ${{ secrets.BACKUP_AGE_KEY }}
+        run: |
+          missing=""
+          for name in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_READ_KEY_ID BACKUP_S3_READ_SECRET BACKUP_AGE_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these secrets to the restore-drill environment:$missing (docs/ops/restore-runbook.md)."
+            exit 1
+          fi
+          case "$BACKUP_S3_ENDPOINT" in
+            https://*) ;;
+            *) echo "::error::BACKUP_S3_ENDPOINT must be an https URL."; exit 1 ;;
+          esac
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0 # same as the root devDependency
+
+      # Same workaround as ci.yml: the runner's packages.microsoft.com source can make apt-get update fail.
+      - name: Install age
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends age
+
+      - name: Fetch the newest backup
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_READ_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_READ_SECRET }}
+          AWS_DEFAULT_REGION: auto
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          umask 077
+          work="$RUNNER_TEMP/drill-files"
+          mkdir -p "$work"
+          # Names sort by time (jorapha-<UTC time>-<commit>.tar.gz.age); only that pattern is accepted.
+          name="$(aws s3 ls --endpoint-url "$BACKUP_S3_ENDPOINT" "s3://$BACKUP_S3_BUCKET/nightly/" \
+            | awk '{print $4}' | grep -E '^jorapha-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z-[0-9a-f]{7}\.tar\.gz\.age$' \
+            | sort | tail -n 1)"
+          if [ -z "$name" ]; then
+            echo "::error::No backup found under nightly/."
+            exit 1
+          fi
+          aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "s3://$BACKUP_S3_BUCKET/nightly/$name" "$work/$name"
+          aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "s3://$BACKUP_S3_BUCKET/nightly/$name.sha256" "$work/$name.sha256"
+          (cd "$work" && sha256sum -c "$name.sha256")
+          echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
+          echo "Backup: \`$name\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Decrypt
+        env:
+          BACKUP_AGE_KEY: ${{ secrets.BACKUP_AGE_KEY }}
+        run: |
+          umask 077
+          work="$RUNNER_TEMP/drill-files"
+          mkdir -p "$work/restore"
+          age --decrypt -i <(printf '%s\n' "$BACKUP_AGE_KEY") "$work/$BACKUP_NAME" | tar -xz -C "$work/restore"
+          rm -f "$work/$BACKUP_NAME"
+          for f in roles schema data; do
+            [ -s "$work/restore/$f.sql" ] || { echo "::error::$f.sql is missing or empty in the backup"; exit 1; }
+          done
+
+      # A fresh Supabase Postgres (same roles and managed schemas as a new project), with none of our migrations.
+      - name: Start a scratch database
+        run: |
+          mkdir -p "$RUNNER_TEMP/drill/supabase"
+          printf 'project_id = "drill"\n\n[db]\nport = 54322\nmajor_version = 17\n' > "$RUNNER_TEMP/drill/supabase/config.toml"
+          supabase db start --workdir "$RUNNER_TEMP/drill"
+
+      # Runbook step 4, in the database container (psql 17): one transaction, triggers and FK checks off for the data.
+      # VERBOSITY=sqlstate: an error prints only its code and line, never the failing row (a COPY error would).
+      - name: Restore
+        run: |
+          work="$RUNNER_TEMP/drill-files/restore"
+          { cat "$work/roles.sql" "$work/schema.sql"; echo 'SET session_replication_role = replica;'; cat "$work/data.sql"; } \
+            | docker exec -i supabase_db_drill psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 \
+                -v VERBOSITY=sqlstate -q -f - > /dev/null
+          echo "RESTORED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Check
+        run: |
+          expected="$(find supabase/migrations -maxdepth 1 -name '*.sql' | wc -l)"
+          docker exec -i supabase_db_drill psql -U postgres -d postgres -v ON_ERROR_STOP=1 -v expected_migrations="$expected" \
+            -A -F ' | ' -f - < ops/backup/restore-checks.sql 2>&1 | tee "$RUNNER_TEMP/drill-report.txt"
+          {
+            echo "Restore took $(( (RESTORED - START) / 60 )) min (database only; settings in step 6 of the runbook are not part of the drill)."
+            echo '```text'
+            grep -E 'DRILL|audit_newest' "$RUNNER_TEMP/drill-report.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the restored data
+        if: always()
+        run: |
+          supabase stop --no-backup --workdir "$RUNNER_TEMP/drill" || true
+          rm -rf "$RUNNER_TEMP/drill-files" "$RUNNER_TEMP/drill" "$RUNNER_TEMP/drill-report.txt"
+
+      - name: Alert on failure
+        if: failure()
+        env:
+          BACKUP_ALERT_WEBHOOK: ${{ secrets.BACKUP_ALERT_WEBHOOK }}
+        run: |
+          if [ -z "$BACKUP_ALERT_WEBHOOK" ]; then
+            echo "::warning::No BACKUP_ALERT_WEBHOOK: nobody is told that this restore drill failed."
+            exit 0
+          fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          curl -fsS --max-time 20 -X POST -H 'content-type: application/json' \
+            --data "{\"text\":\"JoRapha restore drill FAILED: $run\"}" "$BACKUP_ALERT_WEBHOOK" > /dev/null

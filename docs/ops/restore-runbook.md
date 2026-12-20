@@ -82,8 +82,16 @@ this runbook in the same week.
 
 Restore the latest staging backup into a scratch project with the steps above, then delete the scratch project.
 Record the measured RTO in `docs/ops/restore-drills.md` (date, backup file, duration, problems). The playbook exit
-gate is a full drill on staging inside 8 hours. Automating the drill (a scheduled workflow that restores into a
-scratch project and reports) comes once the backup runs.
+gate is a full drill on staging inside 8 hours. The database part is automated in `.github/workflows/restore-drill.yml` (monthly, after a reviewer approves):
+it restores the newest backup into a throwaway local database on the runner, runs `ops/backup/restore-checks.sql`
+(migrations, `auth.users`, RLS on every table, no orphan rows, newest audit event, row counts) and reports the time.
+The manual drill above is still needed for the settings, Storage and re-pointing steps (6–7).
+
+Turning it on (owner): a READ-only key for the bucket; an age key pair kept for the drill, its public key added to
+`ops/backup/age-recipients.txt` (later backups are then readable with either key); the GitHub environment
+`restore-drill` with required reviewers and the secrets listed at the top of the workflow; then the repository
+variable `RESTORE_DRILL_ENABLED=true`. Trade-off: that private key lives in GitHub's secret store, behind the
+reviewer; keep the main key offline as before.
 
 ## Not covered yet
 
