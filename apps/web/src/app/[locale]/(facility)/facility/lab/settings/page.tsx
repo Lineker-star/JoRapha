@@ -1,5 +1,6 @@
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 
+import { FormMessage } from '@/components/auth/FormParts';
 import { LabForm } from '@/components/lab/LabForm';
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/Card';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -38,13 +39,20 @@ export default async function LabSettingsPage({
         icon="settings"
       />
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-        {!lab || !catalogue || !team ? (
+        {/* A failed read is said as such, never shown as "not an admin" or an empty list. */}
+        {!labs.ok ? (
+          <EmptyState icon="alert" title={t('load.tryAgain')} text={t('load.text')} />
+        ) : !lab || !catalogue || !team ? (
           <EmptyState icon="lock" title={t('settings.notAdmin')} text={t('load.text')} />
         ) : (
           <>
             <Card>
               <h2 className="text-lg font-bold text-ink-900">{t('settings.tests')}</h2>
-              {catalogue.ok && catalogue.value.length ? (
+              {!catalogue.ok ? (
+                <div className="mt-2">
+                  <FormMessage tone="error">{t('load.tryAgain')}</FormMessage>
+                </div>
+              ) : catalogue.value.length ? (
                 <ul className="mt-3 divide-y divide-slate-200">
                   {catalogue.value.map((c) => (
                     <li
@@ -60,7 +68,7 @@ export default async function LabSettingsPage({
                         ) : null}
                         <Badge tone="neutral">
                           {c.price_xaf !== null && c.price_updated_at
-                            ? t('settings.price', {
+                            ? t('settings.priceAsOf', {
                                 amount: format.number(c.price_xaf),
                                 date: format.dateTime(new Date(c.price_updated_at), {
                                   dateStyle: 'medium',
@@ -72,6 +80,20 @@ export default async function LabSettingsPage({
                         {c.status !== 'active' ? (
                           <Badge tone="danger">{t('settings.retired')}</Badge>
                         ) : null}
+                        <LabForm
+                          action={upsertTest}
+                          tone="secondary"
+                          hidden={{
+                            labId: lab.id,
+                            code: c.code,
+                            specimen: c.specimen_type,
+                            active: c.status === 'active' ? 'false' : 'true',
+                          }}
+                          submitLabel={t(
+                            c.status === 'active' ? 'settings.retire' : 'settings.restore',
+                            { code: c.code },
+                          )}
+                        />
                       </span>
                     </li>
                   ))}
@@ -97,8 +119,15 @@ export default async function LabSettingsPage({
                         name={f}
                         required={f !== 'price'}
                         inputMode={f === 'price' ? 'numeric' : undefined}
+                        pattern={f === 'price' ? '[0-9]*' : undefined}
+                        aria-describedby={f === 'price' ? 'lab-price-help' : undefined}
                         className={input}
                       />
+                      {f === 'price' ? (
+                        <span id="lab-price-help" className="mt-1 block font-normal text-ink-600">
+                          {t('settings.priceHelp')}
+                        </span>
+                      ) : null}
                     </label>
                   ))}
                   <label className="text-sm font-semibold text-ink-900">
@@ -121,7 +150,11 @@ export default async function LabSettingsPage({
             <Card>
               <h2 className="text-lg font-bold text-ink-900">{t('settings.validators')}</h2>
               <p className="mt-1 text-sm text-ink-600">{t('settings.validatorsHelp')}</p>
-              {team.ok && team.value.length ? (
+              {!team.ok ? (
+                <div className="mt-2">
+                  <FormMessage tone="error">{t('load.tryAgain')}</FormMessage>
+                </div>
+              ) : team.value.length ? (
                 <ul className="mt-3 space-y-2">
                   {team.value.map((m) => (
                     <li

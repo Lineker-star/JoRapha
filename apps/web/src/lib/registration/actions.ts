@@ -67,6 +67,20 @@ function refresh(locale: Locale, ...paths: string[]) {
   for (const path of all) revalidatePath(`/${locale}${path}`);
 }
 
+/**
+ * Names the field that failed: a birth-date problem is not reported as a missing name. A date typed with its
+ * precision left at "unknown" is refused with its own message, never saved as exact: an estimated date recorded
+ * as certain misleads age display and duplicate checks (clinical-safety review, 2026-12-20).
+ */
+function personError(error: z.ZodError, form: FormData): RegistrationError {
+  const failed = error.issues[0]?.path[0];
+  if (failed === 'familyName' || failed === 'givenNames') return 'nameRequired';
+  if (failed === 'birthPrecision') {
+    return field(form, 'birthDate') ? 'birthPrecisionRequired' : 'birthDateRequired';
+  }
+  return 'birthDateInvalid';
+}
+
 function personOf(form: FormData) {
   return personSchema.safeParse({
     familyName: field(form, 'familyName'),
@@ -81,7 +95,7 @@ function personOf(form: FormData) {
 export async function registerPatient(_: RegActionState, form: FormData): Promise<RegActionState> {
   const locale = localeOf(form);
   const person = personOf(form);
-  if (!person.success) return { error: 'nameRequired' };
+  if (!person.success) return { error: personError(person.error, form) };
   const contact = contactSchema.safeParse({
     phone: field(form, 'phone'),
     language: field(form, 'language') ?? locale,
@@ -168,7 +182,15 @@ export async function requestCorrection(
       sex: field(form, 'sex'),
       reason: field(form, 'reason'),
     });
-  if (!parsed.success) return { error: 'reasonRequired' };
+  if (!parsed.success) {
+    const failed = parsed.error.issues[0]?.path[0];
+    return {
+      error:
+        failed === 'birthDate' || failed === 'birthPrecision'
+          ? 'birthDateInvalid'
+          : 'reasonRequired',
+    };
+  }
   const p = parsed.data;
   const result = await call('request_identity_correction', {
     p_request_id: p.requestId,
@@ -294,7 +316,7 @@ export async function registerDependant(
 ): Promise<RegActionState> {
   const locale = localeOf(form);
   const person = personOf(form);
-  if (!person.success) return { error: 'nameRequired' };
+  if (!person.success) return { error: personError(person.error, form) };
   if (!person.data.birthDate) return { error: 'birthDateRequired' };
   const parsed = z
     .object({

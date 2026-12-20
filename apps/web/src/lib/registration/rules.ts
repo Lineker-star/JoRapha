@@ -28,6 +28,7 @@ export const REGISTRATION_ERRORS = [
   'nothingToChange',
   'tooManyContacts',
   'birthDateUncertain',
+  'birthPrecisionRequired',
   'hasAccount',
   'notActive',
   'notAllowed',

@@ -1184,7 +1184,8 @@
       "approve": "Autoriser",
       "decline": "Refuser",
       "end": "Mettre fin à cet accès",
-      "endHint": "Vous pouvez y mettre fin à tout moment."
+      "endHint": "Vous pouvez y mettre fin à tout moment.",
+      "grantedOpen": "{name} peut : {scopes}."
     },
     "caregiver": {
       "title": "Personnes que j'aide",
@@ -1243,7 +1244,8 @@
       "tryAgain": "Une erreur est survenue. Réessayez.",
       "birthDateUncertain": "La date de naissance de l'enfant doit être exacte, ou au moins l'année. Une date estimée ne peut pas être utilisée.",
       "hasAccount": "Cette personne a son propre compte : elle doit autoriser l'accès elle-même.",
-      "notActive": "Cet accès n'est plus actif."
+      "notActive": "Cet accès n'est plus actif.",
+      "birthPrecisionRequired": "Indiquez la précision de la date de naissance (exacte, mois et année, année seulement ou estimée)."
     }
   },
   "records": {
@@ -2005,7 +2007,8 @@
       "validFrom": "À partir du",
       "validTo": "Jusqu’au (facultatif)",
       "validToHint": "Laissez vide pour garder ces heures.",
-      "approvalNote": "Changer plus tard de lieu, de prix ou de type demande une nouvelle approbation."
+      "approvalNote": "Changer plus tard de lieu, de prix ou de type demande une nouvelle approbation.",
+      "until": "jusqu’au {date}"
     },
     "approvals": {
       "title": "Disponibilités à approuver",
@@ -2791,7 +2794,11 @@
       "unnamed": "Sans nom",
       "makeValidator": "Nommer {name} valideur",
       "removeValidator": "Retirer {name} des valideurs",
-      "noStaff": "Aucun personnel de laboratoire."
+      "noStaff": "Aucun personnel de laboratoire.",
+      "priceAsOf": "{amount} XAF · mis à jour le {date}",
+      "priceHelp": "Laisser vide pour garder le prix actuel.",
+      "retire": "Retirer {code}",
+      "restore": "Proposer {code} à nouveau"
     },
     "label": {
       "notAllowed": "Vous ne pouvez pas imprimer cette étiquette.",
@@ -2837,7 +2844,8 @@
       "encounterClosed": "Cette consultation est close.",
       "tryAgain": "Une erreur est survenue. Réessayez.",
       "nothingChanged": "Rien n’a été modifié : changez au moins une valeur, une unité, un intervalle ou un signalement.",
-      "alreadyCorrected": "Ce résultat n’est pas publié pour le moment : il a peut-être déjà été corrigé. Rechargez la page pour vérifier avant de réessayer."
+      "alreadyCorrected": "Ce résultat n’est pas publié pour le moment : il a peut-être déjà été corrigé. Rechargez la page pour vérifier avant de réessayer.",
+      "specimenFixed": "Le prélèvement d’un examen existant ne peut pas être modifié. Retirez l’examen et ajoutez-le sous un nouveau code."
     },
     "correct": {
       "open": "Corriger un résultat publié",
@@ -3519,7 +3527,8 @@
       "to": "Confier à",
       "assign": "Confier",
       "nobody": "Aucun clinicien de cette structure ne peut la reprendre pour l’instant."
-    }
+    },
+    "noId": "Patient sans identifiant JoRapha pour l’instant"
   },
   "support": {
     "title": "Aide et réclamations",

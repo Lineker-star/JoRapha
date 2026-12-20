@@ -16,6 +16,8 @@ function newIds(names: readonly string[]): Record<string, string> {
  * Form for a registration action. The ids listed in `ids` are created once in the browser (OFF-004) and sent again
  * unchanged on a retry, so the same request never creates a second record; they are renewed after a success so the
  * next request is a new one. Submitting through onSubmit keeps what the person typed when the action refuses.
+ * A form that creates a record (it has `ids`) is cleared after a success: a second tap on the still-filled form
+ * would otherwise create a second child, contact or request under new ids.
  */
 export function RegForm({
   action,
@@ -37,10 +39,14 @@ export function RegForm({
   const t = useTranslations('registration');
   const locale = useLocale() as Locale;
   const current = useRef<Record<string, string> | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(
     async (prev: RegActionState, form: FormData): Promise<RegActionState> => {
       const result = await action(prev, form);
-      if (result.done) current.current = null; // the next request is a new one
+      if (result.done) {
+        current.current = null; // the next request is a new one
+        if (ids.length > 0) formRef.current?.reset();
+      }
       return result;
     },
     {},
@@ -48,6 +54,7 @@ export function RegForm({
 
   return (
     <form
+      ref={formRef}
       className={className}
       onSubmit={(event) => {
         event.preventDefault();

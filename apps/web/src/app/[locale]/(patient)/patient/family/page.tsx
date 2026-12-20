@@ -82,11 +82,13 @@ export default async function FamilyPage({ params }: LocaleParams) {
                 ) : (
                   <>
                     <p>
-                      {t('access.granted', {
-                        name: l.caregiver,
-                        scopes: scopes(l.scopes),
-                        date: date(l.valid_to),
-                      })}
+                      {l.valid_to
+                        ? t('access.granted', {
+                            name: l.caregiver,
+                            scopes: scopes(l.scopes),
+                            date: date(l.valid_to),
+                          })
+                        : t('access.grantedOpen', { name: l.caregiver, scopes: scopes(l.scopes) })}
                     </p>
                     {l.kind === 'adult_approval' ? <EndAccessForm linkId={l.id} /> : null}
                   </>
