@@ -22,7 +22,7 @@ export function HealthInfoScreen({ onBack }: { onBack: () => void }) {
   );
   const [checking, setChecking] = useState(true);
   const [checkFailed, setCheckFailed] = useState(false);
-  // Read once per render pass; the screen is short-lived, and a new check re-renders it.
+  // The moment the rules are applied at: after each check and every minute.
   const [now, setNow] = useState(() => Date.now());
 
   // Asks the server; the state changes only when the answer comes (the screen starts in "checking").
@@ -40,6 +40,11 @@ export function HealthInfoScreen({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     void run();
   }, [run]);
+  // An item that expires while the screen is open goes within a minute.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const check = () => {
     setChecking(true);
     setCheckFailed(false);
@@ -94,7 +99,7 @@ export function HealthInfoScreen({ onBack }: { onBack: () => void }) {
         ) : !checking ? (
           <Text className="rounded-lg bg-red-50 p-3 text-red-900">{t('chw.health.none')}</Text>
         ) : null}
-        {info && checkFailed ? (
+        {checkFailed && !checking ? (
           <Pressable
             accessibilityRole="button"
             onPress={check}
