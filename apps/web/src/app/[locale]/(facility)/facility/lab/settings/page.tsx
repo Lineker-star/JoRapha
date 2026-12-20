@@ -80,20 +80,38 @@ export default async function LabSettingsPage({
                         {c.status !== 'active' ? (
                           <Badge tone="danger">{t('settings.retired')}</Badge>
                         ) : null}
-                        <LabForm
-                          action={upsertTest}
-                          tone="secondary"
-                          hidden={{
-                            labId: lab.id,
-                            code: c.code,
-                            specimen: c.specimen_type,
-                            active: c.status === 'active' ? 'false' : 'true',
-                          }}
-                          submitLabel={t(
-                            c.status === 'active' ? 'settings.retire' : 'settings.restore',
-                            { code: c.code },
-                          )}
-                        />
+                        {c.status === 'active' ? (
+                          // Retiring hides the test from clinicians ordering: asked first, as other removals are.
+                          <details>
+                            <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-red-800">
+                              {t('settings.retire', { code: c.code })}
+                            </summary>
+                            <p className="text-sm text-ink-700">{t('settings.retireWarning')}</p>
+                            <LabForm
+                              action={upsertTest}
+                              tone="danger"
+                              hidden={{
+                                labId: lab.id,
+                                code: c.code,
+                                specimen: c.specimen_type,
+                                active: 'false',
+                              }}
+                              submitLabel={t('settings.retireConfirm', { code: c.code })}
+                            />
+                          </details>
+                        ) : (
+                          <LabForm
+                            action={upsertTest}
+                            tone="secondary"
+                            hidden={{
+                              labId: lab.id,
+                              code: c.code,
+                              specimen: c.specimen_type,
+                              active: 'true',
+                            }}
+                            submitLabel={t('settings.restore', { code: c.code })}
+                          />
+                        )}
                       </span>
                     </li>
                   ))}

@@ -2859,7 +2859,9 @@
       "priceAsOf": "{amount} XAF · updated {date}",
       "priceHelp": "Leave blank to keep the current price.",
       "retire": "Retire {code}",
-      "restore": "Offer {code} again"
+      "restore": "Offer {code} again",
+      "retireWarning": "Clinicians can no longer order this test once it is retired. Orders already sent are not changed. Orders already received still need their results. You can offer it again later.",
+      "retireConfirm": "Yes, retire {code}"
     },
     "label": {
       "notAllowed": "You cannot print this label.",

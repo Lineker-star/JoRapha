@@ -2859,7 +2859,9 @@
       "priceAsOf": "{amount} XAF · mis à jour le {date}",
       "priceHelp": "Laisser vide pour garder le prix actuel.",
       "retire": "Retirer {code}",
-      "restore": "Proposer {code} à nouveau"
+      "restore": "Proposer {code} à nouveau",
+      "retireWarning": "Les cliniciens ne peuvent plus prescrire cet examen une fois retiré. Les demandes déjà envoyées ne changent pas. Les demandes déjà reçues doivent toujours recevoir leurs résultats. Vous pourrez le proposer à nouveau plus tard.",
+      "retireConfirm": "Oui, retirer {code}"
     },
     "label": {
       "notAllowed": "Vous ne pouvez pas imprimer cette étiquette.",
