@@ -17,6 +17,7 @@ import { registerDevice } from './device';
 import { createLockState } from './lockState';
 import { endPushBeforeSignOut, keepPushFor } from './push';
 import { clearMapCache } from './mapCache';
+import { eraseMedia } from './healthMediaStore';
 import { eraseOutbox } from './outboxStore';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
@@ -152,6 +153,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         void deleteRecordCopies();
         // The areas looked at on the map go too.
         void clearMapCache();
+        // Health recordings kept on the phone go too.
+        eraseMedia();
         // Sent as soon as the session is removed from the phone, before the server answers.
         const id = signingOut.current;
         signingOut.current = null;
@@ -232,6 +235,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     const done = deleteRecordCopies()
       // Also here, before the session is removed: a kill before SIGNED_OUT must not leave the map areas behind.
       .then(clearMapCache)
+      .then(eraseMedia)
       .then(() => (id ? eraseOutbox(id) : undefined))
       .then(() => (id ? endPushBeforeSignOut(id) : undefined))
       // It removes whichever session is stored when it runs: a late one must not end the next person's.

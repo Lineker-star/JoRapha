@@ -27,10 +27,24 @@ const config: ExpoConfig = {
       backgroundColor: '#0ea5e9',
     },
     package: 'cm.jorapha.patient',
+    // Nothing of this app goes to the phone's cloud backup (kept health recordings are not encrypted files).
+    allowBackup: false,
     ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     // Directory search needs only an approximate position (Step 2.4): precise location cannot even be requested.
     permissions: ['ACCESS_COARSE_LOCATION'],
-    blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
+    // Health recordings are only played: the microphone is never asked for (expo-audio would add it by default).
+    blockedPermissions: [
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
+      'android.permission.RECORD_AUDIO',
+      // Unused: the app keeps its files in its own storage and never draws over other apps.
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.READ_MEDIA_AUDIO',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+    ],
   },
   plugins: [
     'expo-router',
@@ -38,6 +52,17 @@ const config: ExpoConfig = {
     'expo-secure-store',
     // Facility map on demand (Step 2.4). Precise location stays blocked above: the map never shows the person.
     '@maplibre/maplibre-react-native',
+    // Approved health recordings (Step 5.5): played in the app only, never in the background or while recording.
+    [
+      'expo-audio',
+      {
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        enableBackgroundPlayback: false,
+        enableBackgroundRecording: false,
+      },
+    ],
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#0277b5' }],
     [
       'expo-location',

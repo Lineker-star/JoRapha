@@ -82,16 +82,16 @@ jobs:
               (b.appVersion || '') + ' (' + (b.appBuildVersion || '') + ')');
           "
 
-      # The patient app promises approximate location only. A library manifest (MapLibre) asks for precise location;
-      # the block in app.config.ts must remove it from the built app, so check the .apk itself before publishing.
+      # The patient app promises approximate location only and never records. Library manifests (MapLibre, expo-audio)
+      # may ask for more; the blocks in app.config.ts must remove it from the built app, so check the .apk itself.
       - name: Download and check the permissions
         run: |
           file="jorapha-$APP.apk"
           curl -fsSL --retry 3 -o "$file" "$(cat "$RUNNER_TEMP/apk-url.txt")"
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
           "$aapt2" dump permissions "$file" | tee "$RUNNER_TEMP/permissions.txt"
-          if [ "$APP" = patient ] && grep -q "android.permission.ACCESS_FINE_LOCATION" "$RUNNER_TEMP/permissions.txt"; then
-            echo "::error::The patient app must not ask for precise location (ACCESS_FINE_LOCATION)."
+          if [ "$APP" = patient ] && grep -qE "android.permission.(ACCESS_FINE_LOCATION|ACCESS_BACKGROUND_LOCATION|RECORD_AUDIO|FOREGROUND_SERVICE|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_MEDIA_AUDIO)" "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::The patient app asks for a permission it must not have (see the list above)."
             exit 1
           fi
 
