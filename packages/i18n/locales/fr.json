@@ -232,8 +232,8 @@
     "update": {
       "title": "Veuillez mettre à jour l’application",
       "text": "Cette version de l’application ne peut plus fonctionner avec JoRapha. Installez la dernière version pour continuer à l’utiliser.",
-      "dataKept": "Rien de ce qui est enregistré sur ce téléphone n’est perdu. Les demandes pas encore envoyées restent ici, chiffrées, et la nouvelle version les envoie.",
-      "dataKeptChw": "Rien de ce qui est enregistré sur ce téléphone n’est perdu. Les ménages et visites pas encore envoyés restent ici, chiffrés, et la nouvelle version les envoie.",
+      "dataKept": "Rien de ce qui est enregistré sur ce téléphone n’est supprimé. Ce qui n’a pas encore été envoyé reste sur ce téléphone, chiffré, et sera envoyé quand le serveur pourra l’accepter.",
+      "dataKeptChw": "Rien de ce qui est enregistré sur ce téléphone n’est supprimé. Les ménages et visites pas encore envoyés restent sur ce téléphone, chiffrés, et seront envoyés quand le serveur pourra les accepter.",
       "askSupervisor": "Demandez la nouvelle version à votre superviseur.",
       "versions": "Cette version : {{current}}. Plus ancienne version qui fonctionne encore : {{minimum}}.",
       "open": "Obtenir la nouvelle version",

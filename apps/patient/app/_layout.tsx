@@ -12,12 +12,12 @@ export default function RootLayout() {
   return (
     <I18nextProvider i18n={i18n}>
       <StatusBar style="dark" />
-      <UpdateGate>
-        {/* Above every route: all screens share one account and one lock. */}
-        <AppSessionProvider>
+      {/* Above every route: all screens share one account and one lock. */}
+      <AppSessionProvider>
+        <UpdateGate>
           <Stack screenOptions={{ headerShown: false }} />
-        </AppSessionProvider>
-      </UpdateGate>
+        </UpdateGate>
+      </AppSessionProvider>
     </I18nextProvider>
   );
 }

@@ -232,8 +232,8 @@
     "update": {
       "title": "Please update the app",
       "text": "This version of the app can no longer work with JoRapha. Install the newest version to keep using it.",
-      "dataKept": "Nothing saved on this phone is lost. Requests not yet sent stay here, encrypted, and the new version sends them.",
-      "dataKeptChw": "Nothing saved on this phone is lost. Households and visits not yet sent stay here, encrypted, and the new version sends them.",
+      "dataKept": "Nothing saved on this phone is deleted. What was not yet sent stays on this phone, encrypted, and is sent when the server can accept it.",
+      "dataKeptChw": "Nothing saved on this phone is deleted. Households and visits not yet sent stay on this phone, encrypted, and are sent when the server can accept them.",
       "askSupervisor": "Ask your supervisor for the new version.",
       "versions": "This version: {{current}}. Oldest version still working: {{minimum}}.",
       "open": "Get the new version",
