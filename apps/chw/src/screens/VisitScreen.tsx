@@ -170,19 +170,27 @@ export function VisitScreen({
     setSaved(true);
   }
 
-  const answered = Object.values(raw).some((v) => v !== null && v !== '');
+  /** Leaving a form with danger signs answered shows the danger-sign screen first: "act now" is never skipped. */
+  const leave = () => {
+    const signs = form && !saved ? formDangerSigns(form.fields, answers(form.fields)) : [];
+    if (signs.some((k) => !shown.includes(k))) {
+      setShown(signs);
+      setEscalating(signs);
+    } else onDone();
+  };
+  // Android Back: from the danger-sign screen to the answers, otherwise the same as the Back button on screen.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (saving) return true;
       if (escalating) setEscalating(null);
-      else if (saved || !answered) onDone();
+      else leave();
       return true;
     });
     return () => subscription.remove();
-  }, [saving, escalating, saved, answered, onDone]);
+  });
 
   const back = (
-    <Pressable accessibilityRole="button" onPress={onDone} className="min-h-12 justify-center">
+    <Pressable accessibilityRole="button" onPress={leave} className="min-h-12 justify-center">
       <Text className="text-lg text-brand-700">{t('chw.visit.back')}</Text>
     </Pressable>
   );
@@ -344,6 +352,8 @@ export function VisitScreen({
                       onPress={() => {
                         setActivityCode(a.code);
                         setRaw({});
+                        // Another form: its danger signs have not been shown yet.
+                        setShown([]);
                       }}
                       className={`min-h-12 justify-center rounded-full px-4 ${a.code === activity.code ? 'bg-brand-600' : 'bg-ink-100'}`}
                     >

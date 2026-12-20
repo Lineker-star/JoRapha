@@ -98,6 +98,7 @@ export default function ChwHome() {
     setLocked(true);
     setVisiting(null);
     setEnrolling(false);
+    setOtherUserPending(false);
   }
   useEffect(() => {
     if (!userId) return;
@@ -114,6 +115,8 @@ export default function ChwHome() {
         return;
       }
       markStartup('database opened');
+      // Another account since this started: its own effect checks the owner, never this one.
+      if (cancelled) return;
       if (!(await ensureOwner(database, userId))) {
         // Another CHW's unsent records are on this phone: show nothing, sync nothing.
         if (!cancelled) setOtherUserPending(true);
