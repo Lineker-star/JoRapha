@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { supabase } from '../lib/supabase';
 import { markSignInShown } from '../metrics';
+import { BrandMark } from './BrandMark';
 
 export function SignInScreen() {
   const { t } = useTranslation();
@@ -23,8 +24,11 @@ export function SignInScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <View className="gap-4 px-6 pt-10">
+    <SafeAreaView className="flex-1 bg-brand-100">
+      <View className="items-center pt-10 pb-6">
+        <BrandMark />
+      </View>
+      <View className="mx-4 gap-4 rounded-3xl bg-white px-5 py-6" style={{ elevation: 2 }}>
         <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
           {t('chw.signIn.title')}
         </Text>
@@ -38,7 +42,7 @@ export function SignInScreen() {
           autoComplete="email"
           value={email}
           onChangeText={setEmail}
-          className="min-h-12 rounded-xl border border-ink-200 px-4 text-base"
+          className="min-h-12 rounded-xl border border-brand-200 bg-brand-50 px-4 text-base text-ink-900"
         />
         <TextInput
           testID="chw-sign-in-password"
@@ -48,7 +52,7 @@ export function SignInScreen() {
           autoComplete="password"
           value={password}
           onChangeText={setPassword}
-          className="min-h-12 rounded-xl border border-ink-200 px-4 text-base"
+          className="min-h-12 rounded-xl border border-brand-200 bg-brand-50 px-4 text-base text-ink-900"
         />
         {failed ? (
           <Text testID="chw-sign-in-error" className="text-red-700">
