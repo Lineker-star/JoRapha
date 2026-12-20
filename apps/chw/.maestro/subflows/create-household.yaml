@@ -1,0 +1,22 @@
+# Fill the "Nouveau ménage" form (fr.json chw.households.add) on the household list and save it.
+# env: HOUSEHOLD_NAME (synthetic), MEMBERS
+appId: cm.jorapha.chw
+---
+- scrollUntilVisible:
+    element:
+      id: 'chw-household-name'
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: 'chw-household-name'
+- inputText: ${HOUSEHOLD_NAME}
+- tapOn:
+    id: 'chw-household-members'
+- inputText: ${MEMBERS}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: 'chw-household-save'
+    direction: DOWN
+- tapOn:
+    id: 'chw-household-save'

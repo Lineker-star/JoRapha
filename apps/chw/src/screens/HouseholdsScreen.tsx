@@ -218,10 +218,15 @@ export function HouseholdsScreen({
         ListHeaderComponent={
           <View className="gap-3 pt-4">
             <View className="flex-row items-center justify-between">
-              <Text accessibilityRole="header" className="text-2xl font-bold text-ink-900">
+              <Text
+                testID="chw-households-title"
+                accessibilityRole="header"
+                className="text-2xl font-bold text-ink-900"
+              >
                 {t('chw.households.title')}
               </Text>
               <Pressable
+                testID="chw-sign-out"
                 accessibilityRole="button"
                 onPress={requestSignOut}
                 className="min-h-12 justify-center px-2"
@@ -230,6 +235,7 @@ export function HouseholdsScreen({
               </Pressable>
             </View>
             <Pressable
+              testID="chw-sync-now"
               accessibilityRole="button"
               onPress={onSyncNow}
               className="min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5"
@@ -240,6 +246,7 @@ export function HouseholdsScreen({
               {t('chw.visit.today', { count: today[0]?.n ?? 0 })}
             </Text>
             <Pressable
+              testID="chw-enrol-open"
               accessibilityRole="button"
               onPress={onEnrol}
               className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
@@ -258,7 +265,7 @@ export function HouseholdsScreen({
                 {t('chw.households.pendingSignOut', { count: queued })}
               </Text>
             ) : null}
-            <Text className="text-ink-600">
+            <Text testID="chw-connection-status" className="text-ink-600">
               {status.connected ? t('sync.online') : t('sync.offline')}
             </Text>
             {syncFailing && offlineOnly ? (
@@ -268,13 +275,16 @@ export function HouseholdsScreen({
             ) : syncFailing ? (
               <Text className="rounded-lg bg-red-50 p-3 text-red-900">{t('sync.failing')}</Text>
             ) : null}
-            <Text className="text-ink-600">
+            <Text testID="chw-last-sync" className="text-ink-600">
               {t('sync.lastSync', {
                 time: status.lastSyncedAt ? status.lastSyncedAt.toLocaleString() : t('sync.never'),
               })}
             </Text>
             {pending > 0 ? (
-              <Text className="rounded-lg bg-amber-50 p-3 text-amber-900">
+              <Text
+                testID="chw-sync-pending-notice"
+                className="rounded-lg bg-amber-50 p-3 text-amber-900"
+              >
                 {t('sync.pendingNotice', { count: pending })}
               </Text>
             ) : null}
@@ -305,6 +315,7 @@ export function HouseholdsScreen({
                 </View>
               )}
               <TextInput
+                testID="chw-household-name"
                 accessibilityLabel={t('chw.households.name')}
                 placeholder={t('chw.households.name')}
                 value={name}
@@ -312,6 +323,7 @@ export function HouseholdsScreen({
                 className="min-h-12 rounded-lg border border-ink-200 px-3"
               />
               <TextInput
+                testID="chw-household-village"
                 accessibilityLabel={t('chw.households.village')}
                 placeholder={t('chw.households.village')}
                 value={village}
@@ -319,6 +331,7 @@ export function HouseholdsScreen({
                 className="min-h-12 rounded-lg border border-ink-200 px-3"
               />
               <TextInput
+                testID="chw-household-members"
                 accessibilityLabel={t('chw.households.memberCount')}
                 placeholder={t('chw.households.memberCount')}
                 keyboardType="number-pad"
@@ -344,6 +357,7 @@ export function HouseholdsScreen({
                 <Text className="text-red-700">{t('chw.households.saveFailed')}</Text>
               ) : null}
               <Pressable
+                testID="chw-household-save"
                 accessibilityRole="button"
                 accessibilityState={{ disabled: noCatchment }}
                 disabled={noCatchment}
@@ -432,10 +446,15 @@ export function HouseholdsScreen({
                 ? (item.reason_code as ReasonCode)
                 : 'UNKNOWN';
           return (
-            <View className="gap-1 rounded-xl border border-ink-200 p-3">
+            <View
+              testID="chw-household-row"
+              collapsable={false}
+              className="gap-1 rounded-xl border border-ink-200 p-3"
+            >
               <View className="flex-row items-center justify-between">
                 <Text className="text-base font-semibold text-ink-900">{item.name_or_head}</Text>
                 <Text
+                  testID={`chw-household-badge-${state}`}
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${STATE_STYLE[state]}`}
                 >
                   {t(`sync.state.${state}`)}
@@ -450,6 +469,7 @@ export function HouseholdsScreen({
               {reason ? <Text className="text-red-800">{t(`sync.reason.${reason}`)}</Text> : null}
               {item.catchment_id ? (
                 <Pressable
+                  testID="chw-visit-open"
                   accessibilityRole="button"
                   onPress={() =>
                     onVisit({
