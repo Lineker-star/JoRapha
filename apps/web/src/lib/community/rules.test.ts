@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerText, communityErrorKey, syncHealth } from './rules';
+import { answerText, communityErrorKey, phoneClockLooksWrong, syncHealth } from './rules';
 
 describe('community supervisor rules', () => {
+  it('flags a visit time the phone clock cannot have right', () => {
+    const received = '2026-12-11T12:00:00Z';
+    expect(phoneClockLooksWrong(null, received)).toBe(false);
+    expect(phoneClockLooksWrong('2026-12-11T08:00:00Z', received)).toBe(false);
+    expect(phoneClockLooksWrong('2026-12-11T12:05:00Z', received)).toBe(false); // small drift
+    expect(phoneClockLooksWrong('2026-12-12T12:00:00Z', received)).toBe(true); // after receipt
+    expect(phoneClockLooksWrong('2026-11-01T12:00:00Z', received)).toBe(false); // weeks offline
+    expect(phoneClockLooksWrong('2026-01-01T12:00:00Z', received)).toBe(true); // months before
+    expect(phoneClockLooksWrong('1970-01-01T00:00:00Z', received)).toBe(true); // reset phone
+    expect(phoneClockLooksWrong('not a date', received)).toBe(true);
+  });
+
   it('rates sync health from the last sync', () => {
     const now = new Date('2026-12-11T12:00:00Z');
     expect(syncHealth(null, now)).toBe('never');
