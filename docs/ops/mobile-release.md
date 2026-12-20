@@ -109,6 +109,9 @@ The release build runs in GitHub Actions ("Android release build", `.github/work
      environment has required reviewers.
    - In that environment, add the secret `EXPO_RELEASE_TOKEN` (a separate Expo access token, used only for store
      builds). The repository secret `EXPO_TOKEN` stays for test builds only.
+     An Expo token is not limited to one build profile: before any production value goes into the EAS
+     "production" environment, give it "Secret" visibility there, or make `EXPO_TOKEN` an EAS robot that cannot read
+     production variables.
    - Settings → Rules → New tag ruleset: target `v*`; restrict creations, updates and deletions to yourself. Without
      it, someone with write access could push a tag whose copy of this workflow has no gate (the environment
      approval and its secret still hold).
