@@ -27,6 +27,7 @@ import { z } from 'npm:zod@4.6.7';
 
 import { APP_VERSION_HEADER, isBelow, readAppVersion } from './appVersion.ts';
 import { checkOperation, envelopeV2, type ResultV2, SYNC_LIMITS } from './protocol.ts';
+import { log, serveLogged } from '../_shared/log.ts';
 
 const uuid = z.string().uuid();
 
@@ -86,115 +87,123 @@ function field(value: unknown, key: string): unknown {
     : undefined;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
+Deno.serve(
+  serveLogged('sync-ingest', async (req) => {
+    if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
 
-  const authorization = req.headers.get('Authorization') ?? '';
-  if (!authorization.startsWith('Bearer ')) return json(401, { error: 'UNAUTHENTICATED' });
+    const authorization = req.headers.get('Authorization') ?? '';
+    if (!authorization.startsWith('Bearer ')) return json(401, { error: 'UNAUTHENTICATED' });
 
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_ANON_KEY')!,
+      {
+        global: { headers: { Authorization: authorization } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      },
+    );
 
-  const { data: userData, error: userError } = await supabase.auth.getUser(authorization.slice(7));
-  if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
+    const { data: userData, error: userError } = await supabase.auth.getUser(
+      authorization.slice(7),
+    );
+    if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
 
-  // An app version below the minimum is refused before anything is read: the phone keeps its queue (every app
-  // version treats 426 as "try again later") and asks for the update. No header (older builds) or an unreadable
-  // minimum: nothing is refused here; the database still checks every operation.
-  const sent = readAppVersion(req.headers.get(APP_VERSION_HEADER));
-  if (sent) {
-    const { data: policy, error: policyError } = await supabase
-      .schema('api')
-      .rpc('app_version_policy', { p_app: sent.app });
-    const minimum = (policy as { minimum_version?: unknown } | null)?.minimum_version;
-    if (policyError) console.warn('sync-ingest: minimum version not readable; not enforced');
-    else if (isBelow(sent.version, minimum)) {
-      console.warn(`sync-ingest: ${sent.app} app below the minimum version; refused`);
-      return json(426, { error: 'UPDATE_REQUIRED' });
-    }
-  }
-
-  const header = req.headers.get('content-length');
-  if (header !== null && (!/^\d+$/.test(header) || Number(header) > SYNC_LIMITS.maxBytes)) {
-    return json(413, { error: 'BATCH_TOO_LARGE' });
-  }
-  const text = await readLimited(req, SYNC_LIMITS.maxBytes);
-  if (text === null) return json(413, { error: 'BATCH_TOO_LARGE' });
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return json(400, { error: 'INVALID_JSON' });
-  }
-
-  if (field(body, 'protocol') !== undefined) return handleV2(supabase, body);
-
-  const parsed = envelope.safeParse(body);
-  if (!parsed.success) {
-    return json(400, {
-      error: 'INVALID_ENVELOPE',
-      issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), code: i.code })),
-    });
-  }
-
-  // Validate each operation on its own; remember positions so the answer keeps the device's order.
-  const results: (Result | null)[] = parsed.data.ops.map(() => null);
-  const valid: { index: number; op: z.infer<typeof operation> }[] = [];
-  parsed.data.ops.forEach((raw, index) => {
-    const op = operation.safeParse(raw);
-    if (op.success) valid.push({ index, op: op.data });
-    else
-      results[index] = {
-        op_id: field(raw, 'op_id') ?? null,
-        entity_id: field(raw, 'entity_id') ?? null,
-        state: 'rejected',
-        reason_code: 'INVALID_PAYLOAD',
-        row_version: null,
-      };
-  });
-
-  if (valid.length > 0) {
-    const { data, error } = await supabase.schema('api').rpc('sync_household_batch', {
-      p_device_id: parsed.data.device_id,
-      p_ops: valid.map((v) => v.op),
-    });
-
-    if (error) {
-      if (error.code === '42501') {
-        const reason = error.message.includes('DEVICE_REVOKED')
-          ? 'DEVICE_REVOKED'
-          : error.message.includes('DEVICE_UNKNOWN')
-            ? 'DEVICE_UNKNOWN'
-            : 'FORBIDDEN';
-        console.warn(`sync-ingest: batch refused (${reason})`);
-        return json(403, { error: reason });
+    // An app version below the minimum is refused before anything is read: the phone keeps its queue (every app
+    // version treats 426 as "try again later") and asks for the update. No header (older builds) or an unreadable
+    // minimum: nothing is refused here; the database still checks every operation.
+    const sent = readAppVersion(req.headers.get(APP_VERSION_HEADER));
+    if (sent) {
+      const { data: policy, error: policyError } = await supabase
+        .schema('api')
+        .rpc('app_version_policy', { p_app: sent.app });
+      const minimum = (policy as { minimum_version?: unknown } | null)?.minimum_version;
+      if (policyError) log.warn('minimum_version_unreadable');
+      else if (isBelow(sent.version, minimum)) {
+        log.warn('update_required', { app: sent.app });
+        return json(426, { error: 'UPDATE_REQUIRED' });
       }
-      if (error.code === '22023') return json(400, { error: 'INVALID_ENVELOPE' });
-      console.error(`sync-ingest: database error ${error.code ?? 'unknown'}; client will retry`);
-      return json(503, { error: 'RETRY_LATER' });
     }
 
-    const serverResults = (data as { results?: unknown } | null)?.results;
-    // An answer in another shape: no operation is answered, so the phone keeps its queue and retries.
-    if (!Array.isArray(serverResults)) {
-      console.error('sync-ingest: unexpected database answer; client will retry');
-      return json(503, { error: 'RETRY_LATER' });
+    const header = req.headers.get('content-length');
+    if (header !== null && (!/^\d+$/.test(header) || Number(header) > SYNC_LIMITS.maxBytes)) {
+      return json(413, { error: 'BATCH_TOO_LARGE' });
     }
-    valid.forEach((v, i) => {
-      results[v.index] = (serverResults as Result[])[i] ?? null;
+    const text = await readLimited(req, SYNC_LIMITS.maxBytes);
+    if (text === null) return json(413, { error: 'BATCH_TOO_LARGE' });
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json(400, { error: 'INVALID_JSON' });
+    }
+
+    if (field(body, 'protocol') !== undefined) return handleV2(supabase, body);
+
+    const parsed = envelope.safeParse(body);
+    if (!parsed.success) {
+      return json(400, {
+        error: 'INVALID_ENVELOPE',
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), code: i.code })),
+      });
+    }
+
+    // Validate each operation on its own; remember positions so the answer keeps the device's order.
+    const results: (Result | null)[] = parsed.data.ops.map(() => null);
+    const valid: { index: number; op: z.infer<typeof operation> }[] = [];
+    parsed.data.ops.forEach((raw, index) => {
+      const op = operation.safeParse(raw);
+      if (op.success) valid.push({ index, op: op.data });
+      else
+        results[index] = {
+          op_id: field(raw, 'op_id') ?? null,
+          entity_id: field(raw, 'entity_id') ?? null,
+          state: 'rejected',
+          reason_code: 'INVALID_PAYLOAD',
+          row_version: null,
+        };
     });
-  }
 
-  const final = results.filter((r): r is Result => r !== null);
-  const counts = final.reduce<Record<string, number>>((acc, r) => {
-    acc[r.state] = (acc[r.state] ?? 0) + 1;
-    return acc;
-  }, {});
-  console.log(`sync-ingest: ${final.length} ops ${JSON.stringify(counts)}`);
-  return json(200, { results: final });
-});
+    if (valid.length > 0) {
+      const { data, error } = await supabase.schema('api').rpc('sync_household_batch', {
+        p_device_id: parsed.data.device_id,
+        p_ops: valid.map((v) => v.op),
+      });
+
+      if (error) {
+        if (error.code === '42501') {
+          const reason = error.message.includes('DEVICE_REVOKED')
+            ? 'DEVICE_REVOKED'
+            : error.message.includes('DEVICE_UNKNOWN')
+              ? 'DEVICE_UNKNOWN'
+              : 'FORBIDDEN';
+          log.warn('batch_refused', { reason });
+          return json(403, { error: reason });
+        }
+        if (error.code === '22023') return json(400, { error: 'INVALID_ENVELOPE' });
+        log.error('database_error', { code: error.code ?? 'unknown' });
+        return json(503, { error: 'RETRY_LATER' });
+      }
+
+      const serverResults = (data as { results?: unknown } | null)?.results;
+      // An answer in another shape: no operation is answered, so the phone keeps its queue and retries.
+      if (!Array.isArray(serverResults)) {
+        log.error('unexpected_database_answer');
+        return json(503, { error: 'RETRY_LATER' });
+      }
+      valid.forEach((v, i) => {
+        results[v.index] = (serverResults as Result[])[i] ?? null;
+      });
+    }
+
+    const final = results.filter((r): r is Result => r !== null);
+    const counts = final.reduce<Record<string, number>>((acc, r) => {
+      acc[r.state] = (acc[r.state] ?? 0) + 1;
+      return acc;
+    }, {});
+    log.info('batch_done', { protocol: 1, ops: final.length, ...counts });
+    return json(200, { results: final });
+  }),
+);
 
 function refusal(error: { code?: string; message: string }): Response {
   if (error.code === '42501') {
@@ -203,11 +212,11 @@ function refusal(error: { code?: string; message: string }): Response {
       : error.message.includes('DEVICE_UNKNOWN')
         ? 'DEVICE_UNKNOWN'
         : 'FORBIDDEN';
-    console.warn(`sync-ingest: batch refused (${reason})`);
+    log.warn('batch_refused', { reason });
     return json(403, { error: reason });
   }
   if (error.code === '22023') return json(400, { error: 'INVALID_ENVELOPE' });
-  console.error(`sync-ingest: database error ${error.code ?? 'unknown'}; client will retry`);
+  log.error('database_error', { code: error.code ?? 'unknown' });
   return json(503, { error: 'RETRY_LATER' });
 }
 
@@ -240,7 +249,7 @@ async function handleV2(
     const serverResults = (data as { results?: unknown } | null)?.results;
     // An answer in another shape: no operation is answered, so the phone keeps its queue and retries.
     if (!Array.isArray(serverResults)) {
-      console.error('sync-ingest: unexpected database answer; client will retry');
+      log.error('unexpected_database_answer');
       return json(503, { error: 'RETRY_LATER' });
     }
     valid.forEach((v, i) => {
@@ -252,7 +261,7 @@ async function handleV2(
     acc[r.status] = (acc[r.status] ?? 0) + 1;
     return acc;
   }, {});
-  console.log(`sync-ingest v2: ${final.length} ops ${JSON.stringify(counts)}`);
+  log.info('batch_done', { protocol: 2, ops: final.length, ...counts });
   return json(200, { results: final });
 }
 
