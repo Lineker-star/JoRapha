@@ -1671,8 +1671,7 @@
       "verifiedTitle": "Soignant vérifié",
       "verifiedText": "Diplôme et inscription vérifiés avant de soigner",
       "confirmTitle": "Demande envoyée",
-      "confirmText": "Le soignant confirme votre horaire",
-      "imageAlt": "Un soignant souriant en blouse blanche écoute un patient à son bureau"
+      "confirmText": "Le soignant confirme votre horaire"
     },
     "journey": {
       "eyebrow": "Tout dans une seule application",
@@ -1740,6 +1739,25 @@
       "medicines": "Mes médicaments",
       "advice": "Infos santé",
       "register": "Inscrire un établissement"
+    },
+    "preview": {
+      "hello": "Bonjour,",
+      "name": "Aïcha",
+      "nextTitle": "Prochaine visite",
+      "day": "Mar.",
+      "date": "14",
+      "visit": "Consultation générale",
+      "place": "Bertoua · 09:30",
+      "waiting": "En attente du soignant",
+      "verified": "Soignant vérifié",
+      "tiles": {
+        "find": "Trouver",
+        "results": "Résultats",
+        "medicines": "Ordonnances"
+      },
+      "recordTitle": "Mon dossier de santé",
+      "recordText": "Vous choisissez qui peut le voir",
+      "synced": "Synchronisé il y a 2 min"
     }
   },
   "dashboard": {
