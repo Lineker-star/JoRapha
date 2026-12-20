@@ -1,0 +1,21 @@
+# Device revocation (playbook journeys: "revocation"; docs/ops/phone-test-checklist.md "Step 4.2" step 6).
+#
+# NOT RUN BY MAESTRO (not listed in config.yaml): the revocation itself is done on the web, so it cannot be driven
+# from the phone alone. Manual procedure, synthetic test CHW only:
+#
+#   1. On the phone, run offline-capture.yaml (or sign in by hand) so the CHW app holds synced households and
+#      nothing is pending (a pending queue would be lost: revocation erases the phone's data by design).
+#   2. On a computer, sign in to the web app as the same test CHW, open the account page (/fr/account, "Mon compte",
+#      fr.json auth.account.title), and press "Révoquer" (auth.account.revoke) on this phone's line (app chw).
+#      Revocation ends every sign-in of that account (migration 0058).
+#   3. On the phone, open the CHW app (unlock it if the lock screen shows) and keep it in the foreground, online.
+#
+# What the phone must show, within about a minute (the next sync or session refresh learns of the revocation):
+#   - the text of fr.json chw.deviceRevoked: "Cet appareil a été révoqué. Les données locales ont été effacées."
+#     (testID chw-device-revoked);
+#   - after closing and reopening the app: the sign-in screen (testID chw-sign-in-email), no household list.
+#     Signing in again with the same account starts from an empty phone, then downloads the catchment again.
+#   - Repeat once with the phone OFFLINE during step 2, then online: same result once it reconnects (a stolen phone
+#     still erases its data even though its session has ended: index.tsx wipeIfRevoked).
+#
+# Record the result, phone model and Android version in docs/field/ with the other phone tests.

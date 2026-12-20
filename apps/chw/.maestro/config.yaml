@@ -1,0 +1,6 @@
+# Maestro workspace for the CHW app (cm.jorapha.chw). Run from the repo root:
+#   maestro test -e CHW_EMAIL=... -e CHW_PASSWORD=... -e PHONE_PIN=... apps/chw/.maestro
+# Only the flows listed here run; subflows/ holds shared steps and revocation.yaml is a manual procedure.
+flows:
+  - offline-capture.yaml
+  - app-lock.yaml

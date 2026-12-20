@@ -1,0 +1,36 @@
+# Unlock the CHW app (LockScreen.tsx). The app locks at every cold start, after sign-in and after 5 minutes in the
+# background. The lock screen asks the phone's own screen lock at once (expo-local-authentication), so a system
+# prompt usually covers the app. The test phone must use a PIN as screen lock with NO fingerprint or face enrolled,
+# so the prompt is the PIN pad and typing ${PHONE_PIN} + Enter answers it.
+appId: cm.jorapha.chw
+---
+# The app's own lock screen, or the system PIN prompt drawn over it. Optional: with the prompt on top the app's
+# views may not be in the hierarchy at all.
+- extendedWaitUntil:
+    visible:
+      id: 'chw-lock-screen'
+    timeout: 10000
+    optional: true
+- waitForAnimationToEnd
+- inputText: ${PHONE_PIN}
+- pressKey: Enter
+- waitForAnimationToEnd
+# Prompt dismissed, missed or not shown yet: ask again with the app's own button ("Déverrouiller",
+# fr.json sync.lock.unlock) and answer it.
+- runFlow:
+    when:
+      visible:
+        id: 'chw-lock-unlock'
+    commands:
+      - tapOn:
+          id: 'chw-lock-unlock'
+      - waitForAnimationToEnd
+      - inputText: ${PHONE_PIN}
+      - pressKey: Enter
+# A phone without a screen lock can never open the app (fr.json sync.lock.noScreenLock): fail with a clear reason.
+- assertNotVisible:
+    id: 'chw-lock-no-screen-lock'
+- extendedWaitUntil:
+    visible:
+      id: 'chw-households-title'
+    timeout: 30000

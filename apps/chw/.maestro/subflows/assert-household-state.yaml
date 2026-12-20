@@ -1,0 +1,19 @@
+# Assert that the household HOUSEHOLD_NAME is listed with the sync badge STATE
+# (pending | syncing | synced | rejected | conflict; the badge testID is chw-household-badge-<state>, its text is
+# fr.json sync.state.<state>, e.g. "En attente", "Synchronisé").
+# env: HOUSEHOLD_NAME, STATE
+appId: cm.jorapha.chw
+---
+# Rows are ordered by id (random UUIDs): start from the top each time.
+- scrollUntilVisible:
+    element:
+      id: 'chw-households-title'
+    direction: UP
+- scrollUntilVisible:
+    element:
+      id: 'chw-household-row'
+      containsDescendants:
+        - text: ${HOUSEHOLD_NAME}
+        - id: chw-household-badge-${STATE}
+    direction: DOWN
+    timeout: 30000

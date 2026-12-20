@@ -1,0 +1,36 @@
+# Open the CHW app and reach the household list: sign in if no session is stored, then unlock.
+# Never clears the app's data: unsent records on the phone are exactly what these tests protect.
+appId: cm.jorapha.chw
+---
+- launchApp:
+    appId: cm.jorapha.chw
+# Sign-in screen (no session) or lock screen (session stored). Either may take a moment after the spinner.
+- extendedWaitUntil:
+    visible:
+      id: 'chw-sign-in-email|chw-lock-screen|chw-households-title'
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: 'chw-sign-in-email'
+    commands:
+      # The first sign-in needs a network (fr.json chw.signIn.firstSignInNeedsNetwork).
+      - tapOn:
+          id: 'chw-sign-in-email'
+      - inputText: ${CHW_EMAIL}
+      - tapOn:
+          id: 'chw-sign-in-password'
+      - inputText: ${CHW_PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: 'chw-sign-in-submit'
+      - assertNotVisible:
+          id: 'chw-sign-in-error'
+- runFlow:
+    when:
+      notVisible:
+        id: 'chw-households-title'
+    file: unlock.yaml
+- assertVisible:
+    id: 'chw-households-title'

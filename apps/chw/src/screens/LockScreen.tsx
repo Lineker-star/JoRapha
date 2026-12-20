@@ -35,16 +35,24 @@ export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
   }, [unlock]);
 
   return (
-    <SafeAreaView className="flex-1 items-center justify-center gap-6 bg-white px-6">
+    <SafeAreaView
+      testID="chw-lock-screen"
+      className="flex-1 items-center justify-center gap-6 bg-white px-6"
+    >
       <Text accessibilityRole="header" className="text-center text-2xl font-bold text-ink-900">
         {t('sync.lock.title')}
       </Text>
       {noScreenLock ? (
-        <Text accessibilityRole="alert" className="text-center text-lg text-red-800">
+        <Text
+          testID="chw-lock-no-screen-lock"
+          accessibilityRole="alert"
+          className="text-center text-lg text-red-800"
+        >
           {t('sync.lock.noScreenLock')}
         </Text>
       ) : null}
       <Pressable
+        testID="chw-lock-unlock"
         accessibilityRole="button"
         onPress={() => void unlock()}
         className="min-h-12 justify-center rounded-xl bg-brand-600 px-6"

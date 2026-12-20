@@ -191,7 +191,12 @@ export function VisitScreen({
   });
 
   const back = (
-    <Pressable accessibilityRole="button" onPress={leave} className="min-h-12 justify-center">
+    <Pressable
+      testID="chw-visit-back"
+      accessibilityRole="button"
+      onPress={leave}
+      className="min-h-12 justify-center"
+    >
       <Text className="text-lg text-brand-700">{t('chw.visit.back')}</Text>
     </Pressable>
   );
@@ -280,7 +285,10 @@ export function VisitScreen({
     return (
       <SafeAreaView className="flex-1 bg-white">
         <ScrollView contentContainerClassName="gap-4 px-5 pb-10 pt-4">
-          <Text className="rounded-xl bg-amber-50 p-3 text-lg text-amber-900">
+          <Text
+            testID="chw-visit-saved"
+            className="rounded-xl bg-amber-50 p-3 text-lg text-amber-900"
+          >
             {t('chw.visit.saved')}
           </Text>
           {education ? (
@@ -421,6 +429,7 @@ export function VisitScreen({
               </View>
             ) : null}
             <Pressable
+              testID="chw-visit-save"
               accessibilityRole="button"
               accessibilityState={{ disabled: saving }}
               disabled={saving}

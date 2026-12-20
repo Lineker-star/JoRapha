@@ -1,0 +1,65 @@
+# App lock (playbook Step 4.2: lock after 5 minutes idle; apps/chw/src/lib/idleLock.ts IDLE_LOCK_MS and
+# LockScreen.tsx). What the app does:
+#   - locked at every cold start and after sign-in;
+#   - covered (blank) whenever it is not in the foreground, so the app switcher shows no household data;
+#   - back within 5 minutes: no lock; away 5 minutes or more: locked again;
+#   - the lock is opened by the phone's own PIN, pattern or fingerprint (system prompt), never by an app PIN.
+# While locked, the household list underneath is hidden from accessibility, so Maestro must not see it.
+#
+# env: CHW_EMAIL, CHW_PASSWORD, PHONE_PIN. Takes a little over 5 minutes (the idle wait).
+appId: cm.jorapha.chw
+name: app-lock
+tags:
+  - chw
+  - lock
+---
+- runFlow: subflows/start-signed-in.yaml
+
+# 1. Cold start: locked, nothing of the list readable until the PIN is given.
+- stopApp
+- launchApp:
+    appId: cm.jorapha.chw
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: 'chw-lock-screen'
+    timeout: 10000
+    optional: true
+- assertNotVisible:
+    id: 'chw-households-title'
+- runFlow: subflows/unlock.yaml
+
+# 2. A short absence (well under 5 minutes) does not lock.
+- pressKey: Home
+- extendedWaitUntil:
+    visible:
+      id: 'chw-maestro-never-shown'
+    timeout: 5000
+    optional: true
+- launchApp:
+    appId: cm.jorapha.chw
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: 'chw-households-title'
+    timeout: 10000
+- assertNotVisible:
+    id: 'chw-lock-screen'
+
+# 3. Away 5 minutes or more: locked on return. Maestro has no "sleep": wait for an element that never exists,
+#    optional so the timeout is not a failure (5 min 15 s, just past IDLE_LOCK_MS).
+- pressKey: Home
+- extendedWaitUntil:
+    visible:
+      id: 'chw-maestro-never-shown'
+    timeout: 315000
+    optional: true
+- launchApp:
+    appId: cm.jorapha.chw
+    stopApp: false
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: 'chw-households-title'
+- runFlow: subflows/unlock.yaml
+- assertVisible:
+    id: 'chw-households-title'

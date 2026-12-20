@@ -268,7 +268,9 @@ export default function ChwHome() {
   if (revoked && !userId) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-white px-6">
-        <Text className="text-center text-lg text-ink-900">{t('chw.deviceRevoked')}</Text>
+        <Text testID="chw-device-revoked" className="text-center text-lg text-ink-900">
+          {t('chw.deviceRevoked')}
+        </Text>
       </SafeAreaView>
     );
   }
