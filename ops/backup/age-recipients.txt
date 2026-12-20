@@ -1,0 +1,4 @@
+# Public key(s) the nightly database backup is encrypted to (.github/workflows/backup.yml), one per line.
+# Owner: run `age-keygen -o jorapha-backup.key` on an offline machine, keep that file offline (two copies, e.g. a
+# password manager and a USB key in a safe), and put only the printed public key (age1...) on a new line below.
+# A second recipient (a trusted co-founder) lets a restore happen when the owner is unreachable.
