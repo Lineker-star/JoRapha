@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(89);
+select plan(90);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -213,6 +213,10 @@ select is(api.amend_note('00000000-0000-4000-8000-700000000052', '00000000-0000-
 select is((select reason from clinical.amendment where entity_table = 'note'
   and target_id = '00000000-0000-4000-8000-700000000050'), 'Duration corrected by patient',
   'the amendment keeps its reason and link');
+select results_eq($$select author_role_id, created_by from clinical.amendment where entity_table = 'note'
+  and target_id = '00000000-0000-4000-8000-700000000050'$$,
+  $$values ('00000000-0000-4000-8000-7e0000000002'::uuid, '00000000-0000-4000-8000-7a0000000031'::uuid)$$,
+  'the amendment names its author: the clinician''s role and account (safety case 4.4)');
 select is((select body from clinical.note where id = '00000000-0000-4000-8000-700000000050'),
   'Fever for 2 days. No danger signs.', 'the original note is unchanged');
 select throws_ok($$select api.amend_note('00000000-0000-4000-8000-700000000054', '00000000-0000-4000-8000-700000000050',
