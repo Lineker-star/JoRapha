@@ -29,7 +29,7 @@
       "intro": "A test version of the JoRapha patient app. It holds made-up test data only.",
       "button": "Download for Android (.apk)",
       "steps": "After downloading, open the file and allow your browser to install apps if your phone asks. Android 8 or later.",
-      "ios": "iPhone version: later, through TestFlight."
+      "ios": "On iPhone: add the web version to the home screen from Safari. The iPhone app will come later, through TestFlight."
     }
   },
   "areas": {
@@ -1491,7 +1491,8 @@
       "step2": "Choose \"Add to Home Screen\".",
       "step3": "Tap \"Add\". JoRapha opens from its icon, like an app.",
       "noStore": "There is no App Store version yet. This installs the web version, which needs a connection.",
-      "close": "Close"
+      "close": "Close",
+      "allSteps": "All the steps"
     }
   },
   "nav": {
@@ -1667,8 +1668,7 @@
       "verifiedTitle": "Verified clinician",
       "verifiedText": "Licence checked before giving care",
       "confirmTitle": "Request sent",
-      "confirmText": "The clinician confirms your time",
-      "imageAlt": "A smiling clinician in a white coat listens to a patient at his desk"
+      "confirmText": "The clinician confirms your time"
     },
     "journey": {
       "eyebrow": "Everything in one app",
@@ -1736,6 +1736,25 @@
       "medicines": "My medicines",
       "advice": "Health information",
       "register": "Register a facility"
+    },
+    "preview": {
+      "hello": "Hello,",
+      "name": "Aïcha",
+      "nextTitle": "Next visit",
+      "day": "Tue",
+      "date": "14",
+      "visit": "General consultation",
+      "place": "Bertoua · 09:30",
+      "waiting": "Waiting for the clinician",
+      "verified": "Verified clinician",
+      "tiles": {
+        "find": "Find",
+        "results": "Results",
+        "medicines": "Prescriptions"
+      },
+      "recordTitle": "My health record",
+      "recordText": "You choose who can see it",
+      "synced": "Synced 2 min ago"
     }
   },
   "dashboard": {
@@ -3412,7 +3431,8 @@
       "checkPrescription": "Check a prescription",
       "about": "About JoRapha",
       "privacy": "Privacy notice",
-      "terms": "Terms of use"
+      "terms": "Terms of use",
+      "installApp": "Install the app"
     },
     "group": {
       "care": "My care",
@@ -4340,6 +4360,51 @@
       "invalid": "Check the version (three numbers, like 1.2.0) and give a reason of at least 5 characters.",
       "notAllowed": "Only a platform admin who signed in with two steps can do this.",
       "tryAgain": "This could not be done. Please try again."
+    }
+  },
+  "install": {
+    "eyebrow": "On your phone",
+    "title": "Install JoRapha",
+    "intro": "Keep JoRapha on your phone’s home screen and open it like an app. Choose your phone below.",
+    "android": {
+      "title": "Android",
+      "subtitle": "Test app (.apk), Android 8 or newer",
+      "button": "Download for Android (.apk)",
+      "none": "The Android download is not available right now. You can use the web version.",
+      "download": {
+        "title": "Download the file",
+        "text": "Tap the button above. The file jorapha-patient.apk arrives in your downloads."
+      },
+      "allow": {
+        "title": "Allow the installation",
+        "text": "If your phone asks, allow your browser to install apps, for this file only."
+      },
+      "open": {
+        "title": "Open JoRapha",
+        "text": "Tap “Install”, then “Open”. The JoRapha icon stays on your home screen."
+      },
+      "test": "Test version: it holds made-up data only. Do not enter your real health information."
+    },
+    "iphone": {
+      "title": "iPhone and iPad",
+      "subtitle": "Web version on the home screen, no App Store",
+      "safari": {
+        "title": "Open this page in Safari",
+        "text": "On iPhone, adding to the home screen is done from Safari."
+      },
+      "share": {
+        "title": "Tap the Share button",
+        "text": "The square with an arrow pointing up, at the bottom or top of the screen."
+      },
+      "add": {
+        "title": "Choose “Add to Home Screen”",
+        "text": "Then tap “Add”. JoRapha opens from its icon, like an app."
+      },
+      "later": "The web version needs a connection. An iPhone app will come later, through TestFlight and then the App Store."
+    },
+    "web": {
+      "title": "On a computer or another phone",
+      "text": "Open jo-rapha.vercel.app in your browser. If your browser offers to install the app, you can add it in one step."
     }
   }
 }
