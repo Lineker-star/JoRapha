@@ -58,30 +58,40 @@ export function BookScreen({
   const moveId = move?.appointment_id ?? null;
   // Kept when a later reading fails: after a lost answer the same request must still be possible for the same person.
   const [known, setKnown] = useState<People>({ people: [], hidden: false });
-  /** Set when the times shown are the copy saved on this phone (no connection): the date they were read. */
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const read = useCallback(async () => {
-    if (moveId) return loadMoveTimes(moveId);
+  /**
+   * One answer: the times, the people read with them, and when the times are the copy saved on this phone, the date
+   * they were read. Taken together from the answer on screen, so an older read that is dropped leaves nothing behind
+   * (saved times are never shown without their label).
+   */
+  const read = useCallback(async (): Promise<{
+    slots: Slot[];
+    people: People | null;
+    savedAt: Date | null;
+  }> => {
+    if (moveId) return { slots: await loadMoveTimes(moveId), people: null, savedAt: null };
     try {
       const [slots, people] = await withLimit(
         Promise.all([loadFreeTimes(), loadPeople(userId)]),
         15_000,
       );
-      setKnown(people);
-      setSavedAt(null);
       // Kept for when there is no connection (decision 10): encrypted, for this account, erased at sign-out.
       void saveRecordCopy(freeTimesCopyId(userId), { slots, people });
-      return slots;
+      return { slots, people, savedAt: null };
     } catch (error) {
       const copy = await readRecordCopy<unknown>(freeTimesCopyId(userId));
       const usable = copy ? usableFreeTimes(copy.data, copy.savedAt, new Date()) : null;
       if (!copy || !usable) throw error;
-      setKnown(usable.people);
-      setSavedAt(copy.savedAt);
-      return usable.slots;
+      return { slots: usable.slots, people: usable.people, savedAt: copy.savedAt };
     }
   }, [moveId, userId]);
   const loaded = useLoaded(read);
+  const savedAt = loaded.data?.savedAt ?? null;
+  // The people of the answer on screen; kept when a later reading fails.
+  const [seen, setSeen] = useState(loaded.data);
+  if (loaded.data !== seen) {
+    setSeen(loaded.data);
+    if (loaded.data?.people) setKnown(loaded.data.people);
+  }
   const [requests] = useState(() => createRequestIds());
   const [query, setQuery] = useState('');
   const [specialty, setSpecialty] = useState<Specialty | null>(null);
@@ -100,7 +110,7 @@ export function BookScreen({
   }, [busy, onBusy]);
 
   // Which times are still free is the server's answer: the phone's clock may be wrong.
-  const all = loaded.data ?? [];
+  const all = loaded.data?.slots ?? [];
   const { people, hidden } = known;
   // Never replaced by somebody else when the list is read again (wrong-patient risk).
   const person = people.find((p) => p.patientId === patientId);
@@ -387,7 +397,7 @@ export function BookScreen({
           </View>
         ) : null}
         {asOf}
-        {(loaded.data?.length ?? 0) >= SLOT_LIMIT ? (
+        {(loaded.data?.slots.length ?? 0) >= SLOT_LIMIT ? (
           <Message tone="info">{t('mobile.app.booking.limited', { n: SLOT_LIMIT })}</Message>
         ) : null}
         {cards.length === 0 ? (
