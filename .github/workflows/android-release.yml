@@ -1,0 +1,155 @@
+# Store build (.aab) of the patient app or the CHW app for Android, from a release tag (playbook 13.2).
+# Manual only: Actions → "Android release build" → Use workflow from: a tag v* → Run workflow.
+# It does not upload to the Play Store; the .aab is kept as a workflow artifact for 30 days with its SHA-256.
+#
+# It stops, by design, until the pilot may start:
+#   - the approved emergency notice must exist (pnpm release:check, strict: no test-project exception here);
+#   - the tag must point at a commit on main;
+#   - the "mobile-release" GitHub environment (kept apart from Vercel's "Production"): the owner sets it up with
+#     themselves as required reviewer and a 10 minute wait timer (Settings → Environments), so no build starts
+#     without their approval (docs/ops/mobile-release.md).
+# The EAS "production" environment holds the production backend, which must not exist before the playbook
+# section 14 gates pass. Real patient data only after those gates.
+name: Android release build
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app to build
+        type: choice
+        options: [patient, chw]
+        default: patient
+
+permissions:
+  contents: read
+  actions: read # the gate reads the environment's protection rules
+
+concurrency:
+  group: android-release-${{ inputs.app }}
+  cancel-in-progress: false
+
+env:
+  EAS_CLI_VERSION: 27.11.0
+  TURBO_TELEMETRY_DISABLED: 1
+  APP: ${{ inputs.app }}
+
+jobs:
+  gate:
+    name: Release gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: A release tag on main
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v[0-9]*) ;;
+            *) echo "::error::Run this from a release tag (v1.2.3), not from $GITHUB_REF."; exit 1 ;;
+          esac
+          case "$GITHUB_REF_NAME" in
+            */*) echo "::error::A release tag has no slash: $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag ${GITHUB_REF_NAME} does not point at a commit on main."
+            exit 1
+          fi
+          if [ "$APP" != patient ] && [ "$APP" != chw ]; then
+            echo "::error::Unknown app: $APP"
+            exit 1
+          fi
+
+      - name: The approved emergency notice exists
+        run: node scripts/check-release-content.mjs --strict
+
+      # GitHub creates a missing environment on first use, without protection: refuse to start the build unless the
+      # owner has set it up with required reviewers (docs/ops/mobile-release.md).
+      - name: The mobile-release environment needs an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules="$(gh api "repos/$GITHUB_REPOSITORY/environments/mobile-release" \
+            --jq '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)"
+          case ",$rules," in
+            *,required_reviewers,*) echo "Protection rules: $rules" ;;
+            *) echo "::error::Set up the mobile-release environment with required reviewers first (docs/ops/mobile-release.md)."; exit 1 ;;
+          esac
+
+  build:
+    name: Build the .aab
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: mobile-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          # No dependency cache for a store build: what goes into it is installed fresh from the lockfile.
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the setup
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the EXPO_RELEASE_TOKEN secret to the mobile-release environment first (docs/ops/mobile-release.md)."
+            exit 1
+          fi
+          if [ "$APP" = patient ] && grep -q "const EAS_PROJECT_ID = '';" apps/patient/app.config.ts; then
+            echo "::error::Run 'npx eas-cli init' in apps/patient and put the project id in app.config.ts first."
+            exit 1
+          fi
+
+      - name: Build on EAS (production profile, .aab)
+        working-directory: apps/${{ inputs.app }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_RELEASE_TOKEN }}
+          JORAPHA_RELEASE: '1'
+        run: |
+          npx --yes "eas-cli@${EAS_CLI_VERSION}" build --platform android --profile production \
+            --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          node -e "
+            const b = JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP + '/build.json', 'utf8'))[0];
+            const url = b && b.artifacts && (b.artifacts.applicationArchiveUrl || b.artifacts.buildUrl);
+            if (!url || b.status !== 'FINISHED') { console.error('build did not finish: ' + (b && b.status)); process.exit(1); }
+            require('fs').writeFileSync(process.env.RUNNER_TEMP + '/aab-url.txt', url);
+            require('fs').writeFileSync(process.env.RUNNER_TEMP + '/version.txt',
+              (b.appVersion || '') + ' (' + (b.appBuildVersion || '') + ')');
+          "
+
+      # Same rules as the test build (scripts/android-permissions.mjs), read from the bundle's manifest. Fails closed:
+      # if no permission can be read, the build does not go out.
+      - name: Download and check the permissions
+        run: |
+          file="jorapha-$APP-${GITHUB_REF_NAME}.aab"
+          curl -fsSL --retry 3 -o "$file" "$(cat "$RUNNER_TEMP/aab-url.txt")"
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          "$aapt2" dump xmltree --file base/manifest/AndroidManifest.xml "$file" > "$RUNNER_TEMP/manifest.txt" || true
+          node scripts/check-android-permissions.mjs "$APP" "$RUNNER_TEMP/manifest.txt"
+          sha256sum "$file" | tee "$file.sha256"
+          echo "$APP app, version $(cat "$RUNNER_TEMP/version.txt"), tag ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}" \
+            | tee "$file.txt"
+          echo "AAB_FILE=$file" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jorapha-${{ inputs.app }}-${{ github.ref_name }}
+          path: |
+            ${{ env.AAB_FILE }}
+            ${{ env.AAB_FILE }}.sha256
+            ${{ env.AAB_FILE }}.txt
+          retention-days: 30
+          if-no-files-found: error
