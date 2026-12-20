@@ -25,6 +25,7 @@ vi.mock('./supabase', () => ({
   },
 }));
 vi.mock('./device', () => ({ registerDevice, getDeviceId: () => Promise.resolve('device-9') }));
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.4.0' } } }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
 vi.mock('../config', () => ({ config: { supabaseUrl: 'https://example.test' } }));
 
@@ -100,6 +101,8 @@ describe('sending kept requests', () => {
     // The phone's current id for the account, in the envelope and in each operation; nothing else changes.
     expect(body.device_id).toBe('device-9');
     expect(body.ops).toEqual([{ ...a.op, device_id: 'device-9' }]);
+    // Which app and version sent it, so the server can ask an outdated app to update (playbook 13.2).
+    expect(new Headers(init?.headers).get('x-jorapha-app-version')).toBe('patient@1.4.0');
     expect(await loadOutbox('user-1')).toEqual([]);
   });
 
@@ -111,6 +114,11 @@ describe('sending kept requests', () => {
     expect(await loadOutbox('user-1')).toEqual([a]);
     resetSending();
     fetchMock.mockImplementation(() => answer(503, { error: 'RETRY_LATER' }));
+    await sendOutbox('user-1');
+    expect(await loadOutbox('user-1')).toEqual([a]);
+    resetSending();
+    // An app below the minimum version: kept until the updated app sends it.
+    fetchMock.mockImplementation(() => answer(426, { error: 'UPDATE_REQUIRED' }));
     await sendOutbox('user-1');
     expect(await loadOutbox('user-1')).toEqual([a]);
   });

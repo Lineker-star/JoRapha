@@ -4,8 +4,10 @@ import type {
   PowerSyncBackendConnector,
   PowerSyncCredentials,
 } from '@powersync/react-native';
+import Constants from 'expo-constants';
 import {
   applyResults,
+  appVersionHeader,
   interpretResponse,
   nextRetryDelayMs,
   SYNC_PROTOCOL_VERSION,
@@ -234,6 +236,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         headers: {
           'content-type': 'application/json',
           Authorization: `Bearer ${data.session.access_token}`,
+          ...appVersionHeader('chw', Constants.expoConfig?.version),
         },
         body: JSON.stringify({ protocol: SYNC_PROTOCOL_VERSION, device_id: this.deviceId, ops }),
       });
