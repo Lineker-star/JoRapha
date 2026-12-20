@@ -39,5 +39,11 @@ describe('security headers', () => {
     expect(headers['X-Frame-Options']).toBe('DENY');
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['Permissions-Policy']).toContain('camera=(self)');
+    expect(headers['Strict-Transport-Security']).toBe('max-age=63072000; includeSubDomains');
+  });
+
+  it('sends no HSTS in development (http://localhost)', () => {
+    const keys = securityHeaders({ dev: true }).map((h) => h.key);
+    expect(keys).not.toContain('Strict-Transport-Security');
   });
 });

@@ -20,9 +20,12 @@ const config: ExpoConfig = {
       backgroundColor: '#0ea5e9',
     },
     package: 'cm.jorapha.chw',
+    // Nothing of this app goes to the phone's cloud backup (threat model: a stolen or handed-over CHW phone).
+    allowBackup: false,
     permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
   },
   plugins: [
+    './plugins/withNoDataExtraction.js',
     'expo-router',
     'expo-localization',
     'expo-secure-store',
