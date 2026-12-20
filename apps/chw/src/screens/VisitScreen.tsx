@@ -175,6 +175,7 @@ export function VisitScreen({
     const signs = form && !saved ? formDangerSigns(form.fields, answers(form.fields)) : [];
     if (signs.some((k) => !shown.includes(k))) {
       setShown(signs);
+      setReferral(true);
       setEscalating(signs);
     } else onDone();
   };
