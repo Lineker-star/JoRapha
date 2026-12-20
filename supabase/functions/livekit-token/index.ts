@@ -16,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 
 import { signToken } from './token.ts';
+import { log, serveLogged } from '../_shared/log.ts';
 
 const request = z.object({ appointmentId: z.guid() }).strict();
 const joined = z.object({
@@ -34,71 +35,73 @@ function json(status: number, body: unknown): Response {
 }
 
 function refuse(status: number, error: string): Response {
-  console.warn(`livekit-token: refused (${error})`);
+  log.warn('refused', { reason: error });
   return json(status, { error });
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
+Deno.serve(
+  serveLogged('livekit-token', async (req) => {
+    if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
 
-  const authorization = req.headers.get('Authorization') ?? '';
-  if (!authorization.startsWith('Bearer ')) return refuse(401, 'UNAUTHENTICATED');
+    const authorization = req.headers.get('Authorization') ?? '';
+    if (!authorization.startsWith('Bearer ')) return refuse(401, 'UNAUTHENTICATED');
 
-  const apiKey = Deno.env.get('LIVEKIT_API_KEY');
-  const apiSecret = Deno.env.get('LIVEKIT_API_SECRET');
-  const livekitUrl = Deno.env.get('LIVEKIT_URL');
-  if (!apiKey || !apiSecret || !livekitUrl || !livekitUrl.startsWith('wss://')) {
-    return refuse(503, 'NOT_CONFIGURED');
-  }
+    const apiKey = Deno.env.get('LIVEKIT_API_KEY');
+    const apiSecret = Deno.env.get('LIVEKIT_API_SECRET');
+    const livekitUrl = Deno.env.get('LIVEKIT_URL');
+    if (!apiKey || !apiSecret || !livekitUrl || !livekitUrl.startsWith('wss://')) {
+      return refuse(503, 'NOT_CONFIGURED');
+    }
 
-  const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: authorization } },
-  });
-  const { data: userData, error: userError } = await caller.auth.getUser(authorization.slice(7));
-  if (userError || !userData.user) return refuse(401, 'UNAUTHENTICATED');
+    const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data: userData, error: userError } = await caller.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return refuse(401, 'UNAUTHENTICATED');
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return refuse(400, 'INVALID_REQUEST');
-  }
-  const parsed = request.safeParse(body);
-  if (!parsed.success) return refuse(400, 'INVALID_REQUEST');
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return refuse(400, 'INVALID_REQUEST');
+    }
+    const parsed = request.safeParse(body);
+    if (!parsed.success) return refuse(400, 'INVALID_REQUEST');
 
-  const { data, error } = await caller
-    .schema('api')
-    .rpc('consultation_join', { p_appointment_id: parsed.data.appointmentId });
-  if (error) {
-    if (error.code === '42501') return refuse(403, 'NOT_ALLOWED');
-    if (error.message === 'NOT_NOW' || error.message === 'WRONG_CHANNEL')
-      return refuse(409, error.message);
-    return refuse(503, 'RETRY_LATER');
-  }
-  if (data && typeof data === 'object' && 'error' in data) return refuse(403, 'NOT_ALLOWED');
-  const room = joined.safeParse(data);
-  if (!room.success) return refuse(503, 'RETRY_LATER');
+    const { data, error } = await caller
+      .schema('api')
+      .rpc('consultation_join', { p_appointment_id: parsed.data.appointmentId });
+    if (error) {
+      if (error.code === '42501') return refuse(403, 'NOT_ALLOWED');
+      if (error.message === 'NOT_NOW' || error.message === 'WRONG_CHANNEL')
+        return refuse(409, error.message);
+      return refuse(503, 'RETRY_LATER');
+    }
+    if (data && typeof data === 'object' && 'error' in data) return refuse(403, 'NOT_ALLOWED');
+    const room = joined.safeParse(data);
+    if (!room.success) return refuse(503, 'RETRY_LATER');
 
-  const now = Math.floor(Date.now() / 1000);
-  const expiresAt = Math.min(
-    Math.floor(Date.parse(room.data.expires_at) / 1000),
-    now + 2 * 60 * 60,
-  );
-  if (!(expiresAt > now)) return refuse(409, 'NOT_NOW');
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = Math.min(
+      Math.floor(Date.parse(room.data.expires_at) / 1000),
+      now + 2 * 60 * 60,
+    );
+    if (!(expiresAt > now)) return refuse(409, 'NOT_NOW');
 
-  const token = await signToken(
-    { room: room.data.room, identity: room.data.identity, channel: room.data.channel, expiresAt },
-    apiKey,
-    apiSecret,
-    now,
-  );
-  return json(200, {
-    token,
-    url: livekitUrl,
-    room: room.data.room,
-    channel: room.data.channel,
-    side: room.data.side,
-    expiresAt: new Date(expiresAt * 1000).toISOString(),
-  });
-});
+    const token = await signToken(
+      { room: room.data.room, identity: room.data.identity, channel: room.data.channel, expiresAt },
+      apiKey,
+      apiSecret,
+      now,
+    );
+    return json(200, {
+      token,
+      url: livekitUrl,
+      room: room.data.room,
+      channel: room.data.channel,
+      side: room.data.side,
+      expiresAt: new Date(expiresAt * 1000).toISOString(),
+    });
+  }),
+);

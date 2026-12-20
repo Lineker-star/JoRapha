@@ -13,6 +13,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 
 import { paymentAdapter } from '../_shared/payments.ts';
+import { log, serveLogged } from '../_shared/log.ts';
 
 const MAX_BODY = 8192;
 
@@ -23,41 +24,43 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
-  if (Number(req.headers.get('content-length') ?? '0') > MAX_BODY)
-    return json(413, { error: 'TOO_LARGE' });
-  const provider = new URL(req.url).searchParams.get('provider') ?? '';
-  const adapter = /^[a-z0-9_]{2,30}$/.test(provider) ? paymentAdapter(provider) : null;
-  if (!adapter) return json(404, { error: 'UNKNOWN_PROVIDER' });
+Deno.serve(
+  serveLogged('payments-webhook', async (req) => {
+    if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
+    if (Number(req.headers.get('content-length') ?? '0') > MAX_BODY)
+      return json(413, { error: 'TOO_LARGE' });
+    const provider = new URL(req.url).searchParams.get('provider') ?? '';
+    const adapter = /^[a-z0-9_]{2,30}$/.test(provider) ? paymentAdapter(provider) : null;
+    if (!adapter) return json(404, { error: 'UNKNOWN_PROVIDER' });
 
-  const rawBody = await req.text();
-  if (rawBody.length > MAX_BODY) return json(413, { error: 'TOO_LARGE' });
-  const event = await adapter.verifyWebhook(req.headers, rawBody).catch(() => null);
-  if (!event) {
-    console.warn('payments-webhook: refused (unauthenticated)');
-    return json(401, { error: 'UNAUTHENTICATED' });
-  }
+    const rawBody = await req.text();
+    if (rawBody.length > MAX_BODY) return json(413, { error: 'TOO_LARGE' });
+    const event = await adapter.verifyWebhook(req.headers, rawBody).catch(() => null);
+    if (!event) {
+      log.warn('refused', { reason: 'UNAUTHENTICATED' });
+      return json(401, { error: 'UNAUTHENTICATED' });
+    }
 
-  const service = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-  const { data, error } = await service.schema('api').rpc('payments_record_event', {
-    p_provider: adapter.provider,
-    p_event_id: event.eventId,
-    p_kind: event.kind,
-    p_provider_ref: event.providerRef,
-    p_status: event.status,
-    p_amount_xaf: event.amountXaf,
-    p_raw_status: event.rawStatus,
-    p_our_ref: event.ourRef,
-  });
-  if (error) {
-    console.error(`payments-webhook: not recorded (${error.code ?? 'unknown'})`);
-    return json(503, { error: 'TRY_AGAIN' }); // the provider retries; the event id keeps it idempotent
-  }
-  console.log(`payments-webhook: ${String(data)}`);
-  return json(200, { outcome: data });
-});
+    const service = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const { data, error } = await service.schema('api').rpc('payments_record_event', {
+      p_provider: adapter.provider,
+      p_event_id: event.eventId,
+      p_kind: event.kind,
+      p_provider_ref: event.providerRef,
+      p_status: event.status,
+      p_amount_xaf: event.amountXaf,
+      p_raw_status: event.rawStatus,
+      p_our_ref: event.ourRef,
+    });
+    if (error) {
+      log.error('not_recorded', { code: error.code ?? 'unknown' });
+      return json(503, { error: 'TRY_AGAIN' }); // the provider retries; the event id keeps it idempotent
+    }
+    log.info('recorded', { outcome: String(data) });
+    return json(200, { outcome: data });
+  }),
+);

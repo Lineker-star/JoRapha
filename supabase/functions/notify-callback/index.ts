@@ -7,6 +7,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
+import { log, serveLogged } from '../_shared/log.ts';
 
 const body = z
   .object({
@@ -36,47 +37,49 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response(null, { status: 405 });
-  const secret = Deno.env.get('NOTIFY_CALLBACK_SECRET');
-  if (!secret) return new Response(null, { status: 401 });
-  if (Number(req.headers.get('content-length') ?? '0') > 4096)
-    return new Response(null, { status: 413 });
-  const text = await req.text();
-  if (text.length > 4096) return new Response(null, { status: 413 });
-  const stamp = req.headers.get('x-jorapha-timestamp') ?? '';
-  const age = Math.abs(Date.now() / 1000 - Number(stamp));
-  const signature = (req.headers.get('x-jorapha-signature') ?? '').toLowerCase();
-  if (
-    !/^\d{9,11}$/.test(stamp) ||
-    !(age <= 300) ||
-    !safeEqual(signature, await hmacHex(secret, `${stamp}.${text}`))
-  ) {
-    console.warn('notify-callback: bad signature');
-    return new Response(null, { status: 401 });
-  }
-  let parsed;
-  try {
-    parsed = body.safeParse(JSON.parse(text));
-  } catch {
-    return new Response(null, { status: 400 });
-  }
-  if (!parsed.success) return new Response(null, { status: 400 });
-  const db = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    {
-      auth: { persistSession: false, autoRefreshToken: false },
-    },
-  );
-  const { data, error } = await db.schema('api').rpc('notify_record_callback', {
-    p_provider: parsed.data.provider,
-    p_provider_ref: parsed.data.provider_ref,
-    p_status: parsed.data.status,
-    p_raw: parsed.data.raw_status ?? parsed.data.status,
-  });
-  if (error) return new Response(null, { status: 503 });
-  return new Response(JSON.stringify({ recorded: data === true }), {
-    headers: { 'content-type': 'application/json' },
-  });
-});
+Deno.serve(
+  serveLogged('notify-callback', async (req) => {
+    if (req.method !== 'POST') return new Response(null, { status: 405 });
+    const secret = Deno.env.get('NOTIFY_CALLBACK_SECRET');
+    if (!secret) return new Response(null, { status: 401 });
+    if (Number(req.headers.get('content-length') ?? '0') > 4096)
+      return new Response(null, { status: 413 });
+    const text = await req.text();
+    if (text.length > 4096) return new Response(null, { status: 413 });
+    const stamp = req.headers.get('x-jorapha-timestamp') ?? '';
+    const age = Math.abs(Date.now() / 1000 - Number(stamp));
+    const signature = (req.headers.get('x-jorapha-signature') ?? '').toLowerCase();
+    if (
+      !/^\d{9,11}$/.test(stamp) ||
+      !(age <= 300) ||
+      !safeEqual(signature, await hmacHex(secret, `${stamp}.${text}`))
+    ) {
+      log.warn('bad_signature');
+      return new Response(null, { status: 401 });
+    }
+    let parsed;
+    try {
+      parsed = body.safeParse(JSON.parse(text));
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    if (!parsed.success) return new Response(null, { status: 400 });
+    const db = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      {
+        auth: { persistSession: false, autoRefreshToken: false },
+      },
+    );
+    const { data, error } = await db.schema('api').rpc('notify_record_callback', {
+      p_provider: parsed.data.provider,
+      p_provider_ref: parsed.data.provider_ref,
+      p_status: parsed.data.status,
+      p_raw: parsed.data.raw_status ?? parsed.data.status,
+    });
+    if (error) return new Response(null, { status: 503 });
+    return new Response(JSON.stringify({ recorded: data === true }), {
+      headers: { 'content-type': 'application/json' },
+    });
+  }),
+);
