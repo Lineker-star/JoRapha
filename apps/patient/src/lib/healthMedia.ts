@@ -52,18 +52,11 @@ export function megabytes(bytes: number | null): string | null {
   return Math.max(0.1, Math.round(bytes / 100_000) / 10).toFixed(1);
 }
 
-/** A download is never left half-finished for this long; older files in the incoming folder were cut off (app closed). */
-export const INCOMING_MAX_AGE_MS = 60 * 60_000;
-
 /**
- * Incoming files to delete: those started more than INCOMING_MAX_AGE_MS ago (the name ends in ".<start time in ms>"),
- * or dated in the future, or with no readable time. A download in progress is younger and is left alone.
+ * Incoming files to delete: every one not being downloaded right now. Nothing in progress survives the app closing,
+ * so whatever else is in the incoming folder was cut off. Never judged by age: a long download on 2G, or a phone clock
+ * changed during it, must not be taken for a leftover.
  */
-export function staleIncoming(names: readonly string[], now: number): string[] {
-  return names.filter((name) => {
-    const started = Number(/\.(\d{10,})$/.exec(name)?.[1] ?? NaN);
-    if (!Number.isFinite(started)) return true;
-    const age = now - started;
-    return age > INCOMING_MAX_AGE_MS || age < -5 * 60_000;
-  });
+export function staleIncoming(names: readonly string[], inProgress: ReadonlySet<string>): string[] {
+  return names.filter((name) => !inProgress.has(name));
 }

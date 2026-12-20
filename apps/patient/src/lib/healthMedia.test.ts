@@ -57,12 +57,11 @@ describe('health recordings on the phone', () => {
     expect(guard.stillValid(guard.stamp())).toBe(true);
   });
 
-  it('removes abandoned downloads, never one in progress', () => {
-    const now = Date.parse('2026-12-20T12:00:00Z');
-    const fresh = `a.mp3.${now - 60_000}`;
-    const old = `b.mp3.${now - 2 * 60 * 60_000}`;
-    const future = `c.mp3.${now + 60 * 60_000}`;
-    expect(staleIncoming([fresh, old, future, 'd.mp3'], now)).toEqual([old, future, 'd.mp3']);
+  it('removes abandoned downloads, never one in progress, however old', () => {
+    const running = 'a.mp3.1700000000000';
+    const left = 'b.mp3.1766232000000';
+    expect(staleIncoming([running, left, 'c.mp3'], new Set([running]))).toEqual([left, 'c.mp3']);
+    expect(staleIncoming([running], new Set([running]))).toEqual([]);
   });
 
   it('shows the size before downloading', () => {
