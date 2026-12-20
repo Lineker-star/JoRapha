@@ -210,7 +210,7 @@ export function HouseholdsScreen({
   const pending = rows.filter((r) => r.state === 'pending' || r.state === 'syncing').length;
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-brand-50">
       <FlatList
         data={rows}
         keyExtractor={(r) => r.id}
@@ -242,21 +242,21 @@ export function HouseholdsScreen({
             >
               <Text className="text-lg font-semibold text-white">{t('sync.syncNow')}</Text>
             </Pressable>
-            <Text className="rounded-lg bg-brand-50 p-3 text-lg text-brand-900">
+            <Text className="rounded-2xl bg-brand-100 p-3 text-lg font-semibold text-brand-900">
               {t('chw.visit.today', { count: today[0]?.n ?? 0 })}
             </Text>
             <Pressable
               testID="chw-enrol-open"
               accessibilityRole="button"
               onPress={onEnrol}
-              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
+              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 bg-white px-5"
             >
               <Text className="text-base font-medium text-ink-900">{t('chw.enrol.open')}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={onHealthInfo}
-              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
+              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 bg-white px-5"
             >
               <Text className="text-base font-medium text-ink-900">{t('chw.health.open')}</Text>
             </Pressable>
@@ -269,7 +269,7 @@ export function HouseholdsScreen({
               {status.connected ? t('sync.online') : t('sync.offline')}
             </Text>
             {syncFailing && offlineOnly ? (
-              <Text className="rounded-lg bg-ink-50 p-3 text-ink-900">
+              <Text className="rounded-lg bg-white p-3 text-ink-900">
                 {t('sync.offlineNotice')}
               </Text>
             ) : syncFailing ? (
@@ -289,7 +289,7 @@ export function HouseholdsScreen({
               </Text>
             ) : null}
 
-            <View className="gap-2 rounded-xl border border-ink-200 p-3">
+            <View className="gap-2 rounded-2xl border border-ink-200 bg-white p-3">
               <Text className="font-semibold text-ink-900">{t('chw.households.add')}</Text>
               {noCatchment ? (
                 <Text className="rounded-lg bg-amber-50 p-3 text-amber-900">
@@ -368,7 +368,7 @@ export function HouseholdsScreen({
               </Pressable>
             </View>
 
-            <View className="rounded-lg bg-ink-50 p-3">
+            <View className="rounded-2xl bg-white p-3">
               <Text className="font-semibold text-ink-900">{t('chw.metrics.title')}</Text>
               {saveMs !== null ? (
                 <Text className="text-ink-700">{t('chw.metrics.localSave', { ms: saveMs })}</Text>
@@ -395,7 +395,7 @@ export function HouseholdsScreen({
                   return (
                     <View
                       key={v.id}
-                      className={`gap-1 rounded-xl border p-3 ${danger && v.state === 'rejected' ? 'border-red-500 bg-red-50' : 'border-ink-200'}`}
+                      className={`gap-1 rounded-xl border p-3 ${danger && v.state === 'rejected' ? 'border-red-500 bg-red-50' : 'border-ink-200 bg-white'}`}
                     >
                       <View className="flex-row flex-wrap items-center justify-between gap-2">
                         <Text className="text-base font-semibold text-ink-900">
@@ -449,7 +449,7 @@ export function HouseholdsScreen({
             <View
               testID="chw-household-row"
               collapsable={false}
-              className="gap-1 rounded-xl border border-ink-200 p-3"
+              className="gap-1 rounded-2xl border border-ink-200 bg-white p-3"
             >
               <View className="flex-row items-center justify-between">
                 <Text className="text-base font-semibold text-ink-900">{item.name_or_head}</Text>

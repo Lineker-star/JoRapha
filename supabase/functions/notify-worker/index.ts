@@ -9,6 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 
 import { adapterFor } from './adapters.ts';
+import { schedulerAuth } from './auth.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 interface Job {
@@ -23,20 +24,12 @@ interface Job {
   }[];
 }
 
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 Deno.serve(
   serveLogged('notify-worker', async (req) => {
     if (req.method !== 'POST') return new Response(null, { status: 405 });
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-    if (serviceKey.length < 20) return new Response(null, { status: 500 });
-    if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${serviceKey}`))
-      return new Response(null, { status: 401 });
+    const refused = schedulerAuth(req.headers.get('Authorization'), serviceKey);
+    if (refused) return new Response(null, { status: refused });
 
     const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
