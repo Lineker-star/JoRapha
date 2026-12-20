@@ -4,6 +4,7 @@ import type { Locale } from '@jorapha/i18n';
 import { useTranslations } from 'next-intl';
 import { useActionState, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import {
   type FormState,
@@ -162,13 +163,25 @@ function PatientForms({
   return (
     <div className="space-y-4">
       <p className="text-ink-600">{t(signUp ? 'signUp.intro' : 'signIn.patientIntro')}</p>
-      <div role="tablist" className="flex gap-2">
-        <TabButton selected={patientMode === 'email'} onSelect={() => setPatientMode('email')}>
-          {t('signIn.byEmail')}
-        </TabButton>
-        <TabButton selected={patientMode === 'phone'} onSelect={() => setPatientMode('phone')}>
-          {t('signIn.byPhone')}
-        </TabButton>
+      {/* How the code arrives: a lighter choice than "patient / staff" above, so the two do not read as one. */}
+      <div role="tablist" className="flex gap-1 rounded-full border border-brand-200 bg-white p-1">
+        {(['phone', 'email'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            role="tab"
+            aria-selected={patientMode === mode}
+            onClick={() => setPatientMode(mode)}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition ${
+              patientMode === mode
+                ? 'bg-brand-100 text-brand-900 shadow-card'
+                : 'text-ink-600 hover:bg-brand-50'
+            }`}
+          >
+            <Icon name={mode === 'phone' ? 'phone' : 'message'} className="h-4 w-4" />
+            {t(mode === 'phone' ? 'signIn.byPhone' : 'signIn.byEmail')}
+          </button>
+        ))}
       </div>
       {patientMode === 'phone' ? (
         <PhoneForm locale={locale} next={next} />
