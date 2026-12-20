@@ -49,6 +49,9 @@ export const requestSchema = z.object({
   reviewed_at: z.string().nullable(),
   review_note: z.string().nullable(),
   encounter_id: z.guid(),
+  // Since 0053; absent from an older answer.
+  corrected_at: z.string().nullable().optional(),
+  correction_reason: z.string().nullable().optional(),
   test: z.object({
     code: z.string(),
     name_fr: z.string(),
@@ -105,6 +108,11 @@ export function labSteps(status: LabStatus): ('received' | 'processing' | 'rejec
   }
 }
 
+/** A released result is corrected with a reason (0053); it must then be released again. */
+export function canCorrect(status: LabStatus): boolean {
+  return status === 'released' || status === 'reviewed';
+}
+
 export function canEnterResults(status: LabStatus): boolean {
   return status === 'received' || status === 'processing' || status === 'resulted';
 }
@@ -131,6 +139,8 @@ export const LAB_ERRORS = [
   'invalid',
   'identityNotConfirmed',
   'encounterClosed',
+  'nothingChanged',
+  'alreadyCorrected',
   'tryAgain',
 ] as const;
 export type LabError = (typeof LAB_ERRORS)[number];
@@ -152,6 +162,8 @@ export function labErrorKey(error: { code?: string; message?: string }): LabErro
       return 'identityNotConfirmed';
     case 'ENCOUNTER_CLOSED':
       return 'encounterClosed';
+    case 'NOTHING_CHANGED':
+      return 'nothingChanged';
     case 'NOT_ALLOWED':
     case 'ROLE_NOT_BOOKABLE':
       return 'notAllowed';

@@ -107,6 +107,16 @@ export async function LabRequestCard({
           {t('card.released', { time: when(request.released_at) })}
         </p>
       ) : null}
+      {request.corrected_at ? (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          {request.results === null
+            ? t('card.correcting', { time: when(request.corrected_at) })
+            : t('card.correctedOn', { time: when(request.corrected_at) })}
+          {request.correction_reason && view !== 'patient'
+            ? ` ${t('card.correctionReason', { reason: request.correction_reason })}`
+            : null}
+        </p>
+      ) : null}
       {request.review_note && request.results !== null ? (
         <p className="rounded-xl bg-slate-100 p-3 text-sm text-ink-800">
           {t('card.reviewNote', { note: request.review_note })}

@@ -764,7 +764,8 @@
         "place_check_due": "The details of one of your places must be confirmed before {date}, or it leaves the directory.",
         "place_closed": "A facility marked one of its places as closed. Notice of {date}.",
         "facility_application_submitted": "A facility asks to join JoRapha. Notice of {date}.",
-        "facility_application_decided": "Your application to register a facility was decided. Notice of {date}."
+        "facility_application_decided": "Your application to register a facility was decided. Notice of {date}.",
+        "lab_result_corrected": "A laboratory result was corrected on {date}. Look at it again once it is released again, before you rely on it."
       },
       "unavailable": "Notifications could not be loaded. Refresh the page.",
       "openFile": "Open the file"
@@ -2722,7 +2723,10 @@
       "range": "Reference",
       "corrected": "(corrected)",
       "released": "Released {time}",
-      "reviewNote": "Clinician's note: {note}"
+      "reviewNote": "Clinician's note: {note}",
+      "correcting": "A released result was withdrawn for correction on {time}.",
+      "correctedOn": "Corrected on {time}.",
+      "correctionReason": "Reason: {reason}"
     },
     "worklist": {
       "title": "Laboratory",
@@ -2831,7 +2835,16 @@
       "invalid": "Check what you entered.",
       "identityNotConfirmed": "Confirm the patient's identity first.",
       "encounterClosed": "This consultation is closed.",
-      "tryAgain": "Something went wrong. Try again."
+      "tryAgain": "Something went wrong. Try again.",
+      "nothingChanged": "Nothing was changed: change at least one value, unit, range or flag.",
+      "alreadyCorrected": "This result is not released at the moment: it may already have been corrected. Reload the page to check before trying again."
+    },
+    "correct": {
+      "open": "Correct a released result",
+      "save": "Correct and withdraw the result",
+      "saved": "Corrected. The result is withdrawn until a validator releases it again; the clinician is told.",
+      "help": "Change the lines that are wrong. A line keeps its code, and its earlier value stays in the record. The result is withdrawn from the clinician and the patient until a validator who did not enter it releases it again.",
+      "reason": "Why it is corrected (for the laboratory and the clinician)"
     }
   },
   "pharmacy": {
@@ -2909,7 +2922,8 @@
       "chooseMedicine": "Choose a medicine",
       "band": "State",
       "price": "Price in XAF (optional)",
-      "asOf": "Queue as of {time}, Cameroon time. Reload the page to see changes."
+      "asOf": "Queue as of {time}, Cameroon time. Reload the page to see changes.",
+      "allergyOverride": "Prescribed despite a recorded allergy. Check with the prescriber before you validate or dispense."
     },
     "load": {
       "notAllowed": "You cannot see this.",
