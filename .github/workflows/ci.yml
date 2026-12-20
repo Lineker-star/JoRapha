@@ -58,6 +58,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # docs/rtm.csv: every requirement of docs/specs has a row; implemented ones name a test (playbook 14.2).
+      - name: Requirements traceability
+        run: pnpm rtm:check
+
       - name: Unit tests
         run: pnpm test
 
