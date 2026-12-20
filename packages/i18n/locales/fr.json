@@ -57,8 +57,7 @@
   "mobile": {
     "patient": {
       "title": "Bonjour !",
-      "body": "Bienvenue dans l'application patient JoRapha. Vos soins et ceux de votre famille, même hors connexion.",
-      "imageAlt": "Une infirmière souriante avec une mère et son nouveau-né"
+      "body": "Bienvenue dans l'application patient JoRapha. Vos soins et ceux de votre famille, même hors connexion."
     },
     "chw": {
       "title": "Bonjour, agent de santé !",
@@ -238,6 +237,11 @@
       "versions": "Cette version : {{current}}. Plus ancienne version qui fonctionne encore : {{minimum}}.",
       "open": "Obtenir la nouvelle version",
       "checkAgain": "Vérifier à nouveau"
+    },
+    "home": {
+      "quick": "Accès rapide",
+      "recordTitle": "Votre dossier, vos choix",
+      "recordText": "Vos visites, ordonnances et résultats, partagés seulement avec votre accord."
     }
   },
   "sync": {

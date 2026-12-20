@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -9,8 +8,6 @@ import { Message } from '../components/ui';
 import { VisitsStatus } from '../components/VisitsStatus';
 import { splitAppointments } from '../lib/appointments';
 import { loadAppointments } from '../lib/inbox';
-
-const helloImage = require('../../assets/images/hello.webp');
 
 function Tile({
   icon,
@@ -81,7 +78,13 @@ export function HomeTab({
         )}
         {visits.data ? <VisitsStatus visits={visits.data} at={visits.at} /> : null}
       </View>
-      <View className="flex-row flex-wrap justify-between gap-y-1 rounded-3xl bg-white p-4">
+      <Text accessibilityRole="header" className="-mb-2 text-xl font-extrabold text-brand-950">
+        {t('mobile.home.quick')}
+      </Text>
+      <View
+        style={{ elevation: 2 }}
+        className="flex-row flex-wrap justify-between gap-y-1 rounded-3xl bg-white p-4"
+      >
         <Tile gold icon="plus" label={t('mobile.app.book')} onPress={onBook} />
         <Tile icon="calendar" label={t('app.nav.appointments')} onPress={onAppointments} />
         <Tile gold icon="mapPin" label={t('app.nav.findCare')} onPress={onFindCare} />
@@ -89,12 +92,21 @@ export function HomeTab({
         <Tile icon="bell" label={t('app.nav.notifications')} onPress={onNotices} />
         <Tile icon="lock" label={t('mobile.auth.settings.title')} onPress={onProfile} />
       </View>
-      <Image
-        source={helloImage}
-        accessibilityLabel={t('mobile.patient.imageAlt')}
-        contentFit="cover"
-        style={{ width: '100%', aspectRatio: 2, borderRadius: 24 }}
-      />
+      {/* Your record, your choice: opens the record, where sharing and the access history are. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onRecord}
+        className="flex-row items-center gap-4 rounded-3xl border border-brand-200 bg-brand-100 p-5 active:bg-brand-200"
+      >
+        <View className="h-14 w-14 items-center justify-center rounded-2xl bg-white">
+          <Icon name="shield" size={28} color={DEEP} />
+        </View>
+        <View className="flex-1 gap-1">
+          <Text className="text-lg font-bold text-brand-950">{t('mobile.home.recordTitle')}</Text>
+          <Text className="text-sm text-brand-900">{t('mobile.home.recordText')}</Text>
+        </View>
+        <Icon name="chevronRight" size={22} color={DEEP} />
+      </Pressable>
     </TabScreen>
   );
 }
