@@ -1,0 +1,63 @@
+# ZAP baseline scan of the live web app (playbook 14.1, security layer). Weekly and by hand.
+# Passive only: ZAP crawls the public pages for one minute and reports what it sees in the answers (headers, cookies,
+# disclosures). It sends no attack and does not sign in. Rules and their levels: .zap/rules.tsv (FAIL stops the run).
+# The HTML report is kept 30 days as the run's artifact.
+name: Security scan (ZAP baseline)
+
+on:
+  schedule:
+    - cron: '0 5 * * 1' # Mondays 06:00 in Cameroon
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Site to scan (the production site by default)
+        default: https://jo-rapha.vercel.app/fr
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan
+  cancel-in-progress: true
+
+env:
+  ZAP_IMAGE: zaproxy/zap-stable:2.17.1
+
+jobs:
+  baseline:
+    name: ZAP baseline (passive)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only our own sites: the production site and Vercel previews of this project.
+      - name: Check the target
+        env:
+          TARGET: ${{ inputs.target || 'https://jo-rapha.vercel.app/fr' }}
+        run: |
+          case "$TARGET" in
+            https://jo-rapha.vercel.app/*|https://jo-rapha-*.vercel.app/*) ;;
+            *) echo "::error::Only the JoRapha sites may be scanned, not $TARGET"; exit 1 ;;
+          esac
+          echo "TARGET=$TARGET" >> "$GITHUB_ENV"
+
+      - name: Scan
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap"
+          cp .zap/rules.tsv "$RUNNER_TEMP/zap/rules.tsv"
+          chmod -R 777 "$RUNNER_TEMP/zap" # the ZAP image runs as a non-root user
+          # -I: warnings do not fail the run; FAIL rules in rules.tsv still do. -m 1: one minute of crawling.
+          docker run --rm -v "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-baseline.py -t "$TARGET" -c rules.tsv -r report.html -m 1 -I
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-baseline-${{ github.run_id }}
+          path: ${{ runner.temp }}/zap/report.html
+          retention-days: 30
+          if-no-files-found: ignore
