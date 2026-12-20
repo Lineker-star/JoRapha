@@ -18,7 +18,12 @@ preference:
    separate read key kept offline for restores.
 3. GitHub: environment `backup` (deployment branch: main) with the secrets listed at the top of `backup.yml`, then
    the repository variable `BACKUP_ENABLED` = `true`. `BACKUP_DB_URL` is the session pooler connection string (port 5432) of the production project; until production exists, point it at staging.
-4. Run the workflow once by hand (Actions → "Database backup" → Run workflow) and check the object in the bucket.
+4. Alerts: the environment secret `BACKUP_ALERT_WEBHOOK` (a failed run is announced), and a freshness check in
+   the monitoring tool that alerts when the newest object under `nightly/` is older than 26 h. A skipped run
+   (`BACKUP_ENABLED` unset) or a schedule GitHub paused (60 days without commits in a public repository) makes no
+   backup and no failure: only the freshness check sees it.
+5. Before production data: one full restore drill (below) passes, including `auth.users`.
+6. Run the workflow once by hand (Actions → "Database backup" → Run workflow) and check the object in the bucket.
 
 ## Restore into a fresh project
 
@@ -29,10 +34,14 @@ Have ready: the private key file, the storage read key, a machine with the Supab
 2. **Fetch the backup**:
    `aws s3 cp --endpoint-url <endpoint> s3://<bucket>/nightly/<file>.tar.gz.age .` (and its `.sha256`), then
    `sha256sum -c <file>.tar.gz.age.sha256`.
-3. **Decrypt**: `age --decrypt -i jorapha-backup.key -o backup.tar.gz <file>.tar.gz.age`, then `tar -xzf backup.tar.gz`
-   (gives `roles.sql`, `schema.sql`, `data.sql`). These files hold personal health data: keep them on an encrypted
-   disk and delete them after the restore.
-4. **Restore** (connection string of the new project, session pooler or direct):
+3. **Decrypt** straight into a private folder on an encrypted disk, with no plain archive left behind:
+   `umask 077; mkdir restore && age --decrypt -i jorapha-backup.key <file>.tar.gz.age | tar -xz -C restore`
+   (gives `roles.sql`, `schema.sql`, `data.sql`). These files hold personal health data: delete them, and the copy of
+   the private key on this machine, after the restore. Pick the backup by its upload time and name pattern
+   (`nightly/jorapha-<date>-<commit>.tar.gz.age`): age does not prove who wrote a file, and anyone with the write key
+   could add one.
+4. **Restore** (connection string of the new project, session pooler or direct; enter it with `read -s NEW_DB_URL` so
+   it stays out of the shell history). Keep the apps pointed away from the new project until step 5 passes:
 
    ```text
    psql --single-transaction --variable ON_ERROR_STOP=1 \
@@ -42,12 +51,16 @@ Have ready: the private key file, the storage read key, a machine with the Supab
    ```
 
    `session_replication_role = replica` stops triggers (audit stamps, append-only guards) from firing on rows that
-   already passed them.
+   already passed them. It also skips foreign-key checks during the load, hence the check below. Any error rolls
+   the whole restore back.
 
 5. **Check** (compare with the numbers in the last backup run's database, or the previous drill):
    - row counts of the main tables:
      `select schemaname, relname, n_live_tup from pg_stat_user_tables order by 1, 2;` (run `analyze` first);
    - audit continuity: the newest `audit.audit_event` rows are from just before the backup time;
+   - foreign keys (not checked during the load): on the main links (patient → person, encounter → patient,
+     prescription → encounter), a left join finds no row without its parent;
+   - sign-in works: `auth.users` holds the expected number of accounts (a restore without them orphans every record);
    - `select count(*) from supabase_migrations.schema_migrations;` matches the number of files in
      `supabase/migrations`;
    - RLS is on everywhere: run the pgTAP suite against a scratch copy, never against production data

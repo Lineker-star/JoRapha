@@ -10,6 +10,9 @@
 #   BACKUP_S3_BUCKET      bucket name (versioning or object lock on, lifecycle 35 days)
 #   BACKUP_S3_KEY_ID      write-only key for that bucket
 #   BACKUP_S3_SECRET
+#   BACKUP_ALERT_WEBHOOK  optional: where a failure is announced (no data in the message)
+# A skipped job (BACKUP_ENABLED not true) means NO backup. GitHub also pauses schedules in a public repository after
+# 60 days without commits: the freshness alert in docs/ops/slo.md catches both.
 # The unencrypted dump never leaves the runner: it is not an artifact, not logged, and deleted after encryption.
 name: Database backup
 
@@ -20,6 +23,10 @@ on:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: a failed tar in "tar | age" fails the step instead of uploading a cut archive
 
 concurrency:
   group: database-backup
@@ -64,10 +71,14 @@ jobs:
 
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: 3.2.0 # same as the root devDependency
+          version: 3.5.0 # same as the root devDependency
 
+      # Same workaround as ci.yml: the runner's packages.microsoft.com source can make apt-get update fail.
       - name: Install age
-        run: sudo apt-get install -y --no-install-recommends age
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends age
 
       - name: Dump and encrypt
         env:
@@ -86,7 +97,9 @@ jobs:
           tar -C "$work/dump" -czf - roles.sql schema.sql data.sql \
             | age --encrypt -R ops/backup/age-recipients.txt -o "$work/$name"
           rm -rf "$work/dump"
-          sha256sum "$work/$name" | tee "$work/$name.sha256"
+          [ -s "$work/$name" ] || { echo "::error::the encrypted backup is empty"; exit 1; }
+          # Relative name in the checksum file, so "sha256sum -c" works where the backup is downloaded.
+          (cd "$work" && sha256sum "$name" | tee "$name.sha256")
           echo "BACKUP_FILE=$work/$name" >> "$GITHUB_ENV"
 
       - name: Upload
@@ -105,3 +118,18 @@ jobs:
       - name: Remove the local copy
         if: always()
         run: rm -rf "$RUNNER_TEMP/backup"
+
+      # A failed backup must be seen: GitHub only emails whoever last changed the schedule. The message carries no
+      # data, only that the run failed and its link. BACKUP_ALERT_WEBHOOK: a Telegram or Slack-style webhook URL.
+      - name: Alert on failure
+        if: failure()
+        env:
+          BACKUP_ALERT_WEBHOOK: ${{ secrets.BACKUP_ALERT_WEBHOOK }}
+        run: |
+          if [ -z "$BACKUP_ALERT_WEBHOOK" ]; then
+            echo "::warning::No BACKUP_ALERT_WEBHOOK: nobody is told that this backup failed."
+            exit 0
+          fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          curl -fsS --max-time 20 -X POST -H 'content-type: application/json' \
+            --data "{\"text\":\"JoRapha database backup FAILED: $run\"}" "$BACKUP_ALERT_WEBHOOK" > /dev/null
