@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { InstallApp } from '@/components/pwa/InstallApp';
 import { InstallButton } from '@/components/pwa/Pwa';
+import { HeroPreview } from '@/components/site/HeroPreview';
 import { HeroScene } from '@/components/site/HeroScene';
 import { buttonClass } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -90,7 +91,7 @@ export default async function HomePage({ params }: LocaleParams) {
 
   return (
     <>
-      {/* Hero: what the app does, a photo, the app to install and two facts. */}
+      {/* Hero: what the app does, a drawing of the app, the app to install and two facts. */}
       <section className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 text-brand-950 lg:mt-6 lg:w-[calc(100%-2rem)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100">
         <div className="grid items-center gap-8 px-5 pt-3 pb-8 sm:px-8 sm:py-10 xl:grid-cols-[1.15fr_1fr] xl:gap-12">
           <div className="min-w-0">
@@ -134,17 +135,7 @@ export default async function HomePage({ params }: LocaleParams) {
             </ul>
           </div>
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <div className="relative mx-auto max-w-[34rem]">
-              <Image
-                src="/images/photos/consultation.webp"
-                alt={t('landing.hero.imageAlt')}
-                width={740}
-                height={486}
-                priority
-                sizes="(min-width: 1024px) 34rem, 92vw"
-                className="relative aspect-[5/4] w-full rounded-[2rem] object-cover object-[30%_center] shadow-lift"
-              />
-            </div>
+            <HeroPreview />
             <div className="relative -mt-6 hidden gap-3 sm:grid sm:grid-cols-2">
               <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-200 text-brand-900">

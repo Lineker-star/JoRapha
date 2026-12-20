@@ -1667,8 +1667,7 @@
       "verifiedTitle": "Verified clinician",
       "verifiedText": "Licence checked before giving care",
       "confirmTitle": "Request sent",
-      "confirmText": "The clinician confirms your time",
-      "imageAlt": "A smiling clinician in a white coat listens to a patient at his desk"
+      "confirmText": "The clinician confirms your time"
     },
     "journey": {
       "eyebrow": "Everything in one app",
@@ -1736,6 +1735,25 @@
       "medicines": "My medicines",
       "advice": "Health information",
       "register": "Register a facility"
+    },
+    "preview": {
+      "hello": "Hello,",
+      "name": "Aïcha",
+      "nextTitle": "Next visit",
+      "day": "Tue",
+      "date": "14",
+      "visit": "General consultation",
+      "place": "Bertoua · 09:30",
+      "waiting": "Waiting for the clinician",
+      "verified": "Verified clinician",
+      "tiles": {
+        "find": "Find",
+        "results": "Results",
+        "medicines": "Prescriptions"
+      },
+      "recordTitle": "My health record",
+      "recordText": "You choose who can see it",
+      "synced": "Synced 2 min ago"
     }
   },
   "dashboard": {
