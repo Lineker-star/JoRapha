@@ -92,6 +92,7 @@ function PushSettings({
 export function ProfileTab({
   userId,
   onRecord,
+  onHealthInfo,
   onWebsite,
   onSignOut,
   onLockChanged,
@@ -99,6 +100,7 @@ export function ProfileTab({
 }: {
   userId: string;
   onRecord: () => void;
+  onHealthInfo: () => void;
   onWebsite: () => void;
   onSignOut: () => void;
   onLockChanged: (enabled: boolean) => void;
@@ -109,6 +111,7 @@ export function ProfileTab({
     <TabScreen title={t('app.nav.profile')}>
       <View className="gap-2">
         <LinkRow icon="file" label={t('mobile.record.open')} onPress={onRecord} />
+        <LinkRow icon="globe" label={t('content.packs.title')} onPress={onHealthInfo} />
         <LinkRow
           icon="globe"
           label={t('mobile.switchLanguage')}

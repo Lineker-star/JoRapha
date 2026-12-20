@@ -17,6 +17,7 @@ import { BookScreen } from '../src/screens/BookScreen';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { HomeTab } from '../src/screens/HomeTab';
 import { LockScreen } from '../src/screens/LockScreen';
+import { HealthInfoScreen } from '../src/screens/HealthInfoScreen';
 import { MessagesScreen } from '../src/screens/MessagesScreen';
 import { NoticesTab } from '../src/screens/NoticesTab';
 import { ProfileTab } from '../src/screens/ProfileTab';
@@ -27,6 +28,7 @@ type Tab = 'home' | 'appointments' | 'care' | 'notices' | 'profile';
 /** Opened over a tab. `book` with a visit: another time for it. */
 type Panel =
   | { kind: 'record' }
+  | { kind: 'health' }
   | { kind: 'book'; move: Appointment | null }
   | { kind: 'messages'; appointment: Appointment };
 
@@ -211,6 +213,13 @@ export default function HomeScreen() {
   const screen =
     panel?.kind === 'record' ? (
       <RecordScreen key={account} userId={userId} onBack={closePanel} />
+    ) : panel?.kind === 'health' ? (
+      <HealthInfoScreen
+        key={account}
+        userId={userId}
+        onBack={closePanel}
+        onWebsite={() => website('/patient/content')}
+      />
     ) : panel?.kind === 'messages' ? (
       <MessagesScreen
         key={`${account}:${panel.appointment.appointment_id}`}
@@ -244,6 +253,7 @@ export default function HomeScreen() {
         key={account}
         userId={userId}
         onRecord={openRecord}
+        onHealthInfo={() => show({ kind: 'health' })}
         onWebsite={() => website('/patient')}
         onSignOut={signOut}
         onLockChanged={session.applyLockSetting}

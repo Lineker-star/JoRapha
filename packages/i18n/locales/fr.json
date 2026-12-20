@@ -214,6 +214,15 @@
         "signOutAnyway": "Se déconnecter quand même",
         "notSent": "Non envoyée depuis ce téléphone",
         "notSentText": "Ce téléphone ne peut plus envoyer de demandes pour votre compte. Une tentative précédente est peut-être arrivée : vérifiez vos rendez-vous quand ils peuvent être chargés avant de redemander. Si elle n’y est pas, redemandez depuis le site ou contactez l’assistance."
+      },
+      "health": {
+        "loading": "Lecture des informations de santé…",
+        "failed": "Les informations de santé n’ont pas pu être lues, et aucune copie n’est enregistrée sur ce téléphone. Connectez-vous à internet et tirez vers le bas pour réessayer.",
+        "checkedAt": "Liste vérifiée le {{date}}.",
+        "savedCopy": "Pas de connexion : voici la copie enregistrée sur ce téléphone, vérifiée le {{date}}. Elle n’est plus affichée après 30 jours.",
+        "tooOld": "La copie sur ce téléphone a plus de 30 jours (ou la date du téléphone est fausse) : quelque chose a peut-être été retiré depuis. Connectez-vous à internet et tirez vers le bas pour vérifier à nouveau.",
+        "listenOnWebsite": "Écouter sur le site",
+        "watchOnWebsite": "Regarder sur le site"
       }
     }
   },
