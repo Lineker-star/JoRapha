@@ -42,6 +42,8 @@ export const queueItemSchema = z.object({
     issued_on: z.string(),
     valid: z.boolean(),
     prescriber: z.string().nullable(),
+    // Since 0053: prescribed despite a recorded allergy.
+    allergy_override: z.boolean().optional(),
   }),
   dispensed: z.number(),
   patient: person,

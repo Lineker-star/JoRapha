@@ -49,6 +49,9 @@ export const requestSchema = z.object({
   reviewed_at: z.string().nullable(),
   review_note: z.string().nullable(),
   encounter_id: z.guid(),
+  // Since 0053; absent from an older answer.
+  corrected_at: z.string().nullable().optional(),
+  correction_reason: z.string().nullable().optional(),
   test: z.object({
     code: z.string(),
     name_fr: z.string(),
@@ -103,6 +106,11 @@ export function labSteps(status: LabStatus): ('received' | 'processing' | 'rejec
     default:
       return [];
   }
+}
+
+/** A released result is corrected with a reason (0053); it must then be released again. */
+export function canCorrect(status: LabStatus): boolean {
+  return status === 'released' || status === 'reviewed';
 }
 
 export function canEnterResults(status: LabStatus): boolean {

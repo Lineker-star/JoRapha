@@ -30,6 +30,7 @@ const ACTION: readonly string[] = [
   'follow_up_unassigned',
   'lab_request_received',
   'lab_result_available',
+  'lab_result_corrected',
   'lab_result_released',
   'lab_specimen_rejected',
   'prescription_cancelled',
@@ -67,6 +68,7 @@ const BOTH_SIDES: Readonly<Record<string, string>> = {
   consultation_message: '/patient/appointments',
   referral_status: '/patient/health',
   lab_specimen_rejected: '/patient/health',
+  lab_result_corrected: '/patient/health',
 };
 
 /** Every place a notice may lead to: one link, or two when only the reader can tell which side it is about. */
@@ -109,7 +111,7 @@ export function noticeHref(code: string, roles: readonly Role[]): string | null 
         : '/patient/health';
   if (code === 'lab_request_received') return '/facility/lab';
   if (code === 'lab_result_released') return '/clinician/consultations';
-  if (code === 'lab_specimen_rejected')
+  if (code === 'lab_specimen_rejected' || code === 'lab_result_corrected')
     return clinician ? '/clinician/consultations' : '/patient/health';
   if (code === 'prescription_received') return '/facility/pharmacy';
   if (

@@ -763,7 +763,8 @@
         "place_check_due": "Les informations de l’un de vos sites doivent être confirmées avant le {date}, sinon il quittera l’annuaire.",
         "place_closed": "Un établissement a indiqué que l’un de ses sites est fermé. Avis du {date}.",
         "facility_application_submitted": "Un établissement demande à rejoindre JoRapha. Avis du {date}.",
-        "facility_application_decided": "Votre demande d’inscription d’un établissement a été traitée. Avis du {date}."
+        "facility_application_decided": "Votre demande d’inscription d’un établissement a été traitée. Avis du {date}.",
+        "lab_result_corrected": "Un résultat d’analyse a été corrigé le {date}. Consultez-le à nouveau avant de vous y fier."
       },
       "unavailable": "Les notifications n’ont pas pu être chargées. Actualisez la page.",
       "openFile": "Ouvrir le dossier"
@@ -2721,7 +2722,10 @@
       "range": "Référence",
       "corrected": "(corrigé)",
       "released": "Validé {time}",
-      "reviewNote": "Note du soignant : {note}"
+      "reviewNote": "Note du soignant : {note}",
+      "correcting": "Un résultat publié a été retiré pour correction le {time}.",
+      "correctedOn": "Corrigé le {time}.",
+      "correctionReason": "Motif : {reason}"
     },
     "worklist": {
       "title": "Laboratoire",
@@ -2831,6 +2835,13 @@
       "identityNotConfirmed": "Confirmez d’abord l’identité du patient.",
       "encounterClosed": "Cette consultation est close.",
       "tryAgain": "Une erreur est survenue. Réessayez."
+    },
+    "correct": {
+      "open": "Corriger un résultat publié",
+      "save": "Corriger et retirer le résultat",
+      "saved": "Corrigé. Le résultat est retiré jusqu’à ce qu’un validateur le publie à nouveau ; le clinicien est prévenu.",
+      "help": "Modifiez les lignes erronées. Une ligne garde son code, et sa valeur précédente reste dans le dossier. Le résultat est retiré pour le clinicien et le patient jusqu’à ce qu’un validateur qui ne l’a pas saisi le publie à nouveau.",
+      "reason": "Motif de la correction (pour le laboratoire et le clinicien)"
     }
   },
   "pharmacy": {
@@ -2908,7 +2919,8 @@
       "chooseMedicine": "Choisir un médicament",
       "band": "État",
       "price": "Prix en XAF (facultatif)",
-      "asOf": "File d’attente au {time}, heure du Cameroun. Rechargez la page pour voir les changements."
+      "asOf": "File d’attente au {time}, heure du Cameroun. Rechargez la page pour voir les changements.",
+      "allergyOverride": "Prescrit malgré une allergie enregistrée. Vérifiez auprès du prescripteur avant de valider ou de délivrer."
     },
     "load": {
       "notAllowed": "Vous ne pouvez pas voir ceci.",

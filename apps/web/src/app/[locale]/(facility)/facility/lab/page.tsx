@@ -10,7 +10,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { labStep, releaseResult } from '@/lib/lab/actions';
 import { loadMyLaboratories, loadWorklist } from '@/lib/lab/load';
-import { canEnterResults, labSteps } from '@/lib/lab/rules';
+import { canCorrect, canEnterResults, labSteps } from '@/lib/lab/rules';
 
 /**
  * The laboratory's worklist (Step 5.1): urgent first, then oldest. Works on a cheap laptop browser and is the manual
@@ -124,7 +124,12 @@ export default async function LabWorklistPage({
                       />
                     </LabForm>
                   ) : null}
-                  {canEnterResults(r.status) ? <ResultEntry requestId={r.id} /> : null}
+                  {canEnterResults(r.status) ? (
+                    <ResultEntry requestId={r.id} current={r.results} />
+                  ) : null}
+                  {canCorrect(r.status) ? (
+                    <ResultEntry requestId={r.id} current={r.results} correct />
+                  ) : null}
                   {r.status === 'resulted' && r.can_release ? (
                     <LabForm
                       action={releaseResult}

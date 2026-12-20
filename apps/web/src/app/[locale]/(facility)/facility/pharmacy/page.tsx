@@ -115,6 +115,14 @@ export default async function PharmacyPage({
                           </div>
                           <div className="rounded-xl bg-slate-50 p-3 text-sm text-ink-800">
                             <p className="text-base font-bold text-ink-900">{med}</p>
+                            {q.prescription.allergy_override ? (
+                              <p
+                                role="alert"
+                                className="rounded-lg border-2 border-red-600 bg-red-50 p-2 font-semibold text-red-900"
+                              >
+                                {t('portal.allergyOverride')}
+                              </p>
+                            ) : null}
                             <p>{`${q.prescription.dose} · ${q.prescription.route} · ${q.prescription.frequency} · ${t('portal.days', { count: q.prescription.duration_days })}`}</p>
                             <p>
                               {t('portal.quantity', {

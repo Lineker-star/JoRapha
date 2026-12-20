@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(53);
+select plan(71);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -274,6 +274,78 @@ reset role;
 select ok(not has_function_privilege('anon', 'api.lab_label(uuid)', 'execute'), 'a visitor cannot call it');
 select is((select count(*)::int from audit.audit_event where reason = 'lab_label'
   and entity_id = '00000000-0000-4000-8000-d19000000001'), 2, 'each reading of the label is recorded, and only those');
+
+-- ── Correcting a released result (0053) ──────────────────────────────────────────────────────────
+select ok(not has_function_privilege('anon', 'api.correct_lab_result(uuid, jsonb, text)', 'execute'),
+  'a visitor cannot correct a result');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Wrong tube')$$, '42501', 'NOT_ALLOWED',
+  'the clinician cannot correct a laboratory result');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000008","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Wrong tube')$$, '42501', 'NOT_ALLOWED',
+  'nor staff of another laboratory');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Wrong tube')$$, '42501', 'NOT_ALLOWED',
+  'nor the patient');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000005","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'no')$$, '22023', 'REASON_REQUIRED',
+  'a correction needs a reason');
+select lives_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Typo in the value: 9.1 instead of 11.4')$$,
+  'lab staff correct a released result with a reason');
+select throws_ok($$select api.correct_lab_result('00000000-0000-4000-8000-d19000000001', '[{"code":"HB","label":"Hemoglobin","value":"11.4","unit":"g/dL","reference_range":"12-16","flag":"low"}]', 'Again, by mistake')$$, '22023', 'NOT_NOW',
+  'until it is released again, it is corrected by entering results, not by a correction');
+reset role;
+select is((select status from clinical.service_request where id = '00000000-0000-4000-8000-d19000000001'), 'resulted',
+  'the corrected result must be released again');
+select is((select count(*)::int from lab.result_observation where service_request_id = '00000000-0000-4000-8000-d19000000001' and code = 'HB'), 2,
+  'the earlier value is kept, replaced but not deleted');
+select ok(exists (select 1 from notification.outbox where template_code = 'lab_result_corrected'
+  and recipient_user_id = '00000000-0000-4000-8000-d1a000000003' and entity_id = '00000000-0000-4000-8000-d19000000001'),
+  'the ordering clinician is told');
+select ok(exists (select 1 from notification.outbox where template_code = 'lab_result_corrected'
+  and recipient_user_id = '00000000-0000-4000-8000-d1a000000001' and entity_id = '00000000-0000-4000-8000-d19000000001'),
+  'and so is the patient, who may have seen the routine result');
+select ok(exists (select 1 from audit.audit_event where reason = 'lab:corrected' and entity_id = '00000000-0000-4000-8000-d19000000001'
+  and actor_user_id = '00000000-0000-4000-8000-d1a000000005'), 'the correction is audited');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select r -> 'results' from jsonb_array_elements(api.my_lab_results() -> 'requests') as r
+  where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'), 'null'::jsonb,
+  'the wrong value is withdrawn from the patient at once');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select r -> 'results' from jsonb_array_elements(
+  api.clinician_lab_results('00000000-0000-4000-8000-d1d000000001') -> 'requests') as r
+  where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'), 'null'::jsonb, 'and from the clinician');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000006","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select lives_ok($$select api.release_lab_result('00000000-0000-4000-8000-d19000000001')$$, 'a validator who did not enter it releases it again');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);
+set local role authenticated;
+select is((select r ->> 'correction_reason' from jsonb_array_elements(
+  api.clinician_lab_results('00000000-0000-4000-8000-d1d000000001') -> 'requests') as r
+  where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'), 'Typo in the value: 9.1 instead of 11.4',
+  'the clinician sees the corrected value''s reason');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000001","role":"authenticated","aal":"aal1"}', true);
+set local role authenticated;
+select is((select r -> 'results' -> 0 ->> 'value' from jsonb_array_elements(api.my_lab_results() -> 'requests') as r
+  where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'), '11.4', 'the patient sees the corrected value');
+select ok((select r ->> 'correction_reason' is null and r ->> 'corrected_at' is not null
+  from jsonb_array_elements(api.my_lab_results() -> 'requests') as r
+  where r ->> 'id' = '00000000-0000-4000-8000-d19000000001'),
+  'is told it was corrected, but not the laboratory''s reason');
+reset role;
 
 select * from finish();
 rollback;

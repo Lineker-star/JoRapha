@@ -58,9 +58,7 @@ export async function labStep(_prev: LabState, form: FormData): Promise<LabState
   });
 }
 
-export async function enterResults(_prev: LabState, form: FormData): Promise<LabState> {
-  const requestId = id.safeParse(form.get('requestId'));
-  if (!requestId.success) return { error: 'invalid' };
+function resultRows(form: FormData) {
   const rows = [0, 1, 2, 3, 4, 5].map((i) => ({
     code: String(form.get(`code${i}`) ?? ''),
     label: String(form.get(`label${i}`) ?? ''),
@@ -69,9 +67,30 @@ export async function enterResults(_prev: LabState, form: FormData): Promise<Lab
     range: String(form.get(`range${i}`) ?? ''),
     flag: String(form.get(`flag${i}`) ?? ''),
   }));
-  const results = parseResultRows(rows);
+  return parseResultRows(rows);
+}
+
+export async function enterResults(_prev: LabState, form: FormData): Promise<LabState> {
+  const requestId = id.safeParse(form.get('requestId'));
+  if (!requestId.success) return { error: 'invalid' };
+  const results = resultRows(form);
   if (results.length === 0) return { error: 'invalid' };
   return rpc('enter_lab_results', { p_request_id: requestId.data, p_results: results });
+}
+
+/** Corrects a released result: it is withdrawn until a validator releases it again (0053). */
+export async function correctResults(_prev: LabState, form: FormData): Promise<LabState> {
+  const requestId = id.safeParse(form.get('requestId'));
+  const reason = z.string().trim().min(5).max(300).safeParse(form.get('reason'));
+  if (!requestId.success) return { error: 'invalid' };
+  if (!reason.success) return { error: 'reasonRequired' };
+  const results = resultRows(form);
+  if (results.length === 0) return { error: 'invalid' };
+  return rpc('correct_lab_result', {
+    p_request_id: requestId.data,
+    p_results: results,
+    p_reason: reason.data,
+  });
 }
 
 export async function releaseResult(_prev: LabState, form: FormData): Promise<LabState> {

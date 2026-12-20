@@ -53,6 +53,7 @@ describe('notices', () => {
     const list = [{ code: 'payment_received' }, { code: 'appointment_cancelled' }];
     expect(byNeed(list)[0]?.code).toBe('appointment_cancelled');
     expect(needsAction('lab_result_released')).toBe(true);
+    expect(needsAction('lab_result_corrected')).toBe(true);
     expect(needsAction('payment_received')).toBe(false);
   });
 
