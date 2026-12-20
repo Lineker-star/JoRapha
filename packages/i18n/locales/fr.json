@@ -39,8 +39,7 @@
     },
     "clinician": {
       "title": "Espace soignant",
-      "description": "Gérer vos disponibilités, consulter, documenter et orienter.",
-      "imageAlt": "Une soignante parle avec une patiente par vidéo sur un ordinateur"
+      "description": "Gérer vos disponibilités, consulter, documenter et orienter."
     },
     "facility": {
       "title": "Espace établissement",
@@ -61,8 +60,7 @@
     },
     "chw": {
       "title": "Bonjour, agent de santé !",
-      "body": "Bienvenue dans l'application JoRapha pour les agents de santé communautaire. Enregistrez vos visites, même sans réseau.",
-      "imageAlt": "Un soignant en visite à domicile avec une tablette"
+      "body": "Bienvenue dans l'application JoRapha pour les agents de santé communautaire. Enregistrez vos visites, même sans réseau."
     },
     "switchLanguage": "Switch to English",
     "auth": {
