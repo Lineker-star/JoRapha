@@ -13,6 +13,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 
 import { paymentAdapter } from '../_shared/payments.ts';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 const MAX_BODY = 8192;
@@ -33,8 +34,9 @@ Deno.serve(
     const adapter = /^[a-z0-9_]{2,30}$/.test(provider) ? paymentAdapter(provider) : null;
     if (!adapter) return json(404, { error: 'UNKNOWN_PROVIDER' });
 
-    const rawBody = await req.text();
-    if (rawBody.length > MAX_BODY) return json(413, { error: 'TOO_LARGE' });
+    // Stops reading past MAX_BODY bytes, also for a chunked body without Content-Length.
+    const rawBody = await readLimited(req, MAX_BODY);
+    if (rawBody === null) return json(413, { error: 'TOO_LARGE' });
     const event = await adapter.verifyWebhook(req.headers, rawBody).catch(() => null);
     if (!event) {
       log.warn('refused', { reason: 'UNAUTHENTICATED' });
