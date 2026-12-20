@@ -1,70 +1,175 @@
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error -- plain ES module script without type declarations
-import { findProblems, migrationNumber } from '../scripts/migration-compat.mjs';
+import { findProblems, inspect, migrationNumber, signature } from '../scripts/migration-compat.mjs';
 
 type Problem = { line: number; reason: string };
 const problems = findProblems as (sql: string) => Problem[];
+const reasons = (sql: string) => problems(sql).map((p) => p.reason);
 
 describe('migration compatibility check', () => {
-  it('reads the migration number', () => {
+  it('reads numbered and timestamped migration names', () => {
     expect(migrationNumber('0056_lab_fix.sql')).toBe(56);
+    expect(migrationNumber('20261220101500_lab_fix.sql')).toBe(20261220101500);
+    expect(migrationNumber('0056_name.v2.sql')).toBe(56);
     expect(migrationNumber('README.md')).toBeNull();
   });
 
   it('accepts additive changes', () => {
     expect(
-      problems(`create table x.t (id uuid primary key);
+      problems(`create table x.t (id uuid primary key, n int not null, check (n > 0));
 alter table x.t add column note text;
+alter table x.t add column flag boolean not null default false;
+alter table x.t alter column n drop not null;
+alter table x.t alter column n set default 1;
+alter table x.t drop constraint t_n_check;
+alter table x.t rename constraint a to b;
+revoke execute on function api.f(uuid) from public, anon;
 create or replace function api.f() returns int language sql as $$ select 1 $$;`),
     ).toEqual([]);
   });
 
-  it('finds drops, renames and narrowing changes, at their first line', () => {
-    const found = problems(`alter table x.t
+  it('finds drops, renames and narrowing changes, with or without the word COLUMN', () => {
+    expect(
+      reasons(`alter table x.t
   drop column note;
+alter table x.t drop note;
 alter table x.t rename column a to b;
+alter table x.t rename a to b;
 alter table x.t rename to u;
 drop table x.old;
 alter table x.t alter column n type bigint;
-alter table x.t alter column n set not null;
-drop function if exists api.old_call(uuid);
-drop type x.kind;`);
-    expect(found.map((p) => p.reason)).toEqual([
+alter table x.t alter n set data type bigint;
+alter table x.t alter n set not null;
+alter table x.t add constraint pos check (n > 0);
+alter table x.t add column m int not null;
+drop type x.kind;
+drop view x.v;
+revoke execute on function api.f(uuid) from authenticated;
+alter function api.f(uuid) rename to g;`),
+    ).toEqual([
+      'drops a column',
       'drops a column',
       'renames a column',
+      'renames a column',
       'renames a table',
-      'drops a table',
+      'drops a table, view, type or schema',
+      'changes a column type',
       'changes a column type',
       'makes a column required',
-      'drops an API function',
-      'drops a type',
+      'adds a constraint older clients may not meet',
+      'adds a required column without a default',
+      'drops a table, view, type or schema',
+      'drops a table, view, type or schema',
+      'takes an API function away from signed-in users',
+      'renames or moves an API function',
     ]);
-    expect(found[0]?.line).toBe(1);
+    expect(problems('alter table x.t\n  drop column note;')[0]?.line).toBe(1);
   });
 
-  it('accepts a marked contract step, on the line before or the same line', () => {
+  it('accepts a marked contract step that names its expand PR', () => {
     expect(
-      problems(`-- expand-contract: column unused since release 0.4 (#140)
+      problems(`-- expand-contract: #140 column unused since then
 alter table x.t drop column note;
-alter table x.t drop column old; -- expand-contract: replaced by new_col two releases ago`),
+alter table x.t drop column old; -- expand-contract: #141 replaced by new_col`),
     ).toEqual([]);
+    const { marked } = (inspect as (s: string) => { marked: { line: number }[] })(
+      '-- expand-contract: #140 unused\nalter table x.t drop column note;',
+    );
+    expect(marked).toEqual([{ line: 2, marker: '-- expand-contract: #140 unused' }]);
   });
 
-  it('ignores commented-out statements and an empty marker', () => {
-    expect(problems(`-- alter table x.t drop column note;\n/* drop table x.t; */`)).toEqual([]);
+  it('refuses an empty marker, one without a PR, and one that belongs to the previous statement', () => {
     expect(problems(`-- expand-contract:\nalter table x.t drop column note;`)).toHaveLength(1);
+    expect(problems(`-- expand-contract: unused\nalter table x.t drop column note;`)).toHaveLength(
+      1,
+    );
+    expect(
+      problems(`alter table x.t drop column a; -- expand-contract: #140 unused
+alter table x.t drop column b;`).map((p) => p.line),
+    ).toEqual([2]);
   });
 
-  it('accepts an API function dropped and created again under the same name', () => {
+  it('ignores comments, string contents and function bodies, but not DO blocks', () => {
+    expect(problems(`-- alter table x.t drop column note;\n/* drop table x.t; */`)).toEqual([]);
+    expect(problems(`select 'alter table x.t drop column a;';`)).toEqual([]);
     expect(
-      problems(`drop function if exists api.my_visits(date);
-create function api.my_visits(p_from date) returns int language sql as $$ select 1 $$;`),
+      problems(`create function private.f() returns void language plpgsql as $$
+begin
+  drop table if exists tmp_x;
+end $$;`),
     ).toEqual([]);
+    expect(reasons(`do $$ begin alter table x.t drop column a; end $$;`)).toEqual([
+      'drops a column',
+    ]);
+  });
+
+  it('accepts an API function dropped and created again with the same input types', () => {
     expect(
-      problems(`drop function if exists api.my_visits(date);
-create function api.my_visits_v2(p_from date) returns int language sql as $$ select 1 $$;`),
+      problems(`drop function if exists api.my_visits(date, integer);
+create function api.my_visits(p_from date default null, p_days int default 14)
+returns table (a int) language sql as $$ select 1 $$;`),
+    ).toEqual([]);
+  });
+
+  it('refuses a drop whose function is not created again, or with other input types, or only in a string', () => {
+    expect(
+      problems(`drop function api.a(uuid), api.b(uuid);
+create function api.a(p uuid) returns int language sql as $$ select 1 $$;`),
     ).toHaveLength(1);
+    expect(
+      problems(`drop function api.foo(uuid);
+create function api.foo(p_new text) returns int language sql as $$ select 1 $$;`),
+    ).toHaveLength(1);
+    expect(
+      problems(`drop function api.foo(uuid);
+select 'create function api.foo(p uuid)';`),
+    ).toHaveLength(1);
+    expect(
+      problems(`create function api.foo(p uuid) returns int language sql as $$ select 1 $$;
+drop function api.foo(uuid);`),
+    ).toHaveLength(1);
+  });
+
+  it('normalises signatures', () => {
+    const sig = signature as (s: string) => string;
+    expect(sig('p_at timestamp with time zone default now(), out total int, p_n int4')).toBe(
+      'timestamptz,integer',
+    );
+    expect(sig('double precision, numeric(10, 2)')).toBe('float8,numeric(10, 2)');
+  });
+
+  it('allows what this migration creates itself: constraints on a new table, revokes on a new function', () => {
+    const find = findProblems as (sql: string, earlier?: Set<string>) => Problem[];
+    expect(
+      find(`create table x.n (id uuid, k text);
+alter table x.n add constraint k_known check (k in ('a', 'b'));
+alter table x.n add column m int not null;
+create or replace function api.job() returns int language sql as $$ select 1 $$;
+revoke execute on function api.job() from public, anon, authenticated;`),
+    ).toEqual([]);
+    // The same function defined by an earlier migration: older clients may call it.
+    expect(
+      find(
+        `create or replace function api.job() returns int language sql as $$ select 1 $$;
+revoke execute on function api.job() from authenticated;`,
+        new Set(['job']),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('allows a constraint replaced under the same name, but not a new one on an existing table', () => {
+    expect(
+      problems(`alter table x.o drop constraint o_code_check;
+alter table x.o add constraint o_code_check check (code in ('a', 'b', 'c'));`),
+    ).toEqual([]);
+    expect(problems(`alter table x.o add constraint o_new check (n > 0);`)).toHaveLength(1);
+    // A CHECK mentioning "not null" is not a new required column.
+    expect(
+      reasons(
+        `alter table x.o add constraint o_end check (status <> 'ended' or ended_by is not null);`,
+      ),
+    ).toEqual(['adds a constraint older clients may not meet']);
   });
 
   it('does not flag dropping a private function or a policy', () => {

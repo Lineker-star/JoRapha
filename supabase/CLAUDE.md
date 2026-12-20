@@ -7,8 +7,10 @@ Read the root `CLAUDE.md` first. These rules add to it for anything under `supab
 - One file per change in `migrations/`. Name new files with `pnpm supabase migration new <snake_name>`.
 - Never edit a migration after it is merged. Fix forward with a new migration.
 - Backward compatible for one release (expand, migrate, contract later): offline phones run older app versions for
-  days. `pnpm db:compat` (CI) fails on a new migration that drops or renames a column, table, type or API function,
-  narrows a column, or makes it required, unless that statement is marked `-- expand-contract: <why it is safe now>`.
+  days. `pnpm db:compat` (CI) fails on a new migration that drops, renames or moves a column, table, view, type or
+  API function, changes a column type, makes a column required, adds a constraint to an existing table, or revokes an
+  existing API function from signed-in users, unless that statement is marked
+  `-- expand-contract: #<expand PR> <why it is safe now>`. Marked statements are listed in the CI log.
 - The migration files are the only source of schema truth. Hosted projects receive them through
   `supabase db push` (dev, from a laptop) or CI (staging, production) — never dashboard edits,
   never the Supabase MCP `apply_migration`, never ad-hoc SQL.
