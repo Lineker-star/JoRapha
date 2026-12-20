@@ -67,7 +67,7 @@ select ok(
 
 -- Every definer function in api pins its search_path (no injection through a caller's path).
 select is(
-  (select coalesce(array_agg(d.name order by d.name), '{}')
+  (select coalesce(array_agg(d.name::text order by d.name), '{}')
      from api_definer as d
      join pg_proc as p on p.oid = d.oid
     where not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) as c where c like 'search_path=%')),
