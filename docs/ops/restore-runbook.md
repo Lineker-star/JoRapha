@@ -47,11 +47,11 @@ Have ready: the private key file, the storage read key, a machine with the Supab
 5. **Check** (compare with the numbers in the last backup run's database, or the previous drill):
    - row counts of the main tables:
      `select schemaname, relname, n_live_tup from pg_stat_user_tables order by 1, 2;` (run `analyze` first);
-   - audit continuity: the newest `audit.event` rows are from just before the backup time, with no gap in ids;
+   - audit continuity: the newest `audit.audit_event` rows are from just before the backup time;
    - `select count(*) from supabase_migrations.schema_migrations;` matches the number of files in
      `supabase/migrations`;
    - RLS is on everywhere: run the pgTAP suite against a scratch copy, never against production data
-     (`supabase test db --db-url …`).
+     (`supabase test db --remote=<scratch database url>`).
 6. **Settings that are not in the dump**: Auth settings (providers, SMS, JWT expiry 900 s, custom access-token
    hook), Storage buckets and their files, Edge Function secrets, cron jobs, Vault secrets. Re-create them from
    `docs/ops/test-environment.md` and the function READMEs; deploy the functions with

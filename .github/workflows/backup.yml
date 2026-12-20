@@ -76,9 +76,9 @@ jobs:
           umask 077
           work="$RUNNER_TEMP/backup"
           mkdir -p "$work/dump"
-          supabase db dump --db-url "$BACKUP_DB_URL" --role-only -f "$work/dump/roles.sql"
-          supabase db dump --db-url "$BACKUP_DB_URL" -f "$work/dump/schema.sql"
-          supabase db dump --db-url "$BACKUP_DB_URL" --data-only --use-copy -f "$work/dump/data.sql"
+          supabase db dump --remote="$BACKUP_DB_URL" --role-only -f "$work/dump/roles.sql"
+          supabase db dump --remote="$BACKUP_DB_URL" -f "$work/dump/schema.sql"
+          supabase db dump --remote="$BACKUP_DB_URL" --data-only --use-copy -f "$work/dump/data.sql"
           for f in roles schema data; do
             [ -s "$work/dump/$f.sql" ] || { echo "::error::$f.sql is empty"; exit 1; }
           done
