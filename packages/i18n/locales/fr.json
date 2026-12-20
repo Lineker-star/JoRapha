@@ -186,9 +186,18 @@
         "cancelUnconfirmed": "Aucune réponse n’est arrivée : nous ne pouvons pas dire si le rendez-vous a été annulé. Vérifiez votre connexion et réessayez.",
         "keep": "Garder le rendez-vous",
         "join": "Rejoindre",
-        "joinOnWeb": "Rejoindre un rendez-vous par vidéo, téléphone ou messages ouvre le site JoRapha, où vous vous connectez avec le même compte.",
+        "joinOnWeb": "Rejoindre un appel vidéo ou téléphonique ouvre le site JoRapha, où vous vous connectez avec le même compte. Les messages s’ouvrent ici.",
         "someHidden": "Vous aidez une personne pour qui vous ne pouvez pas prendre rendez-vous ici : l’application ne peut pas la nommer, car vous n’avez pas accès à son dossier. Demandez-lui de prendre rendez-vous ou de vous laisser voir son dossier.",
         "cancelled": "Annulé. {{what}}"
+      },
+      "messages": {
+        "open": "Messages",
+        "asOf": "Lu sur le serveur à {{time}}. Les nouveaux messages apparaissent quand vous tirez vers le bas, revenez dans l’application, ou toutes les 30 secondes.",
+        "loadFailed": "Les messages n’ont pas pu être chargés. Ce qui était affiché peut ne plus être à jour.",
+        "file": "Un fichier est joint : {{name}}. Ouvrez-le sur le site JoRapha.",
+        "unconfirmed": "Réception non confirmée. Appuyez sur Réessayer : le même message n’est jamais publié deux fois. Si vous changez le texte, il est envoyé comme un nouveau message.",
+        "sent": "Envoyé.",
+        "count": "Encore {{n}} caractères"
       }
     }
   },

@@ -16,6 +16,7 @@ import { BookScreen } from '../src/screens/BookScreen';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
 import { HomeTab } from '../src/screens/HomeTab';
 import { LockScreen } from '../src/screens/LockScreen';
+import { MessagesScreen } from '../src/screens/MessagesScreen';
 import { NoticesTab } from '../src/screens/NoticesTab';
 import { ProfileTab } from '../src/screens/ProfileTab';
 import { RecordScreen } from '../src/screens/RecordScreen';
@@ -23,7 +24,10 @@ import { SignInScreen } from '../src/screens/SignInScreen';
 
 type Tab = 'home' | 'appointments' | 'care' | 'notices' | 'profile';
 /** Opened over a tab. `book` with a visit: another time for it. */
-type Panel = { kind: 'record' } | { kind: 'book'; move: Appointment | null };
+type Panel =
+  | { kind: 'record' }
+  | { kind: 'book'; move: Appointment | null }
+  | { kind: 'messages'; appointment: Appointment };
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
@@ -189,6 +193,12 @@ export default function HomeScreen() {
   const screen =
     panel?.kind === 'record' ? (
       <RecordScreen key={account} userId={userId} onBack={closePanel} />
+    ) : panel?.kind === 'messages' ? (
+      <MessagesScreen
+        key={`${account}:${panel.appointment.appointment_id}`}
+        appointment={panel.appointment}
+        onBack={closePanel}
+      />
     ) : panel?.kind === 'book' ? (
       <BookScreen
         key={`${account}:${panel.move?.appointment_id ?? ''}`}
@@ -204,6 +214,7 @@ export default function HomeScreen() {
         onBook={book}
         onMove={(a) => show({ kind: 'book', move: a })}
         onJoin={() => website('/patient/appointments')}
+        onMessages={(a) => show({ kind: 'messages', appointment: a })}
       />
     ) : tab === 'care' ? (
       <DirectoryScreen onBack={goHome} startRequest={startRequest} />
