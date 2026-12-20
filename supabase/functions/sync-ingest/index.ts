@@ -27,6 +27,7 @@ import { z } from 'npm:zod@4.6.7';
 
 import { APP_VERSION_HEADER, isBelow, readAppVersion } from './appVersion.ts';
 import { checkOperation, envelopeV2, type ResultV2, SYNC_LIMITS } from './protocol.ts';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 const uuid = z.string().uuid();
@@ -263,29 +264,4 @@ async function handleV2(
   }, {});
   log.info('batch_done', { protocol: 2, ops: final.length, ...counts });
   return json(200, { results: final });
-}
-
-/** Reads the body, stopping as soon as it passes the limit (a chunked upload has no Content-Length). */
-async function readLimited(req: Request, limit: number): Promise<string | null> {
-  if (!req.body) return '';
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    all.set(c, offset);
-    offset += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
 }
