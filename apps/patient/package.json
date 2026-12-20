@@ -18,6 +18,7 @@
     "@jorapha/i18n": "workspace:*",
     "@jorapha/sync": "workspace:*",
     "@jorapha/ui": "workspace:*",
+    "@maplibre/maplibre-react-native": "11.5.2",
     "@noble/hashes": "2.5.0",
     "@op-engineering/op-sqlite": "18.2.5",
     "@supabase/supabase-js": "2.120.0",
@@ -48,6 +49,7 @@
   "devDependencies": {
     "@babel/plugin-transform-react-jsx": "7.29.7",
     "@jorapha/config": "workspace:*",
+    "@types/geojson": "7946.0.16",
     "@types/react": "catalog:",
     "babel-preset-expo": "~58.0.28",
     "eslint": "catalog:",

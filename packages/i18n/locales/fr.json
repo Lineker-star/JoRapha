@@ -1028,7 +1028,9 @@
       "hide": "Masquer la carte",
       "label": "Carte des structures trouvées",
       "notice": "La carte vient d'OpenStreetMap, dont les serveurs voient la zone affichée. La liste ci-dessus reste la référence.",
-      "failed": "La carte ne peut pas s'afficher sur cet appareil. Utilisez la liste."
+      "failed": "La carte ne peut pas s'afficher sur cet appareil. Utilisez la liste.",
+      "mobileNotice": "La carte est chargée depuis OpenStreetMap, dont les serveurs voient la zone affichée. Elle a besoin d’internet ; la liste ci-dessous reste la référence et fonctionne hors connexion.",
+      "tap": "Touchez un point pour voir son nom. Téléphone, horaires et itinéraire sont dans la liste ci-dessous."
     },
     "fromTown": "{town}, centre-ville",
     "otherTown": "Votre ville n’est pas dans la liste ? Choisissez la plus proche ou utilisez votre position approximative."

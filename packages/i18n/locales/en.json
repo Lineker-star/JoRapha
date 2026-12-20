@@ -1028,7 +1028,9 @@
       "hide": "Hide the map",
       "label": "Map of the facilities found",
       "notice": "The map is loaded from OpenStreetMap, whose servers see the area shown. The list above stays the reference.",
-      "failed": "The map could not be shown on this device. Use the list."
+      "failed": "The map could not be shown on this device. Use the list.",
+      "mobileNotice": "The map is loaded from OpenStreetMap, whose servers see the area shown. It needs the internet; the list below stays the reference and works offline.",
+      "tap": "Tap a dot to see its name. Phone, hours and directions are in the list below."
     },
     "fromTown": "the centre of {town}",
     "otherTown": "Your town is not in the list? Choose the nearest one, or use your approximate location."

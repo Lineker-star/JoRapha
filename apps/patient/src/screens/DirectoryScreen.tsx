@@ -37,6 +37,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FacilityCard, SERVICE_ICON } from '../components/FacilityCard';
+import { FacilityMap } from '../components/FacilityMap';
 import { DEEP, Icon, type IconName } from '../components/Icon';
 import { EmergencyLine } from '../components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
@@ -478,6 +479,13 @@ export function DirectoryScreen({
             <Text className="text-sm text-ink-600">{t('directory.web.directionsNote')}</Text>
           ) : null}
           {place && service ? <Message tone="info">{t('directory.filterNotice')}</Message> : null}
+          {place && results.length > 0 ? (
+            // A new search (place or service) closes the map: another key makes another map.
+            <FacilityMap
+              key={`${place.id}-${place.lat}-${place.lng}-${service ?? 'all'}`}
+              facilities={results.slice(0, MAX_RESULTS)}
+            />
+          ) : null}
         </>
       ) : null}
     </View>
