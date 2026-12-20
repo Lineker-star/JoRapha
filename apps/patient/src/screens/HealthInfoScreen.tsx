@@ -120,6 +120,7 @@ export function HealthInfoScreen({
               <Text className="text-sm text-ink-600">
                 {t('content.packs.approvedOn').replace('{date}', day(item.approved_on))}
               </Text>
+              {item.body ? <Text className="text-base text-ink-900">{item.body}</Text> : null}
               {item.kind === 'text' ? null : (
                 <SecondaryButton
                   label={t(
@@ -130,7 +131,6 @@ export function HealthInfoScreen({
                   onPress={onWebsite}
                 />
               )}
-              {item.body ? <Text className="text-base text-ink-900">{item.body}</Text> : null}
             </View>
           ))}
         </Card>

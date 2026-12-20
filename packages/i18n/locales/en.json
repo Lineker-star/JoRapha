@@ -219,7 +219,7 @@
         "loading": "Reading the health information…",
         "failed": "The health information could not be read, and none is saved on this phone. Connect to the internet and pull down to try again.",
         "checkedAt": "List checked on {{date}}.",
-        "savedCopy": "No connection: this is the copy saved on this phone, checked on {{date}}. It is not shown after 30 days.",
+        "savedCopy": "The list could not be checked just now: this is the copy saved on this phone, checked on {{date}}. It is not shown after 30 days.",
         "tooOld": "The copy on this phone is more than 30 days old (or the phone’s date is wrong): something may have been withdrawn since. Connect to the internet and pull down to check again.",
         "listenOnWebsite": "Listen on the website",
         "watchOnWebsite": "Watch on the website"
