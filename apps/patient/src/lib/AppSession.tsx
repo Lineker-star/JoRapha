@@ -230,6 +230,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     update();
     // The offline copy of the record is personal data: erased at sign-out (Step 4.2 retention).
     const done = deleteRecordCopies()
+      // Also here, before the session is removed: a kill before SIGNED_OUT must not leave the map areas behind.
+      .then(clearMapCache)
       .then(() => (id ? eraseOutbox(id) : undefined))
       .then(() => (id ? endPushBeforeSignOut(id) : undefined))
       // It removes whichever session is stored when it runs: a late one must not end the next person's.
