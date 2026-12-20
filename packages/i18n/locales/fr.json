@@ -2855,7 +2855,7 @@
       "priceHelp": "Laisser vide pour garder le prix actuel.",
       "retire": "Retirer {code}",
       "restore": "Proposer {code} à nouveau",
-      "retireWarning": "Les cliniciens ne peuvent plus prescrire cet examen une fois retiré. Les demandes déjà envoyées ne changent pas. Vous pourrez le proposer à nouveau plus tard.",
+      "retireWarning": "Les cliniciens ne peuvent plus prescrire cet examen une fois retiré. Les demandes déjà envoyées ne changent pas. Les demandes déjà reçues doivent toujours recevoir leurs résultats. Vous pourrez le proposer à nouveau plus tard.",
       "retireConfirm": "Oui, retirer {code}"
     },
     "label": {
