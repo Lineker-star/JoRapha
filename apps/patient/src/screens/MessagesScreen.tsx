@@ -39,6 +39,8 @@ import { withLimit } from '../lib/withLimit';
 /** New messages are read again this often while the screen is open (there is no live connection on the phone). */
 const POLL_MS = 30_000;
 const READ_LIMIT = 20_000;
+/** The same rule as the database (0007): an E.164 number only, never a USSD or other code. */
+const PHONE = /^\+[1-9][0-9]{6,14}$/;
 
 const RELATIONSHIPS = new Set(['parent', 'legal_guardian', 'spouse', 'child', 'sibling', 'other']);
 
@@ -201,7 +203,7 @@ export function MessagesScreen({
               <Text className="text-sm font-semibold text-red-900">
                 {notice ?? t('teleconsult.banner.notEmergency')}
               </Text>
-              {thread?.organization_phone ? (
+              {thread?.organization_phone && PHONE.test(thread.organization_phone) ? (
                 <Pressable
                   accessibilityRole="link"
                   onPress={() => void Linking.openURL(`tel:${thread.organization_phone}`)}
@@ -306,7 +308,13 @@ export function MessagesScreen({
                     editable={state.kind !== 'sending'}
                     onChangeText={(text) => {
                       setBody(text);
-                      if (state.kind === 'sent' || state.kind === 'refused')
+                      // A changed text is a new message: "not confirmed" belonged to the old one, and a later
+                      // "sent" must never stand under a text that was not sent.
+                      if (
+                        state.kind === 'sent' ||
+                        state.kind === 'refused' ||
+                        (state.kind === 'unconfirmed' && text.trim() !== state.body)
+                      )
                         setState({ kind: 'idle' });
                     }}
                     className="min-h-24 rounded-2xl border border-ink-200 bg-white px-4 py-3 text-base text-ink-900 focus:border-brand-600"

@@ -9,7 +9,10 @@ import { withLimit } from './withLimit';
  * only: nothing is kept on the phone, and the database decides who may read and write and until when.
  */
 
-/** After this a send is "not confirmed": the message may or may not have arrived. Sending again is safe. */
+/**
+ * After this a send is "not confirmed": the message may or may not have arrived, and may still arrive. Sending the
+ * same text again is safe (same id); a changed text is a new message.
+ */
 export const SEND_LIMIT = 25_000;
 
 /** The server refused to show this thread: it is not for this person, or the visit is not a remote one. */

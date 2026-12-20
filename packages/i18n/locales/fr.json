@@ -195,7 +195,7 @@
         "asOf": "Lu sur le serveur à {{time}}. Les nouveaux messages apparaissent quand vous tirez vers le bas, revenez dans l’application, ou toutes les 30 secondes.",
         "loadFailed": "Les messages n’ont pas pu être chargés. Ce qui était affiché peut ne plus être à jour.",
         "file": "Un fichier est joint : {{name}}. Ouvrez-le sur le site JoRapha.",
-        "unconfirmed": "Réception non confirmée. Appuyez sur Réessayer : le même message n’est jamais publié deux fois. Si vous changez le texte, il est envoyé comme un nouveau message.",
+        "unconfirmed": "Réception non confirmée : il peut encore arriver. Appuyez sur Réessayer : le même message n’est jamais publié deux fois. Si vous changez le texte, il est envoyé comme un nouveau message.",
         "sent": "Envoyé.",
         "count": "Encore {{n}} caractères"
       }
