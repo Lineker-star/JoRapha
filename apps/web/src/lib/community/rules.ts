@@ -92,7 +92,8 @@ export function shortRef(id: string): string {
 /**
  * The visit time comes from the phone's clock and is kept as sent. It cannot be right when it is after the server
  * received the visit (beyond a small margin), or months before it: the reviewer is told to check the phone's clock
- * rather than trust that date.
+ * rather than trust that date. No flag does not mean the time was checked: a phone a few hours or days slow looks
+ * the same as a visit that waited offline.
  */
 export function phoneClockLooksWrong(visitedAt: string | null, receivedAt: string): boolean {
   if (!visitedAt) return false;
