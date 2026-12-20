@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(131);
+select plan(132);
 
 -- Roles need an approved profession (0021). This one exists only inside this test.
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
@@ -121,6 +121,18 @@ select is(api.prescribe('00000000-0000-4000-8000-800000000011', '00000000-0000-4
   (select verification_code from clinical.medication_request where id = '00000000-0000-4000-8000-800000000011'),
   'sending the same id again returns the same prescription (OFF-004)');
 select is((select count(*)::int from clinical.medication_request), 2, 'and creates no second row');
+-- Safety case 4.2: a clinician suspended after the encounter opened can no longer prescribe in it.
+reset role;
+savepoint suspended_prescriber;
+update provider.practitioner set status = 'suspended' where id = '00000000-0000-4000-8000-8e0000000001';
+set local role authenticated;
+select throws_ok($$select api.prescribe('00000000-0000-4000-8000-800000000017', '00000000-0000-4000-8000-8f0000000001',
+  '{"code":"paracetamol-500-tab","dose":"1 g","route":"oral","frequency":"every 6 hours if needed",
+    "duration_days":3,"quantity":12,"quantity_unit":"tablets"}')$$, '42501', 'NOT_ALLOWED',
+  'a clinician suspended after the encounter opened cannot prescribe in it');
+reset role;
+rollback to savepoint suspended_prescriber;
+set local role authenticated;
 select throws_ok($$select api.prescribe('00000000-0000-4000-8000-800000000012', '00000000-0000-4000-8000-8f0000000001',
   '{"code":"paracetamol-500-tab","dose":"1 g","route":"by magic","frequency":"once","duration_days":1,
     "quantity":1,"quantity_unit":"tablet"}')$$, '22023', 'INVALID', 'an unknown route is refused');
