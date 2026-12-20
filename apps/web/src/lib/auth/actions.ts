@@ -197,7 +197,10 @@ export async function signOutEverywhere(form: FormData): Promise<void> {
   redirect(`/${locale}`);
 }
 
-/** Revokes one of my registered devices: sync-ingest refuses it and it purges its data at next connect. */
+/**
+ * Revokes one of my registered devices: sync-ingest refuses it, and every sign-in of this account ends (0058), this
+ * one included, so a stolen phone loses its session too. This browser is signed out at once and told why.
+ */
 export async function revokeMyDevice(form: FormData): Promise<void> {
   const locale = localeOf(form);
   const deviceId = z.string().uuid().safeParse(form.get('deviceId'));
@@ -209,5 +212,9 @@ export async function revokeMyDevice(form: FormData): Promise<void> {
     p_reason: 'revoked by the account owner from the web',
   });
   revalidatePath(`/${locale}/account`);
-  redirect(`/${locale}/account${error ? '?failed=revoke' : '?done=revoke'}`);
+  if (error) redirect(`/${locale}/account?failed=revoke`);
+  // The server has ended this session too: clear it here now rather than at the next refresh.
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  (await cookies()).delete(FILTER_COOKIE);
+  redirect(`/${locale}/sign-in?notice=deviceRevoked`);
 }

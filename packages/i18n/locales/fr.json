@@ -512,7 +512,7 @@
     "account": {
       "title": "Mon compte",
       "devices": "Mes appareils",
-      "devicesIntro": "Téléphones et tablettes enregistrés avec votre compte. En révoquer un arrête sa synchronisation et efface ses données locales à sa prochaine connexion.",
+      "devicesIntro": "Téléphones et tablettes enregistrés avec votre compte. En révoquer un arrête sa synchronisation et efface ses données locales à sa prochaine connexion. Cela met aussi fin à toutes les connexions de votre compte, y compris celle-ci : vous vous reconnectez sur les appareils que vous utilisez encore.",
       "noDevices": "Aucun appareil enregistré pour le moment.",
       "app": "Application",
       "platform": "Système",
@@ -560,6 +560,9 @@
       "staffNote": "Professionnels de santé : créez d’abord votre compte ici, puis demandez à rejoindre JoRapha depuis la page d’accueil.",
       "haveAccount": "Vous avez déjà un compte ?",
       "signInLink": "Se connecter"
+    },
+    "notices": {
+      "deviceRevoked": "L’appareil est révoqué et toutes les connexions de votre compte ont pris fin, sur chaque téléphone et ordinateur. Reconnectez-vous sur les appareils que vous utilisez encore."
     }
   },
   "credentialing": {
