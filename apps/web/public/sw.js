@@ -1,7 +1,7 @@
 // JoRapha service worker. It caches ONLY public, identical-for-everyone files: the built JavaScript and CSS
-// (/_next/static), icons, images and the two offline pages. It never caches pages, API answers or anything from
-// Supabase, because those can hold personal or health data (CLAUDE.md). When a page cannot be reached offline, the
-// offline page of the same language is shown instead.
+// (/_next/static), icons, images, iPhone startup images and the two offline pages. It never caches pages, API
+// answers or anything from Supabase, because those can hold personal or health data (CLAUDE.md). When a page cannot
+// be reached offline, the offline page of the same language is shown instead.
 const VERSION = 'jorapha-shell-v4';
 const OFFLINE_PAGES = ['/fr/offline', '/en/offline'];
 
@@ -33,7 +33,8 @@ function isPublicAsset(url) {
     url.origin === self.location.origin &&
     (url.pathname.startsWith('/_next/static/') ||
       url.pathname.startsWith('/icons/') ||
-      url.pathname.startsWith('/images/'))
+      url.pathname.startsWith('/images/') ||
+      url.pathname.startsWith('/splash/'))
   );
 }
 

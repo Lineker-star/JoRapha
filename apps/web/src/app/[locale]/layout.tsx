@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/site/SiteFooter';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { routing } from '@/i18n/routing';
 import type { Role } from '@/lib/access';
+import { appleStartupImages } from '@/lib/appleStartupImages';
 import { getAuthState } from '@/lib/auth/session';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -43,7 +44,12 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
       ],
       apple: '/icons/apple-touch-icon.png',
     },
-    appleWebApp: { capable: true, title: t('common.appName'), statusBarStyle: 'default' },
+    appleWebApp: {
+      capable: true,
+      title: t('common.appName'),
+      statusBarStyle: 'default',
+      startupImage: appleStartupImages(),
+    },
   };
 }
 
