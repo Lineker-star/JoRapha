@@ -291,28 +291,44 @@ function recreated(statementIndex, all, earlierApiFunctions) {
   });
 }
 
-/** The api functions a migration defines, with their parameters: Map name -> [parameter lists]. */
-export function apiFunctionsDefined(sql) {
-  const defined = new Map();
-  for (const st of statements(sql)) {
-    const name = CREATE_API_FUNCTION.exec(st.text)?.[1]?.toLowerCase();
-    const inside = name ? firstParenthesis(st.text) : null;
-    if (!name || inside === null) continue;
-    defined.set(name, [...(defined.get(name) ?? []), parameters(inside)]);
+const typesOf = (params) => params.map((p) => p.type).join(',');
+
+/**
+ * Applies one statement to the api functions known so far (Map name -> [parameter lists], one per overload): a create
+ * replaces the version with the same input types or adds an overload; a drop removes the versions it names.
+ */
+function applyStatement(known, text) {
+  const created = CREATE_API_FUNCTION.exec(text)?.[1]?.toLowerCase();
+  const inside = created ? firstParenthesis(text) : null;
+  if (created && inside !== null) {
+    const params = parameters(inside);
+    const others = (known.get(created) ?? []).filter((p) => typesOf(p) !== typesOf(params));
+    known.set(created, [...others, params]);
+    return;
   }
-  return defined;
+  // Dropped, or moved or renamed away from api: gone for the callers.
+  const away =
+    /^\s*drop\s+function\b/i.test(text) ||
+    /^\s*alter\s+function\s+api\.\w+\s*\([^)]*\)\s*(?:rename\s+to|set\s+schema)\b/i.test(text);
+  if (!away) return;
+  for (const { name, types } of droppedFunctions(text)) {
+    if (name === null) continue;
+    const left = (known.get(name) ?? []).filter((p) => typesOf(p) !== types);
+    if (left.length > 0) known.set(name, left);
+    else known.delete(name);
+  }
 }
 
-/** Adds the definitions of one migration to those of the earlier ones. */
-export function addDefinitions(earlier, defined) {
-  for (const [name, lists] of defined) earlier.set(name, [...(earlier.get(name) ?? []), ...lists]);
+/** Adds what one migration creates and drops to the api functions of the earlier ones (see applyStatement). */
+export function applyMigration(known, sql) {
+  for (const st of statements(sql)) applyStatement(known, st.text);
 }
 
 /**
  * Problems in one migration: { line, reason } (1-based) for each statement that may break an older client and is not
  * marked; `marked`: { line, marker } for each marked one; `notices`: { line, message } for what is allowed but must be
- * looked at in review. Both are listed in the CI log. `earlierApiFunctions`: what apiFunctionsDefined gave for the
- * earlier migrations (older clients may call those functions).
+ * looked at in review. Both are listed in the CI log. `earlierApiFunctions`: what applyMigration gave for the earlier
+ * migrations (older clients may call those functions).
  */
 export function inspect(sql, earlierApiFunctions = new Map()) {
   const lines = sql.split('\n');
@@ -324,9 +340,22 @@ export function inspect(sql, earlierApiFunctions = new Map()) {
   const createdTables = new Set();
   const createdFunctions = new Set();
   const droppedConstraints = new Set();
+  // The api functions as they stand before each statement, this migration's own creates and drops included.
+  const live = new Map([...earlierApiFunctions].map(([name, lists]) => [name, [...lists]]));
   all.forEach((st, index) => {
     const s = st.text.replace(/\s+/g, ' ');
     let reasons = reasonsOf(st.text);
+    // "create or replace" with other input types does not replace: it adds an overload, and an older app's call that
+    // matches both is refused as ambiguous (PostgREST PGRST203).
+    const createdName = CREATE_API_FUNCTION.exec(st.text)?.[1]?.toLowerCase();
+    const createdInside = createdName ? firstParenthesis(st.text) : null;
+    if (createdName && createdInside !== null) {
+      const versions = live.get(createdName) ?? [];
+      const types = typesOf(parameters(createdInside));
+      if (versions.length > 0 && !versions.some((p) => typesOf(p) === types))
+        reasons.push('adds an overload of an API function (older calls become ambiguous)');
+    }
+    applyStatement(live, st.text);
     if (reasons.includes('drops an API function') && recreated(index, all, earlierApiFunctions)) {
       reasons = reasons.filter((r) => r !== 'drops an API function');
       notices.push({

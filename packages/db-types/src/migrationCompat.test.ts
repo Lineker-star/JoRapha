@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addDefinitions,
-  apiFunctionsDefined,
+  applyMigration,
   compatibleParameters,
   findProblems,
   inspect,
@@ -18,10 +17,7 @@ const reasons = (sql: string) => problems(sql).map((p) => p.reason);
 type Earlier = Map<string, unknown[]>;
 const defined = (sql: string): Earlier => {
   const earlier: Earlier = new Map();
-  (addDefinitions as (e: Earlier, d: Earlier) => void)(
-    earlier,
-    (apiFunctionsDefined as (s: string) => Earlier)(sql),
-  );
+  (applyMigration as (e: Earlier, s: string) => void)(earlier, sql);
   return earlier;
 };
 const inspectWith = inspect as (
@@ -183,6 +179,32 @@ create function api.b(p uuid) returns int language sql as $$ select 1 $$;`);
         new Map(),
       ),
     ).toHaveLength(1);
+  });
+
+  it('refuses a new overload of an existing API function, created without a drop', () => {
+    const earlier = defined(
+      'create function api.foo(p_id uuid) returns int language sql as $$ select 1 $$;',
+    );
+    const body = ' returns int language sql as $$ select 1 $$;';
+    expect(
+      findWith(
+        `create or replace function api.foo(p_id uuid, p_x text default null)${body}`,
+        earlier,
+      ).map((p) => p.reason),
+    ).toEqual(['adds an overload of an API function (older calls become ambiguous)']);
+    // Replacing the same version, or a brand-new function, is fine.
+    expect(findWith(`create or replace function api.foo(p_id uuid)${body}`, earlier)).toEqual([]);
+    expect(findWith(`create function api.bar(p_id uuid)${body}`, earlier)).toEqual([]);
+    // An overload an earlier migration already dropped does not count.
+    const replaced = defined(`create function api.foo(p_id uuid)${body}
+drop function api.foo(uuid);
+create function api.foo(p_id uuid, p_x text default null)${body}`);
+    expect(
+      findWith(
+        `create or replace function api.foo(p_id uuid, p_x text default null)${body}`,
+        replaced,
+      ),
+    ).toEqual([]);
   });
 
   it('compares parameters by name, type and default', () => {

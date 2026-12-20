@@ -4,13 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import {
-  addDefinitions,
-  apiFunctionsDefined,
-  BASELINE,
-  inspect,
-  migrationNumber,
-} from './migration-compat.mjs';
+import { applyMigration, BASELINE, inspect, migrationNumber } from './migration-compat.mjs';
 
 const baseline = new Set(
   JSON.parse(readFileSync(new URL('./migration-baseline.json', import.meta.url), 'utf8')),
@@ -39,7 +33,7 @@ for (const file of files) {
   }
   const sql = readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n');
   if (baseline.has(file)) {
-    addDefinitions(earlier, apiFunctionsDefined(sql));
+    applyMigration(earlier, sql);
     continue;
   }
   if (number <= BASELINE) {
@@ -47,7 +41,7 @@ for (const file of files) {
     continue;
   }
   const { problems, marked, notices } = inspect(sql, earlier);
-  addDefinitions(earlier, apiFunctionsDefined(sql));
+  applyMigration(earlier, sql);
   for (const { line, reason } of problems) {
     fail(
       `supabase/migrations/${file}:${line}: ${reason}. Older app versions may still use it: expand now, contract in a ` +
