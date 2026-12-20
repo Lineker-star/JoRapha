@@ -1,4 +1,4 @@
-import type { Answers, FormField } from '@jorapha/domain';
+import { type Answers, type FormField, formDangerSigns } from '@jorapha/domain';
 
 import type { ReferenceForm } from './reference';
 
@@ -19,7 +19,12 @@ export interface KeptVisit {
   answers: Answers;
   referral: boolean;
   visitedAt: string | null;
+  /** Danger-sign keys saved with the visit on this phone (visit_log), used when the form is not known. */
+  savedDangerSigns: string[];
 }
+
+/** Kept copies are removed automatically 30 days after they were kept. */
+export const KEPT_DAYS = 30;
 
 export interface KeptVisitRow {
   id: string;
@@ -28,6 +33,9 @@ export interface KeptVisitRow {
   reason_code: string | null;
   created_at: string;
   household_name: string | null;
+  /** The household's own name, when the visit log has already expired. */
+  household_fallback?: string | null;
+  danger_signs?: string | null;
 }
 
 /** A row of sync_conflict_copy for a visit, or null when it cannot be read (it is then still listed by its id). */
@@ -41,10 +49,17 @@ export function parseKeptVisit(row: KeptVisitRow): KeptVisit {
     payload = {};
   }
   const answers = payload.answers;
+  let saved: string[] = [];
+  try {
+    const list: unknown = row.danger_signs ? JSON.parse(row.danger_signs) : [];
+    if (Array.isArray(list)) saved = list.filter((k): k is string => typeof k === 'string');
+  } catch {
+    saved = [];
+  }
   return {
     id: row.id,
     visitId: row.entity_id,
-    householdName: row.household_name,
+    householdName: row.household_name ?? row.household_fallback ?? null,
     reasonCode: row.reason_code,
     keptAt: row.created_at,
     formId: typeof payload.form_id === 'string' ? payload.form_id : null,
@@ -52,12 +67,45 @@ export function parseKeptVisit(row: KeptVisitRow): KeptVisit {
       answers && typeof answers === 'object' && !Array.isArray(answers) ? (answers as Answers) : {},
     referral: payload.referral_requested === true,
     visitedAt: typeof payload.visited_at === 'string' ? payload.visited_at : null,
+    savedDangerSigns: saved,
   };
+}
+
+/** The danger signs in the answers: by the form's own rule, plus those saved on this phone with the visit. */
+export function keptDangerSigns(form: ReferenceForm | null, kept: KeptVisit): string[] {
+  const found = form ? formDangerSigns(form.fields, kept.answers) : [];
+  return [...new Set([...found, ...kept.savedDangerSigns])];
+}
+
+/** The day a kept copy is removed automatically. */
+export function removalDate(keptAt: string): Date | null {
+  const t = Date.parse(keptAt);
+  return Number.isNaN(t) ? null : new Date(t + KEPT_DAYS * 24 * 60 * 60 * 1000);
+}
+
+/** Visits with danger signs first, then the most recently kept. */
+export function sortKept<T extends { keptAt: string; danger: boolean }>(items: T[]): T[] {
+  return [...items].sort((a, b) =>
+    a.danger !== b.danger ? (a.danger ? -1 : 1) : b.keptAt.localeCompare(a.keptAt),
+  );
+}
+
+/** The label of each danger sign, from the form; the key itself when the form does not know it. */
+export function dangerLabels(
+  form: ReferenceForm | null,
+  keys: string[],
+  language: 'fr' | 'en',
+): string[] {
+  return keys.map((key) => {
+    const f = form?.fields.find((x) => x.key === key);
+    return f ? (language === 'en' ? f.label_en : f.label_fr) : key;
+  });
 }
 
 export interface AnswerLine {
   label: string;
   value: string;
+  danger: boolean;
 }
 
 function valueOf(
@@ -83,16 +131,22 @@ export function answerLines(
   answers: Answers,
   language: 'fr' | 'en',
   words: { yes: string; no: string; notAsked: string },
+  danger: readonly string[] = [],
 ): AnswerLine[] {
   const fields = form?.fields ?? [];
   const lines: AnswerLine[] = fields.map((f) => ({
     label: language === 'en' ? f.label_en : f.label_fr,
     value: valueOf(f, answers[f.key], language, words),
+    danger: danger.includes(f.key),
   }));
   const known = new Set(fields.map((f) => f.key));
   for (const [key, value] of Object.entries(answers)) {
     if (!known.has(key))
-      lines.push({ label: key, value: valueOf(undefined, value, language, words) });
+      lines.push({
+        label: key,
+        value: valueOf(undefined, value, language, words),
+        danger: danger.includes(key),
+      });
   }
   return lines;
 }

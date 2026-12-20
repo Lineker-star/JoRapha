@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { answerLines, type KeptVisitRow, parseKeptVisit } from '../lib/keptVisits';
+import {
+  answerLines,
+  dangerLabels,
+  keptDangerSigns,
+  type KeptVisitRow,
+  parseKeptVisit,
+  removalDate,
+  sortKept,
+} from '../lib/keptVisits';
 import type { Reference } from '../lib/reference';
 
 /**
@@ -16,7 +24,10 @@ export function KeptVisits({ reference }: { reference: Reference | null }) {
   const db = usePowerSync();
   const { data: rows } = useQuery<KeptVisitRow>(
     `SELECT c.id, c.entity_id, c.payload, c.reason_code, c.created_at,
-            (SELECT v.household_name FROM visit_log v WHERE v.id = c.entity_id) AS household_name
+            (SELECT v.household_name FROM visit_log v WHERE v.id = c.entity_id) AS household_name,
+            (SELECT v.danger_signs FROM visit_log v WHERE v.id = c.entity_id) AS danger_signs,
+            (SELECT h.name_or_head || COALESCE(' – ' || h.village, '') FROM households h
+              WHERE h.id = json_extract(c.payload, '$.household_id')) AS household_fallback
        FROM sync_conflict_copy c
       WHERE c.entity = 'visit'
       ORDER BY c.created_at DESC`,
@@ -31,6 +42,26 @@ export function KeptVisits({ reference }: { reference: Reference | null }) {
     no: t('chw.visit.no'),
     notAsked: t('chw.visit.notAsked'),
   };
+
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString(language === 'en' ? 'en-GB' : 'fr-FR', {
+      timeZone: 'Africa/Douala',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  const day = (date: Date) =>
+    date.toLocaleDateString(language === 'en' ? 'en-GB' : 'fr-FR', {
+      timeZone: 'Africa/Douala',
+      dateStyle: 'medium',
+    });
+  const items = sortKept(
+    rows.map((row) => {
+      const kept = parseKeptVisit(row);
+      const form = reference?.forms.find((f) => f.id === kept.formId) ?? null;
+      const signs = keptDangerSigns(form, kept);
+      return { kept, form, signs, keptAt: kept.keptAt, danger: signs.length > 0 };
+    }),
+  );
 
   async function remove(id: string) {
     setFailed(false);
@@ -48,19 +79,26 @@ export function KeptVisits({ reference }: { reference: Reference | null }) {
         {t('chw.kept.title')}
       </Text>
       <Text className="text-ink-700">{t('chw.kept.intro')}</Text>
-      {rows.map((row) => {
-        const kept = parseKeptVisit(row);
-        const form = reference?.forms.find((f) => f.id === kept.formId) ?? null;
+      {items.map(({ kept, form, signs }) => {
+        const removedOn = removalDate(kept.keptAt);
         const remedyKey = kept.reasonCode ? `sync.remedy.${kept.reasonCode}` : null;
         const shown = open === kept.id;
         return (
           <View key={kept.id} className="gap-2 rounded-xl border border-red-300 bg-red-50 p-3">
+            {kept.referral ? (
+              <Text className="text-base font-bold text-red-800">{t('chw.kept.referral')}</Text>
+            ) : null}
+            {signs.length > 0 ? (
+              <Text className="text-base font-bold text-red-800">
+                {t('chw.kept.danger', { signs: dangerLabels(form, signs, language).join(', ') })}
+              </Text>
+            ) : null}
             <Text className="text-base font-semibold text-ink-900">
               {kept.householdName ?? '—'}
             </Text>
             {kept.visitedAt ? (
               <Text className="text-ink-700">
-                {t('chw.kept.visitedAt', { date: new Date(kept.visitedAt).toLocaleString() })}
+                {t('chw.kept.visitedAt', { date: when(kept.visitedAt) })}
               </Text>
             ) : null}
             {form ? (
@@ -73,8 +111,10 @@ export function KeptVisits({ reference }: { reference: Reference | null }) {
                 ? t(remedyKey as never)
                 : t('sync.reason.UNKNOWN')}
             </Text>
-            {kept.referral ? (
-              <Text className="font-semibold text-red-800">{t('chw.kept.referral')}</Text>
+            {removedOn ? (
+              <Text className="text-ink-700">
+                {t('chw.kept.removedOn', { date: day(removedOn) })}
+              </Text>
             ) : null}
             <Pressable
               accessibilityRole="button"
@@ -88,8 +128,12 @@ export function KeptVisits({ reference }: { reference: Reference | null }) {
             </Pressable>
             {shown ? (
               <View className="gap-1 rounded-lg bg-white p-3">
-                {answerLines(form, kept.answers, language, words).map((line, i) => (
-                  <Text key={`${line.label}-${i}`} className="text-ink-900">
+                {answerLines(form, kept.answers, language, words, signs).map((line, i) => (
+                  <Text
+                    key={`${line.label}-${i}`}
+                    className={line.danger ? 'font-semibold text-red-800' : 'text-ink-900'}
+                  >
+                    {line.danger ? `${t('chw.kept.dangerMark')} ` : null}
                     <Text className="font-semibold">{`${line.label}: `}</Text>
                     {line.value}
                   </Text>

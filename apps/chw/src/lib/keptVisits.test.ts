@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerLines, parseKeptVisit } from './keptVisits';
+import {
+  answerLines,
+  dangerLabels,
+  keptDangerSigns,
+  parseKeptVisit,
+  removalDate,
+  sortKept,
+} from './keptVisits';
 import type { ReferenceForm } from './reference';
 
 const form: ReferenceForm = {
@@ -69,10 +76,10 @@ describe('the answers, as the CHW entered them', () => {
   it('uses the form’s labels, order, units and choice names', () => {
     const lines = answerLines(form, { temp: 39.5, fever: true, eat: 'no' }, 'en', words);
     expect(lines).toEqual([
-      { label: 'Fever', value: 'Yes' },
-      { label: 'Temperature', value: '39.5 °C' },
-      { label: 'Eats', value: 'Not at all' },
-      { label: 'Cough', value: 'Not asked' },
+      { label: 'Fever', value: 'Yes', danger: false },
+      { label: 'Temperature', value: '39.5 °C', danger: false },
+      { label: 'Eats', value: 'Not at all', danger: false },
+      { label: 'Cough', value: 'Not asked', danger: false },
     ]);
   });
 
@@ -80,9 +87,67 @@ describe('the answers, as the CHW entered them', () => {
     expect(answerLines(form, { extra: 'x' }, 'fr', words).at(-1)).toEqual({
       label: 'extra',
       value: 'x',
+      danger: false,
     });
     expect(answerLines(null, { fever: false }, 'fr', words)).toEqual([
-      { label: 'fever', value: 'No' },
+      { label: 'fever', value: 'No', danger: false },
     ]);
+  });
+});
+
+describe('danger signs on a kept visit', () => {
+  const dangerForm: ReferenceForm = {
+    ...form,
+    fields: form.fields.map((f) =>
+      f.key === 'temp'
+        ? { ...f, danger: { gte: 39 } }
+        : f.key === 'fever'
+          ? { ...f, danger: { equals: true } }
+          : f,
+    ),
+  };
+  const row = {
+    id: 'op-2',
+    entity_id: 'visit-2',
+    payload: JSON.stringify({
+      form_id: 'form-1',
+      answers: { fever: false, temp: 39.5 },
+      household_id: 'h-1',
+    }),
+    reason_code: null,
+    created_at: '2026-12-01T10:00:00Z',
+    household_name: null,
+    household_fallback: 'Household One – Bertoua',
+    danger_signs: '["eat"]',
+  };
+
+  it('finds them by the form rule and adds those saved on the phone, with labels and marked lines', () => {
+    const kept = parseKeptVisit(row);
+    expect(kept.householdName).toBe('Household One – Bertoua');
+    const signs = keptDangerSigns(dangerForm, kept);
+    expect(signs.sort()).toEqual(['eat', 'temp']);
+    expect(dangerLabels(dangerForm, ['temp', 'unknown'], 'en')).toEqual(['Temperature', 'unknown']);
+    const lines = answerLines(dangerForm, kept.answers, 'en', words, signs);
+    expect(lines.find((l) => l.label === 'Temperature')).toMatchObject({
+      danger: true,
+      value: '39.5 °C',
+    });
+    expect(lines.find((l) => l.label === 'Fever')?.danger).toBe(false);
+  });
+
+  it('still shows saved danger signs when the form is not known and tolerates a bad saved list', () => {
+    expect(keptDangerSigns(null, parseKeptVisit(row))).toEqual(['eat']);
+    expect(parseKeptVisit({ ...row, danger_signs: 'not json' }).savedDangerSigns).toEqual([]);
+  });
+
+  it('puts danger visits first, then the most recent, and dates the automatic removal', () => {
+    const sorted = sortKept([
+      { keptAt: '2026-12-03T00:00:00Z', danger: false, n: 1 },
+      { keptAt: '2026-12-01T00:00:00Z', danger: true, n: 2 },
+      { keptAt: '2026-12-02T00:00:00Z', danger: true, n: 3 },
+    ]);
+    expect(sorted.map((s) => s.n)).toEqual([3, 2, 1]);
+    expect(removalDate('2026-12-01T10:00:00Z')?.toISOString()).toBe('2026-12-31T10:00:00.000Z');
+    expect(removalDate('bad')).toBeNull();
   });
 });
