@@ -228,6 +228,16 @@
         "pause": "Pause",
         "restart": "From the start"
       }
+    },
+    "update": {
+      "title": "Please update the app",
+      "text": "This version of the app can no longer work with JoRapha. Install the newest version to keep using it.",
+      "dataKept": "Nothing saved on this phone is lost. Requests not yet sent stay here, encrypted, and the new version sends them.",
+      "dataKeptChw": "Nothing saved on this phone is lost. Households and visits not yet sent stay here, encrypted, and the new version sends them.",
+      "askSupervisor": "Ask your supervisor for the new version.",
+      "versions": "This version: {{current}}. Oldest version still working: {{minimum}}.",
+      "open": "Get the new version",
+      "checkAgain": "Check again"
     }
   },
   "sync": {
@@ -4305,6 +4315,28 @@
       "title": "Your check code",
       "text": "We will call the facility on its official number, ask for you, and ask you to read this code. Have it with you. Do not give it to anyone else, and never to someone who calls you on another number.",
       "locked": "This code was entered wrongly too many times. Withdraw this application and send a new one."
+    }
+  },
+  "appVersions": {
+    "title": "Phone app versions",
+    "tile": "Oldest app versions still allowed to work.",
+    "intro": "When an older version of a phone app can no longer work with JoRapha, raise its minimum here. Phones below it show \"Please update\" and stop working until they are updated.",
+    "kept": "Nothing on those phones is deleted: what was not yet sent stays there, encrypted, and the new version sends it.",
+    "apps": {
+      "patient": "Patient app",
+      "chw": "Community health worker app"
+    },
+    "current": "Minimum now: {version} (since {when}).",
+    "because": "Reason: {reason}",
+    "minimum": "Minimum version (e.g. 1.2.0)",
+    "reason": "Reason (recorded in the audit log)",
+    "save": "Save minimum",
+    "confirm": "Every phone with a version below {version} will be asked to update and will stop working until it is. Continue?",
+    "saved": "Saved. Phones check again when the app is opened.",
+    "errors": {
+      "invalid": "Check the version (three numbers, like 1.2.0) and give a reason of at least 5 characters.",
+      "notAllowed": "Only a platform admin who signed in with two steps can do this.",
+      "tryAgain": "This could not be done. Please try again."
     }
   }
 }

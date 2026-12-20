@@ -228,6 +228,16 @@
         "pause": "Pause",
         "restart": "Depuis le début"
       }
+    },
+    "update": {
+      "title": "Veuillez mettre à jour l’application",
+      "text": "Cette version de l’application ne peut plus fonctionner avec JoRapha. Installez la dernière version pour continuer à l’utiliser.",
+      "dataKept": "Rien de ce qui est enregistré sur ce téléphone n’est perdu. Les demandes pas encore envoyées restent ici, chiffrées, et la nouvelle version les envoie.",
+      "dataKeptChw": "Rien de ce qui est enregistré sur ce téléphone n’est perdu. Les ménages et visites pas encore envoyés restent ici, chiffrés, et la nouvelle version les envoie.",
+      "askSupervisor": "Demandez la nouvelle version à votre superviseur.",
+      "versions": "Cette version : {{current}}. Plus ancienne version qui fonctionne encore : {{minimum}}.",
+      "open": "Obtenir la nouvelle version",
+      "checkAgain": "Vérifier à nouveau"
     }
   },
   "sync": {
@@ -4305,6 +4315,28 @@
       "title": "Votre code de vérification",
       "text": "Nous appellerons l’établissement à son numéro officiel, demanderons à vous parler et vous demanderons de lire ce code. Gardez-le avec vous. Ne le donnez à personne d’autre, et jamais à quelqu’un qui vous appelle à un autre numéro.",
       "locked": "Ce code a été mal saisi trop de fois. Retirez cette demande et envoyez-en une nouvelle."
+    }
+  },
+  "appVersions": {
+    "title": "Versions des applications mobiles",
+    "tile": "Plus anciennes versions des applications encore autorisées.",
+    "intro": "Quand une ancienne version d’une application mobile ne peut plus fonctionner avec JoRapha, relevez son minimum ici. Les téléphones en dessous affichent « Veuillez mettre à jour » et ne fonctionnent plus jusqu’à la mise à jour.",
+    "kept": "Rien n’est supprimé sur ces téléphones : ce qui n’a pas encore été envoyé y reste, chiffré, et la nouvelle version l’envoie.",
+    "apps": {
+      "patient": "Application patient",
+      "chw": "Application agent de santé communautaire"
+    },
+    "current": "Minimum actuel : {version} (depuis le {when}).",
+    "because": "Motif : {reason}",
+    "minimum": "Version minimale (ex. 1.2.0)",
+    "reason": "Motif (inscrit au journal d’audit)",
+    "save": "Enregistrer le minimum",
+    "confirm": "Tout téléphone avec une version inférieure à {version} devra être mis à jour et ne fonctionnera plus d’ici là. Continuer ?",
+    "saved": "Enregistré. Les téléphones vérifient à nouveau à l’ouverture de l’application.",
+    "errors": {
+      "invalid": "Vérifiez la version (trois nombres, comme 1.2.0) et donnez un motif d’au moins 5 caractères.",
+      "notAllowed": "Seul un administrateur de la plateforme connecté en deux étapes peut faire ceci.",
+      "tryAgain": "Cela n’a pas pu être fait. Veuillez réessayer."
     }
   }
 }
