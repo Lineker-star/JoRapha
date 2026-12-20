@@ -2704,7 +2704,8 @@
       "dangerList": "Signes de danger : {list}",
       "dangerMark": "signe de danger",
       "history": "Historique des revues",
-      "historyLine": "{decision} par {by}, {time}"
+      "historyLine": "{decision} par {by}, {time}",
+      "clockWrong": "Cette heure de visite ne peut pas être confirmée : l’horloge du téléphone est peut-être fausse, ou la visite a attendu longtemps sur le téléphone. Vérifiez avec l’ASC. L’heure de réception est fiable."
     },
     "status": {
       "submitted": "À revoir",

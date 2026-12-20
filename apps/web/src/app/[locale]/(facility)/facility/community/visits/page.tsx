@@ -7,7 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { reviewVisit } from '@/lib/community/actions';
 import { loadVisits } from '@/lib/community/load';
-import { answerText, shortRef } from '@/lib/community/rules';
+import { answerText, phoneClockLooksWrong, shortRef } from '@/lib/community/rules';
 import { TIME_ZONE } from '@/lib/scheduling/rules';
 
 /**
@@ -97,6 +97,11 @@ export default async function VisitQueuePage({
                               : ''}
                             {t('queue.received', { time: when(v.received_at) })}
                           </p>
+                          {phoneClockLooksWrong(v.visited_at, v.received_at) ? (
+                            <p className="text-sm font-medium text-amber-900">
+                              {t('queue.clockWrong')}
+                            </p>
+                          ) : null}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {hasDanger ? (
