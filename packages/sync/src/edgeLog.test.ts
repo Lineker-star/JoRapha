@@ -77,12 +77,12 @@ describe('Edge Function structured logs (playbook 13.3)', () => {
     expect(line.fn).toBe('unknown');
   });
 
-  it('keeps a plain correlation id from the caller, replaces anything else', () => {
+  it('keeps a UUID correlation id from the caller, replaces anything else (a phone number too)', () => {
     const plain = new Request('https://x', {
-      headers: { [CORRELATION_HEADER]: 'batch-0001-abcd' },
+      headers: { [CORRELATION_HEADER]: '0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d' },
     });
-    expect(correlationIdOf(plain)).toBe('batch-0001-abcd');
-    const odd = new Request('https://x', { headers: { [CORRELATION_HEADER]: 'a b {"inject":1}' } });
+    expect(correlationIdOf(plain)).toBe('0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d');
+    const odd = new Request('https://x', { headers: { [CORRELATION_HEADER]: '237690000000' } });
     expect(correlationIdOf(odd)).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -95,15 +95,21 @@ describe('Edge Function structured logs (playbook 13.3)', () => {
       return new Response('{}', { status: 403 });
     });
     const res = await handler(
-      new Request('https://x', { method: 'POST', headers: { [CORRELATION_HEADER]: 'corr-12345' } }),
+      new Request('https://x', {
+        method: 'POST',
+        headers: { [CORRELATION_HEADER]: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f' },
+      }),
     );
     expect(res.status).toBe(403);
-    expect(res.headers.get(CORRELATION_HEADER)).toBe('corr-12345');
+    expect(res.headers.get(CORRELATION_HEADER)).toBe('1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f');
     const parsed = lines.map((l) => JSON.parse(l) as Fields);
     expect(parsed.map((p) => p.event)).toEqual(['batch_refused', 'request']);
-    expect(parsed.every((p) => p.correlation_id === 'corr-12345' && p.fn === 'sync-ingest')).toBe(
-      true,
-    );
+    expect(
+      parsed.every(
+        (p) =>
+          p.correlation_id === '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f' && p.fn === 'sync-ingest',
+      ),
+    ).toBe(true);
     expect(parsed[1]).toMatchObject({ method: 'POST', status: 403 });
   });
 

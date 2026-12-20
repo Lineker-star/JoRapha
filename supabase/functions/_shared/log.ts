@@ -3,8 +3,8 @@
 //
 //   Deno.serve(serveLogged('sync-ingest', async (req) => { ... log.warn('batch_refused', { reason }) ... }));
 //
-// The correlation id comes from the caller's `x-correlation-id` header when it is a plain token (apps and the web
-// may send one), otherwise a new UUID; it is sent back in the same header so support can quote it.
+// The correlation id comes from the caller's `x-correlation-id` header when it is a UUID (apps and the web may
+// send one), otherwise a new UUID; it is sent back in the same header so support can quote it.
 //
 // No personal health data in logs (CLAUDE.md): fields are scalars only, strings are cut to 120 characters, and keys
 // that could carry personal data (name, phone, email, body, payload, note, text, message, address, token, secret,
@@ -20,17 +20,18 @@ type Context = { fn: string; correlationId: string };
 
 const context = new AsyncLocalStorage<Context>();
 
-const TOKEN = /^[A-Za-z0-9._-]{8,64}$/;
+// Only a UUID from the caller: free text (a phone number, a name) never becomes part of every log line.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 const PERSONAL =
   /name|phone|email|body|payload|note|text|message|address|token|secret|password|key/;
 const RESERVED = new Set(['ts', 'level', 'fn', 'correlation_id', 'event']);
 const MAX_STRING = 120;
 
-/** The caller's correlation id when it is a plain token, otherwise a new one. */
+/** The caller's correlation id when it is a UUID, otherwise a new one. */
 export function correlationIdOf(req: Request): string {
   const sent = req.headers.get(CORRELATION_HEADER);
-  return sent && TOKEN.test(sent) ? sent : crypto.randomUUID();
+  return sent && UUID.test(sent) ? sent.toLowerCase() : crypto.randomUUID();
 }
 
 /** The JSON line for one event (exported for tests). */
@@ -89,6 +90,7 @@ export function serveLogged(
   return (req) => {
     const ctx = { fn, correlationId: correlationIdOf(req) };
     return context.run(ctx, async () => {
+      // Measured until the handler returns: every function answers with a small fixed body, not a stream.
       const started = Date.now();
       let response: Response;
       try {
@@ -107,6 +109,8 @@ export function serveLogged(
       });
       const headers = new Headers(response.headers);
       headers.set(CORRELATION_HEADER, ctx.correlationId);
+      // Re-wrapped to add the header. Not for a WebSocket upgrade (status 101) or Response.error() (status 0):
+      // a function that needs either must not use this wrapper.
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,

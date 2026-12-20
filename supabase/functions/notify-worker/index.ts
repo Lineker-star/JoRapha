@@ -74,7 +74,12 @@ Deno.serve(
         }
       }
     }
-    log.info('run_done', counts);
+    // One line per channel and outcome: the channel is a value (a key such as "email_sent" would be filtered out).
+    for (const [key, count] of Object.entries(counts)) {
+      const [channel, status] = key.split(':');
+      log.info('run_done', { channel: channel ?? 'unknown', status: status ?? 'unknown', count });
+    }
+    if (Object.keys(counts).length === 0) log.info('run_done', { count: 0 });
     return new Response(JSON.stringify({ ok: true, counts }), {
       headers: { 'content-type': 'application/json' },
     });
