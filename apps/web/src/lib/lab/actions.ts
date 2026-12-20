@@ -160,6 +160,9 @@ export async function upsertTest(_prev: LabState, form: FormData): Promise<LabSt
     })
     .safeParse(Object.fromEntries(form));
   if (!p.success) return { error: 'invalid' };
+  // The add/edit form always names the test; only retire/restore (which sends `active`) leaves the names out.
+  if (p.data.active === undefined && (!p.data.nameFr || !p.data.nameEn))
+    return { error: 'invalid' };
   // Blank keeps the current price of an existing test (migration 0054).
   const price = p.data.price ? Number(p.data.price) : null;
   return rpc('upsert_lab_test', {
