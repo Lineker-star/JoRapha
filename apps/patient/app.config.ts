@@ -36,6 +36,8 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-localization',
     'expo-secure-store',
+    // Facility map on demand (Step 2.4). Precise location stays blocked above: the map never shows the person.
+    '@maplibre/maplibre-react-native',
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#0277b5' }],
     [
       'expo-location',
