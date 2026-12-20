@@ -25,6 +25,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 
+import { APP_VERSION_HEADER, isBelow, readAppVersion } from './appVersion.ts';
 import { checkOperation, envelopeV2, type ResultV2, SYNC_LIMITS } from './protocol.ts';
 
 const uuid = z.string().uuid();
@@ -98,6 +99,22 @@ Deno.serve(async (req) => {
 
   const { data: userData, error: userError } = await supabase.auth.getUser(authorization.slice(7));
   if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
+
+  // An app version below the minimum is refused before anything is read: the phone keeps its queue (every app
+  // version treats 426 as "try again later") and asks for the update. No header (older builds) or an unreadable
+  // minimum: nothing is refused here; the database still checks every operation.
+  const sent = readAppVersion(req.headers.get(APP_VERSION_HEADER));
+  if (sent) {
+    const { data: policy, error: policyError } = await supabase
+      .schema('api')
+      .rpc('app_version_policy', { p_app: sent.app });
+    const minimum = (policy as { minimum_version?: unknown } | null)?.minimum_version;
+    if (policyError) console.warn('sync-ingest: minimum version not readable; not enforced');
+    else if (isBelow(sent.version, minimum)) {
+      console.warn(`sync-ingest: ${sent.app} app below the minimum version; refused`);
+      return json(426, { error: 'UPDATE_REQUIRED' });
+    }
+  }
 
   const header = req.headers.get('content-length');
   if (header !== null && (!/^\d+$/.test(header) || Number(header) > SYNC_LIMITS.maxBytes)) {

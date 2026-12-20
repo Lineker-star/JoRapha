@@ -15,6 +15,19 @@ export const SYNC_PROTOCOL_VERSION = 2 as const;
 export const SYNC_SCHEMA_VERSION = 1 as const;
 export const SYNC_LIMITS = { maxOps: 100, maxBytes: 1_048_576 } as const;
 
+/**
+ * Which app and version sends the batch (playbook 13.2), so sync-ingest can refuse a version below the minimum with
+ * 426 UPDATE_REQUIRED. Keep in step with supabase/functions/sync-ingest/appVersion.ts.
+ */
+export const APP_VERSION_HEADER = 'x-jorapha-app-version';
+
+export function appVersionHeader(
+  app: 'patient' | 'chw',
+  version: string | null | undefined,
+): Record<string, string> {
+  return version ? { [APP_VERSION_HEADER]: `${app}@${version}` } : {};
+}
+
 export const SYNC_ENTITIES = {
   household: ['insert', 'field_update'],
   patient_profile: ['field_update'],

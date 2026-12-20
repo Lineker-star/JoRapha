@@ -1,5 +1,11 @@
 import type { Slot } from '@jorapha/domain';
-import { interpretResponse, nextRetryDelayMs, SYNC_PROTOCOL_VERSION } from '@jorapha/sync';
+import {
+  appVersionHeader,
+  interpretResponse,
+  nextRetryDelayMs,
+  SYNC_PROTOCOL_VERSION,
+} from '@jorapha/sync';
+import Constants from 'expo-constants';
 
 import * as Crypto from 'expo-crypto';
 
@@ -169,6 +175,7 @@ export async function sendOutbox(userId: string, now = Date.now()): Promise<void
           headers: {
             'content-type': 'application/json',
             Authorization: `Bearer ${data.session.access_token}`,
+            ...appVersionHeader('patient', Constants.expoConfig?.version),
           },
           body: JSON.stringify({
             protocol: SYNC_PROTOCOL_VERSION,
