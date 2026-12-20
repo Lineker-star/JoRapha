@@ -1,7 +1,7 @@
 import { type ContentItem, matchesChecksum } from '@jorapha/domain';
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { filesToDelete, mediaFileName } from './healthMedia';
+import { createEraseGuard, filesToDelete, mediaFileName } from './healthMedia';
 import { supabase } from './supabase';
 
 /** Kept files, in the app's own storage (not shared with other apps, not in the photo library). */
@@ -14,6 +14,8 @@ const BUCKET = 'content-assets';
 const SIGNED_SECONDS = 120;
 
 export type MediaFailure = 'failed' | 'damaged';
+
+const guard = createEraseGuard();
 
 function ensure(dir: Directory) {
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
@@ -34,6 +36,7 @@ export function keptMedia(item: ContentItem): File | null {
 export async function downloadMedia(item: ContentItem): Promise<File> {
   const name = mediaFileName(item);
   if (!name || !item.path) throw new Error('failed' satisfies MediaFailure);
+  const stamp = guard.stamp();
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrl(item.path, SIGNED_SECONDS);
@@ -55,6 +58,11 @@ export async function downloadMedia(item: ContentItem): Promise<File> {
   if (!matchesChecksum(item, digest)) {
     if (temp.exists) temp.delete();
     throw new Error('damaged' satisfies MediaFailure);
+  }
+  // Signed out while downloading: the file is not kept (the folders were already erased).
+  if (!guard.stillValid(stamp)) {
+    if (temp.exists) temp.delete();
+    throw new Error('failed' satisfies MediaFailure);
   }
   ensure(folder());
   const kept = new File(folder(), name);
@@ -84,6 +92,7 @@ export function pruneMedia(shown: readonly ContentItem[]): void {
 
 /** At sign-out: every kept recording goes, with the other copies. */
 export function eraseMedia(): void {
+  guard.erased();
   for (const dir of [folder(), incoming()]) {
     try {
       if (dir.exists) dir.delete();

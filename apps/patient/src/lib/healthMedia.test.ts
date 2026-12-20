@@ -1,7 +1,7 @@
 import type { ContentItem } from '@jorapha/domain';
 import { describe, expect, it } from 'vitest';
 
-import { filesToDelete, mediaFileName, megabytes } from './healthMedia';
+import { createEraseGuard, filesToDelete, mediaFileName, megabytes } from './healthMedia';
 
 const sha = 'a'.repeat(64);
 const item = (over: Partial<ContentItem>): ContentItem => ({
@@ -40,6 +40,15 @@ describe('health recordings on the phone', () => {
     const kept = mediaFileName(item({}))!;
     expect(filesToDelete([kept, 'old.mp3', 'tmp-123'], [item({})])).toEqual(['old.mp3', 'tmp-123']);
     expect(filesToDelete([kept], [])).toEqual([kept]);
+  });
+
+  it('drops a download that was still running when the person signed out', () => {
+    const guard = createEraseGuard();
+    const before = guard.stamp();
+    expect(guard.stillValid(before)).toBe(true);
+    guard.erased();
+    expect(guard.stillValid(before)).toBe(false);
+    expect(guard.stillValid(guard.stamp())).toBe(true);
   });
 
   it('shows the size before downloading', () => {

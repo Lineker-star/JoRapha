@@ -27,6 +27,8 @@ const config: ExpoConfig = {
       backgroundColor: '#0ea5e9',
     },
     package: 'cm.jorapha.patient',
+    // Nothing of this app goes to the phone's cloud backup (kept health recordings are not encrypted files).
+    allowBackup: false,
     ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     // Directory search needs only an approximate position (Step 2.4): precise location cannot even be requested.
     permissions: ['ACCESS_COARSE_LOCATION'],
@@ -35,6 +37,11 @@ const config: ExpoConfig = {
       'android.permission.ACCESS_FINE_LOCATION',
       'android.permission.ACCESS_BACKGROUND_LOCATION',
       'android.permission.RECORD_AUDIO',
+      // Unused: the app keeps its files in its own storage and never draws over other apps.
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.SYSTEM_ALERT_WINDOW',
     ],
   },
   plugins: [

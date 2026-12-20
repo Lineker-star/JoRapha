@@ -69,9 +69,10 @@ export function HealthInfoScreen({ userId, onBack }: { userId: string; onBack: (
   // Recordings kept on this phone stay only while their item may be shown (expired, withdrawn or replaced: deleted).
   const shownKey = packs.flatMap((p) => p.items.map((i) => `${i.id}:${i.sha256 ?? ''}`)).join('|');
   useEffect(() => {
-    if (answer) pruneMedia(packs.flatMap((p) => p.items));
+    // A list too old or a wrong phone date shows nothing: the files stay until the list can be checked.
+    if (answer && !old) pruneMedia(packs.flatMap((p) => p.items));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownKey, answer !== null]);
+  }, [shownKey, answer !== null, old]);
 
   return (
     <TabScreen

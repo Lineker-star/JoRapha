@@ -29,6 +29,23 @@ export function filesToDelete(onPhone: readonly string[], shown: readonly Conten
   return onPhone.filter((name) => !keep.has(name));
 }
 
+/**
+ * Erasures at sign-out, counted: a download that started before one must not keep its file after it (it would come
+ * back after the folders were deleted).
+ */
+export function createEraseGuard() {
+  let erasures = 0;
+  return {
+    /** Taken when a download starts. */
+    stamp: () => erasures,
+    /** False once an erasure happened since that stamp: the download is dropped. */
+    stillValid: (stamp: number) => stamp === erasures,
+    erased: () => {
+      erasures += 1;
+    },
+  };
+}
+
 /** Megabytes with one decimal, never "0.0" for a real file. */
 export function megabytes(bytes: number | null): string | null {
   if (bytes === null || !(bytes > 0)) return null;
