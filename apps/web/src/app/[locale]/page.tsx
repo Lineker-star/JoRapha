@@ -376,6 +376,13 @@ export default async function HomePage({ params }: LocaleParams) {
               <>
                 <p className="mt-4 text-sm text-brand-950">{t('home.download.steps')}</p>
                 <p className="mt-1 text-sm text-brand-950">{t('home.download.ios')}</p>
+                <Link
+                  href="/install"
+                  className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-900 underline underline-offset-4"
+                >
+                  {t('pwa.get.allSteps')}
+                  <Icon name="arrowRight" className="h-4 w-4" />
+                </Link>
               </>
             ) : null}
           </div>
