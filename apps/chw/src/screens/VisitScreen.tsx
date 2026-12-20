@@ -1,5 +1,6 @@
 import {
   type Answers,
+  fieldsWithProblems,
   type FormField,
   formAnswersProblem,
   formDangerSigns,
@@ -7,9 +8,18 @@ import {
 } from '@jorapha/domain';
 import { usePowerSync, useQuery } from '@powersync/react-native';
 import * as Crypto from 'expo-crypto';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import {
+  BackHandler,
+  Linking,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { formFor, organizationFor, parseReference, refreshReference } from '../lib/reference';
@@ -55,7 +65,10 @@ export function VisitScreen({
 
   const [raw, setRaw] = useState<Raw>({});
   const [referral, setReferral] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  // The fields whose answer does not fit; empty when all fit.
+  const [invalid, setInvalid] = useState<string[]>([]);
+  // The danger signs the CHW has already been shown, so the escalation screen is not shown twice for the same ones.
+  const [shown, setShown] = useState<string[]>([]);
   const [escalating, setEscalating] = useState<string[] | null>(null);
   const [saved, setSaved] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -86,14 +99,23 @@ export function VisitScreen({
     setRefreshFailed(!ok);
   }
 
-  function review(confirmedUnanswered = false) {
+  function review(confirmedUnanswered = false, seen: readonly string[] = shown) {
     if (!form || !activity || saving) return;
     const a = answers(form.fields);
-    if (formAnswersProblem(form.fields, a)) {
-      setInvalid(true);
+    // Danger signs first, whatever else is missing or wrong: "act now" must never wait behind "check the answers".
+    const signs = formDangerSigns(form.fields, a);
+    if (signs.some((k) => !seen.includes(k))) {
+      setShown(signs);
+      // Usually wanted with danger signs; the CHW can still turn it off.
+      setReferral(true);
+      setEscalating(signs);
       return;
     }
-    setInvalid(false);
+    if (formAnswersProblem(form.fields, a)) {
+      setInvalid(fieldsWithProblems(form.fields, a));
+      return;
+    }
+    setInvalid([]);
     const unanswered = form.fields
       .filter((f) => f.danger && a[f.key] === undefined)
       .map((f) => f.key);
@@ -102,9 +124,7 @@ export function VisitScreen({
       return;
     }
     setUnansweredDanger(null);
-    const danger = formDangerSigns(form.fields, a);
-    if (danger.length > 0) setEscalating(danger);
-    else void save(danger);
+    void save(signs);
   }
 
   async function save(danger: string[]) {
@@ -150,8 +170,28 @@ export function VisitScreen({
     setSaved(true);
   }
 
+  /** Leaving a form with danger signs answered shows the danger-sign screen first: "act now" is never skipped. */
+  const leave = () => {
+    const signs = form && !saved ? formDangerSigns(form.fields, answers(form.fields)) : [];
+    if (signs.some((k) => !shown.includes(k))) {
+      setShown(signs);
+      setReferral(true);
+      setEscalating(signs);
+    } else onDone();
+  };
+  // Android Back: from the danger-sign screen to the answers, otherwise the same as the Back button on screen.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (saving) return true;
+      if (escalating) setEscalating(null);
+      else leave();
+      return true;
+    });
+    return () => subscription.remove();
+  });
+
   const back = (
-    <Pressable accessibilityRole="button" onPress={onDone} className="min-h-12 justify-center">
+    <Pressable accessibilityRole="button" onPress={leave} className="min-h-12 justify-center">
       <Text className="text-lg text-brand-700">{t('chw.visit.back')}</Text>
     </Pressable>
   );
@@ -213,10 +253,21 @@ export function VisitScreen({
             accessibilityRole="button"
             accessibilityState={{ disabled: saving }}
             disabled={saving}
-            onPress={() => void save(escalating)}
+            onPress={() => {
+              setEscalating(null);
+              review(false, escalating);
+            }}
             className={`min-h-12 items-center justify-center rounded-xl px-5 ${saving ? 'bg-ink-300' : 'bg-brand-600'}`}
           >
             <Text className="text-lg font-semibold text-white">{t('chw.escalation.continue')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={saving}
+            onPress={() => setEscalating(null)}
+            className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
+          >
+            <Text className="text-lg text-ink-900">{t('chw.escalation.change')}</Text>
           </Pressable>
         </ScrollView>
       </SafeAreaView>
@@ -302,6 +353,8 @@ export function VisitScreen({
                       onPress={() => {
                         setActivityCode(a.code);
                         setRaw({});
+                        // Another form: its danger signs have not been shown yet.
+                        setShown([]);
                       }}
                       className={`min-h-12 justify-center rounded-full px-4 ${a.code === activity.code ? 'bg-brand-600' : 'bg-ink-100'}`}
                     >
@@ -333,8 +386,17 @@ export function VisitScreen({
                 onValueChange={setReferral}
               />
             </View>
-            {invalid ? (
-              <Text className="text-lg text-red-800">{t('chw.visit.invalid')}</Text>
+            {invalid.length > 0 ? (
+              <View className="gap-1 rounded-xl bg-red-50 p-3">
+                <Text className="text-lg text-red-800">{t('chw.visit.invalid')}</Text>
+                {form.fields
+                  .filter((f) => invalid.includes(f.key))
+                  .map((f) => (
+                    <Text key={f.key} className="text-lg font-semibold text-red-800">
+                      {label(f)}
+                    </Text>
+                  ))}
+              </View>
             ) : null}
             {saveFailed ? (
               <Text className="text-lg text-red-800">{t('chw.visit.saveFailed')}</Text>

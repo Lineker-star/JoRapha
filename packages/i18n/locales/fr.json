@@ -350,7 +350,7 @@
       "unit": "en {{unit}}",
       "noteScope": "Notez seulement ce que vous avez vu ou entendu. Pas de diagnostic ni de médicament.",
       "referral": "Demander à la formation sanitaire de voir cette personne",
-      "invalid": "Vérifiez les réponses : certaines ne correspondent pas au formulaire.",
+      "invalid": "Vérifiez ces réponses : elles ne correspondent pas au formulaire.",
       "save": "Enregistrer la visite",
       "saved": "Visite enregistrée sur ce téléphone – pas encore envoyée.",
       "education": "Conseils de santé à partager",
@@ -379,7 +379,8 @@
       "phoneAsOf": "Numéro mis à jour le {{date}}",
       "noPhone": "Aucun numéro de la formation sanitaire sur ce téléphone. Allez-y directement ou demandez à votre superviseur.",
       "national": "Les numéros d’urgence nationaux apparaîtront ici une fois approuvés.",
-      "continue": "J’ai compris – enregistrer la visite"
+      "continue": "J’ai compris – enregistrer la visite",
+      "change": "Modifier une réponse"
     }
   },
   "auth": {
