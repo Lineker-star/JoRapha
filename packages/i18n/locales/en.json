@@ -186,9 +186,18 @@
         "cancelUnconfirmed": "No answer arrived, so we cannot say whether the appointment was cancelled. Check your connection and try again.",
         "keep": "Keep the appointment",
         "join": "Join",
-        "joinOnWeb": "Joining a video, phone or message visit opens the JoRapha website, where you sign in with the same account.",
+        "joinOnWeb": "Joining a video or phone call opens the JoRapha website, where you sign in with the same account. Messages open here.",
         "someHidden": "You help somebody you cannot book for here: the app may not name them, because you may not see their record. Ask them to book, or to let you see their record.",
         "cancelled": "Cancelled. {{what}}"
+      },
+      "messages": {
+        "open": "Messages",
+        "asOf": "Read from the server at {{time}}. New messages appear when you pull down, come back to the app, or every 30 seconds.",
+        "loadFailed": "The messages could not be loaded. What was shown before may be out of date.",
+        "file": "A file is attached: {{name}}. Open it on the JoRapha website.",
+        "unconfirmed": "Not confirmed as received: it may still arrive. Press Retry: the same message is never posted twice. If you change the text, it is sent as a new message.",
+        "sent": "Sent.",
+        "count": "{{n}} characters left"
       }
     }
   },

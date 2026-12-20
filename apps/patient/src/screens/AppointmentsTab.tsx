@@ -8,18 +8,22 @@ import { TabScreen, useLoaded, useNow } from '../components/screen';
 import { Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import { VisitActions } from '../components/VisitActions';
 import { VisitsStatus } from '../components/VisitsStatus';
+import { threadLinkShown } from '@jorapha/domain';
+
 import { type Appointment, joinable, splitAppointments } from '../lib/appointments';
 import { loadAppointments } from '../lib/inbox';
 
-/** The person's visits and those of the people they help. A remote visit is joined on the website, for now. */
+/** The person's visits and those of the people they help. Calls open on the website; messages open here. */
 export function AppointmentsTab({
   onBook,
   onMove,
   onJoin,
+  onMessages,
 }: {
   onBook: () => void;
   onMove: (a: Appointment) => void;
   onJoin: () => void;
+  onMessages: (a: Appointment) => void;
 }) {
   const { t } = useTranslation();
   const visits = useLoaded(loadAppointments);
@@ -64,6 +68,7 @@ export function AppointmentsTab({
                     now={now}
                     onMove={onMove}
                     onJoin={onJoin}
+                    onMessages={onMessages}
                     onCancelled={(what) => {
                       setCancelled(what);
                       visits.reload();
@@ -71,7 +76,7 @@ export function AppointmentsTab({
                   />
                 </View>
               ))}
-              {split.upcoming.some(joinable) ? (
+              {split.upcoming.some((a) => joinable(a) && a.channel !== 'chat') ? (
                 <Text className="text-sm text-ink-600">{t('mobile.app.booking.joinOnWeb')}</Text>
               ) : null}
             </View>
@@ -82,7 +87,17 @@ export function AppointmentsTab({
                 {t('scheduling.appointments.past')}
               </Text>
               {split.past.map((a) => (
-                <AppointmentCard key={a.appointment_id} a={a} visits={data} now={now} />
+                <View key={a.appointment_id} className="gap-2">
+                  <AppointmentCard a={a} visits={data} now={now} />
+                  {/* Messages stay open 72 hours after a remote visit (0031). */}
+                  {threadLinkShown(a.channel, a.status, a.ends_at, new Date(now)) ? (
+                    <SecondaryButton
+                      icon="message"
+                      label={t('mobile.app.messages.open')}
+                      onPress={() => onMessages(a)}
+                    />
+                  ) : null}
+                </View>
               ))}
             </View>
           ) : null}

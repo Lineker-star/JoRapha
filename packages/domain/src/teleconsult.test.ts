@@ -9,7 +9,7 @@ import {
   prefersAudioOnly,
   threadLinkShown,
   waitingMinutes,
-} from './rules';
+} from './teleconsult';
 
 const A = '00000000-0000-4000-8000-000000000001';
 const M = '00000000-0000-4000-8000-000000000002';
