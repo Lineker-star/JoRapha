@@ -221,8 +221,12 @@
         "checkedAt": "List checked on {{date}}.",
         "savedCopy": "The list could not be checked just now: this is the copy saved on this phone, checked on {{date}}. It is not shown after 30 days.",
         "tooOld": "The copy on this phone is more than 30 days old (or the phone’s date is wrong): something may have been withdrawn since. Connect to the internet and pull down to check again.",
-        "listenOnWebsite": "Listen on the website",
-        "watchOnWebsite": "Watch on the website"
+        "size": "Recording: {{size}} MB to download",
+        "downloading": "Downloading…",
+        "downloadFailed": "The download failed, or this recording is no longer available. Check the connection and try again.",
+        "play": "Play",
+        "pause": "Pause",
+        "restart": "From the start"
       }
     }
   },
@@ -2704,7 +2708,8 @@
       "dangerList": "Danger signs: {list}",
       "dangerMark": "danger sign",
       "history": "Review history",
-      "historyLine": "{decision} by {by}, {time}"
+      "historyLine": "{decision} by {by}, {time}",
+      "clockWrong": "This visit time cannot be confirmed: the phone’s clock may be wrong, or the visit waited a long time on the phone. Check with the CHW. The time received is reliable."
     },
     "status": {
       "submitted": "Waiting for review",

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ageInYears,
-  ageLabel,
   ageIsApproximate,
+  ageLabel,
+  byConsultationOrder,
   type Chart,
   clinicalErrorKey,
   codeText,
@@ -122,5 +123,26 @@ describe('ageLabel', () => {
       approximate: true,
     });
     expect(ageLabel(null, 'exact', today)).toEqual({ unit: 'unknown' });
+  });
+});
+
+describe('consultation list order', () => {
+  it('puts the one in progress first, then the newest, whatever the other statuses', () => {
+    const r = (id: string, status: string, starts_at: string) => ({
+      appointment_id: id,
+      status,
+      starts_at,
+    });
+    const rows = [
+      r('a', 'completed', '2026-12-20T08:00:00Z'),
+      r('b', 'no_show', '2026-12-20T10:00:00Z'),
+      r('c', 'in_progress', '2026-12-20T07:00:00Z'),
+      r('d', 'completed', '2026-12-20T09:00:00Z'),
+      r('e', 'completed', '2026-12-20T09:00:00Z'),
+    ];
+    const ids = (list: typeof rows) =>
+      [...list].sort(byConsultationOrder).map((x) => x.appointment_id);
+    expect(ids(rows)).toEqual(['c', 'b', 'd', 'e', 'a']);
+    expect(ids([...rows].reverse())).toEqual(['c', 'b', 'd', 'e', 'a']);
   });
 });

@@ -214,12 +214,7 @@ export default function HomeScreen() {
     panel?.kind === 'record' ? (
       <RecordScreen key={account} userId={userId} onBack={closePanel} />
     ) : panel?.kind === 'health' ? (
-      <HealthInfoScreen
-        key={account}
-        userId={userId}
-        onBack={closePanel}
-        onWebsite={() => website('/patient/content')}
-      />
+      <HealthInfoScreen key={account} userId={userId} onBack={closePanel} />
     ) : panel?.kind === 'messages' ? (
       <MessagesScreen
         key={`${account}:${panel.appointment.appointment_id}`}

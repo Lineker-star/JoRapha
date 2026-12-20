@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
+import { HealthMedia } from '../components/HealthMedia';
 import { Card, TabScreen, useLoaded, useNow } from '../components/screen';
 import { Message, SecondaryButton } from '../components/ui';
 import {
@@ -11,6 +12,7 @@ import {
   shownPacks,
   tooOldToShow,
 } from '../lib/healthInfo';
+import { pruneMedia } from '../lib/healthMediaStore';
 import { readRecordCopy, saveRecordCopy } from '../lib/recordCopyStore';
 import { supabase } from '../lib/supabase';
 import { withLimit } from '../lib/withLimit';
@@ -25,15 +27,7 @@ interface Read {
  * Health information approved by clinicians (Step 5.5): texts readable without a connection, with each pack's version
  * and expiry and each item's approval date. Recordings are listened to on the website for now.
  */
-export function HealthInfoScreen({
-  userId,
-  onBack,
-  onWebsite,
-}: {
-  userId: string;
-  onBack: () => void;
-  onWebsite: () => void;
-}) {
+export function HealthInfoScreen({ userId, onBack }: { userId: string; onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en' : 'fr';
   const now = useNow();
@@ -72,6 +66,13 @@ export function HealthInfoScreen({
     });
   const packs = answer ? shownPacks(answer.info, now, language) : [];
   const old = answer ? tooOldToShow(answer.info, now) : false;
+  // Recordings kept on this phone stay only while their item may be shown (expired, withdrawn or replaced: deleted).
+  const shownKey = packs.flatMap((p) => p.items.map((i) => `${i.id}:${i.sha256 ?? ''}`)).join('|');
+  useEffect(() => {
+    // A list too old or a wrong phone date shows nothing: the files stay until the list can be checked.
+    if (answer && !old) pruneMedia(packs.flatMap((p) => p.items));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey, answer !== null, old]);
 
   return (
     <TabScreen
@@ -121,16 +122,7 @@ export function HealthInfoScreen({
                 {t('content.packs.approvedOn').replace('{date}', day(item.approved_on))}
               </Text>
               {item.body ? <Text className="text-base text-ink-900">{item.body}</Text> : null}
-              {item.kind === 'text' ? null : (
-                <SecondaryButton
-                  label={t(
-                    item.kind === 'video'
-                      ? 'mobile.app.health.watchOnWebsite'
-                      : 'mobile.app.health.listenOnWebsite',
-                  )}
-                  onPress={onWebsite}
-                />
-              )}
+              {item.kind === 'text' ? null : <HealthMedia item={item} />}
             </View>
           ))}
         </Card>

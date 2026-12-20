@@ -221,8 +221,12 @@
         "checkedAt": "Liste vérifiée le {{date}}.",
         "savedCopy": "La liste n’a pas pu être vérifiée pour le moment : voici la copie enregistrée sur ce téléphone, vérifiée le {{date}}. Elle n’est plus affichée après 30 jours.",
         "tooOld": "La copie sur ce téléphone a plus de 30 jours (ou la date du téléphone est fausse) : quelque chose a peut-être été retiré depuis. Connectez-vous à internet et tirez vers le bas pour vérifier à nouveau.",
-        "listenOnWebsite": "Écouter sur le site",
-        "watchOnWebsite": "Regarder sur le site"
+        "size": "Enregistrement : {{size}} Mo à télécharger",
+        "downloading": "Téléchargement…",
+        "downloadFailed": "Le téléchargement a échoué, ou cet enregistrement n’est plus disponible. Vérifiez la connexion et réessayez.",
+        "play": "Écouter",
+        "pause": "Pause",
+        "restart": "Depuis le début"
       }
     }
   },
@@ -2704,7 +2708,8 @@
       "dangerList": "Signes de danger : {list}",
       "dangerMark": "signe de danger",
       "history": "Historique des revues",
-      "historyLine": "{decision} par {by}, {time}"
+      "historyLine": "{decision} par {by}, {time}",
+      "clockWrong": "Cette heure de visite ne peut pas être confirmée : l’horloge du téléphone est peut-être fausse, ou la visite a attendu longtemps sur le téléphone. Vérifiez avec l’ASC. L’heure de réception est fiable."
     },
     "status": {
       "submitted": "À revoir",
