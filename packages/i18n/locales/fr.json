@@ -2277,7 +2277,7 @@
       "appointmentInvalid": "Ce rendez-vous ne concerne pas ce patient dans cet établissement.",
       "allergyConflictUnlisted": "Ce médicament correspond à une allergie enregistrée, mais l’allergie n’a pas pu être affichée. Rien n’a été prescrit. Réessayez.",
       "maybeSaved": "Cela a peut-être déjà été enregistré. Vérifiez la liste sur cette page. Le renvoyer sans changement ne l’enregistre jamais deux fois.",
-      "checkFirst": "Vous avez modifié le formulaire après un envoi resté sans réponse : la version précédente est peut-être déjà enregistrée. La page a été rechargée : vérifiez la liste. Si elle n’y est pas, appuyez de nouveau sur le bouton pour enregistrer cette version."
+      "checkFirst": "Vous avez modifié le formulaire après un envoi resté sans réponse : la version précédente est peut-être déjà enregistrée. Rechargez la page et vérifiez la liste. Si elle n’y est pas, appuyez de nouveau sur le bouton pour enregistrer cette version."
     },
     "orders": {
       "unknown": "Inconnu",

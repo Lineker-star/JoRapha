@@ -51,6 +51,8 @@ export function ClinForm({
   const unsure = useRef(false);
   // Set when the form was edited after such an attempt: the first press then only reloads and warns.
   const editedWhileUnsure = useRef(false);
+  // Set when the form was edited while a send was still in flight (the fields stay editable).
+  const editedWhilePending = useRef(false);
   const [checkFirst, setCheckFirst] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(
@@ -61,6 +63,12 @@ export function ClinForm({
       } catch {
         // No answer (network lost): keep the same ids so the retry is recognised.
         unsure.current = true;
+        if (editedWhilePending.current) {
+          // What is on screen is not what was sent: new ids, and check first (see onChange).
+          current.current = null;
+          editedWhileUnsure.current = true;
+        }
+        editedWhilePending.current = false;
         return { error: 'tryAgain' };
       }
       if (result.done || (result.error && !RETRYABLE.has(result.error))) {
@@ -69,7 +77,12 @@ export function ClinForm({
         editedWhileUnsure.current = false;
       } else if (result.error) {
         unsure.current = true;
+        if (editedWhilePending.current) {
+          current.current = null;
+          editedWhileUnsure.current = true;
+        }
       }
+      editedWhilePending.current = false;
       if (result.done && resetOnDone) formRef.current?.reset();
       return result;
     },
@@ -86,7 +99,10 @@ export function ClinForm({
       // one first reloads the page and warns that the earlier version may be there, and is sent only on a second
       // press, so a second prescription, entry or referral is only ever recorded knowingly.
       onChange={() => {
-        if (pending) return;
+        if (pending) {
+          editedWhilePending.current = true;
+          return;
+        }
         current.current = null;
         if (unsure.current) editedWhileUnsure.current = true;
         setCheckFirst(false);
