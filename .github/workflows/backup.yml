@@ -1,0 +1,107 @@
+# Nightly logical backup of the database (playbook 13.4): roles, schema and data with `supabase db dump`, packed,
+# encrypted with age to the public key(s) in ops/backup/age-recipients.txt (the private key stays offline with the
+# owner), and uploaded to a storage provider separate from Supabase (Cloudflare R2 or Backblaze B2, S3 API).
+# Retention (35 days) is a lifecycle rule on the bucket. Restore: docs/ops/restore-runbook.md.
+#
+# Off until the owner turns it on: repository variable BACKUP_ENABLED = true, and the GitHub environment "backup"
+# (main only, no reviewer so the schedule can run) holding the secrets
+#   BACKUP_DB_URL         connection string of the database to back up (session pooler, port 5432)
+#   BACKUP_S3_ENDPOINT    e.g. https://<account>.r2.cloudflarestorage.com
+#   BACKUP_S3_BUCKET      bucket name (versioning or object lock on, lifecycle 35 days)
+#   BACKUP_S3_KEY_ID      write-only key for that bucket
+#   BACKUP_S3_SECRET
+# The unencrypted dump never leaves the runner: it is not an artifact, not logged, and deleted after encryption.
+name: Database backup
+
+on:
+  schedule:
+    - cron: '30 1 * * *' # 02:30 in Cameroon (UTC+1)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump, encrypt, upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    if: vars.BACKUP_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    environment: backup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the setup
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+          BACKUP_S3_SECRET: ${{ secrets.BACKUP_S3_SECRET }}
+        run: |
+          missing=""
+          for name in BACKUP_DB_URL BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_KEY_ID BACKUP_S3_SECRET; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these secrets to the backup environment:$missing (docs/ops/restore-runbook.md)."
+            exit 1
+          fi
+          if ! grep -qE '^age1[0-9a-z]{58}$' ops/backup/age-recipients.txt; then
+            echo "::error::Put the backup public key (age1...) in ops/backup/age-recipients.txt first."
+            exit 1
+          fi
+          case "$BACKUP_S3_ENDPOINT" in
+            https://*) ;;
+            *) echo "::error::BACKUP_S3_ENDPOINT must be an https URL."; exit 1 ;;
+          esac
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.2.0 # same as the root devDependency
+
+      - name: Install age
+        run: sudo apt-get install -y --no-install-recommends age
+
+      - name: Dump and encrypt
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+        run: |
+          umask 077
+          work="$RUNNER_TEMP/backup"
+          mkdir -p "$work/dump"
+          supabase db dump --db-url "$BACKUP_DB_URL" --role-only -f "$work/dump/roles.sql"
+          supabase db dump --db-url "$BACKUP_DB_URL" -f "$work/dump/schema.sql"
+          supabase db dump --db-url "$BACKUP_DB_URL" --data-only --use-copy -f "$work/dump/data.sql"
+          for f in roles schema data; do
+            [ -s "$work/dump/$f.sql" ] || { echo "::error::$f.sql is empty"; exit 1; }
+          done
+          name="jorapha-$(date -u +%Y-%m-%dT%H%MZ)-${GITHUB_SHA::7}.tar.gz.age"
+          tar -C "$work/dump" -czf - roles.sql schema.sql data.sql \
+            | age --encrypt -R ops/backup/age-recipients.txt -o "$work/$name"
+          rm -rf "$work/dump"
+          sha256sum "$work/$name" | tee "$work/$name.sha256"
+          echo "BACKUP_FILE=$work/$name" >> "$GITHUB_ENV"
+
+      - name: Upload
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET }}
+          AWS_DEFAULT_REGION: auto
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          key="nightly/$(basename "$BACKUP_FILE")"
+          aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "$BACKUP_FILE" "s3://$BACKUP_S3_BUCKET/$key"
+          aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "$BACKUP_FILE.sha256" "s3://$BACKUP_S3_BUCKET/$key.sha256"
+          echo "Uploaded $key ($(stat -c %s "$BACKUP_FILE") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the local copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backup"

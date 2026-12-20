@@ -1,0 +1,80 @@
+# Restore runbook
+
+Playbook 13.4. Objectives: RPO ≤ 24 h (nightly backup), RTO ≤ 8 h (docs/ops/slo.md). Two ways back, in order of
+preference:
+
+1. **Supabase's own backups** (daily on Pro; point-in-time recovery with the PITR add-on): Dashboard → Database →
+   Backups → Restore. Fastest, same project, nothing to re-point. Use it unless the project itself is lost or
+   unreachable.
+2. **Our nightly encrypted dump** (`.github/workflows/backup.yml`) restored into a fresh project. For a lost project,
+   a lost account, or a restore drill. Steps below.
+
+## One-time setup (owner)
+
+1. Backup key: on an offline machine run `age-keygen -o jorapha-backup.key`. Keep the file offline in two places.
+   Put only the printed public key (`age1…`) in `ops/backup/age-recipients.txt` through a pull request.
+2. Storage: a bucket at Cloudflare R2 or Backblaze B2 (not at Supabase), with versioning or object lock on and a
+   lifecycle rule deleting objects after 35 days. A key that can only write to that bucket for the workflow, and a
+   separate read key kept offline for restores.
+3. GitHub: environment `backup` (deployment branch: main) with the secrets listed at the top of `backup.yml`, then
+   the repository variable `BACKUP_ENABLED` = `true`. `BACKUP_DB_URL` is the session pooler connection string (port 5432) of the production project; until production exists, point it at staging.
+4. Run the workflow once by hand (Actions → "Database backup" → Run workflow) and check the object in the bucket.
+
+## Restore into a fresh project
+
+Have ready: the private key file, the storage read key, a machine with the Supabase CLI (`pnpm supabase`), `age`,
+`psql` 17 and the AWS CLI. Note the start time (RTO is measured from here).
+
+1. **New project**: create a Supabase project in the same region (Frankfurt). Same Postgres major version (17).
+2. **Fetch the backup**:
+   `aws s3 cp --endpoint-url <endpoint> s3://<bucket>/nightly/<file>.tar.gz.age .` (and its `.sha256`), then
+   `sha256sum -c <file>.tar.gz.age.sha256`.
+3. **Decrypt**: `age --decrypt -i jorapha-backup.key -o backup.tar.gz <file>.tar.gz.age`, then `tar -xzf backup.tar.gz`
+   (gives `roles.sql`, `schema.sql`, `data.sql`). These files hold personal health data: keep them on an encrypted
+   disk and delete them after the restore.
+4. **Restore** (connection string of the new project, session pooler or direct):
+
+   ```text
+   psql --single-transaction --variable ON_ERROR_STOP=1 \
+     --file roles.sql --file schema.sql \
+     --command 'SET session_replication_role = replica' \
+     --file data.sql --dbname "$NEW_DB_URL"
+   ```
+
+   `session_replication_role = replica` stops triggers (audit stamps, append-only guards) from firing on rows that
+   already passed them.
+
+5. **Check** (compare with the numbers in the last backup run's database, or the previous drill):
+   - row counts of the main tables:
+     `select schemaname, relname, n_live_tup from pg_stat_user_tables order by 1, 2;` (run `analyze` first);
+   - audit continuity: the newest `audit.event` rows are from just before the backup time, with no gap in ids;
+   - `select count(*) from supabase_migrations.schema_migrations;` matches the number of files in
+     `supabase/migrations`;
+   - RLS is on everywhere: run the pgTAP suite against a scratch copy, never against production data
+     (`supabase test db --db-url …`).
+6. **Settings that are not in the dump**: Auth settings (providers, SMS, JWT expiry 900 s, custom access-token
+   hook), Storage buckets and their files, Edge Function secrets, cron jobs, Vault secrets. Re-create them from
+   `docs/ops/test-environment.md` and the function READMEs; deploy the functions with
+   `pnpm supabase functions deploy --project-ref <new ref>`.
+7. **Re-point the apps**: web (Vercel environment variables `NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then redeploy), mobile (EAS environment variables, then an EAS update; phones
+   keep their unsent records and send them when the new backend answers).
+8. **Tell people**: status message, and the data protection notes if any data was lost (time of the backup vs time
+   of the failure).
+
+Record: start and end time (RTO), backup time vs failure time (RPO), row counts, anything that did not work. Fix
+this runbook in the same week.
+
+## Restore drill (monthly)
+
+Restore the latest staging backup into a scratch project with the steps above, then delete the scratch project.
+Record the measured RTO in `docs/ops/restore-drills.md` (date, backup file, duration, problems). The playbook exit
+gate is a full drill on staging inside 8 hours. Automating the drill (a scheduled workflow that restores into a
+scratch project and reports) comes once the backup runs.
+
+## Not covered yet
+
+- Storage files (clinical documents, credential documents): not in the database dump. Until a storage copy exists,
+  they rely on Supabase's own durability.
+- Whether `supabase db dump --data-only` includes every Supabase-managed schema we need (`auth` users are needed;
+  `storage.objects` rows without the files are not useful): check on the first drill.
