@@ -17,7 +17,10 @@ import { BRAND, Icon } from '../components/Icon';
 import { Card, TabScreen, useLoaded } from '../components/screen';
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import type { Appointment } from '../lib/appointments';
+import { freeTimesCopyId, usableFreeTimes } from '../lib/freeTimesCopy';
 import { keepRequest } from '../lib/outboxStore';
+import { readRecordCopy, saveRecordCopy } from '../lib/recordCopyStore';
+import { withLimit } from '../lib/withLimit';
 import {
   type Answer,
   createRequestIds,
@@ -55,11 +58,28 @@ export function BookScreen({
   const moveId = move?.appointment_id ?? null;
   // Kept when a later reading fails: after a lost answer the same request must still be possible for the same person.
   const [known, setKnown] = useState<People>({ people: [], hidden: false });
+  /** Set when the times shown are the copy saved on this phone (no connection): the date they were read. */
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const read = useCallback(async () => {
     if (moveId) return loadMoveTimes(moveId);
-    const [slots, people] = await Promise.all([loadFreeTimes(), loadPeople(userId)]);
-    setKnown(people);
-    return slots;
+    try {
+      const [slots, people] = await withLimit(
+        Promise.all([loadFreeTimes(), loadPeople(userId)]),
+        15_000,
+      );
+      setKnown(people);
+      setSavedAt(null);
+      // Kept for when there is no connection (decision 10): encrypted, for this account, erased at sign-out.
+      void saveRecordCopy(freeTimesCopyId(userId), { slots, people });
+      return slots;
+    } catch (error) {
+      const copy = await readRecordCopy<unknown>(freeTimesCopyId(userId));
+      const usable = copy ? usableFreeTimes(copy.data, copy.savedAt, new Date()) : null;
+      if (!copy || !usable) throw error;
+      setKnown(usable.people);
+      setSavedAt(copy.savedAt);
+      return usable.slots;
+    }
   }, [moveId, userId]);
   const loaded = useLoaded(read);
   const [requests] = useState(() => createRequestIds());
@@ -143,6 +163,17 @@ export function BookScreen({
     if (!result.done && result.error !== 'unconfirmed') loaded.reload();
   }
 
+  // Saved times are dated and said to be possibly taken since: never shown as current (RULE-08).
+  const savedNotice = savedAt ? (
+    <Message tone="info">
+      {t('mobile.app.booking.savedTimes', {
+        date: inCameroon(savedAt.toISOString(), i18n.language, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      })}
+    </Message>
+  ) : null;
   const title = t(move ? 'scheduling.move.title' : 'scheduling.book.title');
   const when = (iso: string, options: Intl.DateTimeFormatOptions) =>
     inCameroon(iso, i18n.language, options);
@@ -232,6 +263,7 @@ export function BookScreen({
           <Text className="text-sm text-ink-600">
             {t(move ? 'scheduling.move.note' : 'scheduling.book.confirmNote')}
           </Text>
+          {savedNotice}
           {answer && !answer.done ? (
             <Message tone="error">
               {answer.error === 'unconfirmed'
@@ -264,14 +296,15 @@ export function BookScreen({
   }
 
   const asOf =
-    loaded.at !== null ? (
+    savedNotice ??
+    (loaded.at !== null ? (
       <Text className="text-xs text-ink-600">
         {t('scheduling.book.asOf').replace(
           '{time}',
           when(new Date(loaded.at).toISOString(), { dateStyle: 'medium', timeStyle: 'short' }),
         )}
       </Text>
-    ) : null;
+    ) : null);
 
   // A move has one clinician: straight to their times.
   const only = move ? (all[0]?.practitioner_id ?? null) : clinician;

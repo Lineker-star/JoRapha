@@ -188,7 +188,8 @@
         "join": "Rejoindre",
         "joinOnWeb": "Rejoindre un appel vidéo ou téléphonique ouvre le site JoRapha, où vous vous connectez avec le même compte. Les messages s’ouvrent ici.",
         "someHidden": "Vous aidez une personne pour qui vous ne pouvez pas prendre rendez-vous ici : l’application ne peut pas la nommer, car vous n’avez pas accès à son dossier. Demandez-lui de prendre rendez-vous ou de vous laisser voir son dossier.",
-        "cancelled": "Annulé. {{what}}"
+        "cancelled": "Annulé. {{what}}",
+        "savedTimes": "Pas de connexion : ces horaires libres ont été enregistrés sur ce téléphone le {{date}} et ont pu être pris depuis. Une demande faite maintenant est gardée sur ce téléphone et envoyée dès qu’il y a une connexion ; ce n’est pas un rendez-vous tant que le clinicien ne l’a pas confirmée."
       },
       "messages": {
         "open": "Messages",

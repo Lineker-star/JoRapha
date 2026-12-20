@@ -188,7 +188,8 @@
         "join": "Join",
         "joinOnWeb": "Joining a video or phone call opens the JoRapha website, where you sign in with the same account. Messages open here.",
         "someHidden": "You help somebody you cannot book for here: the app may not name them, because you may not see their record. Ask them to book, or to let you see their record.",
-        "cancelled": "Cancelled. {{what}}"
+        "cancelled": "Cancelled. {{what}}",
+        "savedTimes": "No connection: these free times were saved on this phone on {{date}} and may be taken since. A request made now is kept on this phone and sent when there is a connection; it is not an appointment until the clinician confirms it."
       },
       "messages": {
         "open": "Messages",
