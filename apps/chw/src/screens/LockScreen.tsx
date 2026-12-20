@@ -5,6 +5,7 @@ import { Pressable, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { unlockMethod } from '../lib/idleLock';
+import { BrandMark } from './BrandMark';
 
 /**
  * Covers the app until the phone's own PIN, pattern or fingerprint confirms the CHW (Step 4.2). Fails closed: a phone
@@ -37,8 +38,9 @@ export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
   return (
     <SafeAreaView
       testID="chw-lock-screen"
-      className="flex-1 items-center justify-center gap-6 bg-white px-6"
+      className="flex-1 items-center justify-center gap-6 bg-brand-100 px-6"
     >
+      <BrandMark />
       <Text accessibilityRole="header" className="text-center text-2xl font-bold text-ink-900">
         {t('sync.lock.title')}
       </Text>
@@ -46,7 +48,7 @@ export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
         <Text
           testID="chw-lock-no-screen-lock"
           accessibilityRole="alert"
-          className="text-center text-lg text-red-800"
+          className="rounded-2xl bg-white px-4 py-3 text-center text-lg text-red-800"
         >
           {t('sync.lock.noScreenLock')}
         </Text>
