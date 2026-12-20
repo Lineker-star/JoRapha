@@ -51,6 +51,10 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Phones run older app versions for days: no drop or rename without an earlier expand (playbook 13.2).
+      - name: Migration compatibility (expand/contract)
+        run: pnpm db:compat
+
       - name: Typecheck
         run: pnpm typecheck
 
