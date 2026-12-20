@@ -85,10 +85,10 @@ Manual:
 ## 4. Prescription attribution
 
 Automated (CI): `0008_practitioner_credentialing.test.sql` (unverified, suspended or expired clinicians cannot open an
-encounter), `0019` (only the encounter's clinician with two-step sign-in prescribes; never edited; cancelling needs a
+encounter), `0019` (only the encounter's clinician with two-step sign-in prescribes; a clinician suspended after the encounter opened can no longer prescribe in it; never edited; cancelling needs a
 reason; public check shows validity, prescriber, medicine and quantity and nothing about the patient; expiry after
 90 days), `0027` (validation before dispensing, no more than prescribed, mistakes marked in error), `0018` (signed
-notes never edited; amendments keep reason and link), `apps/web/src/lib/orders/rules.test.ts`,
+notes never edited; amendments keep reason, link and author), `apps/web/src/lib/orders/rules.test.ts`,
 `apps/web/e2e/orders.e2e.ts`.
 
 Manual:
@@ -144,9 +144,7 @@ Manual:
 
 ## Known gaps to automate
 
-The patient banner and "allergies first" on the clinician chart (2.1, 3.1); an end-to-end pharmacy journey (4.3);
-prescribing refused for a clinician suspended after the encounter opened (4.2); the amending author asserted in
-pgTAP (4.4); overdue and declined referrals in the user interface (6.1, 6.2); the "not an emergency service" text in
+The patient banner and "allergies first" on the clinician chart (2.1, 3.1); an end-to-end pharmacy journey (4.3); overdue and declined referrals in the user interface (6.1, 6.2); the "not an emergency service" text in
 messages and calls (5.1); fuzzy duplicate matches and CHW enrolment duplicates (1.1–1.3); offline sync states and a
 rejected visit on the CHW app (3.4, 3.5, 5.3); the allergy override on the printed prescription (2.3, not shown
 today); wrong-patient checks for lab results (`0026_lab_orders_results.test.sql` covers access) and for audited
