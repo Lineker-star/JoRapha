@@ -296,3 +296,19 @@ export function noteVersions(
     return { note: n, history };
   });
 }
+
+/**
+ * The clinician's consultations: the one in progress first, then the most recent start, then the appointment id, so
+ * the list never changes order between two loads of the same data.
+ */
+export function byConsultationOrder(
+  a: { status: string; starts_at: string; appointment_id: string },
+  b: { status: string; starts_at: string; appointment_id: string },
+): number {
+  const rank = (r: { status: string }) => (r.status === 'in_progress' ? 0 : 1);
+  return (
+    rank(a) - rank(b) ||
+    b.starts_at.localeCompare(a.starts_at) ||
+    a.appointment_id.localeCompare(b.appointment_id)
+  );
+}
