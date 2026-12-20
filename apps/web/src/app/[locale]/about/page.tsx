@@ -14,7 +14,6 @@ export default async function AboutPage({ params }: LocaleParams) {
 
   return (
     <InfoPage
-      image="/images/photos/team-video.webp"
       icon="heart"
       title={t('info.about.title')}
       intro={t('info.about.intro')}
