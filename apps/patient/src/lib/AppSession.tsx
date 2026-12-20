@@ -19,6 +19,7 @@ import { endPushBeforeSignOut, keepPushFor } from './push';
 import { clearMapCache } from './mapCache';
 import { eraseMedia } from './healthMediaStore';
 import { eraseOutbox } from './outboxStore';
+import { eraseIfRevoked, keepAfterServerSignOut, settleOnSignIn } from './keptOutbox';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 import { withLimit } from './withLimit';
@@ -141,13 +142,16 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void readStoredUserId().then((id) => {
       if (!authEventSeen.current) changeUser(id);
+      if (id === null) void eraseIfRevoked().catch(() => undefined);
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       if (event === 'SIGNED_OUT') {
         // Requests kept on the phone are personal data too; what the server received stays in the visits list.
+        // Erased at once when the person chose to sign out; kept when the server ended the session (keptOutbox).
         const was = state.snapshot().userId;
-        if (was) void eraseOutbox(was).catch(() => undefined);
+        if (was && signingOut.current) void eraseOutbox(was).catch(() => undefined);
+        else if (was) void keepAfterServerSignOut(was).catch(() => undefined);
         changeUser(null);
         // Also when the server ended the session: the offline copy never stays after a sign-out.
         void deleteRecordCopies();
@@ -161,8 +165,10 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         if (id) removeLock(id);
       } else if (session) changeUser(session.user.id);
       // First sign-in on this install registers it (unit of revocation); best effort, retried next sign-in.
-      if (event === 'SIGNED_IN' && session)
+      if (event === 'SIGNED_IN' && session) {
         void registerDevice(session.user.id).catch(() => undefined);
+        void settleOnSignIn(session.user.id).catch(() => undefined);
+      }
     });
     return () => data.subscription.unsubscribe();
   }, [changeUser, removeLock, state]);

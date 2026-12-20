@@ -53,7 +53,37 @@ export async function getDeviceId(userId: string): Promise<string> {
 
 /** Drops a CHW's device id after a revocation: the server keeps that id revoked, so the next sign-in needs a new one. */
 export async function forgetDeviceId(userId: string): Promise<void> {
+  const id = await secureStorage.getItem(deviceKey(userId));
+  if (id) await secureStorage.removeItem(checkKey(id));
   await secureStorage.removeItem(deviceKey(userId));
+}
+
+/** This CHW's device id on this phone, without creating one. */
+export function peekDeviceId(userId: string): Promise<string | null> {
+  return secureStorage.getItem(deviceKey(userId));
+}
+
+const checkKey = (deviceId: string) => `jorapha.device.check.${deviceId}`;
+
+/**
+ * Random secret of this device id, created once and kept only here; the server stores its SHA-256 (0058). With it,
+ * a phone whose session has ended can still learn that it was revoked, and erase its data.
+ */
+export async function getCheckSecret(deviceId: string): Promise<string> {
+  const existing = await secureStorage.getItem(checkKey(deviceId));
+  if (existing) return existing;
+  const secret = toHex(await Crypto.getRandomBytesAsync(32));
+  await secureStorage.setItem(checkKey(deviceId), secret);
+  return secret;
+}
+
+export function peekCheckSecret(deviceId: string): Promise<string | null> {
+  return secureStorage.getItem(checkKey(deviceId));
+}
+
+/** Lowercase hex SHA-256, as the server compares it. */
+export function checkHashOf(secret: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, secret);
 }
 
 /** Drops the phone-wide id of older installs; it belongs to the previous owner's account. */

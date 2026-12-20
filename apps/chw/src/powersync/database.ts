@@ -184,10 +184,14 @@ export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promis
  */
 export function purgeDatabase({
   forgetDeviceOf,
+  openIfClosed = false,
 }: {
   forgetDeviceOf: string | null;
+  /** Signed out when the revocation was learnt (0058): the database is not open, so open it to erase it. */
+  openIfClosed?: boolean;
 }): Promise<void> {
   const run = purging.then(async () => {
+    if (!instance && openIfClosed) await openDatabase().catch(() => undefined);
     if (instance) await instance.disconnectAndClear();
     if (forgetDeviceOf) await forgetDeviceId(forgetDeviceOf);
   });

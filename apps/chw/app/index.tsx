@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, AppState, BackHandler, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getDeviceId } from '../src/lib/deviceIdentity';
+import { askDeviceStatus, sendDeviceCheck } from '../src/lib/deviceCheck';
+import { getDatabaseOwner, getDeviceId } from '../src/lib/deviceIdentity';
 import { markStartup } from '../src/metrics';
 import { secureStorage } from '../src/lib/secureStorage';
 import { AUTH_STORAGE_KEY, readStoredUserId, supabase } from '../src/lib/supabase';
@@ -30,6 +31,21 @@ async function registerDevice(deviceId: string): Promise<void> {
     p_app_version: Constants.expoConfig?.version ?? null,
   });
   if (error) throw error;
+  // The hash of this phone's secret, so it can learn of a revocation after its session has ended. Best effort.
+  await sendDeviceCheck(deviceId).catch(() => undefined);
+}
+
+/**
+ * Signed out (by the server, or found signed out at start): ask with this phone's secret whether the database owner's
+ * device was revoked. A revocation ends every sign-in (0058), so a stolen phone never reaches sync-ingest again; this
+ * is how it still erases its data. Only a clear "revoked" erases; offline or unclear changes nothing.
+ */
+async function wipeIfRevoked(onWiped: () => void): Promise<void> {
+  const owner = await getDatabaseOwner().catch(() => null);
+  if (!owner || (await askDeviceStatus(owner)) !== 'revoked') return;
+  console.warn('[auth] device revoked while signed out: erasing');
+  onWiped();
+  await purgeDatabase({ forgetDeviceOf: owner, openIfClosed: true }).catch(() => undefined);
 }
 
 export default function ChwHome() {
@@ -58,6 +74,7 @@ export default function ChwHome() {
     void readStoredUserId().then((id) => {
       markStartup('stored session read');
       if (!authEventSeen.current) setStoredUserId(id);
+      if (id === null) void wipeIfRevoked(() => setRevoked(true));
     });
     // May take ~27 s offline with an expired token (refresh retries); nothing waits for it.
     void supabase.auth.getSession().then(({ data }) => {
@@ -70,8 +87,10 @@ export default function ChwHome() {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       setSession(s);
       // A real sign-out or a refresh token rejected by the server removes the stored session.
-      if (event === 'SIGNED_OUT') setStoredUserId(null);
-      else if (s) setStoredUserId(s.user.id);
+      if (event === 'SIGNED_OUT') {
+        setStoredUserId(null);
+        void wipeIfRevoked(() => setRevoked(true));
+      } else if (s) setStoredUserId(s.user.id);
     });
     return () => data.subscription.unsubscribe();
   }, []);
