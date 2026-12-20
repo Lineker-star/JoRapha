@@ -33,6 +33,7 @@ function safeEqual(a: string, b: string): boolean {
 Deno.serve(
   serveLogged('notify-worker', async (req) => {
     if (req.method !== 'POST') return new Response(null, { status: 405 });
+    console.log(req.headers); // TEMPORARY: proves the Semgrep rule fails CI; removed before review
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     if (serviceKey.length < 20) return new Response(null, { status: 500 });
     if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${serviceKey}`))
