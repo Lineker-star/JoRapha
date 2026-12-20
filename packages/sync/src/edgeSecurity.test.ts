@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +29,9 @@ const { claimsFor, signToken } = livekit as {
   signToken: (grant: RoomGrant, apiKey: string, apiSecret: string, now: number) => Promise<string>;
 };
 
-const SECRET = 'test-webhook-secret-not-real';
+// Fresh random keys for each run: nothing secret-looking is written in the code.
+const SECRET = randomBytes(32).toString('hex');
+const LIVEKIT_SECRET = randomBytes(32).toString('hex');
 const BODY = JSON.stringify({
   event_id: 'evt_1',
   reference: 'ref_1',
@@ -178,9 +180,9 @@ describe('LiveKit token scope (claimsFor, signToken)', () => {
   });
 
   it('signs an HS256 JWT that verifies with the secret and carries the same claims', async () => {
-    const token = await signToken(grant('audio'), 'key', 'lk-secret-not-real', now);
+    const token = await signToken(grant('audio'), 'key', LIVEKIT_SECRET, now);
     const [header, payload, signature] = token.split('.');
-    const expected = createHmac('sha256', 'lk-secret-not-real')
+    const expected = createHmac('sha256', LIVEKIT_SECRET)
       .update(`${header}.${payload}`)
       .digest('base64url');
     expect(signature).toBe(expected);
