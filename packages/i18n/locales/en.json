@@ -437,6 +437,15 @@
       "keep": "Keep them",
       "removeFailed": "They could not be removed. Try again.",
       "maybeOnServer": "This visit may already be on the server: ask your supervisor before recording it again."
+    },
+    "health": {
+      "open": "Health information",
+      "back": "‹ Back to households",
+      "checking": "Checking for new health information…",
+      "none": "No health information is saved on this phone yet. Connect to the internet and open this page again.",
+      "retry": "Check again",
+      "tooOld": "The copy on this phone is more than 30 days old (or the phone’s date is wrong): something may have been withdrawn since. Connect to the internet and check again.",
+      "recording": "Recording: not available in this app. It can be heard in the JoRapha patient app or on the website."
     }
   },
   "auth": {

@@ -78,3 +78,36 @@ export function packsToDelete(saved: ContentPack[], offered: ContentPack[]): Con
   const live = new Set(offered.map((p) => `${p.code}:${p.locale}`));
   return saved.filter((p) => !live.has(`${p.code}:${p.locale}`));
 }
+
+export interface ContentPackList {
+  checked_at: string;
+  packs: ContentPack[];
+}
+
+/** The server's answer or a copy saved on a phone: null when it is not a valid list (then nothing is shown from it). */
+export function parseContentPacks(data: unknown): ContentPackList | null {
+  const parsed = contentPacksSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
+}
+
+export interface ShownPack {
+  pack: ContentPack;
+  items: ContentItem[];
+}
+
+/** The packs with something that may be shown now; the app's language first, then the others in the server's order. */
+export function shownPacks(info: ContentPackList, now: number, language: string): ShownPack[] {
+  const shown = info.packs
+    .map((pack) => ({ pack, items: usableItems(pack, info.checked_at, now) }))
+    .filter((p) => p.items.length > 0);
+  return [
+    ...shown.filter((p) => p.pack.locale === language),
+    ...shown.filter((p) => p.pack.locale !== language),
+  ];
+}
+
+/** A saved list that can no longer be shown because of its age (or a wrong clock): the person must connect again. */
+export function tooOldToShow(info: ContentPackList, now: number): boolean {
+  const age = now - Date.parse(info.checked_at);
+  return !(age >= -5 * 60_000 && age <= MAX_OFFLINE_DAYS * 86_400_000);
+}
