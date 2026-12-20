@@ -97,7 +97,9 @@ export async function ConsultationLab({
             />
           </LabForm>
         ) : (
-          <p className="mt-2 text-ink-600">{t('consult.noTests')}</p>
+          <p className="mt-2 text-ink-600">
+            {options && !options.ok ? t(`load.${options.reason}`) : t('consult.noTests')}
+          </p>
         )
       ) : null}
       <div className="mt-4 space-y-3">

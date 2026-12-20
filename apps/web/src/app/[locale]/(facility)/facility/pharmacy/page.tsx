@@ -81,7 +81,19 @@ export default async function PharmacyPage({
               </h2>
               {!queue.ok ? (
                 <EmptyState icon="lock" title={t(`load.${queue.reason}`)} text={t('load.text')} />
-              ) : queue.value.items.length === 0 ? (
+              ) : null}
+              {queue.ok ? (
+                <p className="text-sm text-ink-600">
+                  {t('portal.asOf', {
+                    time: format.dateTime(new Date(queue.value.as_of), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: 'Africa/Douala',
+                    }),
+                  })}
+                </p>
+              ) : null}
+              {!queue.ok ? null : queue.value.items.length === 0 ? (
                 <EmptyState icon="check" title={t('portal.empty')} text={t('portal.emptyText')} />
               ) : (
                 <ul className="space-y-4">
@@ -186,7 +198,7 @@ export default async function PharmacyPage({
                                   id={`qty-${q.routing_id}`}
                                   name="quantity"
                                   type="number"
-                                  min={1}
+                                  min={0.01}
                                   max={left}
                                   step="any"
                                   defaultValue={left}

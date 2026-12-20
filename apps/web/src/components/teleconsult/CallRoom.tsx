@@ -48,6 +48,8 @@ export function CallRoom({
   const [audioOnly, setAudioOnly] = useState(channel === 'audio');
   const [othersHere, setOthersHere] = useState(0);
   const roomRef = useRef<Room | null>(null);
+  // Read inside room events, which keep the values of the moment they were attached.
+  const audioOnlyRef = useRef(channel === 'audio');
   const remoteRef = useRef<HTMLDivElement>(null);
   const localRef = useRef<HTMLDivElement>(null);
 
@@ -70,6 +72,7 @@ export function CallRoom({
     const lk = await import('livekit-client');
     const startAudioOnly = channel === 'audio' || prefersAudioOnly(connection());
     setAudioOnly(startAudioOnly);
+    audioOnlyRef.current = startAudioOnly;
     const room = new lk.Room({
       adaptiveStream: true,
       dynacast: true,
@@ -80,7 +83,12 @@ export function CallRoom({
 
     const refreshOthers = () => setOthersHere(room.remoteParticipants.size);
     room
-      .on(lk.RoomEvent.TrackSubscribed, (track) => {
+      .on(lk.RoomEvent.TrackSubscribed, (track, publication) => {
+        // Sound only: the other side's video is not even received, which is the point on a weak network.
+        if (track.kind === lk.Track.Kind.Video && audioOnlyRef.current) {
+          publication.setSubscribed(false);
+          return;
+        }
         const el = track.attach();
         if (track.kind === lk.Track.Kind.Video) {
           el.className = 'h-full w-full rounded-2xl bg-black object-contain';
@@ -125,6 +133,13 @@ export function CallRoom({
     try {
       await room.localParticipant.setMicrophoneEnabled(true);
       setMicOn(true);
+    } catch {
+      // Not allowed or no microphone: never shown as on.
+      setMicOn(false);
+      setError('devices');
+      return;
+    }
+    try {
       if (!startAudioOnly) {
         await room.localParticipant.setCameraEnabled(true);
         setVideoOn(true);
@@ -134,11 +149,29 @@ export function CallRoom({
     }
   }
 
+  /** The button shows what the microphone really does: a failed change leaves it as it was. */
   async function toggleMic() {
     const room = roomRef.current;
     if (!room) return;
-    await room.localParticipant.setMicrophoneEnabled(!micOn).catch(() => setError('devices'));
-    setMicOn(!micOn);
+    const next = !micOn;
+    try {
+      await room.localParticipant.setMicrophoneEnabled(next);
+      setMicOn(next);
+    } catch {
+      setError('devices');
+    }
+  }
+
+  /** Receive the other side's video again, or stop receiving it. */
+  async function receiveVideo(on: boolean) {
+    const room = roomRef.current;
+    if (!room) return;
+    const lk = await import('livekit-client');
+    room.remoteParticipants.forEach((p) =>
+      p.trackPublications.forEach((pub) => {
+        if (pub.kind === lk.Track.Kind.Video) pub.setSubscribed(on);
+      }),
+    );
   }
 
   async function toggleVideo() {
@@ -148,7 +181,11 @@ export function CallRoom({
     try {
       await room.localParticipant.setCameraEnabled(next);
       setVideoOn(next);
-      if (next) setAudioOnly(false);
+      if (next && audioOnlyRef.current) {
+        audioOnlyRef.current = false;
+        setAudioOnly(false);
+        await receiveVideo(true);
+      }
     } catch {
       setError('devices');
     }
@@ -160,13 +197,9 @@ export function CallRoom({
     if (!room) return;
     await room.localParticipant.setCameraEnabled(false).catch(() => undefined);
     setVideoOn(false);
+    audioOnlyRef.current = true;
     setAudioOnly(true);
-    const lk = await import('livekit-client');
-    room.remoteParticipants.forEach((p) =>
-      p.trackPublications.forEach((pub) => {
-        if (pub.kind === lk.Track.Kind.Video) pub.setSubscribed(false);
-      }),
-    );
+    await receiveVideo(false);
   }
 
   async function leave() {

@@ -94,6 +94,9 @@ export async function prescribe(_: ClinActionState, form: FormData): Promise<Cli
       p_code: d.code,
     });
     const conflicts = allergyConflictSchema.safeParse(check.data);
+    // Still blocked; without the list, "listed below" would point at nothing.
+    if (check.error || !conflicts.success || conflicts.data.length === 0)
+      return { error: 'allergyConflictUnlisted' };
     return {
       error: key,
       conflicts: conflicts.success

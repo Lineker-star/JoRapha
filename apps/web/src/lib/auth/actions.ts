@@ -189,7 +189,9 @@ export async function signOut(form: FormData): Promise<void> {
 export async function signOutEverywhere(form: FormData): Promise<void> {
   const locale = localeOf(form);
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut({ scope: 'global' });
+  const { error } = await supabase.auth.signOut({ scope: 'global' });
+  // Refused or not reached: the sessions are all still open, this one included. Said, never hidden by a redirect.
+  if (error) redirect(`/${locale}/account?failed=everywhere`);
   // Audit review filters (a JoRapha ID) must not outlive the session on a shared computer.
   (await cookies()).delete(FILTER_COOKIE);
   redirect(`/${locale}`);
@@ -199,12 +201,13 @@ export async function signOutEverywhere(form: FormData): Promise<void> {
 export async function revokeMyDevice(form: FormData): Promise<void> {
   const locale = localeOf(form);
   const deviceId = z.string().uuid().safeParse(form.get('deviceId'));
-  if (deviceId.success) {
-    const supabase = await createSupabaseServerClient();
-    await supabase.schema('api').rpc('revoke_device', {
-      p_device_id: deviceId.data,
-      p_reason: 'revoked by the account owner from the web',
-    });
-  }
+  // A lost phone keeps working until this succeeds: a failure is said, never hidden.
+  if (!deviceId.success) redirect(`/${locale}/account?failed=revoke`);
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.schema('api').rpc('revoke_device', {
+    p_device_id: deviceId.data,
+    p_reason: 'revoked by the account owner from the web',
+  });
   revalidatePath(`/${locale}/account`);
+  redirect(`/${locale}/account${error ? '?failed=revoke' : '?done=revoke'}`);
 }

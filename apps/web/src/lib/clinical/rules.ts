@@ -56,7 +56,11 @@ const CODES = {
   APPOINTMENT_INVALID: 'appointmentInvalid',
 } as const;
 
-export type ClinicalError = (typeof CODES)[keyof typeof CODES] | 'rateLimited';
+export type ClinicalError =
+  | (typeof CODES)[keyof typeof CODES]
+  | 'rateLimited'
+  /** A matching allergy whose details could not be read: still blocked. */
+  | 'allergyConflictUnlisted';
 
 function isCode(value: string): value is keyof typeof CODES {
   return Object.hasOwn(CODES, value);
