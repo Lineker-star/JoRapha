@@ -2,9 +2,10 @@
 
 import type { Locale } from '@jorapha/i18n';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ReactNode, startTransition, useActionState, useRef } from 'react';
+import { type ReactNode, startTransition, useActionState, useRef, useState } from 'react';
 
 import { FormMessage } from '@/components/auth/FormParts';
+import { useRouter } from '@/i18n/navigation';
 import { buttonClass, type ButtonTone } from '@/components/ui/Button';
 import type { ClinActionState } from '@/lib/clinical/actions';
 
@@ -45,6 +46,14 @@ export function ClinForm({
   const t = useTranslations('clinical');
   const locale = useLocale() as Locale;
   const current = useRef<Record<string, string> | null>(null);
+  const router = useRouter();
+  // Set while the last attempt got no final answer: it may have been recorded.
+  const unsure = useRef(false);
+  // Set when the form was edited after such an attempt: the first press then only reloads and warns.
+  const editedWhileUnsure = useRef(false);
+  // Set when the form was edited while a send was still in flight (the fields stay editable).
+  const editedWhilePending = useRef(false);
+  const [checkFirst, setCheckFirst] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(
     async (prev: ClinActionState, form: FormData): Promise<ClinActionState> => {
@@ -53,9 +62,27 @@ export function ClinForm({
         result = await action(prev, form);
       } catch {
         // No answer (network lost): keep the same ids so the retry is recognised.
+        unsure.current = true;
+        if (editedWhilePending.current) {
+          // What is on screen is not what was sent: new ids, and check first (see onChange).
+          current.current = null;
+          editedWhileUnsure.current = true;
+        }
+        editedWhilePending.current = false;
         return { error: 'tryAgain' };
       }
-      if (result.done || (result.error && !RETRYABLE.has(result.error))) current.current = null;
+      if (result.done || (result.error && !RETRYABLE.has(result.error))) {
+        current.current = null;
+        unsure.current = false;
+        editedWhileUnsure.current = false;
+      } else if (result.error) {
+        unsure.current = true;
+        if (editedWhilePending.current) {
+          current.current = null;
+          editedWhileUnsure.current = true;
+        }
+      }
+      editedWhilePending.current = false;
       if (result.done && resetOnDone) formRef.current?.reset();
       return result;
     },
@@ -66,13 +93,31 @@ export function ClinForm({
     <form
       ref={formRef}
       className={className}
-      // Changing what was typed makes it a new write: it must not reuse the ids of an earlier attempt (OFF-004).
+      // Changing what was typed makes it a new write with new ids (OFF-004): reusing the ids of an attempt that may
+      // already be recorded would return that record's receipt and show the edited version as saved when it is not.
+      // After an attempt with no final answer, an unchanged resend keeps its ids (never recorded twice); an edited
+      // one first reloads the page and warns that the earlier version may be there, and is sent only on a second
+      // press, so a second prescription, entry or referral is only ever recorded knowingly.
       onChange={() => {
-        if (!pending) current.current = null;
+        if (pending) {
+          editedWhilePending.current = true;
+          return;
+        }
+        current.current = null;
+        if (unsure.current) editedWhileUnsure.current = true;
+        setCheckFirst(false);
       }}
       onSubmit={(event) => {
         event.preventDefault();
         if (pending) return;
+        if (editedWhileUnsure.current && !checkFirst) {
+          setCheckFirst(true);
+          router.refresh();
+          return;
+        }
+        editedWhileUnsure.current = false;
+        unsure.current = false;
+        setCheckFirst(false);
         current.current ??= Object.fromEntries(ids.map((n) => [n, crypto.randomUUID()]));
         const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const data = new FormData(event.currentTarget);
@@ -89,6 +134,11 @@ export function ClinForm({
       {renderState ? renderState(state) : null}
       <div aria-live="polite">
         {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
+        {checkFirst ? (
+          <FormMessage tone="error">{t('errors.checkFirst')}</FormMessage>
+        ) : state.error && RETRYABLE.has(state.error) && ids.length > 0 ? (
+          <FormMessage tone="info">{t('errors.maybeSaved')}</FormMessage>
+        ) : null}
         {state.conflicts?.length ? (
           <ul className="mt-2 space-y-1 rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
             {state.conflicts.map((c) => (

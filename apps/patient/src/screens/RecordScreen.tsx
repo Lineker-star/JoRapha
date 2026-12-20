@@ -274,6 +274,7 @@ export function RecordScreen({ userId, onBack }: { userId: string; onBack: () =>
             date: copyDate.toLocaleString(i18n.language, {
               dateStyle: 'medium',
               timeStyle: 'short',
+              timeZone: 'Africa/Douala',
             }),
           })}
         </Message>

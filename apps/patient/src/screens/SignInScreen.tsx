@@ -74,12 +74,23 @@ export function SignInScreen({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setError('invalidEmail');
     setBusy(true);
     setError(null);
-    await supabase.auth.signInWithOtp({
-      email: value,
-      options: { emailRedirectTo: AUTH_CALLBACK_URL },
-    });
+    let status: number | undefined;
+    let failed = false;
+    try {
+      const { error: linkError } = await supabase.auth.signInWithOtp({
+        email: value,
+        options: { emailRedirectTo: AUTH_CALLBACK_URL },
+      });
+      failed = linkError !== null;
+      status = linkError?.status;
+    } catch {
+      failed = true;
+    }
     setBusy(false);
-    setLinkSent(true); // same answer whether or not the address has an account
+    // No connection or too many requests: nothing was sent, so say so. Every other answer gets the same reply
+    // whether or not the address has an account.
+    if (failed && (!status || status === 429)) return setError('tryAgain');
+    setLinkSent(true);
   }
 
   const tab = (value: 'phone' | 'email', label: string) => (
