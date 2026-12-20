@@ -67,21 +67,26 @@ function refresh(locale: Locale, ...paths: string[]) {
   for (const path of all) revalidatePath(`/${locale}${path}`);
 }
 
-/** Names the field that failed: a birth-date problem is not reported as a missing name. */
-function personError(error: z.ZodError): RegistrationError {
+/**
+ * Names the field that failed: a birth-date problem is not reported as a missing name. A date typed with its
+ * precision left at "unknown" is refused with its own message, never saved as exact: an estimated date recorded
+ * as certain misleads age display and duplicate checks (clinical-safety review, 2026-12-20).
+ */
+function personError(error: z.ZodError, form: FormData): RegistrationError {
   const failed = error.issues[0]?.path[0];
-  return failed === 'familyName' || failed === 'givenNames' ? 'nameRequired' : 'birthDateInvalid';
+  if (failed === 'familyName' || failed === 'givenNames') return 'nameRequired';
+  if (failed === 'birthPrecision') {
+    return field(form, 'birthDate') ? 'birthPrecisionRequired' : 'birthDateRequired';
+  }
+  return 'birthDateInvalid';
 }
 
 function personOf(form: FormData) {
-  const birthDate = field(form, 'birthDate');
-  const precision = field(form, 'birthPrecision') ?? 'unknown';
   return personSchema.safeParse({
     familyName: field(form, 'familyName'),
     givenNames: field(form, 'givenNames'),
-    birthDate,
-    // A typed date with the precision left at "unknown" is an exact date, not a contradiction to refuse.
-    birthPrecision: birthDate && precision === 'unknown' ? 'exact' : precision,
+    birthDate: field(form, 'birthDate'),
+    birthPrecision: field(form, 'birthPrecision') ?? 'unknown',
     sex: field(form, 'sex') ?? 'unknown',
     village: field(form, 'village'),
   });
@@ -90,7 +95,7 @@ function personOf(form: FormData) {
 export async function registerPatient(_: RegActionState, form: FormData): Promise<RegActionState> {
   const locale = localeOf(form);
   const person = personOf(form);
-  if (!person.success) return { error: personError(person.error) };
+  if (!person.success) return { error: personError(person.error, form) };
   const contact = contactSchema.safeParse({
     phone: field(form, 'phone'),
     language: field(form, 'language') ?? locale,
@@ -311,7 +316,7 @@ export async function registerDependant(
 ): Promise<RegActionState> {
   const locale = localeOf(form);
   const person = personOf(form);
-  if (!person.success) return { error: personError(person.error) };
+  if (!person.success) return { error: personError(person.error, form) };
   if (!person.data.birthDate) return { error: 'birthDateRequired' };
   const parsed = z
     .object({

@@ -86,11 +86,7 @@ export default async function LabSettingsPage({
                           hidden={{
                             labId: lab.id,
                             code: c.code,
-                            nameFr: c.name_fr,
-                            nameEn: c.name_en,
                             specimen: c.specimen_type,
-                            ...(c.sensitive ? { sensitive: 'on' } : {}),
-                            price: '',
                             active: c.status === 'active' ? 'false' : 'true',
                           }}
                           submitLabel={t(

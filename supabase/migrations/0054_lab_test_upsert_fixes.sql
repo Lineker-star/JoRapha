@@ -4,7 +4,11 @@
 --   * silently ignored a new specimen type (the column is fixed by the row triggers, since past requests show it),
 --     so the admin saw "saved" while nothing changed: a different specimen is now refused with SPECIMEN_FIXED;
 --   * wiped a published price when the price field was left blank, and dated the wipe as a price change
---     (RULE-08): a blank price on an existing test now keeps the current price and its date.
+--     (RULE-08): a blank price on an existing test now keeps the current price and its date;
+--   * cleared the "sensitive" flag (results held back until the clinician's review) whenever an existing code
+--     was saved with the box unticked: on an existing test a null name or flag now keeps the current value.
+-- A price, once published, can no longer be blanked here; retire the test instead. Saving the same price again
+-- keeps its date: the date says when the price last changed.
 -- Retiring and restoring (p_active) are unchanged; the facility page now offers them.
 
 create or replace function api.upsert_lab_test(p_organization_id uuid, p_code text, p_name_fr text, p_name_en text,
@@ -39,8 +43,9 @@ begin
       raise exception 'SPECIMEN_FIXED' using errcode = '22023';
     end if;
     v_price := coalesce(p_price_xaf, v_old.price_xaf);
-    update lab.service_catalogue set name_fr = trim(p_name_fr), name_en = trim(p_name_en),
-      sensitive = coalesce(p_sensitive, false), price_xaf = v_price,
+    update lab.service_catalogue set name_fr = coalesce(trim(p_name_fr), v_old.name_fr),
+      name_en = coalesce(trim(p_name_en), v_old.name_en),
+      sensitive = coalesce(p_sensitive, v_old.sensitive), price_xaf = v_price,
       price_updated_at = case when v_price is distinct from v_old.price_xaf then now() else v_old.price_updated_at end,
       status = case when coalesce(p_active, true) then 'active' else 'retired' end
     where id = v_old.id

@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(82);
+select plan(83);
 
 insert into provider.profession (code, label_fr, label_en, approval_reference, approved_on)
 values ('tap_lab', 'TAP', 'TAP', 'TAP test only', current_date);
@@ -92,17 +92,20 @@ reset role;
 select is((select price_xaf from lab.service_catalogue where organization_id = '00000000-0000-4000-8000-d1b000000002'
   and code = 'HIV'), 2000, 'and keeps the published price');
 set local role authenticated;
-select lives_ok($$select api.upsert_lab_test('00000000-0000-4000-8000-d1b000000002', 'HIV', 'Sérologie VIH',
-  'HIV serology', 'blood', true, null, false)$$, 'the lab admin retires a test');
+select lives_ok($$select api.upsert_lab_test('00000000-0000-4000-8000-d1b000000002', 'HIV', null, null, 'blood',
+  null, null, false)$$, 'the lab admin retires a test (names and flag not sent)');
 reset role;
 select is((select status from lab.service_catalogue where organization_id = '00000000-0000-4000-8000-d1b000000002'
   and code = 'HIV'), 'retired', 'the test is retired');
 set local role authenticated;
-select lives_ok($$select api.upsert_lab_test('00000000-0000-4000-8000-d1b000000002', 'HIV', 'Sérologie VIH',
-  'HIV serology', 'blood', true, null, true)$$, 'and restores it');
+select lives_ok($$select api.upsert_lab_test('00000000-0000-4000-8000-d1b000000002', 'HIV', null, null, 'blood',
+  null, null, true)$$, 'and restores it');
 reset role;
 select is((select status from lab.service_catalogue where organization_id = '00000000-0000-4000-8000-d1b000000002'
   and code = 'HIV'), 'active', 'the test is active again');
+select ok((select sensitive and name_en = 'HIV serology' from lab.service_catalogue
+  where organization_id = '00000000-0000-4000-8000-d1b000000002' and code = 'HIV'),
+  'a save without the flag or names keeps the test sensitive and named');
 
 -- ── Ordering (clinician D) ──────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-d1a000000003","role":"authenticated","aal":"aal2"}', true);

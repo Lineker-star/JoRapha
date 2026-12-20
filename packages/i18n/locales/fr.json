@@ -1244,7 +1244,8 @@
       "tryAgain": "Une erreur est survenue. Réessayez.",
       "birthDateUncertain": "La date de naissance de l'enfant doit être exacte, ou au moins l'année. Une date estimée ne peut pas être utilisée.",
       "hasAccount": "Cette personne a son propre compte : elle doit autoriser l'accès elle-même.",
-      "notActive": "Cet accès n'est plus actif."
+      "notActive": "Cet accès n'est plus actif.",
+      "birthPrecisionRequired": "Indiquez la précision de la date de naissance (exacte, mois et année, année seulement ou estimée)."
     }
   },
   "records": {

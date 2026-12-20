@@ -1244,7 +1244,8 @@
       "tryAgain": "Something went wrong. Please try again.",
       "birthDateUncertain": "The child's date of birth must be exact, or at least the year. An estimated date cannot be used.",
       "hasAccount": "This person has their own account: they must approve access themselves.",
-      "notActive": "This access is no longer active."
+      "notActive": "This access is no longer active.",
+      "birthPrecisionRequired": "Say how sure the birth date is (exact, month and year, year only or estimated)."
     }
   },
   "records": {
