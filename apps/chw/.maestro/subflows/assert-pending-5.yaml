@@ -1,0 +1,35 @@
+# The 5 households of this run all show the pending badge (fr.json sync.state.pending: "En attente").
+# env: RUN
+appId: cm.jorapha.chw
+---
+- runFlow:
+    file: assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${RUN}-1
+      STATE: pending
+- runFlow:
+    file: assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${RUN}-2
+      STATE: pending
+- runFlow:
+    file: assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${RUN}-3
+      STATE: pending
+- runFlow:
+    file: assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${RUN}-4
+      STATE: pending
+- runFlow:
+    file: assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${RUN}-5
+      STATE: pending
+# Never shown as received while offline.
+- assertNotVisible:
+    id: 'chw-household-row'
+    containsDescendants:
+      - text: MAESTRO ${RUN}-.*
+      - id: chw-household-badge-synced

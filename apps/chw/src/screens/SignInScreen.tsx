@@ -30,6 +30,7 @@ export function SignInScreen() {
         </Text>
         <Text className="text-ink-600">{t('chw.signIn.firstSignInNeedsNetwork')}</Text>
         <TextInput
+          testID="chw-sign-in-email"
           accessibilityLabel={t('chw.signIn.email')}
           placeholder={t('chw.signIn.email')}
           autoCapitalize="none"
@@ -40,6 +41,7 @@ export function SignInScreen() {
           className="min-h-12 rounded-xl border border-ink-200 px-4 text-base"
         />
         <TextInput
+          testID="chw-sign-in-password"
           accessibilityLabel={t('chw.signIn.password')}
           placeholder={t('chw.signIn.password')}
           secureTextEntry
@@ -48,8 +50,13 @@ export function SignInScreen() {
           onChangeText={setPassword}
           className="min-h-12 rounded-xl border border-ink-200 px-4 text-base"
         />
-        {failed ? <Text className="text-red-700">{t('chw.signIn.error')}</Text> : null}
+        {failed ? (
+          <Text testID="chw-sign-in-error" className="text-red-700">
+            {t('chw.signIn.error')}
+          </Text>
+        ) : null}
         <Pressable
+          testID="chw-sign-in-submit"
           accessibilityRole="button"
           disabled={busy}
           onPress={() => void signIn()}

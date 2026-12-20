@@ -1,0 +1,117 @@
+# Offline capture and sync (playbook Step 4.2 acceptance; docs/ops/phone-test-checklist.md "Step 4.2", steps 1-4):
+# airplane mode -> create 5 records -> badges show pending -> reboot -> still pending -> connect ->
+# all synced within 60 s -> badges show synced.
+#
+# MANUAL STEP: Maestro cannot reboot the phone. This flow force-stops and relaunches the app instead (same cold
+# start, same encrypted database read back). For the real acceptance, run it once with a reboot: stop the flow
+# where marked below (or run the checklist by hand) and restart the phone, still in airplane mode.
+#
+# env: CHW_EMAIL, CHW_PASSWORD (synthetic test CHW with an active catchment), PHONE_PIN (test phone's screen lock).
+# Creates 5 synthetic households named "MAESTRO <run>-<n>" in the CHW's catchment on the backend the APK talks to.
+appId: cm.jorapha.chw
+name: offline-capture
+tags:
+  - chw
+  - offline
+  - sync
+onFlowComplete:
+  # Never leave the phone offline, even when a step failed.
+  - setAirplaneMode: disabled
+---
+- setAirplaneMode: disabled
+- runFlow: subflows/start-signed-in.yaml
+
+# 1. Online: the catchment has reached the phone (the save button is enabled only then) and nothing is waiting.
+- extendedWaitUntil:
+    visible:
+      id: 'chw-household-save'
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: 'chw-sync-now'
+- extendedWaitUntil:
+    notVisible:
+      id: 'chw-sync-pending-notice'
+    timeout: 60000
+
+# 2. Airplane mode, then 5 households saved on the phone.
+- setAirplaneMode: enabled
+- evalScript: ${output.run = String(Date.now()).slice(-6)}
+- runFlow:
+    file: subflows/create-household.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-1
+      MEMBERS: '1'
+- runFlow:
+    file: subflows/create-household.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-2
+      MEMBERS: '2'
+- runFlow:
+    file: subflows/create-household.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-3
+      MEMBERS: '3'
+- runFlow:
+    file: subflows/create-household.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-4
+      MEMBERS: '4'
+- runFlow:
+    file: subflows/create-household.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-5
+      MEMBERS: '5'
+
+# 3. Every badge says pending, never synced (OFF-006, RULE-03), and the pending notice is shown
+#    (fr.json sync.pendingNotice: "… enregistrement(s) en attente : pas encore reçu(s) par le serveur.").
+- runFlow:
+    file: subflows/assert-pending-5.yaml
+    env:
+      RUN: ${output.run}
+- assertVisible:
+    id: 'chw-sync-pending-notice'
+
+# 4. "Reboot" (see MANUAL STEP above): force-stop and cold start, still offline. The app opens locked.
+- stopApp
+- runFlow: subflows/start-signed-in.yaml
+- runFlow:
+    file: subflows/assert-pending-5.yaml
+    env:
+      RUN: ${output.run}
+- assertVisible:
+    id: 'chw-sync-pending-notice'
+
+# 5. Connect. No "Sync now" tap: regaining the network alone must send everything within 60 s.
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    notVisible:
+      id: 'chw-sync-pending-notice'
+    timeout: 60000
+
+# 6. Every badge now says synced (fr.json sync.state.synced: "Synchronisé").
+- runFlow:
+    file: subflows/assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-1
+      STATE: synced
+- runFlow:
+    file: subflows/assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-2
+      STATE: synced
+- runFlow:
+    file: subflows/assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-3
+      STATE: synced
+- runFlow:
+    file: subflows/assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-4
+      STATE: synced
+- runFlow:
+    file: subflows/assert-household-state.yaml
+    env:
+      HOUSEHOLD_NAME: MAESTRO ${output.run}-5
+      STATE: synced
