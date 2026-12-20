@@ -5,6 +5,7 @@ import { useRef } from 'react';
 
 import { buttonClass } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { Link } from '@/i18n/navigation';
 
 import { useInstalled, useInstallPrompt, usePlatform } from './installPrompt';
 
@@ -56,6 +57,13 @@ export function InstallApp({ apk }: { apk: string | null }) {
           </button>
         ) : null}
       </div>
+      <Link
+        href="/install"
+        className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-800 underline-offset-4 hover:underline"
+      >
+        {t('allSteps')}
+        <Icon name="arrowRight" className="h-4 w-4" />
+      </Link>
 
       <dialog
         ref={steps}

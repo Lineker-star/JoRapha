@@ -27,6 +27,7 @@ const COMMON: NavItem[] = [
   { href: '/account', key: 'account', icon: 'lock', group: 'account' },
   { href: '/account/support', key: 'support', icon: 'message', group: 'account' },
   { href: '/help', key: 'help', icon: 'book', group: 'account' },
+  { href: '/install', key: 'installApp', icon: 'download', group: 'account' },
 ];
 
 const ADMIN: readonly Role[] = ['facility_admin'];
@@ -260,6 +261,7 @@ export const VISITOR_NAV: NavItem[] = [
   { href: '/directory', key: 'findCare', icon: 'mapPin', group: 'discover', tab: true },
   { href: '/patient/book', key: 'book', icon: 'plus', group: 'discover', tab: true, main: true },
   { href: '/sign-in', key: 'signIn', icon: 'user', group: 'discover', tab: true },
+  { href: '/install', key: 'installApp', icon: 'download', group: 'discover' },
   { href: '/apply', key: 'joinClinician', icon: 'stethoscope', group: 'professional' },
   { href: '/register-facility', key: 'registerFacility', icon: 'building', group: 'professional' },
   { href: '/verify', key: 'checkPrescription', icon: 'pill', group: 'professional' },
