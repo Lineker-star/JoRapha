@@ -85,7 +85,11 @@ export function KeptVisits({ reference }: { reference: Reference | null }) {
         const shown = open === kept.id;
         return (
           <View key={kept.id} className="gap-2 rounded-xl border border-red-300 bg-red-50 p-3">
-            {kept.referral ? (
+            {kept.reasonCode === 'ID_EXISTS' ? (
+              <Text className="text-base font-bold text-red-800">
+                {t('chw.kept.maybeOnServer')}
+              </Text>
+            ) : kept.referral ? (
               <Text className="text-base font-bold text-red-800">{t('chw.kept.referral')}</Text>
             ) : null}
             {signs.length > 0 ? (

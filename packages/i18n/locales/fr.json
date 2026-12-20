@@ -411,9 +411,9 @@
       "title": "Visites non acceptées – réponses gardées sur ce téléphone",
       "intro": "Le serveur n’a pas accepté ces visites. Leurs réponses restent sur ce téléphone pendant 30 jours pour que vous puissiez les montrer à votre superviseur ou enregistrer la visite à nouveau. Vous ne pouvez pas vous déconnecter tant qu’elles sont là.",
       "visitedAt": "Visite du {{date}}",
-      "removedOn": "Retiré automatiquement de ce téléphone le {{date}}",
-      "referral": "Une orientation a été demandée mais N'A PAS été envoyée : la formation sanitaire n'est pas au courant. Orientez la personne directement et prévenez votre superviseur.",
-      "danger": "Signes de danger trouvés : {{signs}}",
+      "removedOn": "Retiré automatiquement de ce téléphone le {{date}} ou peu après",
+      "referral": "Une orientation a été demandée mais N’A PAS été envoyée : la formation sanitaire n’est pas au courant. Orientez la personne directement et prévenez votre superviseur.",
+      "danger": "Signes de danger trouvés : {{signs}}. La formation sanitaire n’a pas été prévenue : prévenez votre superviseur.",
       "dangerMark": "⚠",
       "show": "Voir les réponses",
       "hide": "Masquer les réponses",
@@ -421,7 +421,8 @@
       "removeQuestion": "Retirer ces réponses de ce téléphone ? Elles ne pourront pas être récupérées. Faites-le seulement après que votre superviseur les a vues ou que vous avez enregistré la visite à nouveau.",
       "removeConfirm": "Oui, les retirer",
       "keep": "Les garder",
-      "removeFailed": "Elles n’ont pas pu être retirées. Réessayez."
+      "removeFailed": "Elles n’ont pas pu être retirées. Réessayez.",
+      "maybeOnServer": "Cette visite est peut-être déjà sur le serveur : demandez à votre superviseur avant de l’enregistrer à nouveau."
     }
   },
   "auth": {

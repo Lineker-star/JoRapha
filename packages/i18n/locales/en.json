@@ -411,9 +411,9 @@
       "title": "Visits not accepted – answers kept on this phone",
       "intro": "The server did not accept these visits. Their answers stay on this phone for 30 days so that you can show them to your supervisor or record the visit again. You cannot sign out while they are here.",
       "visitedAt": "Visit of {{date}}",
-      "removedOn": "Removed automatically from this phone on {{date}}",
+      "removedOn": "Removed automatically from this phone on or after {{date}}",
       "referral": "A referral was asked but NOT sent: the health facility does not know. Refer the person directly and tell your supervisor.",
-      "danger": "Danger signs found: {{signs}}",
+      "danger": "Danger signs found: {{signs}}. The health facility was not told: tell your supervisor.",
       "dangerMark": "⚠",
       "show": "Show the answers",
       "hide": "Hide the answers",
@@ -421,7 +421,8 @@
       "removeQuestion": "Remove these answers from this phone? They cannot be brought back. Do it only after your supervisor has seen them or you have recorded the visit again.",
       "removeConfirm": "Yes, remove them",
       "keep": "Keep them",
-      "removeFailed": "They could not be removed. Try again."
+      "removeFailed": "They could not be removed. Try again.",
+      "maybeOnServer": "This visit may already be on the server: ask your supervisor before recording it again."
     }
   },
   "auth": {
