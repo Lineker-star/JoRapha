@@ -39,6 +39,7 @@ export function HouseholdsScreen({
   onEnrol,
   onSyncNow,
   onVisit,
+  onHealthInfo,
 }: {
   onSignOut: () => void;
   onEnrol: () => void;
@@ -46,6 +47,8 @@ export function HouseholdsScreen({
   onVisit: (household: VisitHousehold) => void;
   /** Manual "Sync now": ends any back-off and reconnects (Step 4.2). */
   onSyncNow: () => void;
+  /** Step 5.5: health information approved by clinicians, readable offline. */
+  onHealthInfo: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const db = usePowerSync();
@@ -242,6 +245,13 @@ export function HouseholdsScreen({
               className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
             >
               <Text className="text-base font-medium text-ink-900">{t('chw.enrol.open')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onHealthInfo}
+              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 px-5"
+            >
+              <Text className="text-base font-medium text-ink-900">{t('chw.health.open')}</Text>
             </Pressable>
             {signOutBlocked && queued > 0 ? (
               <Text className="rounded-lg bg-red-50 p-3 text-red-900">

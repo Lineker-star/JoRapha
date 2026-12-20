@@ -437,6 +437,15 @@
       "keep": "Les garder",
       "removeFailed": "Elles n’ont pas pu être retirées. Réessayez.",
       "maybeOnServer": "Cette visite est peut-être déjà sur le serveur : demandez à votre superviseur avant de l’enregistrer à nouveau."
+    },
+    "health": {
+      "open": "Informations de santé",
+      "back": "‹ Retour aux ménages",
+      "checking": "Recherche de nouvelles informations de santé…",
+      "none": "Aucune information de santé n’est encore enregistrée sur ce téléphone. Connectez-vous à Internet et rouvrez cette page.",
+      "retry": "Vérifier à nouveau",
+      "tooOld": "La copie sur ce téléphone date de plus de 30 jours (ou la date du téléphone est fausse) : une information a pu être retirée depuis. Connectez-vous à Internet et vérifiez à nouveau.",
+      "recording": "Enregistrement : non disponible dans cette application. Il peut être écouté dans l’application patient JoRapha ou sur le site web."
     }
   },
   "auth": {

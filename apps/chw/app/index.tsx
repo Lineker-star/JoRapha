@@ -14,9 +14,11 @@ import { shouldLockOnReturn } from '../src/lib/idleLock';
 import { resetBackoff, SupabaseConnector } from '../src/powersync/connector';
 import { ensureOwner, openDatabase, purgeDatabase } from '../src/powersync/database';
 import { EnrolScreen } from '../src/screens/EnrolScreen';
+import { HealthInfoScreen } from '../src/screens/HealthInfoScreen';
 import { HouseholdsScreen } from '../src/screens/HouseholdsScreen';
 import { LockScreen } from '../src/screens/LockScreen';
 import { type VisitHousehold, VisitScreen } from '../src/screens/VisitScreen';
+import { refreshHealthInfo } from '../src/lib/healthInfo';
 import { refreshReference } from '../src/lib/reference';
 import { SignInScreen } from '../src/screens/SignInScreen';
 
@@ -39,6 +41,7 @@ export default function ChwHome() {
   const [revoked, setRevoked] = useState(false);
   const [fatal, setFatal] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
+  const [readingHealth, setReadingHealth] = useState(false);
   const [visiting, setVisiting] = useState<VisitHousehold | null>(null);
   const [otherUserPending, setOtherUserPending] = useState(false);
   // Locked at every start and after 5 minutes away; the phone's own PIN or fingerprint unlocks (Step 4.2).
@@ -115,6 +118,7 @@ export default function ChwHome() {
     setLocked(true);
     setVisiting(null);
     setEnrolling(false);
+    setReadingHealth(false);
     setOtherUserPending(false);
   }
   useEffect(() => {
@@ -181,6 +185,8 @@ export default function ChwHome() {
     void database.connect(connector).catch(() => undefined);
     // Forms, activities and facility phones too (best effort; the previous copy stays when offline).
     void refreshReference(database).catch(() => false);
+    // Health information too, so it can be read during a visit without a network.
+    void refreshHealthInfo(database).catch(() => false);
   }, []);
 
   useEffect(() => {
@@ -207,6 +213,8 @@ export default function ChwHome() {
     });
     return () => subscription.remove();
   }, [enrolling]);
+
+  const closeHealth = useCallback(() => setReadingHealth(false), []);
 
   // The households screen allows this only when the upload queue is empty. Sign out first (see onDeviceRevoked).
   async function signOut() {
@@ -261,6 +269,8 @@ export default function ChwHome() {
         <PowerSyncContext.Provider value={db}>
           {visiting ? (
             <VisitScreen household={visiting} onDone={() => setVisiting(null)} />
+          ) : readingHealth ? (
+            <HealthInfoScreen onBack={closeHealth} />
           ) : enrolling ? (
             <EnrolScreen onBack={() => setEnrolling(false)} />
           ) : (
@@ -269,6 +279,7 @@ export default function ChwHome() {
               onEnrol={() => setEnrolling(true)}
               onSyncNow={syncNow}
               onVisit={setVisiting}
+              onHealthInfo={() => setReadingHealth(true)}
             />
           )}
         </PowerSyncContext.Provider>
