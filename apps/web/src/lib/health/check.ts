@@ -3,14 +3,14 @@
  * database answers through the API within the time limit. The probe is a public RPC (api.app_version_policy,
  * migration 0056, readable by anon): no sign-in, no personal data, one primary-key read.
  *
- * The answer holds only states, a latency and the deployed commit: nothing about users or data.
+ * The answer holds only states and a latency: nothing about users or data, and not the deployed commit (the
+ * repository is public; the commit would tell when a fix is live).
  */
 export type HealthState = 'ok' | 'down';
 export type Health = {
   status: HealthState;
   database: HealthState;
   database_ms: number | null;
-  commit: string | null;
   checked_at: string;
 };
 
@@ -19,7 +19,6 @@ export const DATABASE_TIMEOUT_MS = 3000;
 type Options = {
   url: string | undefined;
   publishableKey: string | undefined;
-  commit?: string | undefined;
   fetchImpl?: typeof fetch;
   now?: () => number;
 };
@@ -54,7 +53,6 @@ async function probeDatabase(
 export async function checkHealth({
   url,
   publishableKey,
-  commit,
   fetchImpl = fetch,
   now = Date.now,
 }: Options): Promise<Health> {
@@ -66,7 +64,25 @@ export async function checkHealth({
     status: database,
     database,
     database_ms: databaseUp ? now() - started : null,
-    commit: commit && /^[0-9a-f]{7,40}$/.test(commit) ? commit.slice(0, 7) : null,
     checked_at: new Date(now()).toISOString(),
+  };
+}
+
+export const SHARED_FOR_MS = 15_000;
+
+/**
+ * One probe shared by all callers for a short time: anonymous traffic on /api/health costs at most one database
+ * call per instance every 15 s, and concurrent callers wait for the same probe (enough for a 5-minute monitor).
+ */
+export function sharedHealth(
+  check: () => Promise<Health>,
+  { ttlMs = SHARED_FOR_MS, now = Date.now }: { ttlMs?: number; now?: () => number } = {},
+): () => Promise<Health> {
+  let last: { at: number; result: Promise<Health> } | null = null;
+  return () => {
+    if (last && now() - last.at < ttlMs) return last.result;
+    const result = check();
+    last = { at: now(), result };
+    return result;
   };
 }

@@ -16,9 +16,11 @@ staging are not counted.
 ## Health endpoint
 
 `GET https://<web host>/api/health` answers 200 when the web app is up and the database answers through the API
-within 3 s, otherwise 503. Body: `status`, `database`, `database_ms`, `commit` (short id of the deployed commit) and
-`checked_at`. It holds nothing about users or data, needs no sign-in and is never cached. The database probe is
-the public `api.app_version_policy` RPC (one primary-key read).
+within 3 s, otherwise 503. Body: `status`, `database`, `database_ms` and `checked_at`; nothing about users or
+data, and not the deployed commit (the repository is public). No sign-in; not cached by browsers or CDNs. Each
+server instance shares one probe for 15 s, so heavy anonymous traffic costs at most one database call per instance
+every 15 s. The probe is the public `api.app_version_policy` RPC (one primary-key read). A Vercel Firewall rate limit
+on `/api/health` can be added once the plan allows it.
 
 ## Logs
 

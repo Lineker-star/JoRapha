@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { checkHealth } from './check';
+import { checkHealth, type Health, sharedHealth } from './check';
 
 const base = {
   url: 'https://example.supabase.co/',
   publishableKey: 'sb_publishable_test',
-  commit: 'abcdef0123456789',
 };
 
 function clock(...times: number[]): () => number {
@@ -23,7 +22,6 @@ describe('health check (playbook 13.3)', () => {
       status: 'ok',
       database: 'ok',
       database_ms: 42,
-      commit: 'abcdef0',
       checked_at: new Date(1042).toISOString(),
     });
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
@@ -43,9 +41,22 @@ describe('health check (playbook 13.3)', () => {
     expect(unused).not.toHaveBeenCalled();
   });
 
-  it('shows only a short commit id, and nothing that is not one', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('[]')));
-    expect((await checkHealth({ ...base, commit: '<script>', fetchImpl })).commit).toBeNull();
-    expect((await checkHealth({ ...base, commit: undefined, fetchImpl })).commit).toBeNull();
+  it('shares one probe between callers for 15 s', async () => {
+    let t = 0;
+    const result: Health = {
+      status: 'ok',
+      database: 'ok',
+      database_ms: 5,
+      checked_at: new Date(0).toISOString(),
+    };
+    const check = vi.fn(() => Promise.resolve(result));
+    const get = sharedHealth(check, { now: () => t });
+    await Promise.all([get(), get(), get()]);
+    t = 14_999;
+    await get();
+    expect(check).toHaveBeenCalledTimes(1);
+    t = 15_000;
+    await get();
+    expect(check).toHaveBeenCalledTimes(2);
   });
 });
