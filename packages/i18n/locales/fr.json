@@ -29,7 +29,7 @@
       "intro": "Une version de test de l'application patient JoRapha. Elle ne contient que des données de test fictives.",
       "button": "Télécharger pour Android (.apk)",
       "steps": "Après le téléchargement, ouvrez le fichier et autorisez votre navigateur à installer des applications si votre téléphone le demande. Android 8 ou plus récent.",
-      "ios": "Version iPhone : plus tard, via TestFlight."
+      "ios": "Sur iPhone : ajoutez la version web à l’écran d’accueil depuis Safari. L’application iPhone viendra plus tard, par TestFlight."
     }
   },
   "areas": {
@@ -1491,7 +1491,8 @@
       "step2": "Choisissez « Sur l’écran d’accueil ».",
       "step3": "Touchez « Ajouter ». JoRapha s’ouvre depuis son icône, comme une application.",
       "noStore": "Il n’y a pas encore de version sur l’App Store. Ceci installe la version web, qui a besoin d’une connexion.",
-      "close": "Fermer"
+      "close": "Fermer",
+      "allSteps": "Toutes les étapes"
     }
   },
   "nav": {
@@ -3412,7 +3413,8 @@
       "checkPrescription": "Vérifier une ordonnance",
       "about": "À propos de JoRapha",
       "privacy": "Notice de confidentialité",
-      "terms": "Conditions d’utilisation"
+      "terms": "Conditions d’utilisation",
+      "installApp": "Installer l’application"
     },
     "group": {
       "care": "Mes soins",
@@ -4340,6 +4342,51 @@
       "invalid": "Vérifiez la version (trois nombres, comme 1.2.0) et donnez un motif d’au moins 5 caractères.",
       "notAllowed": "Seul un administrateur de la plateforme connecté en deux étapes peut faire ceci.",
       "tryAgain": "Cela n’a pas pu être fait. Veuillez réessayer."
+    }
+  },
+  "install": {
+    "eyebrow": "Sur votre téléphone",
+    "title": "Installer JoRapha",
+    "intro": "Gardez JoRapha sur l’écran d’accueil de votre téléphone et ouvrez-le comme une application. Choisissez votre téléphone ci-dessous.",
+    "android": {
+      "title": "Android",
+      "subtitle": "Application de test (.apk), Android 8 ou plus récent",
+      "button": "Télécharger pour Android (.apk)",
+      "none": "Le téléchargement Android n’est pas disponible pour le moment. Vous pouvez utiliser la version web.",
+      "download": {
+        "title": "Téléchargez le fichier",
+        "text": "Touchez le bouton ci-dessus. Le fichier jorapha-patient.apk arrive dans vos téléchargements."
+      },
+      "allow": {
+        "title": "Autorisez l’installation",
+        "text": "Si votre téléphone le demande, autorisez votre navigateur à installer des applications, pour ce fichier seulement."
+      },
+      "open": {
+        "title": "Ouvrez JoRapha",
+        "text": "Touchez « Installer », puis « Ouvrir ». L’icône JoRapha reste sur votre écran d’accueil."
+      },
+      "test": "Version de test : elle ne contient que des données fictives. N’y saisissez pas vos vraies informations de santé."
+    },
+    "iphone": {
+      "title": "iPhone et iPad",
+      "subtitle": "Version web sur l’écran d’accueil, sans App Store",
+      "safari": {
+        "title": "Ouvrez cette page dans Safari",
+        "text": "Sur iPhone, l’ajout à l’écran d’accueil se fait depuis Safari."
+      },
+      "share": {
+        "title": "Touchez le bouton Partager",
+        "text": "Le carré avec une flèche vers le haut, en bas ou en haut de l’écran."
+      },
+      "add": {
+        "title": "Choisissez « Sur l’écran d’accueil »",
+        "text": "Puis touchez « Ajouter ». JoRapha s’ouvre depuis son icône, comme une application."
+      },
+      "later": "La version web a besoin d’une connexion. Une application iPhone viendra plus tard, par TestFlight puis l’App Store."
+    },
+    "web": {
+      "title": "Sur un ordinateur ou un autre téléphone",
+      "text": "Ouvrez jo-rapha.vercel.app dans votre navigateur. Si votre navigateur propose d’installer l’application, vous pouvez l’ajouter en un geste."
     }
   }
 }
