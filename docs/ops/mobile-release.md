@@ -100,3 +100,17 @@ with `distribution: internal` or `eas submit` to TestFlight). Not set up yet.
 The `production` profile builds an Android App Bundle. Production builds stop at the release check until the
 approved emergency notice exists, unless they talk only to the dev test project (`TEST_PROJECT_REFS`) (`packages/i18n/content/README.md`), and no production backend exists before the
 playbook section 14 gates pass.
+
+The release build runs in GitHub Actions ("Android release build", `.github/workflows/android-release.yml`):
+
+1. One-time (owner): Settings → Environments → New environment `mobile-release` → Required reviewers: yourself;
+   Wait timer: 10 minutes; Deployment branches and tags: selected tags `v*`. Without it the build job would start
+   without your approval (the release check below still stops it today).
+2. Tag the commit on `main` (`git tag -s v0.1.0 && git push origin v0.1.0`), then Actions → "Android release build"
+   → Use workflow from: the tag → choose the app → Run workflow.
+3. The gate job refuses a branch, a tag off `main`, and a missing emergency notice (`pnpm release:check`, strict:
+   the test-project exception does not apply here). Then the build waits for your approval.
+4. EAS builds the `production` profile (.aab). The workflow reads the bundle's manifest and applies the same
+   permission rules as the test build (`scripts/android-permissions.mjs`); it fails if none can be read.
+5. The .aab, its SHA-256 and a version note are kept as the run's artifact for 30 days. Uploading to the Play Store
+   is by hand (Play Console, internal testing first) until a Play service account exists.
