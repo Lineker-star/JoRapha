@@ -61,12 +61,7 @@ export default async function FamilyPage({ params }: LocaleParams) {
 
   return (
     <>
-      <PageHeader
-        image="/images/photos/consultation.webp"
-        title={tp('title')}
-        intro={tp('intro')}
-        icon="users"
-      />
+      <PageHeader title={tp('title')} intro={tp('intro')} icon="users" />
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-5">
         {synthetic ? <SyntheticNotice /> : null}
         <Section title={t('access.title')}>
