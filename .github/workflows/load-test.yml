@@ -1,0 +1,99 @@
+# k6 load test of the morning sync burst (playbook 14.1, tests/load/README.md). Manual only.
+# Runs against the LOCAL Supabase stack on the runner (synthetic accounts, public local password): it proves the
+# sync path stays correct under concurrency (no lost or duplicated record) and gives a first latency figure. Pilot
+# capacity numbers need the same script against staging, which comes with the staging project.
+name: Load test (sync burst)
+
+on:
+  workflow_dispatch:
+    inputs:
+      phones:
+        description: Number of CHW phones syncing at once (over at most 25 accounts)
+        default: '40'
+      batches:
+        description: Batches per phone
+        default: '10'
+      ops:
+        description: Records per batch (at most 100)
+        default: '20'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test
+  cancel-in-progress: true
+
+env:
+  K6_IMAGE: grafana/k6:1.0.0
+  DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+jobs:
+  load:
+    name: Morning sync burst (local stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the inputs
+        env:
+          PHONES: ${{ inputs.phones }}
+          BATCHES: ${{ inputs.batches }}
+          OPS: ${{ inputs.ops }}
+        run: |
+          for v in "$PHONES" "$BATCHES" "$OPS"; do
+            case "$v" in ''|*[!0-9]*) echo "::error::inputs must be whole numbers"; exit 1 ;; esac
+          done
+          if [ "$PHONES" -lt 1 ] || [ "$PHONES" -gt 500 ] || [ "$BATCHES" -lt 1 ] || [ "$BATCHES" -gt 100 ] \
+            || [ "$OPS" -lt 1 ] || [ "$OPS" -gt 100 ]; then
+            echo "::error::phones 1-500, batches 1-100, ops 1-100"
+            exit 1
+          fi
+          {
+            echo "PHONES=$PHONES"
+            echo "ACCOUNTS=$(( PHONES < 25 ? PHONES : 25 ))"
+            echo "BATCHES=$BATCHES"
+            echo "OPS=$OPS"
+            echo "EXPECTED=$((PHONES * BATCHES * OPS))"
+          } >> "$GITHUB_ENV"
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.2.0
+
+      - name: Start local Supabase (migrations + seed, Edge Functions served)
+        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,postgres-meta
+
+      - name: Fixtures (synthetic CHWs, catchments, devices)
+        run: |
+          command -v psql > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          PGOPTIONS="-c load.accounts=$ACCOUNTS -c load.phones=$PHONES" psql "$DB" -q -f tests/load/fixtures.sql
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
+          echo "ANON_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}" >> "$GITHUB_ENV"
+          rm "$RUNNER_TEMP/supabase.env"
+
+      - name: Run k6
+        run: |
+          mkdir -p "$RUNNER_TEMP/k6"
+          docker run --rm --network host \
+            -v "$PWD/tests/load:/scripts:ro" -v "$RUNNER_TEMP/k6:/out" \
+            -e BASE_URL=http://127.0.0.1:54321 -e ANON_KEY -e PHONES -e BATCHES -e OPS \
+            "$K6_IMAGE" run --summary-export /out/summary.json /scripts/sync-burst.js
+
+      - name: Every record exactly once
+        if: always()
+        run: |
+          PGOPTIONS="-c load.accounts=$ACCOUNTS -c load.phones=$PHONES -c load.expected=$EXPECTED" psql "$DB" -q -f tests/load/verify.sql
+
+      - name: Keep the summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-sync-burst-${{ github.run_id }}
+          path: ${{ runner.temp }}/k6/summary.json
+          retention-days: 30
+          if-no-files-found: ignore
