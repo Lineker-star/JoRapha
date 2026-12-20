@@ -12,10 +12,14 @@ import { UpdateGate } from '../src/screens/UpdateGate';
 
 export default function RootLayout() {
   // Every screen of this app can show households or visits: no screenshots, screen recording or recent-apps
-  // preview, ever (Android FLAG_SECURE; playbook 12.1, threat model D1). Unlike the patient app, there is no
-  // setting to turn it off.
+  // preview, ever (Android FLAG_SECURE; playbook 12.1, threat model D1; checked by phone-test-checklist 29d–29f).
+  // Unlike the patient app, there is no setting to turn it off. The pilot is Android: an iPhone build would also
+  // need enableAppSwitcherProtectionAsync for the app-switcher snapshot.
   useEffect(() => {
-    void ScreenCapture.preventScreenCaptureAsync('chw-app').catch(() => undefined);
+    // A dev client built before this module would run without the block: leave a step code (no data) in the log.
+    ScreenCapture.preventScreenCaptureAsync('chw-app').catch(() =>
+      console.warn('[security] screen_capture_block_failed'),
+    );
   }, []);
 
   return (
