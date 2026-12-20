@@ -16,6 +16,7 @@ import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
 import { endPushBeforeSignOut, keepPushFor } from './push';
+import { clearMapCache } from './mapCache';
 import { eraseOutbox } from './outboxStore';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
@@ -149,6 +150,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         changeUser(null);
         // Also when the server ended the session: the offline copy never stays after a sign-out.
         void deleteRecordCopies();
+        // The areas looked at on the map go too.
+        void clearMapCache();
         // Sent as soon as the session is removed from the phone, before the server answers.
         const id = signingOut.current;
         signingOut.current = null;
