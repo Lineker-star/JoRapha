@@ -32,21 +32,32 @@ export async function markDatabaseCreated(): Promise<void> {
   await secureStorage.setItem(KEY_DB_CREATED, '1');
 }
 
-/** Stable device id (unit of revocation, identity.device_registration). */
-export async function getDeviceId(): Promise<string> {
-  const existing = await secureStorage.getItem(KEY_DEVICE);
+const deviceKey = (userId: string) => `${KEY_DEVICE}.${userId}`;
+
+/**
+ * Device id of this phone for one CHW (unit of revocation, identity.device_registration). The server binds an id
+ * to one account, so each account keeps its own: a CHW who takes a shared phone back reuses their registration
+ * instead of adding one per hand-over (the server allows 10 active devices per account).
+ * Installs from before per-account ids kept one id for the phone (KEY_DEVICE): its recorded owner adopts it;
+ * ensureOwner drops it before anyone else becomes the owner.
+ */
+export async function getDeviceId(userId: string): Promise<string> {
+  const existing = await secureStorage.getItem(deviceKey(userId));
   if (existing) return existing;
-  const id = Crypto.randomUUID();
-  await secureStorage.setItem(KEY_DEVICE, id);
+  const legacy = await secureStorage.getItem(KEY_DEVICE);
+  const id = legacy && (await getDatabaseOwner()) === userId ? legacy : Crypto.randomUUID();
+  await secureStorage.setItem(deviceKey(userId), id);
+  if (legacy) await secureStorage.removeItem(KEY_DEVICE);
   return id;
 }
 
-/**
- * Drops the device id so the next getDeviceId() makes a new one. Called whenever the local database is wiped
- * (revocation, sign-out, hand-over): the server binds an id to one account and keeps a revoked id revoked, so a
- * reused id would leave the next CHW unable to register or sync.
- */
-export async function forgetDeviceId(): Promise<void> {
+/** Drops a CHW's device id after a revocation: the server keeps that id revoked, so the next sign-in needs a new one. */
+export async function forgetDeviceId(userId: string): Promise<void> {
+  await secureStorage.removeItem(deviceKey(userId));
+}
+
+/** Drops the phone-wide id of older installs; it belongs to the previous owner's account. */
+export async function forgetLegacyDeviceId(): Promise<void> {
   await secureStorage.removeItem(KEY_DEVICE);
 }
 

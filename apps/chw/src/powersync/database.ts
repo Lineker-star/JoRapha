@@ -5,6 +5,7 @@ import { NativeModules } from 'react-native';
 import { type KeyFormat, rekeyToRawStatement, sqlcipherKey } from '../lib/dbKey';
 import {
   forgetDeviceId,
+  forgetLegacyDeviceId,
   getDatabaseKey,
   getDatabaseOwner,
   markDatabaseCreated,
@@ -170,23 +171,25 @@ export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promis
   if (decision === 'blocked') return false;
   await expireConflictCopies(db);
   if (decision === 'wipe-then-claim') await db.disconnectAndClear();
-  // A new owner (or the first one recorded on an older install) never reuses an id another account registered.
-  if (decision !== 'use') await forgetDeviceId();
+  // A new owner (or the first one recorded on an older install) never adopts the phone-wide id of older installs.
+  if (decision !== 'use') await forgetLegacyDeviceId();
   if (decision !== 'use') await setDatabaseOwner(userId);
   return true;
 }
 
-/** Device revoked or sign-out with an empty queue: disconnect and erase every local row (OFF-007). */
 /**
  * Device revoked, or sign-out with an empty queue: disconnect and erase every local row (OFF-007). After a
- * revocation (once the session is gone) the device id is dropped too, since the server keeps it revoked. A plain sign-out keeps it: the same CHW
- * signing in again reuses their registration instead of adding one each time (the server allows 10 active
- * devices), and another CHW gets a new id through ensureOwner.
+ * revocation (once the session is gone) that CHW's device id is dropped too, since the server keeps it revoked.
+ * A plain sign-out keeps it: the same CHW signing in again reuses their registration.
  */
-export function purgeDatabase({ forgetDevice }: { forgetDevice: boolean }): Promise<void> {
+export function purgeDatabase({
+  forgetDeviceOf,
+}: {
+  forgetDeviceOf: string | null;
+}): Promise<void> {
   const run = purging.then(async () => {
     if (instance) await instance.disconnectAndClear();
-    if (forgetDevice) await forgetDeviceId();
+    if (forgetDeviceOf) await forgetDeviceId(forgetDeviceOf);
   });
   purging = run.catch(() => undefined);
   return run;
