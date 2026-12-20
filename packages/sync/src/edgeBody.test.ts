@@ -82,11 +82,16 @@ describe('every function reads its request body through readLimited', () => {
     expect(functions.length).toBeGreaterThanOrEqual(8);
   });
 
-  it.each(functions)(
-    '%s has no unbounded req.text(), req.json(), req.arrayBuffer() or req.formData()',
-    (name) => {
-      const source = readFileSync(`${dir}/${name}/index.ts`, 'utf8');
-      expect(source).not.toMatch(/\breq\.(text|json|arrayBuffer|formData|blob)\s*\(/);
-    },
-  );
+  it.each(functions)('%s reads no request body without a limit', (name) => {
+    // index.ts must exist; every non-test source file in the folder is scanned.
+    const files = readdirSync(`${dir}/${name}`);
+    expect(files).toContain('index.ts');
+    for (const file of files.filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))) {
+      const source = readFileSync(`${dir}/${name}/${file}`, 'utf8');
+      expect(source, `${name}/${file}`).not.toMatch(
+        /\b(req|request)\.(text|json|arrayBuffer|formData|blob|clone)\s*\(/,
+      );
+      expect(source, `${name}/${file}`).not.toMatch(/\b(req|request)\.body\b/);
+    }
+  });
 });

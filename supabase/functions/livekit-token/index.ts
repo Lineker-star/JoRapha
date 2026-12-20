@@ -61,10 +61,10 @@ Deno.serve(
     const { data: userData, error: userError } = await caller.auth.getUser(authorization.slice(7));
     if (userError || !userData.user) return refuse(401, 'UNAUTHENTICATED');
 
-    const text = await readLimited(req, 2048);
-    if (text === null) return refuse(413, 'TOO_LARGE');
     let body: unknown;
     try {
+      const text = await readLimited(req, 2048);
+      if (text === null) return refuse(413, 'TOO_LARGE');
       body = JSON.parse(text);
     } catch {
       return refuse(400, 'INVALID_REQUEST');

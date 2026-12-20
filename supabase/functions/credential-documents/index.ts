@@ -75,10 +75,10 @@ Deno.serve(
     if (userError || !userData.user) return json(401, { error: 'UNAUTHENTICATED' });
     const userId = userData.user.id;
 
-    const text = await readLimited(req, 2048);
-    if (text === null) return json(413, { error: 'TOO_LARGE' });
     let body: unknown;
     try {
+      const text = await readLimited(req, 2048);
+      if (text === null) return json(413, { error: 'TOO_LARGE' });
       body = JSON.parse(text);
     } catch {
       return json(400, { error: 'INVALID_REQUEST' });
