@@ -2708,7 +2708,8 @@
       "dangerList": "Danger signs: {list}",
       "dangerMark": "danger sign",
       "history": "Review history",
-      "historyLine": "{decision} by {by}, {time}"
+      "historyLine": "{decision} by {by}, {time}",
+      "clockWrong": "This visit time cannot be confirmed: the phone’s clock may be wrong, or the visit waited a long time on the phone. Check with the CHW. The time received is reliable."
     },
     "status": {
       "submitted": "Waiting for review",
