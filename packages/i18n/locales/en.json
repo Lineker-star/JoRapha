@@ -2276,7 +2276,8 @@
       "notNow": "This step is not possible at this stage. Reload the page.",
       "appointmentInvalid": "This appointment is not for this patient at this facility.",
       "allergyConflictUnlisted": "This medicine matches a recorded allergy, but the allergy could not be shown. Nothing was prescribed. Try again.",
-      "maybeSaved": "It may already have been recorded. Check the list on this page first: sending again never records it twice, and it keeps what was first sent."
+      "maybeSaved": "It may already have been recorded. Check the list on this page. Sending it again unchanged never records it twice.",
+      "checkFirst": "You changed the form after an attempt that got no answer: the earlier version may already be recorded. The page has been reloaded: check the list. If it is not there, press the button again to record this version."
     },
     "orders": {
       "unknown": "Unknown",

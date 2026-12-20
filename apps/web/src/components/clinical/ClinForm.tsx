@@ -2,9 +2,10 @@
 
 import type { Locale } from '@jorapha/i18n';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ReactNode, startTransition, useActionState, useRef } from 'react';
+import { type ReactNode, startTransition, useActionState, useRef, useState } from 'react';
 
 import { FormMessage } from '@/components/auth/FormParts';
+import { useRouter } from '@/i18n/navigation';
 import { buttonClass, type ButtonTone } from '@/components/ui/Button';
 import type { ClinActionState } from '@/lib/clinical/actions';
 
@@ -45,8 +46,12 @@ export function ClinForm({
   const t = useTranslations('clinical');
   const locale = useLocale() as Locale;
   const current = useRef<Record<string, string> | null>(null);
-  // Set while the last attempt got no final answer: it may have been recorded, so its ids stay pinned.
+  const router = useRouter();
+  // Set while the last attempt got no final answer: it may have been recorded.
   const unsure = useRef(false);
+  // Set when the form was edited after such an attempt: the first press then only reloads and warns.
+  const editedWhileUnsure = useRef(false);
+  const [checkFirst, setCheckFirst] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(
     async (prev: ClinActionState, form: FormData): Promise<ClinActionState> => {
@@ -61,6 +66,7 @@ export function ClinForm({
       if (result.done || (result.error && !RETRYABLE.has(result.error))) {
         current.current = null;
         unsure.current = false;
+        editedWhileUnsure.current = false;
       } else if (result.error) {
         unsure.current = true;
       }
@@ -74,15 +80,28 @@ export function ClinForm({
     <form
       ref={formRef}
       className={className}
-      // Changing what was typed makes it a new write: it must not reuse the ids of an earlier attempt (OFF-004).
-      // Except after an attempt with no final answer: it may already be recorded, and new ids would record a second
-      // prescription, entry or referral. The retry then returns what was recorded (a receipt), never a duplicate.
+      // Changing what was typed makes it a new write with new ids (OFF-004): reusing the ids of an attempt that may
+      // already be recorded would return that record's receipt and show the edited version as saved when it is not.
+      // After an attempt with no final answer, an unchanged resend keeps its ids (never recorded twice); an edited
+      // one first reloads the page and warns that the earlier version may be there, and is sent only on a second
+      // press, so a second prescription, entry or referral is only ever recorded knowingly.
       onChange={() => {
-        if (!pending && !unsure.current) current.current = null;
+        if (pending) return;
+        current.current = null;
+        if (unsure.current) editedWhileUnsure.current = true;
+        setCheckFirst(false);
       }}
       onSubmit={(event) => {
         event.preventDefault();
         if (pending) return;
+        if (editedWhileUnsure.current && !checkFirst) {
+          setCheckFirst(true);
+          router.refresh();
+          return;
+        }
+        editedWhileUnsure.current = false;
+        unsure.current = false;
+        setCheckFirst(false);
         current.current ??= Object.fromEntries(ids.map((n) => [n, crypto.randomUUID()]));
         const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const data = new FormData(event.currentTarget);
@@ -99,7 +118,9 @@ export function ClinForm({
       {renderState ? renderState(state) : null}
       <div aria-live="polite">
         {state.error ? <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage> : null}
-        {state.error && RETRYABLE.has(state.error) && ids.length > 0 ? (
+        {checkFirst ? (
+          <FormMessage tone="error">{t('errors.checkFirst')}</FormMessage>
+        ) : state.error && RETRYABLE.has(state.error) && ids.length > 0 ? (
           <FormMessage tone="info">{t('errors.maybeSaved')}</FormMessage>
         ) : null}
         {state.conflicts?.length ? (
