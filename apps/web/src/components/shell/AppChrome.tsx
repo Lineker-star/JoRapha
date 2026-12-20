@@ -272,7 +272,13 @@ function AppFrame({
               ) : (
                 <>
                   {isTab ? (
-                    <span className="w-2" />
+                    <Link
+                      href={homeHref}
+                      aria-label={t('common.appName')}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition active:scale-95"
+                    >
+                      <LogoMark className="h-7 w-7" />
+                    </Link>
                   ) : (
                     <button
                       type="button"
