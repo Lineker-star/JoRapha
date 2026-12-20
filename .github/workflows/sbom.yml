@@ -1,0 +1,73 @@
+# Software bill of materials (playbook 13.2): a CycloneDX SBOM of every workspace package, from the lockfile.
+# On a release tag (v*), attached to that tag's GitHub release when one exists; always kept as a run artifact.
+# Uses pnpm's own `sbom` command: no extra tool or action to trust.
+name: SBOM
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LEFTHOOK: '0'
+
+jobs:
+  sbom:
+    name: CycloneDX SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # version comes from "packageManager" in package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Generate (lockfile only, nothing installed)
+        run: |
+          pnpm -r sbom --sbom-format cyclonedx --sbom-type application --lockfile-only \
+            --sbom-supplier JoRapha > sbom.cdx.json
+          node -e '
+            const b = JSON.parse(require("fs").readFileSync("sbom.cdx.json", "utf8"));
+            if (b.bomFormat !== "CycloneDX" || !Array.isArray(b.components) || b.components.length === 0)
+              throw new Error("SBOM is empty or not CycloneDX");
+            console.log(`CycloneDX ${b.specVersion}: ${b.components.length} components`);
+          '
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom.cdx.json
+          retention-days: 90
+
+  # Only this job may write, and it runs no third-party code: nothing that reads the lockfile holds a write token.
+  attach:
+    name: Attach to the release
+    needs: sbom
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # only to attach the file to an existing release
+      actions: read # to fetch this run's artifact
+    steps:
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ARTIFACT: sbom-${{ github.sha }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir sbom
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" sbom/sbom.cdx.json --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            echo "::notice::No GitHub release for $TAG yet; the SBOM is in this run's artifacts."
+          fi
