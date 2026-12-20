@@ -22,9 +22,13 @@ const config: ExpoConfig = {
     supportsTablet: true,
   },
   android: {
+    // Mark inside the safe zone on a gradient layer; one-colour version for Android 13 themed icons
+    // (drawn by scripts/app-launcher-icons.mjs).
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
-      backgroundColor: '#0ea5e9',
+      backgroundImage: './assets/images/adaptive-background.png',
+      monochromeImage: './assets/images/monochrome-icon.png',
+      backgroundColor: '#38a9ec',
     },
     package: 'cm.jorapha.patient',
     // Nothing of this app goes to the phone's cloud backup (kept health recordings are not encrypted files).
@@ -49,6 +53,16 @@ const config: ExpoConfig = {
   plugins: [
     './plugins/withNoDataExtraction.js',
     'expo-router',
+    // Branded launch screen (Android and iOS) instead of a blank one while the app starts.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/images/splash-icon.png',
+        imageWidth: 160,
+        resizeMode: 'contain',
+        backgroundColor: '#e0f2fe',
+      },
+    ],
     'expo-localization',
     'expo-secure-store',
     // Facility map on demand (Step 2.4). Precise location stays blocked above: the map never shows the person.
