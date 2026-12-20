@@ -53,3 +53,32 @@ test('a third person can open neither the call nor the messages of an appointmen
   await page.goto('/fr/clinician/queue');
   await expect(page).toHaveURL(/\/fr\/no-access/);
 });
+
+// Safety case 5.1: the "not an emergency service" notice is on every message and call page, also when the thread
+// cannot be opened, before anything can be written. It is the approved notice once clinical governance signs it
+// (packages/i18n/content/emergency-notice.json), and the platform's fixed sentence until then.
+const approved = JSON.parse(
+  readFileSync(
+    new URL('../../../packages/i18n/content/emergency-notice.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<string, string | null>;
+const NOTICE =
+  approved.version && approved.approvedBy && approved.approvedOn && approved.fr
+    ? approved.fr
+    : tx('teleconsult.banner.notEmergency');
+
+test('the not-an-emergency notice is shown on messages and calls (safety case 5.1)', async ({
+  page,
+}) => {
+  await page.goto(`/fr/sign-in?tab=staff&next=${encodeURIComponent('/fr/patient/appointments')}`);
+  await page.getByLabel(tx('auth.signIn.email')).fill(PERSON);
+  await page.getByLabel(tx('auth.signIn.password')).fill(LOCAL_PASSWORD);
+  await page.getByRole('button', { name: tx('auth.signIn.submit') }).click();
+  await expect(page).toHaveURL(/\/fr\/patient\/appointments/);
+
+  for (const path of ['messages', 'call']) {
+    await page.goto(`/fr/patient/appointments/${SOME_APPOINTMENT}/${path}`);
+    await expect(page.getByRole('note').filter({ hasText: NOTICE })).toBeVisible();
+  }
+});
