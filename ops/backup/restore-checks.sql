@@ -1,9 +1,13 @@
 -- Checks after a restore (docs/ops/restore-runbook.md step 5), run by restore-drill.yml against the scratch database
--- on the runner. Prints counts only, never row contents. Fails (ON_ERROR_STOP) on a missing account table, a table
--- without RLS or a row without its parent.
---   psql -v ON_ERROR_STOP=1 -v expected_migrations=<number of files in supabase/migrations> -f restore-checks.sql
+-- on the runner. Its DRILL lines go to a PUBLIC log: they say pass or fail, never row contents, counts per table,
+-- account numbers or dates of activity. Fails (ON_ERROR_STOP) on no migrations, no accounts, a table without RLS or a
+-- row without its parent.
+--   psql -v ON_ERROR_STOP=1 -v expected_migrations=<files in supabase/migrations> -v backup_at='<timestamptz>' -f ...
 \set ON_ERROR_STOP 1
+-- A crafted dump must not shadow functions or operators the checks use.
+set search_path = pg_catalog;
 select set_config('drill.expected_migrations', :'expected_migrations', false);
+select set_config('drill.backup_at', :'backup_at', false);
 
 analyze;
 
@@ -28,7 +32,7 @@ begin
   if n = 0 then
     raise exception 'DRILL: auth.users is empty after the restore';
   end if;
-  raise notice 'DRILL auth.users: %', n;
+  raise notice 'DRILL auth.users: present';
 end $$;
 
 -- 3. RLS on every table of the application schemas.
@@ -89,14 +93,18 @@ begin
   raise notice 'DRILL foreign keys: no orphan rows';
 end $$;
 
--- 5. Audit continuity: the newest audit event should be shortly before the backup time (compare in the summary).
-select 'audit_newest' as check, coalesce(max(occurred_at)::text, 'none') as value from audit.audit_event;
-
--- 6. Row counts of the application tables (counts only).
-select n.nspname as schema, c.relname as "table", c.reltuples::bigint as approx_rows
-  from pg_class as c
-  join pg_namespace as n on n.oid = c.relnamespace
- where c.relkind in ('r', 'p')
-   and n.nspname in ('audit', 'billing', 'clinical', 'community', 'content', 'identity', 'lab', 'notification',
-                     'patient', 'pharmacy', 'provider', 'referral', 'scheduling', 'support', 'sync', 'auth')
- order by 1, 2;
+-- 5. Audit continuity: the newest audit event should be shortly before the backup time. Reported, not failed (a
+--    quiet pilot week is possible); only "within 48 h" or not is printed.
+do $$
+declare
+  newest timestamptz := (select max(occurred_at) from audit.audit_event);
+  backup_at timestamptz := current_setting('drill.backup_at')::timestamptz;
+begin
+  if newest is null then
+    raise notice 'DRILL audit: no audit events restored';
+  elsif newest > backup_at - interval '48 hours' then
+    raise notice 'DRILL audit: newest event within 48 h before the backup';
+  else
+    raise notice 'DRILL audit: newest event more than 48 h before the backup (check whether that was a quiet period)';
+  end if;
+end $$;

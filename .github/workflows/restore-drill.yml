@@ -19,7 +19,6 @@ on:
 
 permissions:
   contents: read
-  actions: read # the gate reads the environment's protection rules
 
 defaults:
   run:
@@ -35,23 +34,34 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: vars.RESTORE_DRILL_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read # reads the environment's protection rules
     steps:
-      # GitHub creates a missing environment on first use, without protection: refuse to hand the private key to a
-      # job nobody approved.
-      - name: The restore-drill environment needs an approval
+      # GitHub creates a missing environment on first use, without protection. The key must only reach reviewed code
+      # on main after an approval, so the environment needs BOTH required reviewers and a deployment-branch limit
+      # (a workflow edited on another branch could otherwise drop this gate and ask for the same environment).
+      - name: The restore-drill environment needs an approval and main only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          rules="$(gh api "repos/$GITHUB_REPOSITORY/environments/restore-drill" \
-            --jq '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)"
+          env_json="$(gh api "repos/$GITHUB_REPOSITORY/environments/restore-drill" 2>/dev/null || true)"
+          rules="$(printf '%s' "$env_json" | jq -r '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)"
+          branches="$(printf '%s' "$env_json" | jq -r 'if .deployment_branch_policy == null then "none" else "limited" end' 2>/dev/null || echo none)"
           case ",$rules," in
-            *,required_reviewers,*) echo "Protection rules: $rules" ;;
+            *,required_reviewers,*) ;;
             *) echo "::error::Set up the restore-drill environment with required reviewers first (docs/ops/restore-runbook.md)."; exit 1 ;;
           esac
+          if [ "$branches" != limited ]; then
+            echo "::error::Limit the restore-drill environment's deployment branches to main (docs/ops/restore-runbook.md)."
+            exit 1
+          fi
+          echo "Protection rules: $rules; deployment branches limited"
 
   drill:
     name: Restore the newest backup and check it
     needs: gate
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     environment: restore-drill
@@ -114,6 +124,12 @@ jobs:
           fi
           aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "s3://$BACKUP_S3_BUCKET/nightly/$name" "$work/$name"
           aws s3 cp --only-show-errors --endpoint-url "$BACKUP_S3_ENDPOINT" "s3://$BACKUP_S3_BUCKET/nightly/$name.sha256" "$work/$name.sha256"
+          # The checksum file must name exactly this backup (a file naming another path would "pass" without it).
+          expected_line="$(head -c 200 "$work/$name.sha256")"
+          if [ "$(wc -l < "$work/$name.sha256")" -ne 1 ] || ! printf '%s' "$expected_line" | grep -qxE "[0-9a-f]{64}  $(printf '%s' "$name" | sed 's/\./\\./g')"; then
+            echo "::error::The checksum file does not name $name."
+            exit 1
+          fi
           (cd "$work" && sha256sum -c "$name.sha256")
           echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
           echo "Backup: \`$name\`" >> "$GITHUB_STEP_SUMMARY"
@@ -148,17 +164,27 @@ jobs:
                 -v VERBOSITY=sqlstate -q -f - > /dev/null
           echo "RESTORED=$(date +%s)" >> "$GITHUB_ENV"
 
+      # The repository is public, so its logs are too: only pass/fail lines are printed (no counts per table, no
+      # account numbers, no dates of activity). The full output stays in a 0700 folder and is deleted below.
       - name: Check
         run: |
+          umask 077
           expected="$(find supabase/migrations -maxdepth 1 -name '*.sql' | wc -l)"
-          docker exec -i supabase_db_drill psql -U postgres -d postgres -v ON_ERROR_STOP=1 -v expected_migrations="$expected" \
-            -A -F ' | ' -f - < ops/backup/restore-checks.sql 2>&1 | tee "$RUNNER_TEMP/drill-report.txt"
+          backup_at="$(printf '%s' "$BACKUP_NAME" | sed -E 's/^jorapha-([0-9-]{10})T([0-9]{2})([0-9]{2})Z-.*/\1 \2:\3:00+00/')"
+          status=0
+          docker exec -i supabase_db_drill psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -v VERBOSITY=terse -v SHOW_CONTEXT=never \
+            -v expected_migrations="$expected" -v backup_at="$backup_at" \
+            -f - < ops/backup/restore-checks.sql > "$RUNNER_TEMP/drill-files/report.txt" 2>&1 || status=$?
+          grep -oE '(NOTICE|ERROR): +DRILL.*' "$RUNNER_TEMP/drill-files/report.txt" | cut -c1-300 | tee drill-lines.txt
           {
             echo "Restore took $(( (RESTORED - START) / 60 )) min (database only; settings in step 6 of the runbook are not part of the drill)."
             echo '```text'
-            grep -E 'DRILL|audit_newest' "$RUNNER_TEMP/drill-report.txt"
+            cat drill-lines.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          rm -f drill-lines.txt
+          exit "$status"
 
       - name: Remove the restored data
         if: always()
