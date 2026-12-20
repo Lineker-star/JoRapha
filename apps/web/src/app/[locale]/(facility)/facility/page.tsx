@@ -67,7 +67,6 @@ export default async function FacilityAreaPage({ params }: LocaleParams) {
   const tools = TOOLS.filter((x) => x.roles.some((r) => roles.includes(r)));
   return (
     <AreaHome
-      image="/images/photos/team-video.webp"
       title={t('areas.facility.title')}
       intro={t('dashboard.facility.intro')}
       eyebrow={t('dashboard.greeting')}

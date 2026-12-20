@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 
+import { HeaderArt } from './HeaderArt';
 import { Icon, type IconName } from './Icon';
 
 export function Card({
@@ -28,36 +28,37 @@ export function PageHeader({
   eyebrow,
   icon,
   actions,
-  image,
 }: {
   title: string;
   intro?: string | undefined;
   eyebrow?: string | undefined;
   icon?: IconName | undefined;
   actions?: ReactNode;
-  /** Decorative photo on the right of the banner, on computers only: phones keep the space for the page. */
-  image?: string | undefined;
 }) {
+  // The drawing sits where action buttons would go, so it only shows on banners without them.
+  const art = icon && !actions ? icon : undefined;
   return (
     <div className="lg:mx-auto lg:max-w-6xl lg:px-4 lg:pt-6">
-      <div className="relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9">
-        {image ? (
-          <span className="absolute inset-y-0 right-0 -z-10 hidden w-[45%] [mask-image:linear-gradient(to_right,transparent,#000_45%)] lg:block">
-            <Image src={image} alt="" fill sizes="32rem" className="object-cover" />
-          </span>
+      <div
+        className={`relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9 ${art ? 'lg:min-h-[14rem] lg:items-center' : ''}`}
+      >
+        {art ? (
+          // Our own drawing on computers, never a stock photo of staff; phones keep the space for the page.
+          <HeaderArt
+            icon={art}
+            className="absolute top-1/2 right-12 -z-10 hidden -translate-y-1/2 lg:block"
+          />
         ) : (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute -top-20 -right-14 -z-10 h-52 w-52 rounded-full bg-white/40"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute -right-4 -bottom-24 -z-10 hidden h-48 w-72 rounded-full bg-white/30 lg:block"
-            />
-          </>
+          <span
+            aria-hidden="true"
+            className="absolute -right-4 -bottom-24 -z-10 hidden h-48 w-72 rounded-full bg-white/30 lg:block"
+          />
         )}
-        <div className={`flex items-start gap-4 ${image ? 'lg:max-w-[58%]' : ''}`}>
+        <span
+          aria-hidden="true"
+          className={`absolute -top-20 -right-14 -z-10 h-52 w-52 rounded-full bg-white/40 ${art ? 'lg:hidden' : ''}`}
+        />
+        <div className={`flex items-start gap-4 ${art ? 'lg:max-w-[62%]' : ''}`}>
           {icon ? (
             <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card ring-1 ring-brand-100 sm:flex">
               <Icon name={icon} className="h-6 w-6" />
