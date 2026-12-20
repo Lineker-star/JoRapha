@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { type FormField, formAnswersProblem, formDangerSigns, parseAnswer } from './visitForm';
+import {
+  type FormField,
+  formAnswersProblem,
+  formDangerSigns,
+  parseAnswer,
+  fieldsWithProblems,
+} from './visitForm';
 
 // The starter DRAFT form of migration 0034 (subset).
 const fields: FormField[] = [
@@ -67,5 +73,23 @@ describe('visit forms (same rules as the server)', () => {
     expect(Number.isNaN(parseAnswer(fields[2]!, 'abc'))).toBe(true);
     expect(parseAnswer(fields[0]!, true)).toBe(true);
     expect(parseAnswer(fields[4]!, '  ')).toBeUndefined();
+  });
+
+  it('names the fields that do not fit, and only those', () => {
+    const form: FormField[] = [
+      {
+        key: 'temp',
+        type: 'number',
+        label_fr: 'T',
+        label_en: 'T',
+        min: 30,
+        max: 45,
+        required: true,
+      },
+      { key: 'cough', type: 'boolean', label_fr: 'C', label_en: 'C' },
+    ];
+    expect(fieldsWithProblems(form, { temp: 60, cough: true })).toEqual(['temp']);
+    expect(fieldsWithProblems(form, {})).toEqual(['temp']);
+    expect(fieldsWithProblems(form, { temp: 38 })).toEqual([]);
   });
 });

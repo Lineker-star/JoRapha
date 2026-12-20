@@ -350,7 +350,7 @@
       "unit": "in {{unit}}",
       "noteScope": "Write only what you saw or were told. No diagnosis and no medicine.",
       "referral": "Ask the health facility to see this person",
-      "invalid": "Check the answers: some do not fit the form.",
+      "invalid": "Check these answers: they do not fit the form.",
       "save": "Save the visit",
       "saved": "Visit saved on this phone – not yet sent.",
       "education": "Health advice to share",
@@ -379,7 +379,8 @@
       "phoneAsOf": "Number updated on {{date}}",
       "noPhone": "No phone number on this phone for the facility. Go there directly or ask your supervisor.",
       "national": "National emergency numbers will appear here once approved.",
-      "continue": "I understand – save the visit"
+      "continue": "I understand – save the visit",
+      "change": "Change an answer"
     }
   },
   "auth": {
