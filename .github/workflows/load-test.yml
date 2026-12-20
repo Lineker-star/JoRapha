@@ -79,6 +79,7 @@ jobs:
       - name: Run k6
         run: |
           mkdir -p "$RUNNER_TEMP/k6"
+          chmod 777 "$RUNNER_TEMP/k6" # the k6 image runs as a non-root user
           docker run --rm --network host \
             -v "$PWD/tests/load:/scripts:ro" -v "$RUNNER_TEMP/k6:/out" \
             -e BASE_URL=http://127.0.0.1:54321 -e ANON_KEY -e PHONES -e BATCHES -e OPS \
