@@ -112,6 +112,11 @@ export async function requestRefund(_prev: RefundState, form: FormData): Promise
       const key = await functionError(sent.error);
       if (key !== 'inProgress') return { error: key };
     }
+    const answer = z.object({ status: z.string() }).safeParse(sent.data);
+    if (answer.success && answer.data.status === 'failed') {
+      revalidatePath('/[locale]/facility/payments', 'page');
+      return { error: 'refundRefused' };
+    }
   }
   revalidatePath('/[locale]/facility/payments', 'page');
   return { done: true };

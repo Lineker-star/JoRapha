@@ -22,7 +22,11 @@ interface DeviceRow {
 }
 
 /** My account: my registered devices (revocable), sign out, sign out everywhere (Step 2.1). */
-export default async function AccountPage({ params }: LocaleParams) {
+export default async function AccountPage({
+  params,
+  searchParams,
+}: LocaleParams & { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { failed, done } = await searchParams;
   const locale = await resolveLocaleParam(params);
   const state = await getAuthState();
   if (!state.signedIn || !state.userId)
@@ -30,7 +34,7 @@ export default async function AccountPage({ params }: LocaleParams) {
 
   const supabase = await createSupabaseServerClient();
   // RLS lets admins read every device; this page shows only my own.
-  const { data } = await supabase
+  const { data, error: devicesError } = await supabase
     .schema('identity')
     .from('device_registration')
     .select('id, app, platform, app_version, trust_status, last_sync_at')
@@ -75,7 +79,21 @@ export default async function AccountPage({ params }: LocaleParams) {
         <section aria-labelledby="devices">
           <SectionTitle id="devices" title={t('devices')} />
           <p className="mt-1 text-sm text-ink-600">{t('devicesIntro')}</p>
-          {devices.length === 0 ? (
+          {failed === 'revoke' ? (
+            <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-4 font-semibold text-red-800">
+              {t('revokeFailed')}
+            </p>
+          ) : done === 'revoke' ? (
+            <p role="status" className="mt-3 rounded-2xl bg-brand-50 p-4 text-brand-900">
+              {t('revokeDone')}
+            </p>
+          ) : null}
+          {devicesError ? (
+            // Never "no device": a lost phone must not look like it was never registered.
+            <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-4 font-semibold text-red-800">
+              {t('devicesFailed')}
+            </p>
+          ) : devices.length === 0 ? (
             <p className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-ink-600">
               {t('noDevices')}
             </p>
@@ -135,6 +153,11 @@ export default async function AccountPage({ params }: LocaleParams) {
               </button>
             </form>
           </div>
+          {failed === 'everywhere' ? (
+            <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-4 font-semibold text-red-800">
+              {t('everywhereFailed')}
+            </p>
+          ) : null}
           <p className="mt-2 text-sm text-ink-600">{t('signOutEverywhereHint')}</p>
         </section>
       </div>

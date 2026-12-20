@@ -145,9 +145,25 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
     }
   }
 
+  const [openFailed, setOpenFailed] = useState(false);
+
+  /**
+   * The window is opened during the tap itself: phones block a window opened later, after the link has arrived. It is
+   * cut off from this page before the file is loaded in it.
+   */
   async function open(path: string) {
-    const link = await attachmentLink(path);
-    if ('url' in link) window.open(link.url, '_blank', 'noopener,noreferrer');
+    setOpenFailed(false);
+    const win = window.open('about:blank', '_blank');
+    const link = await attachmentLink(path).catch(() => ({ error: 'notAllowed' as const }));
+    if (!('url' in link)) {
+      win?.close();
+      setOpenFailed(true);
+      return;
+    }
+    if (win) {
+      win.opener = null;
+      win.location.replace(link.url);
+    } else window.location.assign(link.url);
   }
 
   return (
@@ -199,6 +215,11 @@ export function ChatThread({ appointmentId, thread }: { appointmentId: string; t
           ))
         )}
       </ol>
+      {openFailed ? (
+        <p role="alert" className="text-sm font-semibold text-red-800">
+          {t('thread.openFailed')}
+        </p>
+      ) : null}
       <div ref={endRef} />
 
       {thread.can_send ? (

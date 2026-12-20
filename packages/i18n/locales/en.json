@@ -456,7 +456,11 @@
       "setPassword": "Set or change my password",
       "notifications": "Notifications",
       "notificationsIntro": "Choose how and when JoRapha tells you about new messages.",
-      "notificationsOpen": "Notification settings"
+      "notificationsOpen": "Notification settings",
+      "revokeFailed": "The device could not be revoked. It still works. Check your connection and try again.",
+      "revokeDone": "The device is revoked. It stops syncing and erases its local data at its next connection.",
+      "devicesFailed": "Your devices could not be loaded. This does not mean that none is registered. Reload the page.",
+      "everywhereFailed": "You could not be signed out everywhere: your sessions are still open on every device, this one included. Check your connection and try again."
     },
     "noAccess": {
       "title": "No access",
@@ -2265,7 +2269,8 @@
       "destinationInvalid": "This facility cannot receive referrals (not verified or not active).",
       "consentRequired": "The patient’s consent does not cover this facility. Nothing was sent; you can keep it as a draft.",
       "notNow": "This step is not possible at this stage. Reload the page.",
-      "appointmentInvalid": "This appointment is not for this patient at this facility."
+      "appointmentInvalid": "This appointment is not for this patient at this facility.",
+      "allergyConflictUnlisted": "This medicine matches a recorded allergy, but the allergy could not be shown. Nothing was prescribed. Try again."
     },
     "orders": {
       "unknown": "Unknown",
@@ -2507,7 +2512,8 @@
         "child": "child",
         "sibling": "brother or sister",
         "other": "other"
-      }
+      },
+      "openFailed": "The file could not be opened. Check your connection and try again."
     },
     "compose": {
       "label": "Your message",
@@ -2902,7 +2908,8 @@
       "medicine": "Medicine",
       "chooseMedicine": "Choose a medicine",
       "band": "State",
-      "price": "Price in XAF (optional)"
+      "price": "Price in XAF (optional)",
+      "asOf": "Queue as of {time}, Cameroon time. Reload the page to see changes."
     },
     "load": {
       "notAllowed": "You cannot see this.",
@@ -2991,7 +2998,8 @@
       "amountTooHigh": "The amount is more than what is left to refund.",
       "notRefundable": "This invoice cannot be refunded.",
       "tryAgain": "Something went wrong. Try again.",
-      "unavailable": "Paying ahead is not available yet."
+      "unavailable": "Paying ahead is not available yet.",
+      "refundRefused": "The payment provider refused the refund. Nothing was sent to the patient. The platform team sees it in the reconciliation list."
     },
     "receipt": {
       "download": "Download the receipt (PDF)",
