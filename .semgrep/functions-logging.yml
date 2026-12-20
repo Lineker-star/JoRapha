@@ -1,0 +1,24 @@
+# Repo rules run by the SAST job in ci.yml (threat model E12). Edge Functions log through _shared/log.ts only: it
+# writes codes and counts, drops keys that could carry personal data and cuts strings. A direct console.* call
+# could print a request, a header, a record or an error object with a payload, so it is refused everywhere else.
+rules:
+  - id: jorapha-functions-console
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Edge Functions must log with `log.info/warn/error` from _shared/log.ts (codes and counts only), never
+      console.*: it could print a request, a record or an error with personal health data (CLAUDE.md, threat model E12).
+    pattern-either:
+      - pattern: console.log(...)
+      - pattern: console.info(...)
+      - pattern: console.warn(...)
+      - pattern: console.error(...)
+      - pattern: console.debug(...)
+      - pattern: console.trace(...)
+      - pattern: console.dir(...)
+      - pattern: console.table(...)
+    paths:
+      include:
+        - /supabase/functions/
+      exclude:
+        - /supabase/functions/_shared/log.ts
