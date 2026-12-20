@@ -54,11 +54,15 @@ export function HouseholdsScreen({
     'SELECT id, name FROM catchments ORDER BY name',
   );
   // A row still in PowerSync's upload queue (ps_crud) is never shown as synced, whatever its status row says;
-  // only rows the server sent us (not in the queue, no status) default to "synced".
+  // only rows the server sent us (not in the queue, no status) default to "synced". The queued ids are read once
+  // (not once per household), which keeps the list fast with hundreds of households and a long queue.
+  // A status row whose household is gone is listed only while it still needs attention: a synced household the
+  // server no longer sends (deactivated, catchment reassigned) is not this CHW's to see any more.
   const { data: rows } = useQuery<Row>(
-    `SELECT h.id, h.catchment_id, h.name_or_head, h.village, h.member_count, h.lat,
+    `WITH q AS (SELECT DISTINCT json_extract(data, '$.id') AS id FROM ps_crud)
+     SELECT h.id, h.catchment_id, h.name_or_head, h.village, h.member_count, h.lat,
             CASE
-              WHEN EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = h.id)
+              WHEN h.id IN (SELECT id FROM q)
                 THEN CASE WHEN s.state IN ('syncing', 'rejected', 'conflict') THEN s.state ELSE 'pending' END
               ELSE coalesce(s.state, 'synced')
             END AS state,
@@ -66,7 +70,8 @@ export function HouseholdsScreen({
        FROM households h LEFT JOIN household_sync_status s ON s.id = h.id
      UNION ALL
      SELECT s.id, NULL, s.label, NULL, NULL, NULL, s.state, s.reason_code
-       FROM household_sync_status s WHERE s.id NOT IN (SELECT id FROM households)
+       FROM household_sync_status s
+      WHERE s.id NOT IN (SELECT id FROM households) AND s.state <> 'synced'
      ORDER BY 1`,
   );
 
@@ -136,9 +141,9 @@ export function HouseholdsScreen({
 
   async function captureGps() {
     setGpsFailed(false);
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) return setGpsFailed(true);
     try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) return setGpsFailed(true);
       const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setPosition({ lat: fix.coords.latitude, lng: fix.coords.longitude });
     } catch {

@@ -104,8 +104,6 @@ export default function ChwHome() {
     if (!userId) return;
     let cancelled = false;
     void (async () => {
-      const deviceId = await getDeviceId();
-      markStartup('device id read');
       let database: PowerSyncDatabase;
       try {
         database = await openDatabase();
@@ -117,11 +115,23 @@ export default function ChwHome() {
       markStartup('database opened');
       // Another account since this started: its own effect checks the owner, never this one.
       if (cancelled) return;
-      if (!(await ensureOwner(database, userId))) {
+      let owned: boolean;
+      let deviceId: string;
+      try {
+        owned = await ensureOwner(database, userId);
+        // Read after the owner check: a hand-over wipe drops the previous CHW's device id (bound to their account).
+        deviceId = await getDeviceId();
+      } catch {
+        // Secure store or local database failure: stop on the error screen rather than spin forever.
+        if (!cancelled) setFatal(true);
+        return;
+      }
+      if (!owned) {
         // Another CHW's unsent records are on this phone: show nothing, sync nothing.
         if (!cancelled) setOtherUserPending(true);
         return;
       }
+      markStartup('device id read');
       if (cancelled) return;
       setOtherUserPending(false);
       // Offline-first: the local list is shown now, whatever the network does (a stalled 2G request kept the

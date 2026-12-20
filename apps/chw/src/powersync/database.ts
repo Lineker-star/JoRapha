@@ -4,6 +4,7 @@ import { NativeModules } from 'react-native';
 
 import { type KeyFormat, rekeyToRawStatement, sqlcipherKey } from '../lib/dbKey';
 import {
+  forgetDeviceId,
   getDatabaseKey,
   getDatabaseOwner,
   markDatabaseCreated,
@@ -144,6 +145,15 @@ export async function expireConflictCopies(
     'DELETE FROM visit_sync_status WHERE id NOT IN (SELECT id FROM visit_log) AND updated_at < ?',
     [cutoff],
   );
+  // Status rows of households no longer on this phone: a synced one is gone from the download set and is removed
+  // now; a rejected one stays listed for the same 30 days. Rows still in the upload queue are never touched.
+  await db.execute(
+    `DELETE FROM household_sync_status
+      WHERE id NOT IN (SELECT id FROM households)
+        AND id NOT IN (SELECT json_extract(data, '$.id') FROM ps_crud WHERE json_extract(data, '$.id') IS NOT NULL)
+        AND (state = 'synced' OR updated_at < ?)`,
+    [cutoff],
+  );
 }
 
 /**
@@ -155,13 +165,16 @@ export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promis
   const decision = ownershipDecision(await getDatabaseOwner(), userId, await pendingUploads(db));
   if (decision === 'blocked') return false;
   await expireConflictCopies(db);
-  if (decision === 'wipe-then-claim') await db.disconnectAndClear();
+  if (decision === 'wipe-then-claim') {
+    await db.disconnectAndClear();
+    await forgetDeviceId();
+  }
   if (decision !== 'use') await setDatabaseOwner(userId);
   return true;
 }
 
 /** Device revoked or sign-out with an empty queue: disconnect and erase every local row (OFF-007). */
 export async function purgeDatabase(): Promise<void> {
-  if (!instance) return;
-  await instance.disconnectAndClear();
+  if (instance) await instance.disconnectAndClear();
+  await forgetDeviceId();
 }

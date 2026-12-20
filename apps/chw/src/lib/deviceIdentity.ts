@@ -41,6 +41,15 @@ export async function getDeviceId(): Promise<string> {
   return id;
 }
 
+/**
+ * Drops the device id so the next getDeviceId() makes a new one. Called whenever the local database is wiped
+ * (revocation, sign-out, hand-over): the server binds an id to one account and keeps a revoked id revoked, so a
+ * reused id would leave the next CHW unable to register or sync.
+ */
+export async function forgetDeviceId(): Promise<void> {
+  await secureStorage.removeItem(KEY_DEVICE);
+}
+
 const KEY_DB_OWNER = 'jorapha.db.owner';
 
 /** The CHW (auth user id) the local database belongs to; null before the first sign-in recorded it. */
