@@ -29,6 +29,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
 vi.mock('../config', () => ({ config: { supabaseUrl: 'https://example.test' } }));
 
 const {
+  openOutbox,
   keepRequest,
   dismissRefused,
   eraseOutbox,
@@ -80,6 +81,7 @@ beforeEach(async () => {
   session.current = { user: { id: 'user-1' }, access_token: 'token' };
   resetSending();
   await eraseOutbox('user-1');
+  openOutbox('user-1');
 });
 
 describe('sending kept requests', () => {
@@ -95,8 +97,9 @@ describe('sending kept requests', () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe('https://example.test/functions/v1/sync-ingest');
     const body = JSON.parse(String(init?.body)) as { device_id: string; ops: unknown[] };
-    expect(body.device_id).toBe('device-1');
-    expect(body.ops).toEqual([a.op]);
+    // The phone's current id for the account, in the envelope and in each operation; nothing else changes.
+    expect(body.device_id).toBe('device-9');
+    expect(body.ops).toEqual([{ ...a.op, device_id: 'device-9' }]);
     expect(await loadOutbox('user-1')).toEqual([]);
   });
 
@@ -170,6 +173,30 @@ describe('sending kept requests', () => {
     expect(kept[0]?.op.device_id).toBe('device-9');
     expect(kept[0]?.op.payload).toMatchObject({ id: 'appt-k', idempotency_key: 'key-k' });
     expect(kept[0]?.forWho).toBe('Test Child');
+  });
+
+  it('keeps nothing for an account signed out meanwhile, or for another account', async () => {
+    const input = {
+      slot,
+      patientId: 'patient-1',
+      ids: { appointment: 'a', key: 'k' },
+      forWho: null,
+    };
+    await eraseOutbox('user-1');
+    await expect(keepRequest('user-1', input)).resolves.toBe(false);
+    openOutbox('user-1');
+    session.current = { user: { id: 'user-2' }, access_token: 'other' };
+    await expect(keepRequest('user-1', input)).resolves.toBe(false);
+    expect(await loadOutbox('user-1')).toEqual([]);
+  });
+
+  it('says so when this phone was revoked, instead of waiting for ever', async () => {
+    await updateOutbox('user-1', () => [item()]);
+    fetchMock.mockImplementation(() => answer(403, { error: 'DEVICE_REVOKED' }));
+    await sendOutbox('user-1');
+    expect((await loadOutbox('user-1')).map((i) => [i.state, i.reason])).toEqual([
+      ['rejected', 'WRONG_DEVICE'],
+    ]);
   });
 
   it('forgets what the visits list shows', async () => {

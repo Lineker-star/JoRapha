@@ -86,8 +86,14 @@ export async function keepRequest(
       now: new Date(),
       uuid: () => Crypto.randomUUID(),
     });
-    await updateOutbox(userId, (items) => addItem(items, item));
-    return true;
+    return await enqueue(async () => {
+      // Signed out meanwhile (the list was erased), or another account is in: nothing is kept.
+      const { data } = await supabase.auth.getSession();
+      if (closed.has(userId) || data.session?.user.id !== userId) return false;
+      await write(userId, addItem(await read(userId), item));
+      changed();
+      return true;
+    });
   } catch {
     return false;
   }
@@ -114,7 +120,19 @@ export function forgetListed(userId: string, appointmentIds: readonly string[]):
 
 /** Personal data: erased with the rest at sign-out. */
 export function eraseOutbox(userId: string): Promise<void> {
+  closed.add(userId);
   return enqueue(() => secureStorage.removeItem(keyOf(userId)));
+}
+
+/**
+ * Accounts whose kept requests were erased at sign-out. A request whose answer arrives after that is not kept: its
+ * data must not outlive the sign-out. Opened again when the account is in use again (openOutbox).
+ */
+const closed = new Set<string>();
+
+/** The account is signed in and unlocked: requests may be kept for it again. */
+export function openOutbox(userId: string): void {
+  closed.delete(userId);
 }
 
 let sending = false;
@@ -137,7 +155,9 @@ export async function sendOutbox(userId: string, now = Date.now()): Promise<void
     const { data } = await supabase.auth.getSession();
     // Another account, or none: these requests are not theirs to send.
     if (!data.session || data.session.user.id !== userId) return;
-    const ops = waiting.map((i) => i.op);
+    // Sent under this phone's current id for the account: retries are matched by op id, not by device.
+    const deviceId = await getDeviceId(userId);
+    const ops = waiting.map((i) => ({ ...i.op, device_id: deviceId }));
     const backOff = () => {
       notBefore = Date.now() + nextRetryDelayMs(attempts++);
     };
@@ -152,7 +172,7 @@ export async function sendOutbox(userId: string, now = Date.now()): Promise<void
           },
           body: JSON.stringify({
             protocol: SYNC_PROTOCOL_VERSION,
-            device_id: ops[0]?.device_id,
+            device_id: deviceId,
             ops,
           }),
         }),
@@ -172,6 +192,17 @@ export async function sendOutbox(userId: string, now = Date.now()): Promise<void
     if (outcome.kind === 'signin') {
       backOff();
       await supabase.auth.refreshSession().catch(() => undefined);
+      return;
+    }
+    if (outcome.kind === 'wipe' || (outcome.kind === 'blocked' && response.status === 403)) {
+      // This phone was revoked, or the account may not send from it: the server will never take these requests from
+      // it. Said so, never left waiting.
+      const reason = outcome.kind === 'wipe' ? 'WRONG_DEVICE' : 'NOT_ALLOWED';
+      await updateOutbox(userId, (items) =>
+        items.map((i) =>
+          i.state === 'waiting' ? { ...i, state: 'rejected' as const, reason } : i,
+        ),
+      );
       return;
     }
     if (outcome.kind !== 'results') {
