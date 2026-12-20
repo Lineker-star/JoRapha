@@ -210,7 +210,9 @@
         "notKept": "Pas encore de réponse, et la demande n’a pas pu être gardée sur ce téléphone. Appuyez sur Envoyer à nouveau quand vous avez une connexion.",
         "signOutWarning_one": "{{count}} demande de rendez-vous n’a pas été confirmée comme reçue. Se déconnecter la retire de ce téléphone. Après vous être reconnecté, vérifiez Rendez-vous et demandez à nouveau si elle n’y est pas.",
         "signOutWarning_other": "{{count}} demandes de rendez-vous n’ont pas été confirmées comme reçues. Se déconnecter les retire de ce téléphone. Après vous être reconnecté, vérifiez Rendez-vous et demandez à nouveau si elles n’y sont pas.",
-        "signOutAnyway": "Se déconnecter quand même"
+        "signOutAnyway": "Se déconnecter quand même",
+        "notSent": "Non envoyée depuis ce téléphone",
+        "notSentText": "Ce téléphone ne peut plus envoyer de demandes pour votre compte. Une tentative précédente est peut-être arrivée : vérifiez vos rendez-vous quand ils peuvent être chargés avant de redemander. Si elle n’y est pas, redemandez depuis le site ou contactez l’assistance."
       }
     }
   },

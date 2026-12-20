@@ -197,7 +197,8 @@ export async function sendOutbox(userId: string, now = Date.now()): Promise<void
     if (outcome.kind === 'wipe' || (outcome.kind === 'blocked' && response.status === 403)) {
       // This phone was revoked, or the account may not send from it: the server will never take these requests from
       // it. Said so, never left waiting.
-      const reason = outcome.kind === 'wipe' ? 'WRONG_DEVICE' : 'NOT_ALLOWED';
+      // Local codes: the server never looked at these requests (KeptRequests says "not sent from this phone").
+      const reason = outcome.kind === 'wipe' ? 'LOCAL_DEVICE_REVOKED' : 'LOCAL_NOT_ALLOWED';
       await updateOutbox(userId, (items) =>
         items.map((i) =>
           i.state === 'waiting' ? { ...i, state: 'rejected' as const, reason } : i,

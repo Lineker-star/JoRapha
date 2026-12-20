@@ -210,7 +210,9 @@
         "notKept": "No answer yet, and the request could not be kept on this phone. Press Send again when you have a connection.",
         "signOutWarning_one": "{{count}} booking request was not confirmed as received. Signing out removes it from this phone. After signing in again, check Appointments and ask again if it is not there.",
         "signOutWarning_other": "{{count}} booking requests were not confirmed as received. Signing out removes them from this phone. After signing in again, check Appointments and ask again if they are not there.",
-        "signOutAnyway": "Sign out anyway"
+        "signOutAnyway": "Sign out anyway",
+        "notSent": "Not sent from this phone",
+        "notSentText": "This phone can no longer send requests for your account. An earlier attempt may still have arrived: check your appointments when they can be loaded before asking again. If it is not there, ask again from the website or contact support."
       }
     }
   },

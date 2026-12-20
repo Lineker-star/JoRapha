@@ -50,6 +50,9 @@ export function KeptRequests({
             : t('mobile.app.forWho', { name: item.forWho })
         } · ${when(s.starts_at, { dateStyle: 'full', timeStyle: 'short' })}`;
         const refused = item.state === 'rejected';
+        // Never looked at by the server (this phone revoked, or the account may not send): "not sent", not refused. The
+        // first attempt may still have arrived, so the visits list is checked first.
+        const notSent = refused && (item.reason?.startsWith('LOCAL_') ?? false);
         const code = item.reason && KNOWN.has(item.reason) ? item.reason : 'NOT_ACCEPTED';
         return (
           <View
@@ -64,7 +67,11 @@ export function KeptRequests({
                 accessibilityLiveRegion="polite"
                 className={`flex-1 text-sm font-bold ${refused ? 'text-red-900' : 'text-amber-900'}`}
               >
-                {refused ? t('mobile.app.outbox.refused') : t('sync.label.notConfirmed')}
+                {notSent
+                  ? t('mobile.app.outbox.notSent')
+                  : refused
+                    ? t('mobile.app.outbox.refused')
+                    : t('sync.label.notConfirmed')}
               </Text>
             </View>
             <Text className="text-base font-bold text-ink-900">{what}</Text>
@@ -104,7 +111,9 @@ export function KeptRequests({
             </Text>
             {refused ? (
               <>
-                <Text className="text-sm text-red-900">{t(`sync.remedy.${code}` as never)}</Text>
+                <Text className="text-sm text-red-900">
+                  {notSent ? t('mobile.app.outbox.notSentText') : t(`sync.remedy.${code}` as never)}
+                </Text>
                 <SecondaryButton
                   label={t('mobile.app.outbox.remove')}
                   accessibilityLabel={t('mobile.app.outbox.removeLabel', { what })}

@@ -195,7 +195,7 @@ describe('sending kept requests', () => {
     fetchMock.mockImplementation(() => answer(403, { error: 'DEVICE_REVOKED' }));
     await sendOutbox('user-1');
     expect((await loadOutbox('user-1')).map((i) => [i.state, i.reason])).toEqual([
-      ['rejected', 'WRONG_DEVICE'],
+      ['rejected', 'LOCAL_DEVICE_REVOKED'],
     ]);
   });
 
