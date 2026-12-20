@@ -9,6 +9,7 @@ import { TabBar, type TabItem } from '../src/components/TabBar';
 import { SITE_URL } from '../src/config';
 import { useAppSession } from '../src/lib/AppSession';
 import { unreadCount } from '../src/lib/inbox';
+import { openOutbox, resetSending, sendOutbox } from '../src/lib/outboxStore';
 import { onNoticeOpened, onNoticeReceived, refreshPush } from '../src/lib/push';
 import type { Appointment } from '../src/lib/appointments';
 import { AppointmentsTab } from '../src/screens/AppointmentsTab';
@@ -81,6 +82,23 @@ export default function HomeScreen() {
   useEffect(() => {
     if (userId) void refreshPush(userId, startAccountCheck()).catch(() => undefined);
   }, [userId, account, startAccountCheck]);
+
+  // Booking requests kept after a lost answer go out only while the app is open and unlocked (decision 10).
+  useEffect(() => {
+    if (!ready || !userId) return;
+    openOutbox(userId);
+    resetSending();
+    const send = () => void sendOutbox(userId).catch(() => undefined);
+    send();
+    const timer = setInterval(send, 60_000);
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') send();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [ready, userId]);
 
   // Android's Back: from the record to its tab, from a tab to the first one, then out of the app.
   useEffect(() => {
@@ -211,6 +229,7 @@ export default function HomeScreen() {
     ) : tab === 'appointments' ? (
       <AppointmentsTab
         key={account}
+        userId={userId}
         onBook={book}
         onMove={(a) => show({ kind: 'book', move: a })}
         onJoin={() => website('/patient/appointments')}

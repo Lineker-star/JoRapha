@@ -16,6 +16,7 @@ import { disableLock, isLockEnabled } from './appLock';
 import { registerDevice } from './device';
 import { createLockState } from './lockState';
 import { endPushBeforeSignOut, keepPushFor } from './push';
+import { eraseOutbox } from './outboxStore';
 import { deleteRecordCopies } from './recordCopyStore';
 import { isStoredSessionGone, readStoredUserId, supabase } from './supabase';
 import { withLimit } from './withLimit';
@@ -142,6 +143,9 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'INITIAL_SESSION') authEventSeen.current = true;
       if (event === 'SIGNED_OUT') {
+        // Requests kept on the phone are personal data too; what the server received stays in the visits list.
+        const was = state.snapshot().userId;
+        if (was) void eraseOutbox(was).catch(() => undefined);
         changeUser(null);
         // Also when the server ended the session: the offline copy never stays after a sign-out.
         void deleteRecordCopies();
@@ -155,7 +159,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         void registerDevice(session.user.id).catch(() => undefined);
     });
     return () => data.subscription.unsubscribe();
-  }, [changeUser, removeLock]);
+  }, [changeUser, removeLock, state]);
 
   // Cold start, sign-in or another account: lock if the app lock is on. shown.account changes each time, even when
   // the same person signs in again.
@@ -223,6 +227,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     update();
     // The offline copy of the record is personal data: erased at sign-out (Step 4.2 retention).
     const done = deleteRecordCopies()
+      .then(() => (id ? eraseOutbox(id) : undefined))
       .then(() => (id ? endPushBeforeSignOut(id) : undefined))
       // It removes whichever session is stored when it runs: a late one must not end the next person's.
       .then(() => (state.isAccount(left) ? supabase.auth.signOut({ scope: 'local' }) : undefined))

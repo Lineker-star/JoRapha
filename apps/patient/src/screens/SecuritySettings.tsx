@@ -5,6 +5,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 
 import { Field, Message, PrimaryButton, SecondaryButton } from '../components/ui';
 import { biometricsAvailable, disableLock, enableLock, isLockEnabled } from '../lib/appLock';
+import { loadOutbox } from '../lib/outboxStore';
 
 /** App lock on/off (PIN, optional biometrics) and sign out. */
 export function SecuritySettings({
@@ -27,6 +28,18 @@ export function SecuritySettings({
   const [confirm, setConfirm] = useState('');
   const [biometrics, setBiometrics] = useState(false);
   const [error, setError] = useState<'weakPin' | 'pinMismatch' | 'notChanged' | null>(null);
+  /** Booking requests still waiting for an answer: signing out removes them from this phone, so it is said first. */
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const askSignOut = () => {
+    loadOutbox(userId).then(
+      (items) => {
+        const n = items.filter((i) => i.state === 'waiting').length;
+        if (n > 0) setWaiting(n);
+        else onSignOut();
+      },
+      () => onSignOut(),
+    );
+  };
 
   const [busy, setBusy] = useState(false);
   // A failed read of the lock state is said, with a retry, instead of leaving the section empty.
@@ -137,7 +150,17 @@ export function SecuritySettings({
           />
         </>
       ) : null}
-      <SecondaryButton label={t('mobile.auth.settings.signOut')} onPress={onSignOut} />
+      {waiting !== null ? (
+        <View className="gap-3">
+          <Message tone="error">
+            {t('mobile.app.outbox.signOutWarning', { count: waiting })}
+          </Message>
+          <PrimaryButton label={t('mobile.app.outbox.signOutAnyway')} onPress={onSignOut} />
+          <SecondaryButton label={t('mobile.app.staySignedIn')} onPress={() => setWaiting(null)} />
+        </View>
+      ) : (
+        <SecondaryButton label={t('mobile.auth.settings.signOut')} onPress={askSignOut} />
+      )}
     </View>
   );
 }
