@@ -43,12 +43,7 @@ export default async function MyHealthPage({
   if (!current && choices.length > 0) {
     return (
       <>
-        <PageHeader
-          image="/images/photos/records.webp"
-          title={t('health.title')}
-          intro={t('health.whose')}
-          icon="heart"
-        />
+        <PageHeader title={t('health.title')} intro={t('health.whose')} icon="heart" />
         <ul className="mx-auto max-w-3xl space-y-3 px-4 py-5">
           {choices.map((c) => (
             <li key={c.patientId}>
@@ -72,12 +67,7 @@ export default async function MyHealthPage({
   if (!current) {
     return (
       <>
-        <PageHeader
-          image="/images/photos/records.webp"
-          title={t('health.title')}
-          intro={t('health.intro')}
-          icon="heart"
-        />
+        <PageHeader title={t('health.title')} intro={t('health.intro')} icon="heart" />
         <div className="mx-auto max-w-3xl px-4 py-10">
           <EmptyState icon="user" title={t('health.noRecord')} text={t('health.noRecordText')} />
         </div>
@@ -92,12 +82,7 @@ export default async function MyHealthPage({
   ]);
   return (
     <>
-      <PageHeader
-        image="/images/photos/records.webp"
-        title={t('health.title')}
-        intro={t('health.intro')}
-        icon="heart"
-      />
+      <PageHeader title={t('health.title')} intro={t('health.intro')} icon="heart" />
       {choices.length > 1 ? (
         <nav aria-label={t('health.whose')} className="mx-auto max-w-6xl px-4 pt-4">
           <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
