@@ -31,9 +31,30 @@ const chunkKey = (k: string, gen: Pointer['gen'], i: number) => `${k}.${gen}${i}
 async function readPointer(k: string): Promise<Pointer | null> {
   return parsePointer(await SecureStore.getItemAsync(`${k}.n`, options));
 }
-async function deleteChunks(k: string, pointer: Pointer): Promise<void> {
-  for (let i = 0; i < pointer.count; i++) {
-    await SecureStore.deleteItemAsync(chunkKey(k, pointer.gen, i), options);
+/** One save or removal per key at a time: two overlapping saves would write into the same generation. */
+const queues = new Map<string, Promise<unknown>>();
+function serial<T>(k: string, job: () => Promise<T>): Promise<T> {
+  const run = (queues.get(k) ?? Promise.resolve()).then(job, job);
+  queues.set(
+    k,
+    run.catch(() => undefined),
+  );
+  return run;
+}
+
+/** Upper bound of chunks a value may have had (the session is ~3); bounds the sweep below. */
+const MAX_CHUNKS = 12;
+const GENERATIONS: readonly Pointer['gen'][] = ['', 'a', 'b'];
+
+/**
+ * Deletes every chunk except the `keep` first ones of generation `gen` (pass keep 0 to delete all), including
+ * those a crash left behind with gaps, so no fragment of a session survives a later save or a sign-out.
+ */
+async function sweep(k: string, gen: Pointer['gen'] | null, keep: number): Promise<void> {
+  for (const g of GENERATIONS) {
+    for (let i = g === gen ? keep : 0; i < MAX_CHUNKS; i++) {
+      await SecureStore.deleteItemAsync(chunkKey(k, g, i), options);
+    }
   }
 }
 
@@ -50,27 +71,34 @@ export const secureStorage = {
     }
     return parts.join('');
   },
-  async setItem(key: string, value: string): Promise<void> {
+  setItem(key: string, value: string): Promise<void> {
     const k = safeKey(key);
-    const old = await readPointer(k);
-    const gen: Pointer['gen'] = old?.gen === 'a' ? 'b' : 'a';
-    const count = Math.ceil(value.length / CHUNK);
-    for (let i = 0; i < count; i++) {
-      await SecureStore.setItemAsync(
-        chunkKey(k, gen, i),
-        value.slice(i * CHUNK, (i + 1) * CHUNK),
-        options,
-      );
-    }
-    await SecureStore.setItemAsync(`${k}.n`, `${count}@${gen}`, options);
-    if (old) await deleteChunks(k, old);
+    return serial(k, () => save(k, value));
   },
-  async removeItem(key: string): Promise<void> {
+  removeItem(key: string): Promise<void> {
     const k = safeKey(key);
-    const pointer = await readPointer(k);
-    if (pointer === null) return;
-    // Chunks first: an interrupted removal leaves an unreadable value, never orphaned session text.
-    await deleteChunks(k, pointer);
-    await SecureStore.deleteItemAsync(`${k}.n`, options);
+    return serial(k, () => remove(k));
   },
 };
+
+async function save(k: string, value: string): Promise<void> {
+  const old = await readPointer(k);
+  const gen: Pointer['gen'] = old?.gen === 'a' ? 'b' : 'a';
+  const count = Math.ceil(value.length / CHUNK);
+  if (count > MAX_CHUNKS) throw new Error('secure storage value too large');
+  for (let i = 0; i < count; i++) {
+    await SecureStore.setItemAsync(
+      chunkKey(k, gen, i),
+      value.slice(i * CHUNK, (i + 1) * CHUNK),
+      options,
+    );
+  }
+  await SecureStore.setItemAsync(`${k}.n`, `${count}@${gen}`, options);
+  await sweep(k, gen, count);
+}
+
+async function remove(k: string): Promise<void> {
+  // Chunks first: an interrupted removal leaves an unreadable value, never orphaned session text.
+  await sweep(k, null, 0);
+  await SecureStore.deleteItemAsync(`${k}.n`, options);
+}

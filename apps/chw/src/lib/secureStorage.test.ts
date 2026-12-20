@@ -55,6 +55,31 @@ describe('secureStorage', () => {
     expect(await secureStorage.getItem('s')).toBeNull();
   });
 
+  it('does not mix two overlapping saves', async () => {
+    await Promise.all([
+      secureStorage.setItem('s', 'p'.repeat(4000)),
+      secureStorage.setItem('s', 'q'.repeat(4000)),
+    ]);
+    expect(await secureStorage.getItem('s')).toBe('q'.repeat(4000));
+  });
+
+  it('removes chunks a crash left beyond the current count', async () => {
+    await secureStorage.setItem('s', 'x'.repeat(5000)); // generation a, 3 chunks
+    await secureStorage.setItem('s', 'y'); // generation b
+    store.set('s.a5', 'orphan'); // left by an earlier crash
+    store.set('s.a6', 'orphan');
+    await secureStorage.setItem('s', 'z'); // generation a again, 1 chunk
+    expect([...store.keys()].sort()).toEqual(['s.a0', 's.n']);
+  });
+
+  it('a sign-out after a crash leaves nothing behind', async () => {
+    await secureStorage.setItem('s', 'x'.repeat(4000));
+    store.set('s.b0', 'half-written'); // killed after writing a new chunk, before the switch
+    store.set('s.3', 'old format');
+    await secureStorage.removeItem('s');
+    expect(store.size).toBe(0);
+  });
+
   it('rejects a malformed pointer', () => {
     expect(parsePointer('x')).toBeNull();
     expect(parsePointer('2@c')).toBeNull();

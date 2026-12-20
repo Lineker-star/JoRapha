@@ -16,6 +16,8 @@ import { AppSchema } from './schema';
 const DB_FILENAME = 'jorapha-chw.sqlite';
 
 let instance: PowerSyncDatabase | null = null;
+/** The purge in progress, if any (see purgeDatabase); never rejects. */
+let purging: Promise<void> = Promise.resolve();
 let cipherVersion: string | null = null;
 
 export class EncryptionInactiveError extends Error {}
@@ -162,19 +164,30 @@ export async function expireConflictCopies(
  * with the new CHW's token. Returns false when the phone must be handed back (unsent records of another CHW).
  */
 export async function ensureOwner(db: PowerSyncDatabase, userId: string): Promise<boolean> {
+  // A purge still running (revocation, sign-out) finishes first: its device id must not be read and reused.
+  await purging;
   const decision = ownershipDecision(await getDatabaseOwner(), userId, await pendingUploads(db));
   if (decision === 'blocked') return false;
   await expireConflictCopies(db);
-  if (decision === 'wipe-then-claim') {
-    await db.disconnectAndClear();
-    await forgetDeviceId();
-  }
+  if (decision === 'wipe-then-claim') await db.disconnectAndClear();
+  // A new owner (or the first one recorded on an older install) never reuses an id another account registered.
+  if (decision !== 'use') await forgetDeviceId();
   if (decision !== 'use') await setDatabaseOwner(userId);
   return true;
 }
 
 /** Device revoked or sign-out with an empty queue: disconnect and erase every local row (OFF-007). */
-export async function purgeDatabase(): Promise<void> {
-  if (instance) await instance.disconnectAndClear();
-  await forgetDeviceId();
+/**
+ * Device revoked, or sign-out with an empty queue: disconnect and erase every local row (OFF-007). After a
+ * revocation (once the session is gone) the device id is dropped too, since the server keeps it revoked. A plain sign-out keeps it: the same CHW
+ * signing in again reuses their registration instead of adding one each time (the server allows 10 active
+ * devices), and another CHW gets a new id through ensureOwner.
+ */
+export function purgeDatabase({ forgetDevice }: { forgetDevice: boolean }): Promise<void> {
+  const run = purging.then(async () => {
+    if (instance) await instance.disconnectAndClear();
+    if (forgetDevice) await forgetDeviceId();
+  });
+  purging = run.catch(() => undefined);
+  return run;
 }

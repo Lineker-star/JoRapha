@@ -83,7 +83,16 @@ export default function ChwHome() {
     setRevoked(true);
     void supabase.auth
       .signOut({ scope: 'local' })
-      .finally(() => purgeDatabase())
+      .catch(() => undefined)
+      // The revoked id is dropped only once the session is really gone: a session left behind could otherwise
+      // register a fresh id without the CHW's password. Kept, the revoked id keeps hitting the revocation.
+      .then(() =>
+        readStoredUserId().then(
+          (id) => id === null,
+          () => false,
+        ),
+      )
+      .then((forgetDevice) => purgeDatabase({ forgetDevice }))
       .catch(() => undefined);
   }, []);
 
@@ -198,7 +207,7 @@ export default function ChwHome() {
     connectorRef.current = null;
     setDb(null);
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-    await purgeDatabase();
+    await purgeDatabase({ forgetDevice: false });
   }
 
   if (fatal) {

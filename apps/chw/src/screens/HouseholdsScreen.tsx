@@ -89,9 +89,10 @@ export function HouseholdsScreen({
     state: SyncState;
     reason_code: string | null;
   }>(
-    `SELECT v.id, v.household_name, v.danger_signs, v.created_at,
+    `WITH q AS (SELECT DISTINCT json_extract(data, '$.id') AS id FROM ps_crud)
+     SELECT v.id, v.household_name, v.danger_signs, v.created_at,
             CASE
-              WHEN EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = v.id)
+              WHEN v.id IN (SELECT id FROM q)
                 THEN CASE WHEN s.state IN ('syncing', 'rejected', 'conflict') THEN s.state ELSE 'pending' END
               ELSE coalesce(s.state, 'pending')
             END AS state,
