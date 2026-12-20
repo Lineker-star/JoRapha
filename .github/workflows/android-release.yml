@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the gate reads the environment's protection rules
 
 concurrency:
   group: android-release-${{ inputs.app }}
@@ -47,8 +48,11 @@ jobs:
       - name: A release tag on main
         run: |
           case "$GITHUB_REF" in
-            refs/tags/v*) ;;
-            *) echo "::error::Run this from a release tag (v*), not from $GITHUB_REF."; exit 1 ;;
+            refs/tags/v[0-9]*) ;;
+            *) echo "::error::Run this from a release tag (v1.2.3), not from $GITHUB_REF."; exit 1 ;;
+          esac
+          case "$GITHUB_REF_NAME" in
+            */*) echo "::error::A release tag has no slash: $GITHUB_REF_NAME"; exit 1 ;;
           esac
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::The tag ${GITHUB_REF_NAME} does not point at a commit on main."
@@ -61,6 +65,19 @@ jobs:
 
       - name: The approved emergency notice exists
         run: node scripts/check-release-content.mjs --strict
+
+      # GitHub creates a missing environment on first use, without protection: refuse to start the build unless the
+      # owner has set it up with required reviewers (docs/ops/mobile-release.md).
+      - name: The mobile-release environment needs an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules="$(gh api "repos/$GITHUB_REPOSITORY/environments/mobile-release" \
+            --jq '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)"
+          case ",$rules," in
+            *,required_reviewers,*) echo "Protection rules: $rules" ;;
+            *) echo "::error::Set up the mobile-release environment with required reviewers first (docs/ops/mobile-release.md)."; exit 1 ;;
+          esac
 
   build:
     name: Build the .aab
@@ -78,17 +95,17 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: pnpm
+          # No dependency cache for a store build: what goes into it is installed fresh from the lockfile.
 
       - name: Install
         run: pnpm install --frozen-lockfile
 
       - name: Check the setup
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_TOKEN: ${{ secrets.EXPO_RELEASE_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::Add the EXPO_TOKEN secret first (docs/ops/mobile-release.md)."
+            echo "::error::Add the EXPO_RELEASE_TOKEN secret to the mobile-release environment first (docs/ops/mobile-release.md)."
             exit 1
           fi
           if [ "$APP" = patient ] && grep -q "const EAS_PROJECT_ID = '';" apps/patient/app.config.ts; then
@@ -99,7 +116,7 @@ jobs:
       - name: Build on EAS (production profile, .aab)
         working-directory: apps/${{ inputs.app }}
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_TOKEN: ${{ secrets.EXPO_RELEASE_TOKEN }}
           JORAPHA_RELEASE: '1'
         run: |
           npx --yes "eas-cli@${EAS_CLI_VERSION}" build --platform android --profile production \
