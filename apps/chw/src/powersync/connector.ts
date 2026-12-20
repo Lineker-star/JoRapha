@@ -282,8 +282,10 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       const entityId = entityOf.get(opId) ?? '';
       if (state === 'pending') allAnswered = false;
       await setStatus(db, entityId, state, result?.reason_code ?? null, null, tableById.get(opId));
-      if (state === 'conflict') {
-        const sent = ops.find((op) => op.op_id === opId);
+      const sent = ops.find((op) => op.op_id === opId);
+      // A conflict keeps the CHW's values; a refused visit keeps its answers (they are not on the server and would
+      // otherwise be lost). Both stay encrypted on this phone for 30 days and block sign-out until removed.
+      if (state === 'conflict' || (state === 'rejected' && sent?.entity === 'visit')) {
         await db.execute(
           `INSERT INTO sync_conflict_copy (id, entity, entity_id, payload, reason_code, created_at)
            SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM sync_conflict_copy WHERE id = ?)`,

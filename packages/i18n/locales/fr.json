@@ -324,7 +324,7 @@
       "signOut": "Se déconnecter",
       "invalid": "Renseignez au moins le nom et le nombre de membres (0 à 100).",
       "memberCountValue": "Membres : {{count}}",
-      "pendingSignOut": "{{count}} enregistrement(s) pas encore envoyé(s). Connectez-vous au réseau et attendez la synchronisation avant de vous déconnecter.",
+      "pendingSignOut": "{{count}} enregistrement(s) pas encore envoyé(s), ou gardé(s) sur ce téléphone parce que le serveur ne les a pas acceptés. Connectez-vous et attendez la synchronisation ; retirez les visites gardées seulement après que votre superviseur les a vues. Puis déconnectez-vous.",
       "catchmentNotSynced": "Votre aire de responsabilité n’est pas encore téléchargée. Connectez-vous au réseau et attendez la première synchronisation avant d’ajouter des ménages.",
       "saveFailed": "Non enregistré : la fiche n’a pas pu être stockée sur ce téléphone. Vos saisies sont conservées ; réessayez."
     },
@@ -407,6 +407,23 @@
       "national": "Les numéros d’urgence nationaux apparaîtront ici une fois approuvés.",
       "continue": "J’ai compris – enregistrer la visite",
       "change": "Modifier une réponse"
+    },
+    "kept": {
+      "title": "Visites non acceptées – réponses gardées sur ce téléphone",
+      "intro": "Le serveur n’a pas accepté ces visites. Leurs réponses restent sur ce téléphone pendant 30 jours pour que vous puissiez les montrer à votre superviseur ou enregistrer la visite à nouveau. Vous ne pouvez pas vous déconnecter tant qu’elles sont là.",
+      "visitedAt": "Visite du {{date}}",
+      "removedOn": "Retiré automatiquement de ce téléphone le {{date}} ou peu après",
+      "referral": "Une orientation a été demandée mais N’A PAS été envoyée : la formation sanitaire n’est pas au courant. Orientez la personne directement et prévenez votre superviseur.",
+      "danger": "Signes de danger trouvés : {{signs}}. La formation sanitaire n’a pas été prévenue : prévenez votre superviseur.",
+      "dangerMark": "⚠",
+      "show": "Voir les réponses",
+      "hide": "Masquer les réponses",
+      "remove": "Retirer de ce téléphone",
+      "removeQuestion": "Retirer ces réponses de ce téléphone ? Elles ne pourront pas être récupérées. Faites-le seulement après que votre superviseur les a vues ou que vous avez enregistré la visite à nouveau.",
+      "removeConfirm": "Oui, les retirer",
+      "keep": "Les garder",
+      "removeFailed": "Elles n’ont pas pu être retirées. Réessayez.",
+      "maybeOnServer": "Cette visite est peut-être déjà sur le serveur : demandez à votre superviseur avant de l’enregistrer à nouveau."
     }
   },
   "auth": {
