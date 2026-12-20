@@ -19,8 +19,6 @@ jobs:
     name: CycloneDX SBOM
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: write # only to attach the file to an existing release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,18 +44,30 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sbom-${{ github.ref_name }}
+          name: sbom-${{ github.sha }}
           path: sbom.cdx.json
           retention-days: 90
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+  # Only this job may write, and it runs no third-party code: nothing that reads the lockfile holds a write token.
+  attach:
+    name: Attach to the release
+    needs: sbom
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # only to attach the file to an existing release
+      actions: read # to fetch this run's artifact
+    steps:
+      - name: Attach
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          ARTIFACT: sbom-${{ github.sha }}
         run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir sbom
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$TAG" sbom.cdx.json --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" sbom/sbom.cdx.json --clobber --repo "$GITHUB_REPOSITORY"
           else
             echo "::notice::No GitHub release for $TAG yet; the SBOM is in this run's artifacts."
           fi
