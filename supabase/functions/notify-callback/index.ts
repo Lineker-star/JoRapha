@@ -1,8 +1,9 @@
 // notify-callback — delivery status callbacks from notification providers (Step 5.3, migration 0039).
 //
 // HMAC-SHA256 with NOTIFY_CALLBACK_SECRET over `<timestamp>.<body>` (headers x-jorapha-timestamp, unix seconds, and
-// x-jorapha-signature, hex). A missing secret, a missing or wrong signature, or a timestamp more than 5 minutes off:
-// 401, nothing recorded. Delivered and failed are final in the database, so a replay cannot change them. The status is stored idempotently per delivery and status.
+// x-jorapha-signature, hex). A missing or short (under 32 characters) secret, a missing or wrong signature, or a
+// timestamp more than 5 minutes off: 401, nothing recorded. Delivered and failed are final in the database, so a
+// replay cannot change them. The status is stored idempotently per delivery and status.
 // Each provider adapter maps its own callback format to { provider, provider_ref, status } here.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
@@ -23,7 +24,8 @@ Deno.serve(
   serveLogged('notify-callback', async (req) => {
     if (req.method !== 'POST') return new Response(null, { status: 405 });
     const secret = Deno.env.get('NOTIFY_CALLBACK_SECRET');
-    if (!secret) return new Response(null, { status: 401 });
+    // Under 32 characters the HMAC key is too weak to trust (same rule as the payment webhooks): refuse everything.
+    if (!secret || secret.length < 32) return new Response(null, { status: 401 });
     if (Number(req.headers.get('content-length') ?? '0') > 4096)
       return new Response(null, { status: 413 });
     const text = await req.text();
