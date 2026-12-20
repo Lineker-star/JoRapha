@@ -1,9 +1,9 @@
-import Image from 'next/image';
 import { getFormatter, getMessages, getTranslations } from 'next-intl/server';
 
 import { RegisterFacilityForm } from '@/components/facility/RegisterFacilityForm';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { buttonClass } from '@/components/ui/Button';
+import { HeaderArt } from '@/components/ui/HeaderArt';
 import { Badge, Card, PageHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Link, redirect } from '@/i18n/navigation';
@@ -105,14 +105,8 @@ export default async function RegisterFacilityPage({ params }: LocaleParams) {
             </Link>
           </div>
         </div>
-        <div className="relative hidden aspect-[4/3] overflow-hidden rounded-[2rem] border-4 border-white shadow-lift lg:block">
-          <Image
-            src="/images/photos/team-video.webp"
-            alt=""
-            fill
-            sizes="34rem"
-            className="object-cover"
-          />
+        <div className="hidden aspect-[4/3] items-center justify-center overflow-hidden rounded-[2rem] border-4 border-white bg-gradient-to-br from-brand-200 to-brand-100 shadow-lift lg:flex">
+          <HeaderArt icon="building" className="relative scale-125" />
         </div>
       </div>
     );
