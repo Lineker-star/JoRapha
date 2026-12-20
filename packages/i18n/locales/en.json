@@ -57,8 +57,7 @@
   "mobile": {
     "patient": {
       "title": "Hello!",
-      "body": "Welcome to the JoRapha patient app. Care for you and your family, even offline.",
-      "imageAlt": "A smiling nurse with a mother and her newborn"
+      "body": "Welcome to the JoRapha patient app. Care for you and your family, even offline."
     },
     "chw": {
       "title": "Hello, health worker!",
@@ -238,6 +237,11 @@
       "versions": "This version: {{current}}. Oldest version still working: {{minimum}}.",
       "open": "Get the new version",
       "checkAgain": "Check again"
+    },
+    "home": {
+      "quick": "Quick access",
+      "recordTitle": "Your record, your choice",
+      "recordText": "Your visits, prescriptions and results, shared only with your consent."
     }
   },
   "sync": {
