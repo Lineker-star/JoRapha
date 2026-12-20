@@ -39,8 +39,7 @@
     },
     "clinician": {
       "title": "Clinician area",
-      "description": "Manage availability, consult, document and refer.",
-      "imageAlt": "A clinician talks with a patient by video on a computer"
+      "description": "Manage availability, consult, document and refer."
     },
     "facility": {
       "title": "Facility area",
@@ -61,8 +60,7 @@
     },
     "chw": {
       "title": "Hello, health worker!",
-      "body": "Welcome to the JoRapha community health worker app. Record your visits, even without a network.",
-      "imageAlt": "A clinician on a home visit with a tablet"
+      "body": "Welcome to the JoRapha community health worker app. Record your visits, even without a network."
     },
     "switchLanguage": "Passer en français",
     "auth": {
