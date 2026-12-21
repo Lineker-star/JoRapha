@@ -217,54 +217,73 @@ export function HouseholdsScreen({
         contentContainerClassName="gap-3 px-4 pb-10"
         ListHeaderComponent={
           <View className="gap-3 pt-4">
-            <View className="flex-row items-center justify-between">
-              <Text
-                testID="chw-households-title"
-                accessibilityRole="header"
-                className="text-2xl font-bold text-ink-900"
-              >
-                {t('chw.households.title')}
+            {/* Banner: title, sign-out and today's count on one light-blue card with a gold accent. */}
+            <View className="gap-3 overflow-hidden rounded-3xl bg-brand-200 p-4">
+              <View
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                className="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-white/40"
+              />
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 gap-1">
+                  <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    className="h-1 w-10 rounded-full bg-gold-400"
+                  />
+                  <Text
+                    testID="chw-households-title"
+                    accessibilityRole="header"
+                    className="text-2xl font-extrabold text-brand-950"
+                  >
+                    {t('chw.households.title')}
+                  </Text>
+                </View>
+                <Pressable
+                  testID="chw-sign-out"
+                  accessibilityRole="button"
+                  onPress={requestSignOut}
+                  className="min-h-12 justify-center rounded-full bg-white/70 px-4"
+                >
+                  <Text className="font-medium text-brand-800">{t('chw.households.signOut')}</Text>
+                </Pressable>
+              </View>
+              {/* Right under the sign-out button, so the CHW sees why sign-out did nothing without scrolling. */}
+              {signOutBlocked && queued > 0 ? (
+                <Text className="rounded-lg bg-red-50 p-3 text-red-900">
+                  {t('chw.households.pendingSignOut', { count: queued })}
+                </Text>
+              ) : null}
+              <Text className="rounded-2xl bg-white p-3 text-lg font-bold text-brand-950">
+                {t('chw.visit.today', { count: today[0]?.n ?? 0 })}
               </Text>
-              <Pressable
-                testID="chw-sign-out"
-                accessibilityRole="button"
-                onPress={requestSignOut}
-                className="min-h-12 justify-center px-2"
-              >
-                <Text className="text-brand-700">{t('chw.households.signOut')}</Text>
-              </Pressable>
             </View>
             <Pressable
               testID="chw-sync-now"
               accessibilityRole="button"
               onPress={onSyncNow}
-              className="min-h-12 items-center justify-center rounded-xl bg-brand-600 px-5"
+              className="min-h-14 items-center justify-center rounded-2xl bg-brand-600 px-5 active:opacity-80"
             >
               <Text className="text-lg font-semibold text-white">{t('sync.syncNow')}</Text>
             </Pressable>
-            <Text className="rounded-2xl bg-brand-100 p-3 text-lg font-semibold text-brand-900">
-              {t('chw.visit.today', { count: today[0]?.n ?? 0 })}
-            </Text>
-            <Pressable
-              testID="chw-enrol-open"
-              accessibilityRole="button"
-              onPress={onEnrol}
-              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 bg-white px-5"
-            >
-              <Text className="text-base font-medium text-ink-900">{t('chw.enrol.open')}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onHealthInfo}
-              className="min-h-12 items-center justify-center rounded-xl border border-ink-200 bg-white px-5"
-            >
-              <Text className="text-base font-medium text-ink-900">{t('chw.health.open')}</Text>
-            </Pressable>
-            {signOutBlocked && queued > 0 ? (
-              <Text className="rounded-lg bg-red-50 p-3 text-red-900">
-                {t('chw.households.pendingSignOut', { count: queued })}
-              </Text>
-            ) : null}
+            <View className="flex-row gap-3">
+              <Pressable
+                testID="chw-enrol-open"
+                accessibilityRole="button"
+                onPress={onEnrol}
+                className="min-h-20 flex-1 justify-center rounded-2xl border-l-4 border-gold-400 bg-white px-4 active:opacity-80"
+              >
+                <Text className="text-base font-semibold text-ink-900">{t('chw.enrol.open')}</Text>
+              </Pressable>
+              <Pressable
+                testID="chw-health-open"
+                accessibilityRole="button"
+                onPress={onHealthInfo}
+                className="min-h-20 flex-1 justify-center rounded-2xl border-l-4 border-brand-400 bg-white px-4 active:opacity-80"
+              >
+                <Text className="text-base font-semibold text-ink-900">{t('chw.health.open')}</Text>
+              </Pressable>
+            </View>
             <Text testID="chw-connection-status" className="text-ink-600">
               {status.connected ? t('sync.online') : t('sync.offline')}
             </Text>
