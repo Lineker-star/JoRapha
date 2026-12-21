@@ -160,3 +160,85 @@ h2 {
     animation: none;
   }
 }
+
+/* Landing hero backdrop: white glow, a gold sun and a faint dot grid. */
+.hero-glow {
+  background:
+    radial-gradient(36rem 22rem at 85% 10%, rgb(255 255 255 / 0.85), transparent 70%),
+    radial-gradient(14rem 14rem at 92% 88%, rgb(236 201 106 / 0.35), transparent 70%),
+    radial-gradient(26rem 18rem at 0% 100%, rgb(125 211 252 / 0.45), transparent 70%);
+}
+
+.hero-grid {
+  background-image: radial-gradient(rgb(3 105 161 / 0.12) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+}
+
+/* Accent words: a blue gradient dark enough to read on light blue (700 to 900). */
+.text-gradient {
+  background: linear-gradient(100deg, var(--color-brand-700), var(--color-brand-900) 60%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-gold-700);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-gold-400);
+}
+
+/* Floating chips bob gently. */
+@keyframes float-slow {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-6px);
+  }
+}
+
+.float-slow {
+  animation: float-slow 4s ease-in-out infinite alternate;
+}
+
+.float-delay {
+  animation-delay: -2s;
+}
+
+/* Sections rise in as they scroll into view, where the browser supports scroll-driven animations. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-slow,
+  .reveal {
+    animation: none !important;
+  }
+}

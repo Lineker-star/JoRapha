@@ -42,8 +42,10 @@ export function PageHeader({
       <div
         className={`relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9 ${art ? 'lg:min-h-[14rem] lg:items-center' : ''}`}
       >
+        <span aria-hidden="true" className="hero-glow absolute inset-0 -z-20" />
+        <span aria-hidden="true" className="hero-grid absolute inset-0 -z-20 hidden lg:block" />
         {art ? (
-          // Our own drawing on computers, never a stock photo of staff; phones keep the space for the page.
+          // Our own drawing on computers, photos stay on the landing and sign-in pages; phones keep the space for the page.
           <HeaderArt
             icon={art}
             className="absolute top-1/2 right-12 -z-10 hidden -translate-y-1/2 lg:block"
@@ -65,10 +67,8 @@ export function PageHeader({
             </span>
           ) : null}
           <div>
-            {eyebrow ? (
-              <p className="hidden text-sm font-bold text-brand-800 lg:block">{eyebrow}</p>
-            ) : null}
-            <h1 className="text-[1.75rem] leading-tight font-extrabold text-brand-950 lg:text-4xl">
+            {eyebrow ? <p className="eyebrow hidden lg:flex">{eyebrow}</p> : null}
+            <h1 className="text-[1.75rem] leading-tight font-extrabold text-brand-950 lg:mt-1 lg:text-[2.6rem]">
               {title}
             </h1>
             {intro ? (
