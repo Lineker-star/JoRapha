@@ -248,6 +248,12 @@ export function HouseholdsScreen({
                   <Text className="font-medium text-brand-800">{t('chw.households.signOut')}</Text>
                 </Pressable>
               </View>
+              {/* Right under the sign-out button, so the CHW sees why sign-out did nothing without scrolling. */}
+              {signOutBlocked && queued > 0 ? (
+                <Text className="rounded-lg bg-red-50 p-3 text-red-900">
+                  {t('chw.households.pendingSignOut', { count: queued })}
+                </Text>
+              ) : null}
               <Text className="rounded-2xl bg-white p-3 text-lg font-bold text-brand-950">
                 {t('chw.visit.today', { count: today[0]?.n ?? 0 })}
               </Text>
@@ -270,6 +276,7 @@ export function HouseholdsScreen({
                 <Text className="text-base font-semibold text-ink-900">{t('chw.enrol.open')}</Text>
               </Pressable>
               <Pressable
+                testID="chw-health-open"
                 accessibilityRole="button"
                 onPress={onHealthInfo}
                 className="min-h-20 flex-1 justify-center rounded-2xl border-l-4 border-brand-400 bg-white px-4 active:opacity-80"
@@ -277,11 +284,6 @@ export function HouseholdsScreen({
                 <Text className="text-base font-semibold text-ink-900">{t('chw.health.open')}</Text>
               </Pressable>
             </View>
-            {signOutBlocked && queued > 0 ? (
-              <Text className="rounded-lg bg-red-50 p-3 text-red-900">
-                {t('chw.households.pendingSignOut', { count: queued })}
-              </Text>
-            ) : null}
             <Text testID="chw-connection-status" className="text-ink-600">
               {status.connected ? t('sync.online') : t('sync.offline')}
             </Text>
