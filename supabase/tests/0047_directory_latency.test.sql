@@ -1,8 +1,8 @@
 -- pgTAP: playbook Step 2.4 exit check, "nearest-facility query < 300 ms on seed data".
 -- Times api.nearby_facilities on the seed data, then on a synthetic load far larger than the pilot (5,000 places,
 -- 2,000 of them within 25 km of Bertoua, so every search fills its 50 results). Each case runs 40 times after
--- one warm-up call; the 95th percentile must stay under 300 ms. The timings are printed (diag) so the CI log
--- holds the numbers recorded in docs/perf/directory.md. Everything is rolled back.
+-- one warm-up call; the 95th percentile must stay under 300 ms. The timings are raised as notices, so the
+-- CI log holds the numbers recorded in docs/perf/directory.md. Everything is rolled back.
 --
 -- The function is security definer, so the caller's role does not change its plan; it is timed as the test owner.
 begin;
@@ -40,7 +40,8 @@ $$;
 
 -- 1. Seed data only.
 select pg_temp.time_search('seed', 4.58, 13.68, 25, null, 40);
-select ok(pg_temp.p95('seed') < 300, 'seed data: 95th percentile under 300 ms');
+select ok(pg_temp.p95('seed') < 300,
+  format('seed data: 95th percentile under 300 ms (%s ms)', round(pg_temp.p95('seed')::numeric, 1)));
 
 -- 2. Synthetic load: 5,000 verified, active places. Fake names and undiallable +2370… numbers.
 insert into provider.organization (id, kind, name, verification_status, verified_by, verified_at, status, phone)
@@ -83,19 +84,29 @@ select is(
 );
 
 select pg_temp.time_search('load-25km', 4.58, 13.68, 25, null, 40);
-select ok(pg_temp.p95('load-25km') < 300, '5,000 places, 25 km around Bertoua: 95th percentile under 300 ms');
+select ok(pg_temp.p95('load-25km') < 300,
+  format('5,000 places, 25 km around Bertoua: 95th percentile under 300 ms (%s ms)',
+    round(pg_temp.p95('load-25km')::numeric, 1)));
 
 select pg_temp.time_search('load-200km-service', 4.58, 13.68, 200, 'maternity', 40);
 select ok(pg_temp.p95('load-200km-service') < 300,
-  '5,000 places, widest search (200 km) with a service filter: 95th percentile under 300 ms');
+  format('5,000 places, widest search (200 km) with a service filter: 95th percentile under 300 ms (%s ms)',
+    round(pg_temp.p95('load-200km-service')::numeric, 1)));
 
-select diag(format('%s: median %s ms, p95 %s ms, max %s ms', t.label,
-    round(percentile_cont(0.5) within group (order by t.ms)::numeric, 1),
-    round(percentile_cont(0.95) within group (order by t.ms)::numeric, 1),
-    round(max(t.ms)::numeric, 1)))
-from pg_temp.timing as t
-group by t.label
-order by t.label;
+-- The numbers for docs/perf/directory.md, as notices in the CI log (pg_prove hides passing test names).
+do $$
+declare
+  r record;
+begin
+  for r in
+    select t.label, round(percentile_cont(0.5) within group (order by t.ms)::numeric, 1) as median,
+      round(percentile_cont(0.95) within group (order by t.ms)::numeric, 1) as p95, round(max(t.ms)::numeric, 1) as worst
+    from pg_temp.timing as t group by t.label order by t.label
+  loop
+    raise notice 'directory latency %: median % ms, p95 % ms, max % ms', r.label, r.median, r.p95, r.worst;
+  end loop;
+end;
+$$;
 
 select * from finish();
 rollback;
