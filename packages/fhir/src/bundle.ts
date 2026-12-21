@@ -19,10 +19,13 @@ import {
   type PatientRow,
   type PersonRow,
 } from './mappers';
+import { PARTIAL_RECORD_TAG } from './config';
 import type { Bundle, Resource } from './types';
 
 /** One row of clinical.amendment. */
 export interface AmendmentRow {
+  id: string;
+  patient_id: string;
   entity_table:
     | 'observation'
     | 'condition'
@@ -35,6 +38,7 @@ export interface AmendmentRow {
   replacement_id: string | null;
   kind: 'correction' | 'entered_in_error';
   reason: string;
+  author_role_id: string;
 }
 
 /** Everything one patient's record export holds. Rows come from reads the caller is already allowed to make. */
@@ -50,13 +54,22 @@ export interface PatientRecord {
   medications?: MedicationStatementRow[];
   immunizations?: ImmunizationRow[];
   documents?: DocumentRow[];
-  amendments?: AmendmentRow[];
+  /** Required (empty when none): leaving amendments out would export corrected entries as current (RULE-04). */
+  amendments: AmendmentRow[];
 }
 
 export class WrongPatientError extends Error {
   constructor(table: string, id: string) {
     super(`${table} ${id} belongs to another patient`);
     this.name = 'WrongPatientError';
+  }
+}
+
+/** An entry points at an encounter that is not among this patient's encounters passed in. */
+export class MissingEncounterError extends Error {
+  constructor(table: string, id: string) {
+    super(`${table} ${id} points at an encounter outside this record`);
+    this.name = 'MissingEncounterError';
   }
 }
 
@@ -71,17 +84,35 @@ export function toPatientBundle(
   now: Date = new Date(),
 ): Bundle {
   const pid = record.patient.id;
+  // Every input is checked before anything is mapped: the person, every row, every amendment, and every entry's
+  // encounter, which must be one of this patient's encounters passed in (no dangling or foreign references).
+  if (record.person.id !== record.patient.person_id) {
+    throw new WrongPatientError('person', record.person.id);
+  }
   const check = <T extends { id: string; patient_id: string }>(table: string, rows?: T[]): T[] => {
     for (const r of rows ?? []) if (r.patient_id !== pid) throw new WrongPatientError(table, r.id);
     return rows ?? [];
   };
+  const encounters = check('encounter', record.encounters);
+  const encounterIds = new Set(encounters.map((e) => e.id));
+  const entries = <T extends { id: string; patient_id: string; encounter_id: string }>(
+    table: string,
+    rows?: T[],
+  ): T[] => {
+    const checked = check(table, rows);
+    for (const r of checked) {
+      if (!encounterIds.has(r.encounter_id)) throw new MissingEncounterError(table, r.id);
+    }
+    return checked;
+  };
   const amended = new Map<string, Amended>();
   const replaces = new Map<string, string>();
-  for (const a of record.amendments ?? []) {
+  for (const a of check('amendment', record.amendments)) {
     amended.set(`${a.entity_table}:${a.target_id}`, {
       kind: a.kind,
       replacementId: a.replacement_id,
       reason: a.reason,
+      authorRoleId: a.author_role_id,
     });
     if (a.replacement_id) replaces.set(`${a.entity_table}:${a.replacement_id}`, a.target_id);
   }
@@ -89,25 +120,23 @@ export function toPatientBundle(
 
   const resources: Resource[] = [
     toPatient(record.patient, record.person),
-    ...check('encounter', record.encounters).map((e) =>
-      toEncounter(e, record.remoteEncounterIds?.has(e.id) ?? false),
-    ),
-    ...check('observation', record.observations).map((r) =>
+    ...encounters.map((e) => toEncounter(e, record.remoteEncounterIds?.has(e.id) ?? false)),
+    ...entries('observation', record.observations).map((r) =>
       toObservation(r, display, of('observation', r.id)),
     ),
-    ...check('condition', record.conditions).map((r) =>
+    ...entries('condition', record.conditions).map((r) =>
       toCondition(r, display, of('condition', r.id)),
     ),
-    ...check('allergy_intolerance', record.allergies).map((r) =>
+    ...entries('allergy_intolerance', record.allergies).map((r) =>
       toAllergyIntolerance(r, display, of('allergy_intolerance', r.id)),
     ),
-    ...check('medication_statement', record.medications).map((r) =>
+    ...entries('medication_statement', record.medications).map((r) =>
       toMedicationStatement(r, display, of('medication_statement', r.id)),
     ),
-    ...check('immunization', record.immunizations).map((r) =>
+    ...entries('immunization', record.immunizations).map((r) =>
       toImmunization(r, display, of('immunization', r.id)),
     ),
-    ...check('document_reference', record.documents).map((r) =>
+    ...entries('document_reference', record.documents).map((r) =>
       toDocumentReference(
         r,
         display,
@@ -119,6 +148,8 @@ export function toPatientBundle(
 
   return {
     resourceType: 'Bundle',
+    // Signed notes are not exported yet: the receiver must not take this for the whole record.
+    meta: { tag: [{ ...PARTIAL_RECORD_TAG }] },
     type: 'collection',
     timestamp: now.toISOString(),
     entry: resources.map((resource) => ({

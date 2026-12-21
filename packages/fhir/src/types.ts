@@ -14,8 +14,14 @@ export interface CodeableConcept {
   text?: string;
 }
 
+/**
+ * Either a link to a resource in the same Bundle (`urn:uuid:<id>`, matching its fullUrl) or a logical reference by
+ * identifier for things we do not export as resources (the practitioner role who recorded an entry).
+ */
 export interface Reference {
-  reference: string;
+  reference?: string;
+  type?: string;
+  identifier?: { system: string; value: string };
 }
 
 export interface Annotation {
@@ -32,6 +38,11 @@ export interface Meta {
   lastUpdated: string;
 }
 
+export interface Extension {
+  url: string;
+  valueBoolean: boolean;
+}
+
 interface Base<T extends string> {
   resourceType: T;
   id: string;
@@ -44,6 +55,7 @@ export interface Patient extends Base<'Patient'> {
   name: { family: string; given?: string[] }[];
   gender: 'male' | 'female' | 'other' | 'unknown';
   birthDate?: string;
+  _birthDate?: { extension: Extension[] };
   deceasedDateTime?: string;
 }
 
@@ -60,30 +72,37 @@ export interface Observation extends Base<'Observation'> {
   subject: Reference;
   encounter: Reference;
   effectiveDateTime: string;
+  performer: Reference[];
   valueQuantity?: Quantity;
   valueCodeableConcept?: CodeableConcept;
+  dataAbsentReason?: CodeableConcept;
   note?: Annotation[];
 }
 
 export interface Condition extends Base<'Condition'> {
-  clinicalStatus: CodeableConcept;
+  /** Absent when entered in error (FHIR invariant con-5). */
+  clinicalStatus?: CodeableConcept;
   verificationStatus: CodeableConcept;
   code: CodeableConcept;
   subject: Reference;
   encounter: Reference;
   onsetDateTime?: string;
   recordedDate: string;
+  recorder: Reference;
   note?: Annotation[];
 }
 
 export interface AllergyIntolerance extends Base<'AllergyIntolerance'> {
-  clinicalStatus: CodeableConcept;
+  /** Absent when entered in error (FHIR invariant ait-2). */
+  clinicalStatus?: CodeableConcept;
   verificationStatus: CodeableConcept;
+  category?: 'medication'[];
   criticality: 'low' | 'high' | 'unable-to-assess';
   code: CodeableConcept;
   patient: Reference;
   encounter: Reference;
   recordedDate: string;
+  recorder: Reference;
   /** Free-text reaction: manifestation as text only (FHIR forbids empty arrays, and reactions are not coded yet). */
   reaction?: { manifestation: { text: string }[] }[];
   note?: Annotation[];
@@ -96,6 +115,7 @@ export interface MedicationStatement extends Base<'MedicationStatement'> {
   context: Reference;
   effectivePeriod?: { start?: string; end?: string };
   dateAsserted: string;
+  informationSource: Reference;
   dosage?: { text: string }[];
   note?: Annotation[];
 }
@@ -107,6 +127,7 @@ export interface Immunization extends Base<'Immunization'> {
   encounter: Reference;
   occurrenceDateTime: string;
   recorded: string;
+  performer: { actor: Reference }[];
   lotNumber?: string;
   protocolApplied?: { doseNumberPositiveInt: number }[];
   note?: Annotation[];
@@ -118,6 +139,7 @@ export interface DocumentReference extends Base<'DocumentReference'> {
   type: CodeableConcept;
   subject: Reference;
   date: string;
+  author: Reference[];
   description: string;
   content: { attachment: { contentType: string; title: string } }[];
   context: { encounter: Reference[] };
@@ -135,6 +157,7 @@ export type Resource =
 
 export interface Bundle {
   resourceType: 'Bundle';
+  meta: { tag: Coding[] };
   type: 'collection';
   timestamp: string;
   entry: { fullUrl: string; resource: Resource }[];

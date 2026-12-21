@@ -1,7 +1,11 @@
 import {
+  BIRTH_DATE_ESTIMATED_EXTENSION,
   CODE_SYSTEM_URI,
+  DATA_ABSENT_REASON,
   HL7,
   JORAPHA_ID_SYSTEM,
+  PRACTITIONER_ROLE_ID_SYSTEM,
+  RESULT_DISPLAY,
   RESULT_SYSTEM_URI,
   type InternalCodeSystem,
 } from './config';
@@ -23,6 +27,8 @@ import type {
 /*
  * Internal rows → FHIR R4 resources. Inputs mirror the database columns (snake_case) of patient.patient,
  * identity.person, clinical.encounter and the clinical entry tables of migration 0029. Pure functions: no I/O.
+ * References between exported resources use `urn:uuid:<id>`, the fullUrl of each Bundle entry, so a receiver
+ * resolves them inside the Bundle and never against its own server.
  */
 
 /** Columns every clinical row has. */
@@ -44,9 +50,12 @@ export interface Amended {
   /** The replacement row, for a correction. */
   replacementId?: string | null;
   reason: string;
+  /** provider.practitioner_role id of who made the amendment. */
+  authorRoleId: string;
 }
 
 export interface PersonRow {
+  id: string;
   given_names: string;
   family_name: string;
   other_names?: string | null;
@@ -56,6 +65,7 @@ export interface PersonRow {
 }
 
 export interface PatientRow extends RowBase {
+  person_id: string;
   status: string;
   jorapha_id?: string | null;
   deceased_at?: string | null;
@@ -73,6 +83,8 @@ interface EntryRow extends RowBase {
   encounter_id: string;
   code: string;
   effective_time: string;
+  /** Who recorded it (provider.practitioner_role). */
+  recorded_by_role_id: string;
   note?: string | null;
 }
 
@@ -122,8 +134,17 @@ function meta(row: RowBase): Meta {
   return { versionId: String(row.row_version), lastUpdated: row.updated_at };
 }
 
-function ref(type: string, id: string): Reference {
-  return { reference: `${type}/${id}` };
+/** A resource in the same Bundle. */
+export function ref(type: string, id: string): Reference {
+  return { reference: `urn:uuid:${id}`, type };
+}
+
+/** The practitioner role who recorded or amended an entry, by identifier (not exported as a resource). */
+export function roleRef(roleId: string): Reference {
+  return {
+    type: 'PractitionerRole',
+    identifier: { system: PRACTITIONER_ROLE_ID_SYSTEM, value: roleId },
+  };
 }
 
 export function concept(
@@ -141,13 +162,15 @@ function hl7(system: string, code: string): CodeableConcept {
   return { coding: [{ system, code }] };
 }
 
-/** Free-text note plus, for an amended entry, why and what replaced it. */
-function notes(row: EntryRow, type: string, amended: Amended | undefined): { note?: Annotation[] } {
+/** Free-text note plus, for an amended entry, who amended it, why, and what replaced it. */
+function notes(row: EntryRow, amended: Amended | undefined): { note?: Annotation[] } {
   const list: Annotation[] = [];
   if (row.note) list.push({ text: row.note });
   if (amended) {
-    const by = amended.replacementId ? ` Replaced by ${type}/${amended.replacementId}.` : '';
-    list.push({ text: `Amended (${amended.kind}): ${amended.reason}.${by}` });
+    const by = amended.replacementId ? ` Replaced by urn:uuid:${amended.replacementId}.` : '';
+    list.push({
+      text: `Amended (${amended.kind}) by PractitionerRole ${amended.authorRoleId}: ${amended.reason}.${by}`,
+    });
   }
   return list.length ? { note: list } : {};
 }
@@ -185,6 +208,10 @@ export function toPatient(patient: PatientRow, person: PersonRow): Patient {
     name: [{ family: person.family_name, ...(given.length ? { given } : {}) }],
     gender: person.sex,
     ...(born ? { birthDate: born } : {}),
+    // An estimated year is flagged, so a receiver does not treat the age as known.
+    ...(born && person.birth_date_precision === 'estimated'
+      ? { _birthDate: { extension: [{ url: BIRTH_DATE_ESTIMATED_EXTENSION, valueBoolean: true }] } }
+      : {}),
     ...(patient.deceased_at ? { deceasedDateTime: patient.deceased_at } : {}),
   };
 }
@@ -210,21 +237,43 @@ export function toEncounter(row: EncounterRow, remote = false): Encounter {
   };
 }
 
+/**
+ * A measured value, a rapid-test finding (positive or negative, with its display), or, for an invalid rapid test,
+ * no value and a data-absent reason: an invalid test is not a finding and must not read as one.
+ */
+function observationValue(
+  row: ObservationRow,
+): Pick<Observation, 'valueQuantity' | 'valueCodeableConcept' | 'dataAbsentReason'> {
+  if (row.value_quantity !== null) {
+    return {
+      valueQuantity: { value: row.value_quantity, ...(row.unit ? { unit: row.unit } : {}) },
+    };
+  }
+  if (row.value_result === 'invalid') {
+    return {
+      dataAbsentReason: {
+        coding: [{ system: DATA_ABSENT_REASON, code: 'error', display: 'Error' }],
+        text: 'Invalid test: no valid result',
+      },
+    };
+  }
+  if (row.value_result) {
+    const display = RESULT_DISPLAY[row.value_result];
+    return {
+      valueCodeableConcept: {
+        coding: [{ system: RESULT_SYSTEM_URI, code: row.value_result, display }],
+        text: display,
+      },
+    };
+  }
+  return {};
+}
+
 export function toObservation(
   row: ObservationRow,
   display: DisplayLookup = noDisplay,
   amended?: Amended,
 ): Observation {
-  const value =
-    row.value_quantity !== null
-      ? { valueQuantity: { value: row.value_quantity, ...(row.unit ? { unit: row.unit } : {}) } }
-      : row.value_result !== null
-        ? {
-            valueCodeableConcept: {
-              coding: [{ system: RESULT_SYSTEM_URI, code: row.value_result }],
-            },
-          }
-        : {};
   return {
     resourceType: 'Observation',
     id: row.id,
@@ -234,8 +283,9 @@ export function toObservation(
     subject: ref('Patient', row.patient_id),
     encounter: ref('Encounter', row.encounter_id),
     effectiveDateTime: row.effective_time,
-    ...value,
-    ...notes(row, 'Observation', amended),
+    performer: [roleRef(row.recorded_by_role_id)],
+    ...observationValue(row),
+    ...notes(row, amended),
   };
 }
 
@@ -248,7 +298,8 @@ export function toCondition(
     resourceType: 'Condition',
     id: row.id,
     meta: meta(row),
-    clinicalStatus: hl7(HL7.conditionClinical, row.clinical_status),
+    // An amended condition has no clinical status (con-5): it must never appear on an active problem list.
+    ...(amended ? {} : { clinicalStatus: hl7(HL7.conditionClinical, row.clinical_status) }),
     verificationStatus: hl7(
       HL7.conditionVerification,
       amended ? 'entered-in-error' : row.verification_status,
@@ -258,7 +309,8 @@ export function toCondition(
     encounter: ref('Encounter', row.encounter_id),
     ...(row.onset_date ? { onsetDateTime: row.onset_date } : {}),
     recordedDate: row.effective_time,
-    ...notes(row, 'Condition', amended),
+    recorder: roleRef(row.recorded_by_role_id),
+    ...notes(row, amended),
   };
 }
 
@@ -271,18 +323,22 @@ export function toAllergyIntolerance(
     resourceType: 'AllergyIntolerance',
     id: row.id,
     meta: meta(row),
-    clinicalStatus: hl7(HL7.allergyClinical, row.clinical_status),
+    // An amended allergy has no clinical status (ait-2): it must never appear on an active allergy list.
+    ...(amended ? {} : { clinicalStatus: hl7(HL7.allergyClinical, row.clinical_status) }),
     verificationStatus: hl7(
       HL7.allergyVerification,
       amended ? 'entered-in-error' : row.verification_status,
     ),
+    // A code from the essential-medicines list is a medication allergy.
+    ...(row.code_system === 'jorapha-eml' ? { category: ['medication' as const] } : {}),
     criticality: row.criticality === 'unable_to_assess' ? 'unable-to-assess' : row.criticality,
     code: concept(row.code_system, row.code, display),
     patient: ref('Patient', row.patient_id),
     encounter: ref('Encounter', row.encounter_id),
     recordedDate: row.effective_time,
+    recorder: roleRef(row.recorded_by_role_id),
     ...(row.reaction ? { reaction: [{ manifestation: [{ text: row.reaction }] }] } : {}),
-    ...notes(row, 'AllergyIntolerance', amended),
+    ...notes(row, amended),
   };
 }
 
@@ -305,8 +361,9 @@ export function toMedicationStatement(
     context: ref('Encounter', row.encounter_id),
     ...(Object.keys(period).length ? { effectivePeriod: period } : {}),
     dateAsserted: row.effective_time,
+    informationSource: roleRef(row.recorded_by_role_id),
     ...(row.dosage_text ? { dosage: [{ text: row.dosage_text }] } : {}),
-    ...notes(row, 'MedicationStatement', amended),
+    ...notes(row, amended),
   };
 }
 
@@ -325,15 +382,17 @@ export function toImmunization(
     encounter: ref('Encounter', row.encounter_id),
     occurrenceDateTime: row.occurrence_date,
     recorded: row.effective_time,
+    performer: [{ actor: roleRef(row.recorded_by_role_id) }],
     ...(row.lot_number ? { lotNumber: row.lot_number } : {}),
     ...(row.dose_number ? { protocolApplied: [{ doseNumberPositiveInt: row.dose_number }] } : {}),
-    ...notes(row, 'Immunization', amended),
+    ...notes(row, amended),
   };
 }
 
 /**
  * The document's metadata only: no URL, no storage path. Whoever exports the bytes does it separately, through the
  * same access checks as the app. A corrected document is "superseded"; its replacement says what it replaces.
+ * R4 DocumentReference has no note: an amendment's reason travels in the description.
  */
 export function toDocumentReference(
   row: DocumentRow,
@@ -341,6 +400,9 @@ export function toDocumentReference(
   amended?: Amended,
   replaces?: string,
 ): DocumentReference {
+  const why = amended
+    ? ` [Amended (${amended.kind}) by PractitionerRole ${amended.authorRoleId}: ${amended.reason}]`
+    : '';
   return {
     resourceType: 'DocumentReference',
     id: row.id,
@@ -356,7 +418,8 @@ export function toDocumentReference(
     type: concept('jorapha-doc', row.code, display),
     subject: ref('Patient', row.patient_id),
     date: row.effective_time,
-    description: row.title,
+    author: [roleRef(row.recorded_by_role_id)],
+    description: `${row.title}${why}`,
     content: [{ attachment: { contentType: row.content_type, title: row.title } }],
     context: { encounter: [ref('Encounter', row.encounter_id)] },
   };

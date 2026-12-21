@@ -40,3 +40,22 @@ export const HL7 = {
   actCode: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
   ucum: 'http://unitsofmeasure.org',
 } as const;
+
+/** Who recorded an entry: our provider.practitioner_role id, as a logical reference (no PractitionerRole resource yet). */
+export const PRACTITIONER_ROLE_ID_SYSTEM = 'urn:jorapha:identifier:practitioner-role' as const;
+
+/** Marks a birth year that was estimated, not known, so a receiver does not treat the age as fact. */
+export const BIRTH_DATE_ESTIMATED_EXTENSION = 'urn:jorapha:extension:birth-date-estimated' as const;
+
+/** Bundle tag: the export is a partial record (signed notes are not included yet). */
+export const PARTIAL_RECORD_TAG = {
+  system: 'urn:jorapha:tag',
+  code: 'partial-record',
+  display: 'Partial record: clinical notes not included',
+} as const;
+
+/** Display of the rapid-test results that are findings; "invalid" is not a finding and is exported as absent data. */
+export const RESULT_DISPLAY = { positive: 'Positive', negative: 'Negative' } as const;
+
+export const DATA_ABSENT_REASON =
+  'http://terminology.hl7.org/CodeSystem/data-absent-reason' as const;
