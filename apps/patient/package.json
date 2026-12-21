@@ -55,7 +55,7 @@
     "@jorapha/config": "workspace:*",
     "@types/geojson": "7946.0.16",
     "@types/react": "catalog:",
-    "babel-preset-expo": "~58.0.28",
+    "babel-preset-expo": "~59.0.1",
     "eslint": "catalog:",
     "tailwindcss": "3.4.19",
     "typescript": "catalog:",
