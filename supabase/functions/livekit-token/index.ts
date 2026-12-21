@@ -16,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { z } from 'npm:zod@4.6.7';
 
 import { signToken } from './token.ts';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 const request = z.object({ appointmentId: z.guid() }).strict();
@@ -62,7 +63,9 @@ Deno.serve(
 
     let body: unknown;
     try {
-      body = await req.json();
+      const text = await readLimited(req, 2048);
+      if (text === null) return refuse(413, 'TOO_LARGE');
+      body = JSON.parse(text);
     } catch {
       return refuse(400, 'INVALID_REQUEST');
     }

@@ -13,6 +13,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 
 import { hasDangerSign } from './danger.ts';
 import { ask, type Begin, type Context, type Deps, parseInput } from './gateway.ts';
+import { readLimited } from '../_shared/body.ts';
 import { log, serveLogged } from '../_shared/log.ts';
 
 function json(status: number, body: unknown): Response {
@@ -29,8 +30,8 @@ Deno.serve(
     if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' });
     const authorization = req.headers.get('Authorization') ?? '';
     if (!authorization.startsWith('Bearer ')) return json(401, { error: 'UNAUTHENTICATED' });
-    const body = await req.text();
-    if (body.length > 8192) return json(413, { error: 'TOO_LARGE' });
+    const body = await readLimited(req, 8192);
+    if (body === null) return json(413, { error: 'TOO_LARGE' });
     let input;
     try {
       input = parseInput(JSON.parse(body));
