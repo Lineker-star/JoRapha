@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 
+import { InfoPage } from '@/components/site/InfoPage';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -22,17 +23,20 @@ export default async function PrivacyPage({ params }: LocaleParams) {
   const version = data?.privacy_notice_version ?? t('noVersion');
 
   return (
-    <article className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
-      <p className="rounded-lg bg-amber-50 px-4 py-3 font-medium text-amber-900">
-        {t('draft', { version })}
-      </p>
-      {SECTIONS.map((s) => (
-        <section key={s} className="space-y-2">
-          <h2 className="text-xl font-semibold">{t(`sections.${s}.title`)}</h2>
-          <p>{t(`sections.${s}.text`)}</p>
-        </section>
-      ))}
-    </article>
+    <InfoPage
+      icon="shield"
+      title={t('title')}
+      contentsLabel={(await getTranslations('info'))('onThisPage')}
+      notice={
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 font-medium text-amber-900">
+          {t('draft', { version })}
+        </p>
+      }
+      sections={SECTIONS.map((s) => ({
+        id: s,
+        title: t(`sections.${s}.title`),
+        text: t(`sections.${s}.text`),
+      }))}
+    />
   );
 }
