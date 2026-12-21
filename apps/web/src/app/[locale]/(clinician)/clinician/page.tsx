@@ -28,6 +28,7 @@ export default async function ClinicianAreaPage({ params }: LocaleParams) {
       intro={t('dashboard.clinician.intro')}
       eyebrow={t('dashboard.greeting')}
       icon="stethoscope"
+      photo="recordsReview"
       tools={t('staffHome.tools')}
       overview={<DayOverview rows={rows} href="/clinician/schedule" />}
     >

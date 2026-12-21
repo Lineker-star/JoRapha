@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { HeaderArt } from './HeaderArt';
 import { Icon, type IconName } from './Icon';
+import { BannerPhoto, type PhotoName } from './Photo';
 
 export function Card({
   children,
@@ -28,12 +29,15 @@ export function PageHeader({
   eyebrow,
   icon,
   actions,
+  photo,
 }: {
   title: string;
   intro?: string | undefined;
   eyebrow?: string | undefined;
   icon?: IconName | undefined;
   actions?: ReactNode;
+  /** A framed photo in place of the drawing (computers only); needs an icon and no actions. */
+  photo?: PhotoName | undefined;
 }) {
   // The drawing sits where action buttons would go, so it only shows on banners without them.
   const art = icon && !actions ? icon : undefined;
@@ -44,8 +48,16 @@ export function PageHeader({
       >
         <span aria-hidden="true" className="hero-glow absolute inset-0 -z-20" />
         <span aria-hidden="true" className="hero-grid absolute inset-0 -z-20 hidden lg:block" />
-        {art ? (
-          // Our own drawing on computers, photos stay on the landing and sign-in pages; phones keep the space for the page.
+        {art && photo ? (
+          // Computers only; phones keep the space for the page.
+          <BannerPhoto
+            name={photo}
+            icon={art}
+            priority
+            className="absolute top-1/2 right-16 -z-10 hidden -translate-y-1/2 lg:block"
+          />
+        ) : art ? (
+          // Our own drawing on computers; phones keep the space for the page.
           <HeaderArt
             icon={art}
             className="absolute top-1/2 right-12 -z-10 hidden -translate-y-1/2 lg:block"
