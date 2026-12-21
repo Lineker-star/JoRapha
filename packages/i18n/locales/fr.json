@@ -239,7 +239,12 @@
     "home": {
       "quick": "Accès rapide",
       "recordTitle": "Votre dossier, vos choix",
-      "recordText": "Vos visites, ordonnances et résultats, partagés seulement avec votre accord."
+      "recordText": "Vos visites, ordonnances et résultats, partagés seulement avec votre accord.",
+      "visit": {
+        "title": "Dans la structure de santé",
+        "text": "Choisissez un horaire libre et envoyez votre demande. Vous voyez d’abord le prix et sa source, puis le soignant confirme.",
+        "cta": "Trouver un horaire libre"
+      }
     }
   },
   "sync": {

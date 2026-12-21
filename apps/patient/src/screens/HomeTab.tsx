@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 
 import { AppointmentCard } from '../components/AppointmentCard';
 import { BRAND, DEEP, Icon, type IconName } from '../components/Icon';
@@ -8,6 +8,8 @@ import { Message } from '../components/ui';
 import { VisitsStatus } from '../components/VisitsStatus';
 import { splitAppointments } from '../lib/appointments';
 import { loadAppointments } from '../lib/inbox';
+
+const careVisit = require('../../assets/images/care-visit.jpg') as number;
 
 function Tile({
   icon,
@@ -78,6 +80,35 @@ export function HomeTab({
         )}
         {visits.data ? <VisitsStatus visits={visits.data} at={visits.at} /> : null}
       </View>
+      {/* Care at a facility: a photo, then the words on white so they stay readable. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onBook}
+        style={{ elevation: 3 }}
+        className="overflow-hidden rounded-3xl bg-white active:opacity-90"
+      >
+        <View>
+          <Image
+            source={careVisit}
+            accessible={false}
+            resizeMode="cover"
+            style={{ width: '100%', aspectRatio: 16 / 9 }}
+          />
+          <View className="absolute bottom-3 left-3 h-12 w-12 items-center justify-center rounded-2xl bg-white">
+            <Icon name="stethoscope" size={24} color={BRAND} />
+          </View>
+        </View>
+        <View className="gap-1 p-5">
+          <Text className="text-lg font-bold text-brand-950">{t('mobile.home.visit.title')}</Text>
+          <Text className="text-sm text-ink-600">{t('mobile.home.visit.text')}</Text>
+          <View className="flex-row items-center gap-1 pt-2">
+            <Text className="text-sm font-semibold text-brand-700">
+              {t('mobile.home.visit.cta')}
+            </Text>
+            <Icon name="chevronRight" size={18} color={BRAND} />
+          </View>
+        </View>
+      </Pressable>
       <Text accessibilityRole="header" className="-mb-2 text-xl font-extrabold text-brand-950">
         {t('mobile.home.quick')}
       </Text>

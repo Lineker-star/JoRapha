@@ -239,7 +239,12 @@
     "home": {
       "quick": "Quick access",
       "recordTitle": "Your record, your choice",
-      "recordText": "Your visits, prescriptions and results, shared only with your consent."
+      "recordText": "Your visits, prescriptions and results, shared only with your consent.",
+      "visit": {
+        "title": "At the facility",
+        "text": "Choose a free time and send your request. You see the price and where it comes from first, and the clinician confirms.",
+        "cta": "Find a free time"
+      }
     }
   },
   "sync": {
