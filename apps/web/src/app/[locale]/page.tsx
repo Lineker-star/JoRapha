@@ -5,8 +5,8 @@ import { InstallButton } from '@/components/pwa/Pwa';
 import { HeroPreview } from '@/components/site/HeroPreview';
 import { HeroScene } from '@/components/site/HeroScene';
 import { buttonClass } from '@/components/ui/Button';
-import { HeaderArt } from '@/components/ui/HeaderArt';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Photo, type PhotoName } from '@/components/ui/Photo';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
@@ -71,10 +71,15 @@ const QUICK: {
   },
 ];
 
-const WAYS: { key: 'visit' | 'remote' | 'record'; icon: IconName; tint: string; href: string }[] = [
-  { key: 'visit', icon: 'stethoscope', tint: 'from-brand-100 to-brand-200', href: '/patient/book' },
-  { key: 'remote', icon: 'video', tint: 'from-gold-50 to-gold-100', href: '/patient/book' },
-  { key: 'record', icon: 'file', tint: 'from-brand-50 to-brand-100', href: '/patient/health' },
+const WAYS: {
+  key: 'visit' | 'remote' | 'record';
+  icon: IconName;
+  photo: PhotoName;
+  href: string;
+}[] = [
+  { key: 'visit', icon: 'stethoscope', photo: 'clinicTalk', href: '/patient/book' },
+  { key: 'remote', icon: 'video', photo: 'remoteVisit', href: '/patient/book' },
+  { key: 'record', icon: 'file', photo: 'recordsReview', href: '/patient/health' },
 ];
 
 export default async function HomePage({ params }: LocaleParams) {
@@ -92,16 +97,21 @@ export default async function HomePage({ params }: LocaleParams) {
   return (
     <>
       {/* Hero: what the app does, a drawing of the app, the app to install and two facts. */}
-      <section className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 text-brand-950 lg:mt-6 lg:w-[calc(100%-2rem)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100">
+      <section className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 text-brand-950 lg:mt-6 lg:w-[calc(100%-2rem)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:via-brand-100 lg:to-white">
+        <div aria-hidden="true" className="hero-glow absolute inset-0 -z-10" />
+        <div aria-hidden="true" className="hero-grid absolute inset-0 -z-10" />
         <div className="grid items-center gap-8 px-5 pt-3 pb-8 sm:px-8 sm:py-10 xl:grid-cols-[1.15fr_1fr] xl:gap-12">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-brand-900 sm:text-sm">
-              <span className="h-2 w-2 rounded-full bg-gold-500" aria-hidden="true" />
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold-400 opacity-75 motion-reduce:hidden" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-gold-500" />
+              </span>
               {t('landing.hero.eyebrow')}
             </p>
             <h1 className="mt-5 text-[2.35rem] leading-[1.05] font-extrabold sm:text-[3.4rem]">
               {t.rich('landing.hero.title', {
-                g: (chunks) => <span className="text-brand-700">{chunks}</span>,
+                g: (chunks) => <span className="text-gradient">{chunks}</span>,
                 u: (chunks) => (
                   <span className="mt-3 block text-xl leading-snug font-semibold tracking-normal text-brand-800 sm:text-2xl">
                     {chunks}
@@ -137,7 +147,7 @@ export default async function HomePage({ params }: LocaleParams) {
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
             <HeroPreview />
             <div className="relative -mt-6 hidden gap-3 sm:grid sm:grid-cols-2">
-              <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
+              <div className="float-slow flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-200 text-brand-900">
                   <Icon name="badgeCheck" />
                 </span>
@@ -148,7 +158,7 @@ export default async function HomePage({ params }: LocaleParams) {
                   </span>
                 </span>
               </div>
-              <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
+              <div className="float-slow float-delay flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lift">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gold-100 text-gold-700">
                   <Icon name="calendar" />
                 </span>
@@ -171,9 +181,11 @@ export default async function HomePage({ params }: LocaleParams) {
             <li key={key} className="min-w-0">
               <Link
                 href={href}
-                className="flex flex-col items-center gap-2 rounded-2xl py-2 text-center transition active:scale-95 lg:hover:bg-brand-50"
+                className="group flex flex-col items-center gap-2 rounded-2xl py-2 text-center transition active:scale-95 lg:hover:bg-brand-50"
               >
-                <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${tone}`}>
+                <span
+                  className={`flex h-14 w-14 items-center justify-center rounded-2xl transition duration-300 lg:group-hover:-translate-y-1 lg:group-hover:rotate-[-4deg] ${tone}`}
+                >
                   <Icon name={icon} className="h-7 w-7" />
                 </span>
                 <span className="max-w-full text-xs leading-tight font-semibold text-ink-700 sm:text-sm">
@@ -185,25 +197,32 @@ export default async function HomePage({ params }: LocaleParams) {
         </ul>
       </nav>
 
-      {/* Ways to get care, in pictures. */}
-      <section className="mx-auto max-w-6xl px-4 pt-8 sm:pt-12" aria-labelledby="ways">
-        <h2 id="ways" className="text-2xl font-extrabold text-brand-950 sm:text-3xl">
+      {/* Ways to get care, in photos. */}
+      <section className="reveal mx-auto max-w-6xl px-4 pt-10 sm:pt-14" aria-labelledby="ways">
+        <p className="eyebrow">{t('landing.journey.eyebrow')}</p>
+        <h2 id="ways" className="mt-2 text-2xl font-extrabold text-brand-950 sm:text-4xl">
           {t('landing.ways.title')}
         </h2>
-        <ul className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-          {WAYS.map(({ key, icon, tint, href }) => (
-            <li key={key} className="w-[80%] shrink-0 snap-start sm:w-auto">
+        <ul className="no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0">
+          {WAYS.map(({ key, icon, photo, href }) => (
+            <li key={key} className="w-[82%] shrink-0 snap-start sm:w-auto">
               <Link
                 href={href}
-                className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-brand-100/70 transition hover:-translate-y-1 hover:shadow-lift"
+                className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-card ring-1 ring-brand-100/70 transition duration-300 hover:-translate-y-1.5 hover:shadow-lift"
               >
-                <span
-                  className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-gradient-to-br ${tint}`}
-                >
-                  <HeaderArt
-                    icon={icon}
-                    className="relative scale-90 transition duration-500 group-hover:scale-95"
+                <span className="relative block aspect-[4/3] overflow-hidden bg-brand-100">
+                  <Photo
+                    name={photo}
+                    sizes="(min-width: 640px) 33vw, 82vw"
+                    className="transition duration-700 group-hover:scale-105"
                   />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-brand-950/45 to-transparent"
+                  />
+                  <span className="absolute bottom-4 left-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-lift ring-4 ring-white/40">
+                    <Icon name={icon} className="h-6 w-6" />
+                  </span>
                 </span>
                 <span className="flex flex-1 flex-col p-5 sm:p-6">
                   <span className="text-xl font-bold text-brand-950">
@@ -214,7 +233,10 @@ export default async function HomePage({ params }: LocaleParams) {
                   </span>
                   <span className="mt-auto inline-flex min-h-11 items-center gap-1 pt-4 text-sm font-semibold text-brand-700">
                     {t(`landing.ways.${key}.cta`)}
-                    <Icon name="arrowRight" className="h-4 w-4" />
+                    <Icon
+                      name="arrowRight"
+                      className="h-4 w-4 transition group-hover:translate-x-1"
+                    />
                   </span>
                 </span>
               </Link>
@@ -223,55 +245,83 @@ export default async function HomePage({ params }: LocaleParams) {
         </ul>
       </section>
 
-      {/* Trust: facts about how the platform works, never invented numbers. */}
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14" aria-labelledby="trust">
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+      {/* Trust: a photo with the facts beside it, never invented numbers. */}
+      <section className="reveal mx-auto max-w-6xl px-4 py-12 sm:py-16" aria-labelledby="trust">
+        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+          <div className="relative order-last lg:order-first">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-brand-100 shadow-lift sm:aspect-[5/4]">
+              <Photo name="consultClinic" sizes="(min-width: 1024px) 45vw, 92vw" />
+            </div>
+            <div className="float-slow absolute -bottom-5 left-4 flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lift ring-1 ring-brand-100 sm:left-8">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-200 text-brand-900">
+                <Icon name="history" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-brand-950">
+                  {t('landing.trust.cards.access.title')}
+                </span>
+                <span className="block text-xs text-ink-600">
+                  {t('landing.trust.cards.access.text')}
+                </span>
+              </span>
+            </div>
+            <span
+              aria-hidden="true"
+              className="absolute -top-4 -right-3 -z-10 h-28 w-28 rounded-full border-[3px] border-dashed border-gold-300 sm:-right-5"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute -top-3 right-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-gold-400 text-brand-950 shadow-card"
+            >
+              <Icon name="shield" className="h-6 w-6" />
+            </span>
+          </div>
           <div>
             <h2
               id="trust"
               className="text-3xl leading-tight font-extrabold text-brand-950 sm:text-4xl"
             >
               {t('landing.trust.title')}
-              <span className="block text-brand-700">{t('landing.trust.titleAccent')}</span>
+              <span className="text-gradient block">{t('landing.trust.titleAccent')}</span>
             </h2>
             <p className="mt-5 text-ink-600 sm:text-lg">{t('landing.trust.intro')}</p>
-            <div className="mt-8 rounded-3xl bg-brand-200 p-6 text-brand-950">
-              <p className="font-extrabold">{t('landing.trust.protectTitle')}</p>
-              <ul className="mt-4 space-y-4">
-                {PROTECT.map(({ key, icon }) => (
-                  <li key={key} className="flex items-start gap-3">
-                    <Icon name={icon} className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
-                    <span className="text-sm text-brand-950">
-                      {t(`landing.trust.protect.${key}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="mt-7 grid gap-3 sm:grid-cols-2">
+              {TRUST_CARDS.map(({ key, icon }) => (
+                <li
+                  key={key}
+                  className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-brand-100/70 transition hover:-translate-y-0.5 hover:shadow-lift"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-100 text-gold-700">
+                    <Icon name={icon} className="h-5 w-5" />
+                  </span>
+                  <h3 className="mt-3 font-extrabold text-brand-950">
+                    {t(`landing.trust.cards.${key}.title`)}
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-600">
+                    {t(`landing.trust.cards.${key}.text`)}
+                  </p>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="grid gap-4 self-start sm:grid-cols-2">
-            {TRUST_CARDS.map(({ key, icon }) => (
-              <li
-                key={key}
-                className="rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70"
-              >
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gold-100 text-gold-700">
-                  <Icon name={icon} className="h-6 w-6" />
+        </div>
+        <div className="mt-12 rounded-[2rem] bg-gradient-to-r from-brand-200 via-brand-100 to-gold-50 p-6 text-brand-950 sm:p-8">
+          <p className="font-extrabold">{t('landing.trust.protectTitle')}</p>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PROTECT.map(({ key, icon }) => (
+              <li key={key} className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700 shadow-card">
+                  <Icon name={icon} className="h-5 w-5" />
                 </span>
-                <h3 className="mt-4 text-lg font-extrabold text-brand-950">
-                  {t(`landing.trust.cards.${key}.title`)}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-600">
-                  {t(`landing.trust.cards.${key}.text`)}
-                </p>
+                <span className="text-sm text-brand-950">{t(`landing.trust.protect.${key}`)}</span>
               </li>
             ))}
           </ul>
         </div>
       </section>
 
-      {/* The care journey: a numbered timeline. */}
-      <section className="hidden py-6 md:block" aria-labelledby="journey">
+      {/* The care journey: a numbered timeline joined by a line. */}
+      <section className="reveal hidden py-6 md:block" aria-labelledby="journey">
         <div className="mx-auto max-w-6xl px-4">
           <div className="mx-auto max-w-2xl text-center">
             <h2 id="journey" className="text-3xl font-extrabold text-brand-950 sm:text-4xl">
@@ -280,17 +330,23 @@ export default async function HomePage({ params }: LocaleParams) {
             <p className="mt-4 text-ink-600 sm:text-lg">{t('landing.journey.intro')}</p>
           </div>
           <div className="relative mt-14">
+            <span
+              aria-hidden="true"
+              className="absolute top-6 right-[12.5%] left-[12.5%] hidden h-0.5 bg-[repeating-linear-gradient(90deg,var(--color-gold-400)_0_10px,transparent_10px_18px)] lg:block"
+            />
             <ol className="relative grid gap-8 lg:grid-cols-4 lg:gap-6">
               {JOURNEY.map(({ key, icon, href }, i) => (
                 <li
                   key={key}
                   className="relative flex gap-4 lg:flex-col lg:items-center lg:text-center"
                 >
-                  <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-200 text-lg font-extrabold text-brand-950">
+                  <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-300 to-brand-200 text-lg font-extrabold text-brand-950 ring-4 ring-white shadow-glow">
                     {i + 1}
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70 lg:w-full">
-                    <Icon name={icon} className="h-6 w-6 text-brand-700 lg:mx-auto" />
+                  <div className="flex min-w-0 flex-1 flex-col rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70 transition hover:-translate-y-1 hover:shadow-lift lg:w-full">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-brand-700 lg:mx-auto">
+                      <Icon name={icon} className="h-6 w-6" />
+                    </span>
                     <h3 className="mt-3 text-xl font-bold text-brand-950">
                       {t(`landing.journey.steps.${key}.title`)}
                     </h3>
@@ -320,36 +376,51 @@ export default async function HomePage({ params }: LocaleParams) {
         </div>
       </section>
 
-      {/* Why choose: the features in a ruled grid. */}
-      <section className="mx-auto hidden max-w-6xl px-4 py-12 md:block" aria-labelledby="features">
+      {/* Why choose: a photo tile (no text on it) beside the features. */}
+      <section
+        className="reveal mx-auto hidden max-w-6xl px-4 py-14 md:block"
+        aria-labelledby="features"
+      >
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <h2 id="features" className="max-w-xl text-3xl font-extrabold text-brand-950 sm:text-4xl">
             {t('landing.why.title')}
           </h2>
           <p className="max-w-md text-ink-600">{t('landing.why.intro')}</p>
         </div>
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map(({ key, icon }) => (
-            <li
-              key={key}
-              className="group rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70"
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 transition group-hover:bg-brand-300 group-hover:text-brand-950">
-                <Icon name={icon} className="h-6 w-6" />
-              </span>
-              <h3 className="mt-5 text-lg font-bold text-brand-950">
-                {t(`landing.features.${key}.title`)}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-600">
-                {t(`landing.features.${key}.text`)}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-10 grid gap-4 lg:grid-cols-3">
+          <div className="relative min-h-80 overflow-hidden rounded-[2rem] bg-brand-100 lg:row-span-3">
+            <Photo
+              name="clinicianPortrait"
+              sizes="(min-width: 1024px) 33vw, 90vw"
+              className="object-top"
+            />
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+            {FEATURES.map(({ key, icon }) => (
+              <li
+                key={key}
+                className="group rounded-3xl bg-white p-6 shadow-card ring-1 ring-brand-100/70 transition hover:-translate-y-1 hover:shadow-lift"
+              >
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 transition group-hover:bg-brand-300 group-hover:text-brand-950">
+                  <Icon name={icon} className="h-6 w-6" />
+                </span>
+                <h3 className="mt-5 text-lg font-bold text-brand-950">
+                  {t(`landing.features.${key}.title`)}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-600">
+                  {t(`landing.features.${key}.text`)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       {/* App download / install */}
-      <section className="browser-only mx-auto max-w-6xl px-4" aria-labelledby="android-download">
+      <section
+        className="reveal browser-only mx-auto max-w-6xl px-4"
+        aria-labelledby="android-download"
+      >
         <div className="relative isolate grid items-center gap-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-200 to-brand-300 p-6 text-brand-950 sm:p-12 md:grid-cols-[1.4fr_1fr]">
           <div
             aria-hidden="true"
@@ -392,10 +463,18 @@ export default async function HomePage({ params }: LocaleParams) {
       </section>
 
       {/* For professionals */}
-      <section className="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:pt-14" aria-labelledby="pros">
+      <section className="reveal mx-auto max-w-6xl px-4 pt-12 pb-6 sm:pt-16" aria-labelledby="pros">
         <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
-          <div className="flex h-64 items-center justify-center overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-200 to-brand-100 md:h-80">
-            <HeaderArt icon="stethoscope" className="relative md:scale-125" />
+          <div className="relative">
+            <div className="relative h-64 overflow-hidden rounded-[2rem] bg-brand-100 shadow-lift md:h-80">
+              <Photo name="careTeam" sizes="(min-width: 768px) 45vw, 92vw" />
+            </div>
+            <span
+              aria-hidden="true"
+              className="absolute -right-2 -bottom-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400 text-brand-950 shadow-lift"
+            >
+              <Icon name="stethoscope" className="h-7 w-7" />
+            </span>
           </div>
           <div>
             <h2 id="pros" className="text-3xl font-extrabold text-brand-950 sm:text-4xl">

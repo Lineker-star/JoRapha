@@ -22,8 +22,14 @@ export function DashboardTile({
 }) {
   const body: ReactNode = (
     <>
+      {soon ? null : (
+        <span
+          aria-hidden="true"
+          className="absolute -top-10 -right-10 hidden h-28 w-28 rounded-full bg-brand-100/60 transition duration-500 group-hover:scale-150 group-hover:bg-gold-100/70 sm:block"
+        />
+      )}
       <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+        className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
           soon
             ? 'bg-slate-100 text-ink-400'
             : 'bg-gradient-to-br from-brand-100 to-brand-200 text-brand-800 group-hover:from-brand-300 group-hover:to-brand-400 group-hover:text-brand-950'
@@ -31,7 +37,7 @@ export function DashboardTile({
       >
         <Icon name={icon} className="h-6 w-6" />
       </span>
-      <span className="min-w-0 flex-1 sm:mt-4">
+      <span className="relative min-w-0 flex-1 sm:mt-4">
         <span className="flex items-center gap-2">
           <span className="font-semibold text-ink-900">{title}</span>
           {soon ? <Badge>{soon}</Badge> : null}
