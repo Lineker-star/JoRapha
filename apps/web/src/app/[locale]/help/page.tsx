@@ -27,6 +27,7 @@ export default async function HelpPage({ params }: LocaleParams) {
   return (
     <InfoPage
       icon="book"
+      photo="consultClinic"
       title={t('info.help.title')}
       intro={t('info.help.intro')}
       contentsLabel={t('info.onThisPage')}

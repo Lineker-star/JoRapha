@@ -71,6 +71,7 @@ export default async function FacilityAreaPage({ params }: LocaleParams) {
       intro={t('dashboard.facility.intro')}
       eyebrow={t('dashboard.greeting')}
       icon="building"
+      photo="careTeam"
       tools={t('staffHome.tools')}
       overview={
         roles.includes('facility_admin') ? (

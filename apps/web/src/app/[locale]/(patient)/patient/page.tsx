@@ -9,6 +9,7 @@ import { buttonClass } from '@/components/ui/Button';
 import { Badge, EmptyState, PageHeader } from '@/components/ui/Card';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { LogoMark } from '@/components/ui/Logo';
+import { BannerPhoto } from '@/components/ui/Photo';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
@@ -138,12 +139,21 @@ export default async function PatientHomePage({ params }: LocaleParams) {
     <div className="mx-auto max-w-6xl space-y-7 px-4 pb-6 lg:pt-6">
       <RefreshOnReturn />
       {/* One surface with the top bar on a phone; a banner on a computer. */}
-      <header className="relative isolate -mx-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:mx-0 lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9">
+      <header className="relative isolate -mx-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-brand-100 to-brand-200 px-5 pt-2 pb-6 sm:px-8 lg:mx-0 lg:min-h-[16rem] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-brand-200 lg:to-brand-100 lg:p-9">
+        <span aria-hidden="true" className="hero-glow absolute inset-0 -z-20" />
+        <span aria-hidden="true" className="hero-grid absolute inset-0 -z-20 hidden lg:block" />
+        {/* Computers only; on a phone the banner stays short so the next appointment shows first. */}
+        <BannerPhoto
+          name="consultClinic"
+          icon="heart"
+          priority
+          className="absolute top-1/2 right-16 -z-10 hidden -translate-y-1/2 lg:block"
+        />
         <span
           aria-hidden="true"
-          className="absolute -top-20 -right-14 -z-10 h-56 w-56 rounded-full bg-white/40"
+          className="absolute -top-20 -right-14 -z-10 h-56 w-56 rounded-full bg-white/40 lg:hidden"
         />
-        <h1 className="text-[1.9rem] leading-tight font-extrabold text-brand-950 lg:text-4xl">
+        <h1 className="text-[1.9rem] leading-tight font-extrabold text-brand-950 lg:max-w-[60%] lg:text-[2.6rem]">
           {h('helloName', { name: me.person.given_names })}
         </h1>
         <p className="mt-1 text-ink-700">{h('subtitle')}</p>
@@ -158,7 +168,7 @@ export default async function PatientHomePage({ params }: LocaleParams) {
         </p>
         <Link
           href="/patient/book"
-          className="mt-5 flex min-h-16 max-w-xl items-center gap-3 rounded-2xl bg-white px-4 shadow-card transition active:scale-[0.99]"
+          className="mt-5 flex min-h-16 max-w-xl items-center gap-3 rounded-2xl bg-white px-4 shadow-card transition hover:shadow-lift active:scale-[0.99] lg:max-w-[55%]"
         >
           <Icon name="search" className="h-6 w-6 shrink-0 text-brand-700" />
           <span className="min-w-0 flex-1">
@@ -307,10 +317,10 @@ export default async function PatientHomePage({ params }: LocaleParams) {
             <li key={q.key} className="min-w-0">
               <Link
                 href={q.href}
-                className="flex flex-col items-center gap-2 rounded-2xl py-1 text-center transition active:scale-95 lg:hover:bg-slate-50"
+                className="group flex flex-col items-center gap-2 rounded-2xl py-1 text-center transition active:scale-95 lg:hover:bg-slate-50"
               >
                 <span
-                  className={`flex h-14 w-14 items-center justify-center rounded-2xl ${q.tone}`}
+                  className={`flex h-14 w-14 items-center justify-center rounded-2xl transition group-hover:-translate-y-0.5 group-hover:shadow-card ${q.tone}`}
                 >
                   <Icon name={q.icon} className="h-6 w-6" />
                 </span>
