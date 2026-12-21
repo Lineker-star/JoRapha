@@ -73,6 +73,14 @@ export class MissingEncounterError extends Error {
   }
 }
 
+/** A correction whose replacement row is not in the record: exporting it would lose the corrected entry. */
+export class MissingReplacementError extends Error {
+  constructor(table: string, amendmentId: string) {
+    super(`${table} correction ${amendmentId} has no replacement in this record`);
+    this.name = 'MissingReplacementError';
+  }
+}
+
 /**
  * A FHIR "collection" Bundle of one patient's record. Refuses rows of another patient (wrong-patient protection), and
  * applies amendments so a corrected or erroneous entry is never exported as current (RULE-04). Notes are not
@@ -105,9 +113,25 @@ export function toPatientBundle(
     }
     return checked;
   };
+  const rows = {
+    observation: entries('observation', record.observations),
+    condition: entries('condition', record.conditions),
+    allergy_intolerance: entries('allergy_intolerance', record.allergies),
+    medication_statement: entries('medication_statement', record.medications),
+    immunization: entries('immunization', record.immunizations),
+    document_reference: entries('document_reference', record.documents),
+  };
   const amended = new Map<string, Amended>();
   const replaces = new Map<string, string>();
   for (const a of check('amendment', record.amendments)) {
+    // A correction is a linked pair: its replacement must be exported too, or the corrected entry would vanish
+    // (for an allergy, the receiver would see none). Notes are not exported, so their amendments are not checked.
+    if (a.kind === 'correction' && a.entity_table !== 'note') {
+      const table = rows[a.entity_table] as { id: string }[];
+      if (!table.some((r) => r.id === a.replacement_id)) {
+        throw new MissingReplacementError(a.entity_table, a.id);
+      }
+    }
     amended.set(`${a.entity_table}:${a.target_id}`, {
       kind: a.kind,
       replacementId: a.replacement_id,
@@ -121,22 +145,16 @@ export function toPatientBundle(
   const resources: Resource[] = [
     toPatient(record.patient, record.person),
     ...encounters.map((e) => toEncounter(e, record.remoteEncounterIds?.has(e.id) ?? false)),
-    ...entries('observation', record.observations).map((r) =>
-      toObservation(r, display, of('observation', r.id)),
-    ),
-    ...entries('condition', record.conditions).map((r) =>
-      toCondition(r, display, of('condition', r.id)),
-    ),
-    ...entries('allergy_intolerance', record.allergies).map((r) =>
+    ...rows.observation.map((r) => toObservation(r, display, of('observation', r.id))),
+    ...rows.condition.map((r) => toCondition(r, display, of('condition', r.id))),
+    ...rows.allergy_intolerance.map((r) =>
       toAllergyIntolerance(r, display, of('allergy_intolerance', r.id)),
     ),
-    ...entries('medication_statement', record.medications).map((r) =>
+    ...rows.medication_statement.map((r) =>
       toMedicationStatement(r, display, of('medication_statement', r.id)),
     ),
-    ...entries('immunization', record.immunizations).map((r) =>
-      toImmunization(r, display, of('immunization', r.id)),
-    ),
-    ...entries('document_reference', record.documents).map((r) =>
+    ...rows.immunization.map((r) => toImmunization(r, display, of('immunization', r.id))),
+    ...rows.document_reference.map((r) =>
       toDocumentReference(
         r,
         display,

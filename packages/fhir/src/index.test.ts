@@ -5,6 +5,7 @@ import {
   CODE_SYSTEM_URI,
   FHIR_VERSION,
   MissingEncounterError,
+  MissingReplacementError,
   PACKAGE_NAME,
   PARTIAL_RECORD_TAG,
   PRACTITIONER_ROLE_ID_SYSTEM,
@@ -80,7 +81,13 @@ const allergy = {
   verification_status: 'confirmed' as const,
   reaction: 'rash',
 };
-const obs = { ...entry, id: 'o1', code: 'temp', value_result: null };
+const obs = {
+  ...entry,
+  id: 'o1',
+  code: 'temp',
+  value_result: null,
+  source: 'clinician' as const,
+};
 const amendment = (over: Partial<AmendmentRow>): AmendmentRow => ({
   id: 'am1',
   patient_id: P,
@@ -168,6 +175,16 @@ describe('@jorapha/fhir', () => {
     expect(bad.valueCodeableConcept).toBeUndefined();
     expect(bad.valueQuantity).toBeUndefined();
     expect(bad.dataAbsentReason?.coding[0]?.code).toBe('error');
+  });
+
+  it('never credits a patient-reported or device value to the clinician', () => {
+    const value = { ...obs, value_quantity: 37, unit: '°C' };
+    const told = toObservation({ ...value, source: 'patient_reported' });
+    expect(told.performer).toEqual([{ reference: `urn:uuid:${P}`, type: 'Patient' }]);
+    expect(told.note?.[0]?.text).toContain('Reported by the patient');
+    const device = toObservation({ ...value, source: 'device' });
+    expect(device.performer).toBeUndefined();
+    expect(device.note?.[0]?.text).toContain('Measured by a device');
   });
 
   it('maps condition, allergy, medication and immunization statuses, with who recorded them', () => {
@@ -349,6 +366,25 @@ describe('@jorapha/fhir', () => {
       expect(() =>
         toPatientBundle({ patient, person, immunizations: [imm], amendments: [] }),
       ).toThrow(MissingEncounterError);
+    });
+
+    it('refuses a correction whose replacement is not in the record', () => {
+      expect(() =>
+        toPatientBundle({
+          patient,
+          person,
+          encounters: [encounter],
+          allergies: [allergy],
+          amendments: [
+            amendment({
+              entity_table: 'allergy_intolerance',
+              target_id: 'a1',
+              replacement_id: 'a2',
+              kind: 'correction',
+            }),
+          ],
+        }),
+      ).toThrow(MissingReplacementError);
     });
 
     it('names only the table and row in the error, never a name or a clinical value', () => {

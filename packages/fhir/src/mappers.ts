@@ -89,6 +89,8 @@ interface EntryRow extends RowBase {
 }
 
 export interface ObservationRow extends EntryRow {
+  /** Who produced the value; the clinician's role stays the recorder in every case. */
+  source: 'clinician' | 'patient_reported' | 'device';
   value_quantity: number | null;
   value_result: 'positive' | 'negative' | 'invalid' | null;
   unit: string | null;
@@ -163,8 +165,13 @@ function hl7(system: string, code: string): CodeableConcept {
 }
 
 /** Free-text note plus, for an amended entry, who amended it, why, and what replaced it. */
-function notes(row: EntryRow, amended: Amended | undefined): { note?: Annotation[] } {
+function notes(
+  row: EntryRow,
+  amended: Amended | undefined,
+  extra?: string,
+): { note?: Annotation[] } {
   const list: Annotation[] = [];
+  if (extra) list.push({ text: extra });
   if (row.note) list.push({ text: row.note });
   if (amended) {
     const by = amended.replacementId ? ` Replaced by urn:uuid:${amended.replacementId}.` : '';
@@ -269,6 +276,26 @@ function observationValue(
   return {};
 }
 
+/**
+ * Who performed the observation follows its source: the clinician, the patient (patient-reported), or nobody for a
+ * device reading. A value the patient reported or a device produced is never credited to the clinician.
+ */
+function observationSource(row: ObservationRow): Pick<Observation, 'performer'> {
+  if (row.source === 'clinician') return { performer: [roleRef(row.recorded_by_role_id)] };
+  if (row.source === 'patient_reported') return { performer: [ref('Patient', row.patient_id)] };
+  return {};
+}
+
+function sourceNote(row: ObservationRow): string | undefined {
+  if (row.source === 'patient_reported') {
+    return `Reported by the patient; recorded by PractitionerRole ${row.recorded_by_role_id}.`;
+  }
+  if (row.source === 'device') {
+    return `Measured by a device; recorded by PractitionerRole ${row.recorded_by_role_id}.`;
+  }
+  return undefined;
+}
+
 export function toObservation(
   row: ObservationRow,
   display: DisplayLookup = noDisplay,
@@ -283,9 +310,9 @@ export function toObservation(
     subject: ref('Patient', row.patient_id),
     encounter: ref('Encounter', row.encounter_id),
     effectiveDateTime: row.effective_time,
-    performer: [roleRef(row.recorded_by_role_id)],
+    ...observationSource(row),
     ...observationValue(row),
-    ...notes(row, amended),
+    ...notes(row, amended, sourceNote(row)),
   };
 }
 

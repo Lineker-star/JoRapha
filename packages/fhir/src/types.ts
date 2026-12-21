@@ -72,7 +72,8 @@ export interface Observation extends Base<'Observation'> {
   subject: Reference;
   encounter: Reference;
   effectiveDateTime: string;
-  performer: Reference[];
+  /** Absent for a device reading (R4 Observation.performer cannot be a device). */
+  performer?: Reference[];
   valueQuantity?: Quantity;
   valueCodeableConcept?: CodeableConcept;
   dataAbsentReason?: CodeableConcept;
