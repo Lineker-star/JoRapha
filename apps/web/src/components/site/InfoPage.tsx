@@ -17,6 +17,7 @@ export interface InfoSection {
 export function InfoPage({
   icon,
   photo,
+  numbered = false,
   title,
   intro,
   notice,
@@ -27,6 +28,8 @@ export function InfoPage({
   icon: IconName;
   /** A framed photo in place of the drawing, beside the title on wider screens. */
   photo?: PhotoName;
+  /** Number the sections (about, help); never on legal texts, where numbers would read as clause numbers. */
+  numbered?: boolean;
   title: string;
   intro?: string;
   notice?: ReactNode;
@@ -89,12 +92,14 @@ export function InfoPage({
               aria-labelledby={`${s.id}-title`}
               className="group scroll-mt-20 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift sm:flex sm:gap-4"
             >
-              <span
-                aria-hidden="true"
-                className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-300 to-brand-400 text-sm font-extrabold text-brand-950 ring-4 ring-gold-100 transition group-hover:ring-gold-300 sm:flex"
-              >
-                {i + 1}
-              </span>
+              {numbered ? (
+                <span
+                  aria-hidden="true"
+                  className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-300 to-brand-400 text-sm font-extrabold text-brand-950 ring-4 ring-gold-100 transition group-hover:ring-gold-300 sm:flex"
+                >
+                  {i + 1}
+                </span>
+              ) : null}
               <div className="min-w-0">
                 <h2 id={`${s.id}-title`} className="text-lg font-semibold text-ink-900">
                   {s.title}

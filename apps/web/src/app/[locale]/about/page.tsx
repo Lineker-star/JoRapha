@@ -16,6 +16,7 @@ export default async function AboutPage({ params }: LocaleParams) {
     <InfoPage
       icon="heart"
       photo="careTeam"
+      numbered
       title={t('info.about.title')}
       intro={t('info.about.intro')}
       contentsLabel={t('info.onThisPage')}
