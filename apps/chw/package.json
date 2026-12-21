@@ -49,7 +49,7 @@
     "@babel/plugin-transform-react-jsx": "7.29.7",
     "@jorapha/config": "workspace:*",
     "@types/react": "catalog:",
-    "babel-preset-expo": "~58.0.28",
+    "babel-preset-expo": "~59.0.1",
     "eslint": "catalog:",
     "tailwindcss": "3.4.19",
     "typescript": "catalog:",
