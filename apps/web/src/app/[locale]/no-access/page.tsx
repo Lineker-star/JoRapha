@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
-import { AuthCard } from '@/components/auth/AuthCard';
+import { buttonClass } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/Card';
 import { Link } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 
@@ -8,11 +9,18 @@ export default async function NoAccessPage({ params }: LocaleParams) {
   await resolveLocaleParam(params);
   const t = await getTranslations();
   return (
-    <AuthCard title={t('auth.noAccess.title')}>
-      <p className="text-ink-600">{t('auth.noAccess.body')}</p>
-      <Link href="/" className="mt-4 inline-block font-medium text-brand-700 hover:underline">
-        {t('common.backHome')}
-      </Link>
-    </AuthCard>
+    <div className="mx-auto max-w-md px-4 py-16">
+      <EmptyState
+        heading
+        icon="lock"
+        title={t('auth.noAccess.title')}
+        text={t('auth.noAccess.body')}
+        action={
+          <Link href="/" className={buttonClass('primary')}>
+            {t('common.backHome')}
+          </Link>
+        }
+      />
+    </div>
   );
 }

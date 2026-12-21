@@ -106,9 +106,12 @@ export function EmptyState({
   title,
   text,
   action,
+  heading = false,
 }: {
   icon?: IconName;
   title: string;
+  /** The page's main heading (a whole-page message such as "not found"). */
+  heading?: boolean;
   text?: string | undefined;
   action?: ReactNode;
 }) {
@@ -117,7 +120,11 @@ export function EmptyState({
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
         <Icon name={icon} className="h-6 w-6" />
       </span>
-      <p className="mt-4 font-semibold text-ink-900">{title}</p>
+      {heading ? (
+        <h1 className="mt-4 text-lg font-semibold text-ink-900">{title}</h1>
+      ) : (
+        <p className="mt-4 font-semibold text-ink-900">{title}</p>
+      )}
       {text ? <p className="mt-1 max-w-md text-sm text-ink-600">{text}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
