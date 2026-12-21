@@ -20,7 +20,7 @@
     "@jorapha/ui": "workspace:*",
     "@maplibre/maplibre-react-native": "11.5.2",
     "@noble/hashes": "2.5.0",
-    "@op-engineering/op-sqlite": "18.2.5",
+    "@op-engineering/op-sqlite": "19.0.7",
     "@supabase/supabase-js": "2.120.0",
     "expo": "58.0.26",
     "expo-audio": "58.0.12",
