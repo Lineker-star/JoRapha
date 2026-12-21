@@ -9,6 +9,7 @@ export default async function NotFound() {
   return (
     <div className="mx-auto max-w-md px-4 py-16">
       <EmptyState
+        heading
         icon="search"
         title={t('notFound.title')}
         text={t('notFound.text')}

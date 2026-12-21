@@ -8,6 +8,9 @@ import {
 } from '@/components/credentialing/ApplicationWizard';
 import { Notices } from '@/components/credentialing/Notices';
 import { AffiliationForm } from '@/components/credentialing/ReviewForms';
+import { buttonClass } from '@/components/ui/Button';
+import { HeaderArt } from '@/components/ui/HeaderArt';
+import { Icon } from '@/components/ui/Icon';
 import { Link, redirect } from '@/i18n/navigation';
 import { resolveLocaleParam, type LocaleParams } from '@/i18n/params';
 import { getAuthState } from '@/lib/auth/session';
@@ -56,21 +59,31 @@ export default async function ApplyPage({ params }: LocaleParams) {
 
   if (!signedIn || !userId) {
     return (
-      <section className="mx-auto max-w-2xl space-y-4 px-4 py-10">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('apply.title')}</h1>
-        <p>{t('apply.intro')}</p>
-        <ol className="list-decimal space-y-2 pl-5">
-          <li>{t('apply.stepAccount')}</li>
-          <li>{t('apply.stepMfa')}</li>
-          <li>{t('apply.stepDocuments')}</li>
-        </ol>
-        <Link
-          href={`/sign-in?next=${next}`}
-          className="inline-flex min-h-12 items-center rounded-lg bg-brand-400 px-4 font-semibold text-brand-950 hover:bg-brand-300"
-        >
-          {t('apply.signIn')}
-        </Link>
-      </section>
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:py-16 lg:grid-cols-2">
+        <div>
+          <h1 className="text-3xl font-semibold text-brand-950 sm:text-5xl">{t('apply.title')}</h1>
+          <p className="mt-4 text-ink-700 sm:text-lg">{t('apply.intro')}</p>
+          <ol className="mt-8 space-y-3">
+            {(['stepAccount', 'stepMfa', 'stepDocuments'] as const).map((s, i) => (
+              <li key={s} className="flex items-start gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-200 font-semibold text-brand-950">
+                  {i + 1}
+                </span>
+                <span className="pt-1 text-ink-700">{t(`apply.${s}`)}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-8">
+            <Link href={`/sign-in?next=${next}`} className={buttonClass('gold')}>
+              {t('apply.signIn')}
+              <Icon name="arrowRight" />
+            </Link>
+          </div>
+        </div>
+        <div className="hidden aspect-[4/3] items-center justify-center overflow-hidden rounded-[2rem] border-4 border-white bg-gradient-to-br from-brand-200 to-brand-100 shadow-lift lg:flex">
+          <HeaderArt icon="stethoscope" className="relative scale-125" />
+        </div>
+      </div>
     );
   }
   if (aal !== 'aal2') redirect({ href: `/mfa?next=${next}`, locale });
