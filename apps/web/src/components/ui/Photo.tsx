@@ -2,7 +2,7 @@ import Image from 'next/image';
 
 import { Icon, type IconName } from './Icon';
 
-/** Photos chosen by the owner, as web copies in public/images/photos (usage rights to be confirmed by the owner, see docs/build-status.md 7.18). */
+/** Photos chosen by the owner, as web copies in public/images/photos (usage rights and permission from the people shown confirmed by the owner on 2026-12-21, see docs/build-status.md 7.18). */
 export const PHOTOS = {
   consultClinic: '/images/photos/consult-clinic.webp',
   remoteVisit: '/images/photos/remote-visit.webp',
